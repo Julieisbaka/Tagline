@@ -89,6 +89,29 @@ module.exports = async function runScenario({
   await wait("document.querySelector('[data-node-id=\"group\"] input').value === 'Edited group'");
 
   await js(`(() => {
+    const input = document.querySelector('[data-node-id="group"] input');
+    input.focus();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Before add');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const button = [...document.querySelectorAll('.canvas-toolbar button')]
+      .find((item) => item.textContent === 'Add text');
+    button.focus(); button.click();
+  })()`);
+  await wait("document.querySelectorAll('.canvas-node').length === 4");
+  assert.equal(
+    await js('document.querySelector(\'[data-node-id="group"] input\').value'),
+    'Before add'
+  );
+  await js("window.dispatchEvent(new CustomEvent('workspace-action', { detail: 'canvas-undo' }))");
+  await wait("document.querySelectorAll('.canvas-node').length === 3");
+  assert.equal(
+    await js('document.querySelector(\'[data-node-id="group"] input\').value'),
+    'Before add'
+  );
+  await js("window.dispatchEvent(new CustomEvent('workspace-action', { detail: 'canvas-undo' }))");
+  await wait("document.querySelector('[data-node-id=\"group\"] input').value === 'Edited group'");
+
+  await js(`(() => {
     const input = document.querySelector('[data-node-id="file"] input');
     input.focus();
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Alpha.md');

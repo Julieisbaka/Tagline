@@ -119,10 +119,10 @@ export default function CanvasEditor({
           const step = Math.max(1, Math.round((event.shiftKey ? 10 : 1) / state.camera.k));
           const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0;
           const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0;
-          state.update(
+          state.update((current) =>
             moveCanvasNodes(
-              state.canvas,
-              [state.selectedNode, ...canvasGroupMembers(state.canvas.nodes, state.selectedNode)],
+              current,
+              [state.selectedNode, ...canvasGroupMembers(current.nodes, state.selectedNode)],
               dx,
               dy
             )
@@ -280,7 +280,8 @@ export default function CanvasEditor({
     history.redo = [];
     history.expected = null;
   }, [path, currentSnapshot]);
-  const update = useCallback((next) => {
+  const update = useCallback((change) => {
+    const next = change(JSON.parse(currentSnapshotRef.current));
     const nextSnapshot = serializeCanvas(next);
     const history = canvasHistory.current;
     const previous = currentSnapshotRef.current;
@@ -295,7 +296,7 @@ export default function CanvasEditor({
     currentSnapshotRef.current = nextSnapshot;
     onChangeRef.current(nextSnapshot);
   }, []);
-  nudgeRef.current = { canvas, selectedNode, camera, update };
+  nudgeRef.current = { selectedNode, camera, update };
   const restoreCanvas = (snapshot) => {
     const history = canvasHistory.current;
     history.expected = snapshot;
@@ -336,40 +337,37 @@ export default function CanvasEditor({
   };
   const updateNode = useCallback(
     (id, changes) => {
-      const current = JSON.parse(currentSnapshotRef.current);
-      update({
+      update((current) => ({
         ...current,
         nodes: current.nodes.map((item) => (item.id === id ? { ...item, ...changes } : item)),
-      });
+      }));
     },
     [update]
   );
   const removeNode = useCallback(
     (id) => {
-      const current = canvasRef.current;
-      update({
+      update((current) => ({
         ...current,
         nodes: current.nodes.filter((item) => item.id !== id),
         edges: current.edges.filter((item) => item.fromNode !== id && item.toNode !== id),
-      });
+      }));
       setSelectedNode(null);
     },
     [update]
   );
   const removeEdge = useCallback(
     (id) => {
-      const current = canvasRef.current;
-      update({
+      update((current) => ({
         ...current,
         edges: current.edges.filter((item) => item.id !== id),
-      });
+      }));
       setSelectedEdge(null);
     },
     [update]
   );
   const addNode = useCallback(
     (type, position, wrapped = nodeRef.current) => {
-      const current = canvasRef.current;
+      const current = JSON.parse(currentSnapshotRef.current);
       const nextNode = createCanvasNode(type, current.nodes.length);
       const viewport = viewportRef.current;
       const camera = cameraRef.current;
@@ -388,7 +386,7 @@ export default function CanvasEditor({
           height: wrapped.height + 64,
         });
       }
-      update({ ...current, nodes: [...current.nodes, nextNode] });
+      update((current) => ({ ...current, nodes: [...current.nodes, nextNode] }));
       setSelectedNode(nextNode.id);
       setSelectedEdge(null);
     },
@@ -453,8 +451,7 @@ export default function CanvasEditor({
                   toSide: 'left',
                   toEnd: 'arrow',
                 };
-          const current = canvasRef.current;
-          update({ ...current, edges: [...current.edges, next] });
+          update((current) => ({ ...current, edges: [...current.edges, next] }));
           setSelectedEdge(next.id);
           setSelectedNode(null);
         }
@@ -529,7 +526,7 @@ export default function CanvasEditor({
     if (current) {
       suppressClick.current = !!current.moved || current.type === 'resize';
       if (current.type === 'move' && current.moved) {
-        update(
+        update((canvas) =>
           moveCanvasNodes(canvas, current.ids, Math.round(current.dx), Math.round(current.dy))
         );
       } else if (current.type === 'resize') {
@@ -662,7 +659,6 @@ export default function CanvasEditor({
         removeEdge={removeEdge}
         edge={edge}
         update={update}
-        canvas={canvas}
         relationType={relationType}
         setRelationType={setRelationType}
         zoom={zoom}
