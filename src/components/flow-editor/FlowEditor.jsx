@@ -318,9 +318,6 @@ export default function FlowEditor({
   const { data } = parsed;
   const save = (sheets) =>
     saveFlowContent(JSON.stringify({ ...data, version: FLOW_VERSION, sheets }, null, 2));
-  const updateSheet = (patch) =>
-    save(data.sheets.map((s, i) => (i === idx ? { ...s, ...patch } : s)));
-
   const reorderSheet = (from, to) => {
     if (!flushPendingEdits()) {
       return;
@@ -501,24 +498,31 @@ export default function FlowEditor({
     setSelection({ sheet: idx, anchor, head: { row, column } });
   };
   const clear = (area = bounds) => {
-    if (!area) {
+    if (!area || !flushSync(() => flushPendingEdits())) {
       return;
     }
-    updateSheet({
-      rows: sheet.rows.map((row, r) =>
+    updateDraftSheet((item) => ({
+      ...item,
+      rows: item.rows.map((row, r) =>
         row.map((value, c) =>
           r >= area.top && r <= area.bottom && c >= area.left && c <= area.right ? '' : value
         )
       ),
-    });
+    }));
   };
   const clipboardError = (error) =>
     window.dispatchEvent(new CustomEvent('app-error', { detail: error.message }));
+  const copyCells = (area) => {
+    if (!area || !flushSync(() => flushPendingEdits())) {
+      return null;
+    }
+    return copyFlowCells(parseFlow(currentContent.current).sheets[idx].rows, area);
+  };
   const copy = async (area = bounds, cut = false) => {
-    if (!area) {
+    const text = copyCells(area);
+    if (text === null) {
       return;
     }
-    const text = copyFlowCells(sheet.rows, area);
     if (window.api?.clipboardWrite) {
       await window.api.clipboardWrite(text);
     } else {
@@ -531,7 +535,10 @@ export default function FlowEditor({
   };
   const paste = (text, row, column) => {
     const cells = parseFlowCells(text);
-    updateSheet(pasteFlowCells(sheet, row, column, cells));
+    if (!flushSync(() => flushPendingEdits())) {
+      return;
+    }
+    updateDraftSheet((item) => ({ ...item, ...pasteFlowCells(item, row, column, cells) }));
     setSelection({
       sheet: idx,
       anchor: { row, column },
@@ -623,6 +630,7 @@ export default function FlowEditor({
           setCell,
           clear,
           copy,
+          copyCells,
           paste,
           clipboardError,
           selectAll: liveActions.current['flow-select-all'],

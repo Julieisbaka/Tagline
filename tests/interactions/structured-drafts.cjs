@@ -4,6 +4,7 @@ module.exports = async function runScenario({
   wait,
   open,
   click,
+  context,
   button,
   delay,
   fs,
@@ -72,6 +73,88 @@ module.exports = async function runScenario({
   await button('.confirm-dialog button', 'Confirm');
   await wait("document.querySelectorAll('.flow-grid th input').length === 1");
   assert.equal(await js("document.querySelector('.flow-grid th input').value"), 'Kept column');
+
+  await js(`(() => {
+    const cell = document.querySelector('.flow-grid textarea');
+    cell.focus();
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(cell, 'Copy draft');
+    cell.dispatchEvent(new Event('input', { bubbles: true }));
+    const data = new DataTransfer();
+    cell.dispatchEvent(new ClipboardEvent('copy', { bubbles: true, cancelable: true, clipboardData: data }));
+    window.draftClipboard = data.getData('text/plain');
+  })()`);
+  assert.equal(await js('window.draftClipboard'), 'Copy draft');
+  await js(`(() => {
+    const cell = document.querySelector('.flow-grid textarea');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(cell, 'Cut draft');
+    cell.dispatchEvent(new Event('input', { bubbles: true }));
+    const data = new DataTransfer();
+    cell.dispatchEvent(new ClipboardEvent('cut', { bubbles: true, cancelable: true, clipboardData: data }));
+    window.draftClipboard = data.getData('text/plain');
+  })()`);
+  assert.equal(await js('window.draftClipboard'), 'Cut draft');
+  await wait("document.querySelector('.flow-grid textarea').value === ''");
+  await js(`document.querySelector('.flow-grid textarea').dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }))`);
+  await wait("document.querySelector('.flow-grid textarea').value === 'Cut draft'");
+
+  await js(`(() => {
+    const cell = document.querySelector('.flow-grid textarea');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(cell, 'Before paste');
+    cell.dispatchEvent(new Event('input', { bubbles: true }));
+    const data = new DataTransfer();
+    data.setData('text/plain', 'Cut draft\\tPasted');
+    cell.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data }));
+  })()`);
+  await wait("document.querySelectorAll('.flow-grid th input').length === 2");
+  assert.equal(await js("document.querySelector('.flow-grid textarea').value"), 'Cut draft');
+  assert.equal(
+    await js(
+      'document.querySelector(\'.flow-grid [data-row="0"][data-column="1"]\').textContent.trim()'
+    ),
+    'Pasted'
+  );
+  await js(`document.querySelector('.flow-grid textarea').dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }))`);
+  await wait("document.querySelector('.flow-grid textarea').value === 'Before paste'");
+  await wait("document.querySelectorAll('.flow-grid th input').length === 1");
+
+  await js(`document.querySelector('.flow-grid textarea').dispatchEvent(
+    new PointerEvent('pointerdown', { button: 0, bubbles: true }))`);
+  await js(`(() => {
+    const cell = document.querySelector('.flow-grid textarea');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(cell, 'Before clear');
+    cell.dispatchEvent(new Event('input', { bubbles: true }));
+    window.dispatchEvent(new CustomEvent('workspace-action', { detail: 'flow-clear-selection' }));
+  })()`);
+  await wait("document.querySelector('.flow-grid textarea').value === ''");
+  await js(`document.querySelector('.flow-grid textarea').dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }))`);
+  await wait("document.querySelector('.flow-grid textarea').value === 'Before clear'");
+
+  await js(`(() => {
+    const cell = document.querySelector('.flow-grid textarea');
+    const data = new DataTransfer();
+    data.setData('text/plain', 'Before clear\\tSecond');
+    cell.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data }));
+  })()`);
+  await wait("document.querySelectorAll('.flow-grid th input').length === 2");
+  await js(`(() => {
+    const cell = document.querySelector('.flow-grid textarea');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(cell, 'Keep this draft');
+    cell.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await context('.flow-grid [data-row="0"][data-column="1"]');
+  await button('.context-menu button', 'Clear cell');
+  await wait(
+    'document.querySelector(\'.flow-grid [data-row="0"][data-column="1"]\')?.value === \'\''
+  );
+  assert.equal(
+    await js(
+      'document.querySelector(\'.flow-grid [data-row="0"][data-column="0"]\').textContent.trim()'
+    ),
+    'Keep this draft'
+  );
 
   await open('Drafts.canvas');
   await wait('!!document.querySelector(\'[data-node-id="group"] [aria-label="Group label"]\')');
