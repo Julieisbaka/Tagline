@@ -65,8 +65,27 @@
           <h3>Improved</h3>
           <ul>
             <li>
+              Formatted headings now display consistently in the outline, status bar, preview, and
+              search, with matching links and anchors.
+            </li>
+            <li>
+              Heading navigation now jumps to the correct repeated heading and supports nested
+              headings in Visual and Read modes.
+            </li>
+            <li>
               Canvas, Flow, and note-property edits now have consistent undo behavior. Drafts apply
               before saving or closing, and invalid drafts prevent saves or navigation.
+            </li>
+          </ul>
+          <h3>Fixed</h3>
+          <ul>
+            <li>
+              Note links, app URI links, and canvas section previews now resolve headings containing
+              reference-style Markdown links using the note's reference definitions.
+            </li>
+            <li>
+              Heading links now choose the first matching heading in document order, including
+              headings nested in blockquotes or lists.
             </li>
           </ul>
         </section>
