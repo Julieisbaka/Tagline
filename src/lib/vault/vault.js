@@ -85,6 +85,7 @@ export function joinPath(dir, name) {
 }
 
 const WIKILINK_RE = /(!?)\[\[([^\]|#]+)(#[^\]|]*)?(\|[^\]]*)?\]\]/g;
+const MDLINK_RE = /(?<!!)\[([^\]]*)\]\(([^)]+)\)/g;
 const TAG_RE = /(^|[\s(])#([A-Za-z][\w/-]*)/g;
 
 /**
@@ -109,6 +110,88 @@ export function extractLinks(content) {
     out.push(m[2].trim());
   }
   return out;
+}
+
+function normalizeMarkdownHref(href) {
+  let value = href.trim();
+  if (value.startsWith('<') && value.endsWith('>')) {
+    value = value.slice(1, -1).trim();
+  }
+  const titleMatch = value.match(/^(\S+)(?:\s+["'(].*)?$/);
+  if (titleMatch) {
+    value = titleMatch[1];
+  }
+  return value;
+}
+
+function normalizeVaultPath(path) {
+  const parts = [];
+  for (const part of path.replace(/\\/g, '/').split('/')) {
+    if (!part || part === '.') {
+      continue;
+    }
+    if (part === '..') {
+      parts.pop();
+      continue;
+    }
+    parts.push(part);
+  }
+  return parts.join('/');
+}
+
+function resolveDocumentTarget(target, sourcePath, paths) {
+  const value = target.trim();
+  if (!value || /^https?:\/\//i.test(value) || /^#/i.test(value) || /^mailto:/i.test(value)) {
+    return null;
+  }
+  const hash = value.indexOf('#');
+  const file = hash < 0 ? value : value.slice(0, hash);
+  const normalized = file.startsWith('./') || file.startsWith('../')
+    ? normalizeVaultPath(joinPath(dirName(sourcePath), file))
+    : file;
+  return resolveLink(normalized, paths);
+}
+
+export function extractMarkdownLinks(content) {
+  const out = [];
+  for (const m of stripCode(content).matchAll(MDLINK_RE)) {
+    const href = normalizeMarkdownHref(m[2] || '');
+    if (href) {
+      out.push(href);
+    }
+  }
+  return out;
+}
+
+export function backlinkSnippets(content, sourcePath, targetPath, paths) {
+  const lines = content.split('\n');
+  const matched = new Set();
+  const addLine = (index) => {
+    let line = 0;
+    for (let i = 0; i < index && i < content.length; i++) {
+      if (content[i] === '\n') {
+        line++;
+      }
+    }
+    matched.add(line);
+  };
+  for (const m of stripCode(content).matchAll(WIKILINK_RE)) {
+    const resolved = resolveDocumentTarget(m[2], sourcePath, paths);
+    if (resolved === targetPath) {
+      addLine(m.index ?? 0);
+    }
+  }
+  for (const m of stripCode(content).matchAll(MDLINK_RE)) {
+    const href = normalizeMarkdownHref(m[2] || '');
+    const resolved = resolveDocumentTarget(href, sourcePath, paths);
+    if (resolved === targetPath) {
+      addLine(m.index ?? 0);
+    }
+  }
+  return [...matched]
+    .sort((a, b) => a - b)
+    .slice(0, 3)
+    .map((i) => (lines[i] || '').trim().slice(0, 160));
 }
 
 /**
@@ -174,52 +257,6 @@ export function resolveLink(target, paths) {
   return best;
 }
 
-/**
- * Build a precedence-preserving, map-backed resolver for a fixed path list.
- * @param {string[]} paths - The list of candidate document paths.
- * @returns {function} - A resolver function that maps a target name to a matched path or null.
- */
-function createLinkResolver(paths) {
-  const exactPaths = new Map();
-  const normalizedPaths = new Map();
-  const fallbackPaths = new Map();
-  /**
-   * Keep the first path registered for a case-normalized lookup key.
-   * @param {Map} map - The map in which to register the path.
-   * @param {string} key - The case-normalized key to associate with the path.
-   * @param {string} path - The document path to register.
-   * @returns {void}
-   */
-  const addFirst = (map, key, path) => {
-    if (!map.has(key)) {
-      map.set(key, path);
-    }
-  };
-  for (const path of paths) {
-    const lower = path.toLowerCase();
-    addFirst(exactPaths, lower, path);
-    const normalized = lower.replace(/\.(md|flow|canvas)$/i, '');
-    addFirst(normalizedPaths, normalized, path);
-    for (
-      let slash = normalized.indexOf('/');
-      slash !== -1;
-      slash = normalized.indexOf('/', slash + 1)
-    ) {
-      addFirst(fallbackPaths, normalized.slice(slash + 1), path);
-    }
-    addFirst(fallbackPaths, baseName(path).toLowerCase(), path);
-  }
-  return (target) => {
-    const normalizedTarget = target.trim().toLowerCase();
-    const exact = exactPaths.get(normalizedTarget);
-    if (exact) {
-      return exact;
-    }
-    const name = normalizedTarget.replace(/\.(md|flow|canvas)$/i, '');
-    return name ? normalizedPaths.get(name) || fallbackPaths.get(name) || null : null;
-  };
-}
-
 const fileCache = new Map();
 
 function parsedFile(content) {
@@ -282,7 +319,6 @@ function extractCanvasTargets(content) {
  */
 export function buildIndex(contents) {
   const paths = Object.keys(contents);
-  const resolve = createLinkResolver(paths);
   const links = {};
   const backlinks = {};
   const tags = {};
@@ -316,7 +352,7 @@ export function buildIndex(contents) {
     }
     links[p] = [];
     for (const target of targets) {
-      const resolved = resolve(target);
+      const resolved = resolveDocumentTarget(target, p, paths);
       if (resolved) {
         if (!links[p].includes(resolved)) {
           links[p].push(resolved);
@@ -324,6 +360,20 @@ export function buildIndex(contents) {
         (backlinks[resolved] ||= new Set()).add(p);
       } else {
         (unresolved[target] ||= new Set()).add(p);
+      }
+    }
+    if (!isCanvas(p)) {
+      const content = isFlow(p) ? flowDocument(raw).cells : raw;
+      for (const href of extractMarkdownLinks(content)) {
+        const resolved = resolveDocumentTarget(href, p, paths);
+        if (resolved) {
+          if (!links[p].includes(resolved)) {
+            links[p].push(resolved);
+          }
+          (backlinks[resolved] ||= new Set()).add(p);
+        } else {
+          (unresolved[href] ||= new Set()).add(p);
+        }
       }
     }
     for (const tag of docTags) {
