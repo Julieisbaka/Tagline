@@ -72,14 +72,16 @@ export default function openCanvasContextMenu(
               {
                 label: t('Duplicate node'),
                 run: () => {
-                  const copy = {
-                    ...targetNode,
-                    id: createCanvasId(),
-                    x: targetNode.x + 32,
-                    y: targetNode.y + 32,
-                  };
-                  update({ ...canvas, nodes: [...canvas.nodes, copy] });
-                  setSelectedNode(copy.id);
+                  const id = createCanvasId();
+                  update((current) => {
+                    const node = current.nodes.find((item) => item.id === targetNode.id);
+                    if (!node) {
+                      return current;
+                    }
+                    const copy = { ...node, id, x: node.x + 32, y: node.y + 32 };
+                    return { ...current, nodes: [...current.nodes, copy] };
+                  });
+                  setSelectedNode(id);
                 },
               },
               { label: t('Group node'), run: () => addNode('group', undefined, targetNode) },
@@ -105,9 +107,9 @@ export default function openCanvasContextMenu(
           {
             label: t('Reverse connection'),
             run: () =>
-              update({
-                ...canvas,
-                edges: canvas.edges.map((item) =>
+              update((current) => ({
+                ...current,
+                edges: current.edges.map((item) =>
                   item.id === targetEdge.id
                     ? {
                         ...item,
@@ -120,7 +122,7 @@ export default function openCanvasContextMenu(
                       }
                     : item
                 ),
-              }),
+              })),
           },
           {
             label: t('Delete connection'),
