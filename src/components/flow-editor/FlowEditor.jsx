@@ -316,8 +316,17 @@ export default function FlowEditor({
   }
 
   const { data } = parsed;
-  const save = (sheets) =>
-    saveFlowContent(JSON.stringify({ ...data, version: FLOW_VERSION, sheets }, null, 2));
+  const renameSheet = (index, name) => {
+    if (!flushPendingEdits()) {
+      return false;
+    }
+    const current = parseFlow(currentContent.current);
+    const sheets = current.sheets.map((item, i) =>
+      i === index ? { ...item, name: name || item.name } : item
+    );
+    saveFlowContent(JSON.stringify({ ...current, version: FLOW_VERSION, sheets }, null, 2));
+    return true;
+  };
   const reorderSheet = (from, to) => {
     if (!flushPendingEdits()) {
       return;
@@ -609,7 +618,7 @@ export default function FlowEditor({
         sheetTabsRef={sheetTabsRef}
         pendingSheetFocus={pendingSheetFocus}
         addSheet={addSheet}
-        save={save}
+        renameSheet={renameSheet}
         t={t}
         context={context}
       />

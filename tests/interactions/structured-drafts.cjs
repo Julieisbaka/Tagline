@@ -13,6 +13,66 @@ module.exports = async function runScenario({
 }) {
   await open('Drafts.flow');
   await wait("!!document.querySelector('.flow-grid th input')");
+  await js(`document.querySelector('.flow-sheet-select').dispatchEvent(
+    new MouseEvent('dblclick', { bubbles: true }))`);
+  await wait("!!document.querySelector('.flow-sheet-input')");
+  await js(`(() => {
+    const column = document.querySelector('.flow-grid th input');
+    const rename = document.querySelector('.flow-sheet-input');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(column, 'Rename draft');
+    column.dispatchEvent(new Event('input', { bubbles: true }));
+    rename.value = 'Renamed';
+    column.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    rename.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+  })()`);
+  await wait("document.querySelector('.flow-sheet-select')?.textContent === 'Renamed'");
+  assert.equal(await js("document.querySelector('.flow-grid th input').value"), 'Rename draft');
+  await js(`document.querySelector('.flow-grid th input').dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }))`);
+  await wait("document.querySelector('.flow-sheet-select')?.textContent === 'Case'");
+  assert.equal(await js("document.querySelector('.flow-grid th input').value"), 'Rename draft');
+  await js(`document.querySelector('.flow-grid th input').dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }))`);
+  await wait("document.querySelector('.flow-grid th input').value === '1AC'");
+  await js(`document.querySelector('.flow-grid th input').dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, shiftKey: true, bubbles: true }))`);
+  await wait("document.querySelector('.flow-grid th input').value === 'Rename draft'");
+  await js(`document.querySelector('.flow-grid th input').dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, shiftKey: true, bubbles: true }))`);
+  await wait("document.querySelector('.flow-sheet-select')?.textContent === 'Renamed'");
+  assert.equal(await js("document.querySelector('.flow-grid th input').value"), 'Rename draft');
+  await js(`document.querySelector('.flow-grid th input').dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }))`);
+  await wait("document.querySelector('.flow-sheet-select')?.textContent === 'Case'");
+  await js(`document.querySelector('.flow-grid th input').dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }))`);
+  await wait("document.querySelector('.flow-grid th input').value === '1AC'");
+  await click('.flow-grid [data-row="0"][data-column="0"]');
+  await wait("!!document.querySelector('.flow-grid textarea')");
+  await js(`(() => {
+    const cell = document.querySelector('.flow-grid textarea');
+    cell.focus();
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(cell, 'Cell before rename');
+    cell.dispatchEvent(new Event('input', { bubbles: true }));
+    document.querySelector('.flow-sheet-select').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+  })()`);
+  await wait("!!document.querySelector('.flow-sheet-input')");
+  await js(`(() => {
+    const input = document.querySelector('.flow-sheet-input');
+    input.value = 'Cell sheet';
+    input.blur();
+  })()`);
+  await wait("document.querySelector('.flow-sheet-select')?.textContent === 'Cell sheet'");
+  await wait("document.querySelector('.flow-grid [data-row=\"0\"][data-column=\"0\"]').textContent.includes('Cell before rename')");
+  await js(`document.querySelector('.flow-grid th input').dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }))`);
+  await wait("document.querySelector('.flow-sheet-select')?.textContent === 'Case'");
+  await wait("document.querySelector('.flow-grid [data-row=\"0\"][data-column=\"0\"]').textContent.includes('Cell before rename')");
+  await click('.flow-grid [data-row="0"][data-column="0"]');
+  await wait("document.querySelector('.flow-grid textarea')?.value === 'Cell before rename'");
+  await js(`document.querySelector('.flow-grid textarea').dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }))`);
+  await wait("document.querySelector('.flow-grid textarea')?.value === ''");
   await js(`(() => {
     const input = document.querySelector('.flow-grid th input');
     input.focus();
