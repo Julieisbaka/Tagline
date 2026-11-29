@@ -339,6 +339,9 @@ function VisualDocument({
       includeNested: true,
       skipListItemHeadings: true,
     });
+    const listHeadings = headings.filter(
+      (item) => !visualHeadings.some((visualHeading) => visualHeading.line === item.line)
+    );
     const target = visualHeadings.findIndex((item) => item.line === jump.line);
     const fallback = visualHeadings.findIndex(
       (item) => slugify(item.text, live.current.value) === slugify(heading, live.current.value)
@@ -356,6 +359,28 @@ function VisualDocument({
           .run();
       }
     });
+    const listHeading = listHeadings.find((item) => item.line === jump.line);
+    if (listHeading) {
+      const targetSlug = slugify(listHeading.text, live.current.value);
+      const targetOccurrence = listHeadings
+        .filter((item) => slugify(item.text, live.current.value) === targetSlug)
+        .findIndex((item) => item.line === listHeading.line);
+      let occurrence = 0;
+      let listItemPosition = null;
+      editor.state.doc.descendants((node, pos) => {
+        if (node.type.name !== 'listItem' || !node.firstChild?.isTextblock) {
+          return;
+        }
+        if (slugify(node.firstChild.textContent, live.current.value) === targetSlug) {
+          if (occurrence++ === targetOccurrence) {
+            listItemPosition = pos + 2;
+          }
+        }
+      });
+      if (listItemPosition !== null) {
+        editor.chain().setTextSelection(listItemPosition).focus().scrollIntoView().run();
+      }
+    }
     if (targetIndex < 0 && !headings.some((item) => item.line === jump.line)) {
       let found = false;
       editor.state.doc.descendants((node, pos) => {

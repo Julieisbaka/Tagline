@@ -32,7 +32,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     '# **Grid** [[Target|energy]]\n\nFirst.\n\n# **Grid** [[Target|energy]]\n\nSecond.\n\n> ## **Nested** [[Target|alias]]\n\n[[Headings#Nested alias|Jump nested]]\n';
   await fs.writeFile(path.join(vault, 'Headings.md'), headingNote);
   const duplicateNote =
-    '- ## Converted\n\n> ## **Shared** title\n\n# Shared title\n\n# Shared title\n\n[[Duplicates#Shared title|Jump shared]]\n\n# Earlier title\n\n> ## Earlier title\n\n[[Duplicates#Earlier title|Jump earlier]]\n';
+    '- ## Converted\n\n> ## **Shared** title\n\n# Shared title\n\n# Shared title\n\n[[Duplicates#Shared title|Jump shared]]\n\n# Earlier title\n\n> ## Earlier title\n\n[[Duplicates#Earlier title|Jump earlier]]\n\n- ## List target\n\n[[Duplicates#List target|Jump list]]\n';
   await fs.writeFile(path.join(vault, 'Duplicates.md'), duplicateNote);
   await fs.writeFile(
     path.join(profile, 'config.json'),
@@ -310,6 +310,27 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
             );
             await change('[aria-label="Editor mode"]', 'visual');
             await js('document.querySelector(\'.right-panel button[title="Outline"]\').click()');
+            const listLinkPoint = await js(`(() => {
+              const rect = document.querySelector('.visual-document [data-target="Duplicates"][data-heading="List target"]').getBoundingClientRect();
+              return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
+            })()`);
+            wc.sendInputEvent({
+              type: 'mouseDown',
+              ...listLinkPoint,
+              button: 'left',
+              clickCount: 1,
+              modifiers: [primary],
+            });
+            wc.sendInputEvent({
+              type: 'mouseUp',
+              ...listLinkPoint,
+              button: 'left',
+              clickCount: 1,
+              modifiers: [primary],
+            });
+            await wait(
+              "[...document.querySelectorAll('.visual-document li')].find(item => item.textContent.includes('List target')).contains(window.getSelection()?.anchorNode)"
+            );
           }
         );
         await wait('!!document.querySelector(\'.tree-item[title="Card.md"]\')');
