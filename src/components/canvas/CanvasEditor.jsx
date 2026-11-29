@@ -581,40 +581,28 @@ export default function CanvasEditor({
     });
   };
   const cycleSelection = (direction) => {
-    const items = [
-      ...canvas.nodes.map((item) => ({ id: item.id, type: 'node' })),
-      ...canvas.edges.map((item) => ({ id: item.id, type: 'edge' })),
-    ];
-    if (!items.length) {
+    // Only cycle through nodes; selection should never create an edge.
+    // Connection endpoint selection is a separate operation.
+    const nodeItems = canvas.nodes.map((item) => ({ id: item.id, type: 'node' }));
+    if (!nodeItems.length) {
       return;
     }
-    const index = items.findIndex((item) => item.id === (selectedNode || selectedEdge));
+    const index = nodeItems.findIndex((item) => item.id === selectedNode);
     const next =
       index === -1
-        ? items[direction > 0 ? 0 : items.length - 1]
-        : items[(index + direction + items.length) % items.length];
-    if (next.type === 'node') {
-      selectNode(next.id);
-      const target = canvas.nodes.find((item) => item.id === next.id);
-      const screenX = target.x * camera.k + camera.x;
-      const screenY = target.y * camera.k + camera.y;
-      const offscreen =
-        screenX < 0 ||
-        screenY < 0 ||
-        screenX + target.width * camera.k > viewportSize.width ||
-        screenY + target.height * camera.k > viewportSize.height;
-      if (offscreen) {
-        centerOn(target.x + target.width / 2, target.y + target.height / 2);
-      }
-    } else {
-      selectEdge(next.id);
-    }
-    const selector =
-      next.type === 'node' ? `[data-node-id="${next.id}"]` : `[data-edge-id="${next.id}"]`;
-    const element = viewportRef.current?.querySelector(selector);
-    if (element) {
-      element.focus({ preventScroll: true });
-      element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        ? nodeItems[direction > 0 ? 0 : nodeItems.length - 1]
+        : nodeItems[(index + direction + nodeItems.length) % nodeItems.length];
+    selectNode(next.id);
+    const target = canvas.nodes.find((item) => item.id === next.id);
+    const screenX = target.x * camera.k + camera.x;
+    const screenY = target.y * camera.k + camera.y;
+    const offscreen =
+      screenX < 0 ||
+      screenY < 0 ||
+      screenX + target.width * camera.k > viewportSize.width ||
+      screenY + target.height * camera.k > viewportSize.height;
+    if (offscreen) {
+      centerOn(target.x + target.width / 2, target.y + target.height / 2);
     }
   };
   liveActions.current = {
