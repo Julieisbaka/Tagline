@@ -251,6 +251,8 @@ export default function Timer({
   timerRestoreRef.current = { disarm, main, aff, neg };
   const onTimerStateChangeRef = useRef(onTimerStateChange);
   onTimerStateChangeRef.current = onTimerStateChange;
+  const timerStateFlushRef = useRef(null);
+  const latestTimerStateRef = useRef(null);
   useEffect(() => {
     if (previousFormat.current === format) {
       return;
@@ -273,14 +275,54 @@ export default function Timer({
     if (!fmt) {
       return;
     }
-    onTimerStateChangeRef.current?.({
+    const next = {
       format,
       speech,
       remaining: main.remaining,
       affRemaining: aff.remaining,
       negRemaining: neg.remaining,
-    });
-  }, [format, fmt, speech, main.remaining, aff.remaining, neg.remaining]);
+    };
+    latestTimerStateRef.current = next;
+    const running = main.running || aff.running || neg.running;
+    if (!running) {
+      if (timerStateFlushRef.current) {
+        clearTimeout(timerStateFlushRef.current);
+        timerStateFlushRef.current = null;
+      }
+      onTimerStateChangeRef.current?.(next);
+      return;
+    }
+    if (!timerStateFlushRef.current) {
+      timerStateFlushRef.current = setTimeout(() => {
+        timerStateFlushRef.current = null;
+        if (latestTimerStateRef.current) {
+          onTimerStateChangeRef.current?.(latestTimerStateRef.current);
+        }
+      }, 1000);
+    }
+  }, [
+    format,
+    fmt,
+    speech,
+    main.remaining,
+    aff.remaining,
+    neg.remaining,
+    main.running,
+    aff.running,
+    neg.running,
+  ]);
+  useEffect(
+    () => () => {
+      if (timerStateFlushRef.current) {
+        clearTimeout(timerStateFlushRef.current);
+        timerStateFlushRef.current = null;
+        if (latestTimerStateRef.current) {
+          onTimerStateChangeRef.current?.(latestTimerStateRef.current);
+        }
+      }
+    },
+    []
+  );
   useEffect(() => () => releaseMicrophone(), []);
   useEffect(() => {
     onArmedChange?.(armed);
@@ -296,17 +338,35 @@ export default function Timer({
   useEffect(() => {
     const active = armed || main.running || aff.running || neg.running;
     const remaining = aff.running ? aff.remaining : neg.running ? neg.remaining : main.remaining;
+    const isPrep = aff.running || neg.running;
     const label = aff.running
       ? t('Aff prep')
       : neg.running
         ? t('Neg prep')
         : fmt?.speeches[speech]?.[0];
+    const progress = isPrep
+      ? t('Prep')
+      : fmt
+        ? t('Speech {current}/{total}', {
+            current: String(speech + 1),
+            total: String(fmt.speeches.length),
+          })
+        : '';
+    const nextSpeech = fmt ? fmt.speeches[(speech + 1) % fmt.speeches.length]?.[0] : '';
+    const nextLabel = isPrep ? fmt?.speeches[speech]?.[0] : nextSpeech;
+    const status = [
+      armed ? t('Armed') : t('Running'),
+      progress,
+      nextLabel ? t('Next: {speech}', { speech: nextLabel }) : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
     window.api.setFloatingTimer?.(
       timerFloatingWindow && active && fmt
         ? {
             label: label || '',
             time: formatDuration(remaining),
-            status: armed ? t('Armed') : t('Running'),
+            status,
           }
         : null
     );
@@ -554,7 +614,14 @@ export default function Timer({
   }, [timerSoundEnabled, timerSoundName, t]);
 
   const selectSpeech = (i) => {
+    if (!fmt) {
+      return;
+    }
     disarm();
+    aff.stop();
+    neg.stop();
+    aff.reset(Math.round(fmt.prep * 60));
+    neg.reset(Math.round(fmt.prep * 60));
     setSpeech(i);
     main.reset(Math.round(fmt.speeches[i][1] * 60));
   };
@@ -678,8 +745,10 @@ export default function Timer({
         >
           {t('Reset')}
         </button>
-        <button onClick={() => speech < fmt.speeches.length - 1 && selectSpeech(speech + 1)}>
-          {t('Next')}
+        <button onClick={() => selectSpeech((speech + 1) % fmt.speeches.length)}>
+          {t('Next: {speech}', {
+            speech: fmt.speeches[(speech + 1) % fmt.speeches.length][0],
+          })}
         </button>
       </div>
 
