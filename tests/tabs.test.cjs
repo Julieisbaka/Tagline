@@ -91,3 +91,62 @@ test('tabs reorder by destination index without mutating the existing order', as
   assert.deepEqual(reorderTabs(tabs, 'three', 0), [{ id: 'three' }, { id: 'one' }, { id: 'two' }]);
   assert.equal(reorderTabs(tabs, 'missing', 0), tabs);
 });
+
+test('openPathTabs never appends the same path twice across successive calls', async () => {
+  const { openPathTabs } = await import('../src/lib/vault/useTabs.js');
+  let state = { tabs: [], activeId: null };
+
+  // Simulate several callers (pinned restore, URI, MCP) opening the same file
+  // before React commits a re-render: each call uses the freshest list.
+  for (let i = 0; i < 3; i += 1) {
+    const result = openPathTabs(state.tabs, state.activeId, 'Note.md', false, true);
+    state = { tabs: result.tabs, activeId: result.activeId };
+  }
+
+  assert.equal(state.tabs.length, 1);
+  assert.equal(state.tabs[0].path, 'Note.md');
+  assert.equal(state.tabs.filter((t) => t.path === 'Note.md').length, 1);
+  assert.equal(state.activeId, state.tabs[0].id);
+});
+
+test('openPathTabs reuses an existing tab and replaces the active file tab', async () => {
+  const { openPathTabs } = await import('../src/lib/vault/useTabs.js');
+
+  const reused = openPathTabs(
+    [
+      { id: 'one', kind: 'file', path: 'Note.md' },
+      { id: 'two', kind: 'file', path: 'Other.md' },
+    ],
+    'one',
+    'Other.md',
+    false,
+    true
+  );
+  assert.equal(reused.tabs.length, 2);
+  assert.equal(reused.activeId, 'two');
+  assert.equal(reused.added, null);
+  assert.equal(reused.replaced, null);
+
+  const replaced = openPathTabs([{ id: 'one', kind: 'file', path: 'Note.md' }], 'one', 'New.md');
+  assert.deepEqual(replaced.tabs, [{ id: 'one', kind: 'file', path: 'New.md' }]);
+  assert.equal(replaced.replaced, 'one');
+  assert.equal(replaced.activeId, 'one');
+});
+
+test('openPathTabs forces a new tab with a stable supplied id', async () => {
+  const { openPathTabs } = await import('../src/lib/vault/useTabs.js');
+  const result = openPathTabs(
+    [{ id: 'one', kind: 'file', path: 'Note.md' }],
+    'one',
+    'Other.md',
+    true,
+    true,
+    'fixed-id'
+  );
+  assert.deepEqual(result.tabs, [
+    { id: 'one', kind: 'file', path: 'Note.md' },
+    { id: 'fixed-id', kind: 'file', path: 'Other.md' },
+  ]);
+  assert.equal(result.activeId, 'fixed-id');
+  assert.equal(result.added.id, 'fixed-id');
+});
