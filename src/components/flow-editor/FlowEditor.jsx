@@ -41,6 +41,7 @@ export default function FlowEditor({
   const { t } = useI18n();
   const confirm = useConfirm();
   const [active, setActive] = useState(0);
+  const [reorderAnnouncement, setReorderAnnouncement] = useState('');
   const [renaming, setRenaming] = useState(null);
   const [menu, setMenu] = useState(null);
   const [cardTarget, setCardTarget] = useState(null);
@@ -355,6 +356,7 @@ export default function FlowEditor({
             : idx
     );
     setSelection(null);
+    setReorderAnnouncement(t('Sheet reordered'));
   };
 
   const addSheet = (preset) => {
@@ -623,6 +625,7 @@ export default function FlowEditor({
         renameSheet={renameSheet}
         t={t}
         context={context}
+        reorderAnnouncement={reorderAnnouncement}
       />
       <FlowGrid
         key={idx}
