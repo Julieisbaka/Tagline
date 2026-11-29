@@ -95,6 +95,10 @@
               Search now includes Canvas document content, and graph/backlink indexing uses the same
               supported Markdown, Flow, and Canvas document set.
             </li>
+            <li>
+              Reordering flow sheets now announces the move to screen readers, whether you drag a
+              tab or use Alt+Shift+Left / Alt+Shift+Right.
+            </li>
           </ul>
           <h3>Fixed</h3>
           <ul>
@@ -119,6 +123,26 @@
             <li>
               Backlink snippets now resolve aliases, headings, vault-relative targets, and plain
               Markdown links to the linked note.
+            </li>
+            <li>
+              Removing a flow sheet no longer jumps to the sheet before it; Tagline keeps showing
+              the sheet you were viewing unless you removed that sheet.
+            </li>
+            <li>
+              Cycling canvas selection no longer creates an unintended connection while the
+              Connect tool is active.
+            </li>
+            <li>
+              Renaming a note or canvas title now saves once on Enter or blur, reports failures, and
+              restores the previous title when the rename cannot be completed.
+            </li>
+            <li>
+              Opening the same document several times in quick succession no longer creates
+              duplicate tabs.
+            </li>
+            <li>
+              Vault snapshots and search no longer follow symbolic links, so files outside the
+              vault cannot be read into the app through a linked document.
             </li>
           </ul>
         </section>
