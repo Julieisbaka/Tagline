@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../lib/i18n/i18n.js';
-import { displayName } from '../lib/vault/vault.js';
+import { displayName, isDocument } from '../lib/vault/vault.js';
 
 function nodeColor(tags) {
   if (tags.includes('aff')) {
@@ -16,7 +16,7 @@ function nodeColor(tags) {
 }
 
 function buildGraph(index, activePath, local, showOrphans, showMarkdownExtension) {
-  const md = index.paths.filter((p) => p.endsWith('.md'));
+  const docs = index.paths.filter(isDocument);
   const tagsOf = {};
   for (const [tag, ps] of Object.entries(index.tags)) {
     for (const p of ps) {
@@ -31,7 +31,7 @@ function buildGraph(index, activePath, local, showOrphans, showMarkdownExtension
       }
     }
   }
-  let include = new Set(md);
+  let include = new Set(docs);
   if (local && activePath) {
     include = new Set([activePath]);
     for (const [a, b] of edges) {
@@ -43,7 +43,7 @@ function buildGraph(index, activePath, local, showOrphans, showMarkdownExtension
       }
     }
   } else if (!showOrphans) {
-    include = new Set(edges.flat());
+    include = new Set(edges.flat().filter((p) => docs.includes(p)));
   }
   edges = edges.filter(([a, b]) => include.has(a) && include.has(b));
   const degree = {};
@@ -51,7 +51,7 @@ function buildGraph(index, activePath, local, showOrphans, showMarkdownExtension
     degree[a] = (degree[a] || 0) + 1;
     degree[b] = (degree[b] || 0) + 1;
   }
-  const nodes = [...include].map((p) => ({
+  const nodes = [...include].filter((p) => docs.includes(p)).map((p) => ({
     id: p,
     label: displayName(p, true, showMarkdownExtension),
     r: 4 + Math.sqrt(degree[p] || 0) * 2.5,

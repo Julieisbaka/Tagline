@@ -44,7 +44,7 @@ function Backlinks({ activePath, index, contents, onOpen, settings }) {
     return Object.keys(contents).filter(
       (p) =>
         p !== activePath &&
-        p.endsWith('.md') &&
+        isMarkdown(p) &&
         !linked.includes(p) &&
         contents[p].toLowerCase().includes(lower)
     );

@@ -86,6 +86,15 @@
               Canvas, Flow, and note-property edits now have consistent undo behavior. Drafts apply
               before saving or closing, and invalid drafts prevent saves or navigation.
             </li>
+            <li>
+              Timer navigation now wraps at the end of a preset and previews the next speech.
+              Floating timer status includes phase progress and the next phase, and timer-state
+              persistence is throttled while running to reduce high-frequency settings writes.
+            </li>
+            <li>
+              Search now includes Canvas document content, and graph/backlink indexing uses the same
+              supported Markdown, Flow, and Canvas document set.
+            </li>
           </ul>
           <h3>Fixed</h3>
           <ul>
@@ -102,6 +111,14 @@
               closing the app) no longer makes the vault wait another week. Failed attempts are
               recorded and retried after the retry cooldown, and inconclusive network failures are
               distinguished from confirmed dead links.
+            </li>
+            <li>
+              Timer speech and preset changes now stop and reset competing prep countdowns so only
+              the active timer phase runs.
+            </li>
+            <li>
+              Graph, backlinks, and search now recognize uppercase <code>.MD</code> files and
+              include Flow/Canvas link targets consistently across linked, local, and orphan views.
             </li>
           </ul>
         </section>

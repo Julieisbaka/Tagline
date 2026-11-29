@@ -1,6 +1,7 @@
 import defaults from '../settings/defaultSettings.json' with { type: 'json' };
-import { baseName, isFlow, isMarkdown, outline } from '../vault/vault.js';
+import { baseName, isCanvas, isFlow, isMarkdown, outline } from '../vault/vault.js';
 import { flowDocument } from '../flow/flowText.js';
+import { parseCanvas } from '../canvas/canvas.js';
 import { headingText } from '../markdown/markdown.js';
 
 /**
@@ -96,8 +97,42 @@ export function parseQuery(query) {
  * @param {string} query - The raw search query input by the user.
  * @returns {object} - An object containing only the documents that satisfy the tag and phrase constraints.
  */
-const isSearchable = (path) => isMarkdown(path) || isFlow(path);
-const searchText = (path, content) => (isFlow(path) ? flowDocument(content).text : content);
+function canvasText(content) {
+  try {
+    const canvas = parseCanvas(content);
+    return (canvas.nodes || [])
+      .flatMap((node) => {
+        if (node.type === 'text') {
+          return [node.text || ''];
+        }
+        if (node.type === 'file') {
+          return [node.file || ''];
+        }
+        if (node.type === 'link') {
+          return [node.url || ''];
+        }
+        if (node.type === 'group') {
+          return [node.label || ''];
+        }
+        return [];
+      })
+      .filter(Boolean)
+      .join('\n');
+  } catch {
+    return '';
+  }
+}
+
+const isSearchable = (path) => isMarkdown(path) || isFlow(path) || isCanvas(path);
+const searchText = (path, content) => {
+  if (isFlow(path)) {
+    return flowDocument(content).text;
+  }
+  if (isCanvas(path)) {
+    return canvasText(content);
+  }
+  return content;
+};
 const headingLabels = (path, content) =>
   isMarkdown(path)
     ? new Map(

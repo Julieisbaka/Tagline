@@ -3,6 +3,7 @@ import { Lexer } from 'marked';
 import { readFrontmatter, splitFrontmatter } from '../markdown/frontmatter.js';
 import { flowDocument } from '../flow/flowText.js';
 import { parseFlow } from '../../../electron/flow.mjs';
+import { parseCanvas } from '../../../electron/canvas.mjs';
 
 /**
  * Test a case-insensitive flow-document extension.
@@ -28,6 +29,12 @@ export const isCanvas = (p) => p.toLowerCase().endsWith('.canvas');
  * @returns {boolean} - True if the file has a '.json' extension, false otherwise.
  */
 export const isJson = (p) => p.toLowerCase().endsWith('.json');
+/**
+ * Test whether a path is a supported Tagline document type.
+ * @param {string} p - The vault-relative path of the file to test.
+ * @returns {boolean} - True for Markdown, Flow, and Canvas documents.
+ */
+export const isDocument = (p) => isMarkdown(p) || isFlow(p) || isCanvas(p);
 
 /**
  * Return the filename without a supported document extension.
@@ -147,13 +154,16 @@ export function resolveLink(target, paths) {
   if (exact) {
     return exact;
   }
-  const t = target.trim().toLowerCase().replace(/\.md$/, '');
+  const t = target
+    .trim()
+    .toLowerCase()
+    .replace(/\.(md|flow|canvas)$/i, '');
   if (!t) {
     return null;
   }
   let best = null;
   for (const p of paths) {
-    const lower = p.toLowerCase().replace(/\.(md|flow)$/, '');
+    const lower = p.toLowerCase().replace(/\.(md|flow|canvas)$/i, '');
     if (lower === t) {
       return p;
     }
@@ -188,7 +198,7 @@ function createLinkResolver(paths) {
   for (const path of paths) {
     const lower = path.toLowerCase();
     addFirst(exactPaths, lower, path);
-    const normalized = lower.replace(/\.(md|flow)$/, '');
+    const normalized = lower.replace(/\.(md|flow|canvas)$/i, '');
     addFirst(normalizedPaths, normalized, path);
     for (
       let slash = normalized.indexOf('/');
@@ -205,7 +215,7 @@ function createLinkResolver(paths) {
     if (exact) {
       return exact;
     }
-    const name = normalizedTarget.replace(/\.md$/, '');
+    const name = normalizedTarget.replace(/\.(md|flow|canvas)$/i, '');
     return name ? normalizedPaths.get(name) || fallbackPaths.get(name) || null : null;
   };
 }
@@ -224,9 +234,45 @@ function parsedFile(content) {
   return hit;
 }
 
+function extractCanvasTargets(content) {
+  let canvas;
+  try {
+    canvas = parseCanvas(content);
+  } catch {
+    return { targets: [], tags: [] };
+  }
+  const targets = [];
+  const tags = [];
+  for (const node of canvas.nodes || []) {
+    if (node.type === 'file' && typeof node.file === 'string' && node.file.trim()) {
+      targets.push(node.file.trim());
+    } else if (node.type === 'link' && typeof node.url === 'string') {
+      const target = node.url.trim();
+      if (/^https?:\/\//i.test(target)) {
+        continue;
+      }
+      const wiki = target.match(/^\[\[([^\]]+)\]\]$/);
+      const raw = wiki ? wiki[1] : target;
+      const [destination] = wiki ? raw.split('|') : [raw];
+      const hash = destination.indexOf('#');
+      const file = hash < 0 ? destination : destination.slice(0, hash);
+      if (file.trim()) {
+        targets.push(file.trim());
+      }
+    } else if (node.type === 'text' && typeof node.text === 'string') {
+      targets.push(...extractLinks(node.text));
+      tags.push(...extractMetadataTags(node.text), ...extractTags(node.text));
+    } else if (node.type === 'group' && typeof node.label === 'string') {
+      targets.push(...extractLinks(node.label));
+      tags.push(...extractMetadataTags(node.label), ...extractTags(node.label));
+    }
+  }
+  return { targets, tags: [...new Set(tags)] };
+}
+
 /**
- * Build paths, links, backlinks, tags and unresolved-link maps from Markdown contents.
- * @param {object} contents - An object mapping vault-relative paths to their Markdown content.
+ * Build paths, links, backlinks, tags and unresolved-link maps from supported documents.
+ * @param {object} contents - An object mapping vault-relative paths to their content.
  * @returns {object} - An object containing the following properties:
  *   - paths: Array of all vault-relative paths.
  *   - links: Map of each path to an array of resolved link targets.
@@ -250,16 +296,26 @@ export function buildIndex(contents) {
     }
   }
   for (const p of paths) {
-    if (!isMarkdown(p) && !isFlow(p)) {
+    if (!isDocument(p)) {
       continue;
     }
     const raw = contents[p] || '';
-    // Flow cells hold wiki links and tags just like note paragraphs; index the
-    // cell text rather than the surrounding JSON so only real content is parsed.
-    const content = isFlow(p) ? flowDocument(raw).cells : raw;
+    let targets = [];
+    let docTags = [];
+    if (isCanvas(p)) {
+      const parsed = extractCanvasTargets(raw);
+      targets = parsed.targets;
+      docTags = parsed.tags;
+    } else {
+      // Flow cells hold wiki links and tags just like note paragraphs; index the
+      // cell text rather than the surrounding JSON so only real content is parsed.
+      const content = isFlow(p) ? flowDocument(raw).cells : raw;
+      const parsed = parsedFile(content);
+      targets = parsed.targets;
+      docTags = parsed.tags;
+    }
     links[p] = [];
-    const parsed = parsedFile(content);
-    for (const target of parsed.targets) {
+    for (const target of targets) {
       const resolved = resolve(target);
       if (resolved) {
         if (!links[p].includes(resolved)) {
@@ -270,7 +326,7 @@ export function buildIndex(contents) {
         (unresolved[target] ||= new Set()).add(p);
       }
     }
-    for (const tag of parsed.tags) {
+    for (const tag of docTags) {
       (tags[tag] ||= []).push(p);
     }
   }
