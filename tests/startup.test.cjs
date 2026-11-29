@@ -81,7 +81,7 @@ test('platform: snapshot scans once, reads each file once, and bounds parallel f
     stats = 0,
     active = 0,
     peak = 0;
-  for (const name of ['readdir', 'readFile', 'stat']) {
+  for (const name of ['readdir', 'readFile', 'lstat']) {
     const original = fs[name];
     t.mock.method(fs, name, async (...args) => {
       if (name === 'readdir') {
@@ -90,7 +90,7 @@ test('platform: snapshot scans once, reads each file once, and bounds parallel f
       if (name === 'readFile') {
         reads++;
       }
-      if (name === 'stat') {
+      if (name === 'lstat') {
         stats++;
       }
       peak = Math.max(peak, ++active);
@@ -152,6 +152,35 @@ test('vault lists JSON files and includes their contents in snapshots', async (t
     ['Tournament.JSON']
   );
   assert.equal(snapshot.contents['Tournament.JSON'], content);
+});
+
+test('platform: snapshot rejects symlinks and never reads targets outside the vault', async (t) => {
+  const dir = await fixture(t);
+  const outsideDir = await temporaryDirectory(t, 'tagline-outside-');
+  const outside = path.join(outsideDir, 'Private.md');
+  await fs.writeFile(outside, 'TOP SECRET OUTSIDE CONTENT');
+  await fs.writeFile(path.join(dir, 'Public.md'), 'Public content');
+
+  let link;
+  try {
+    link = path.join(dir, 'Leak.md');
+    await fs.symlink(outside, link);
+  } catch (error) {
+    if (error.code !== 'EPERM' && error.code !== 'EACCES') {
+      throw error;
+    }
+    // Windows may require developer mode or elevated privileges to create symlinks.
+    return;
+  }
+
+  const snapshot = await readVaultSnapshot(dir);
+  assert.deepEqual(Object.keys(snapshot.contents), ['Public.md']);
+  assert.ok(!snapshot.tree.some((node) => node.name === 'Leak.md'));
+  assert.ok(!JSON.stringify(snapshot).includes('TOP SECRET'));
+  assert.deepEqual(
+    (await listVault(dir)).map((node) => node.name),
+    ['Public.md']
+  );
 });
 
 test('platform: snapshot propagates filesystem errors instead of returning a partial vault', async (t) => {
