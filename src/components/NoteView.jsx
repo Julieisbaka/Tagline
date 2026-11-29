@@ -119,6 +119,8 @@ export default function NoteView({
     onCursor?.(pos);
   };
   const [title, setTitle] = useState(baseName(path));
+  const [renameSubmitting, setRenameSubmitting] = useState(false);
+  const [renameError, setRenameError] = useState('');
   useEffect(() => setTitle(baseName(path)), [path]);
 
   // Status-bar stats: whole document plus the card under the cursor.
@@ -191,9 +193,24 @@ export default function NoteView({
 
   const commitTitle = () => {
     const t = title.trim();
+    if (renameSubmitting) {
+      return;
+    }
     if (t && t !== baseName(path)) {
-      onRename(path, t);
-    } else {
+      setRenameSubmitting(true);
+      onRename(path, t, (error, result) => {
+        setRenameSubmitting(false);
+        if (error) {
+          setRenameError(error || 'Rename failed');
+          // Restore previous title on error
+          setTitle(baseName(path));
+        } else {
+          setRenameError('');
+          setTitle(result ? result : baseName(path));
+        }
+      });
+    } else if (t || !t) {
+      // When field is empty or matches current name, just reset to base name
       setTitle(baseName(path));
     }
   };
@@ -210,7 +227,12 @@ export default function NoteView({
             onChange={(e) => setTitle(e.target.value)}
             onBlur={commitTitle}
             onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
+            disabled={renameSubmitting}
+            title={renameError || ''}
           />
+          {renameError && (
+            <span className='error-text' role='alert'>{renameError}</span>
+          )}
           <div className='note-actions'>
             <button onClick={onOpenHistory}>{t('History')}</button>
             <select
@@ -253,7 +275,12 @@ export default function NoteView({
           onChange={(e) => setTitle(e.target.value)}
           onBlur={commitTitle}
           onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
+          disabled={renameSubmitting}
+          title={renameError || ''}
         />
+        {renameError && (
+          <span className='error-text' role='alert'>{renameError}</span>
+        )}
         <div className='note-actions'>
           <button onClick={onOpenHistory}>{t('History')}</button>
           <select

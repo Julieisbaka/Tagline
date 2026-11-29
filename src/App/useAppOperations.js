@@ -118,15 +118,21 @@ export function useAppOperations({
     [v, updateSettings, t]
   );
 
-  const doRename = async (from, to) => {
+  const doRename = async (from, to, onError) => {
+    // Prevent duplicate submissions while a rename is in flight
+    // Caller is responsible for checking/submitting state
     const result = await v.rename(from, to);
     if (!result) {
+      onError?.('Rename failed — no target path returned');
       return;
     }
     tabs.renamePath(from, result);
     favorites.rename(from, result);
     if (settings.speechDoc === from || settings.speechDoc.startsWith(from + '/')) {
       updateSettings({ speechDoc: result + settings.speechDoc.slice(from.length) });
+    }
+    if (onError) {
+      onError(null, result);
     }
     return result;
   };
