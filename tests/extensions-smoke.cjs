@@ -807,12 +807,16 @@ tagline.commands.register('save-checks', async () => {
           features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
         });
         await wait(extensionStorageWait('demo', 'data.uiReport?.theme.reducedMotion === false'));
-        await js("document.documentElement.classList.add('reduce-motion'); window.dispatchEvent(new Event('accessibilitychange'))");
+        await js(
+          "document.documentElement.classList.add('reduce-motion'); window.dispatchEvent(new Event('accessibilitychange'))"
+        );
         await wait(
           extensionStorageWait('demo', 'data.uiReport?.theme.reducedMotion === true'),
           'panel receives app reduced-motion changes without a theme change'
         );
-        await js("document.documentElement.classList.remove('reduce-motion'); window.dispatchEvent(new Event('accessibilitychange'))");
+        await js(
+          "document.documentElement.classList.remove('reduce-motion'); window.dispatchEvent(new Event('accessibilitychange'))"
+        );
         await wait(
           extensionStorageWait('demo', 'data.uiReport?.theme.reducedMotion === false'),
           'panel receives app reduced-motion changes when disabled'

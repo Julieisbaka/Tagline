@@ -63,11 +63,15 @@ module.exports = async function runScenario({
     input.blur();
   })()`);
   await wait("document.querySelector('.flow-sheet-select')?.textContent === 'Cell sheet'");
-  await wait("document.querySelector('.flow-grid [data-row=\"0\"][data-column=\"0\"]').textContent.includes('Cell before rename')");
+  await wait(
+    'document.querySelector(\'.flow-grid [data-row="0"][data-column="0"]\').textContent.includes(\'Cell before rename\')'
+  );
   await js(`document.querySelector('.flow-grid th input').dispatchEvent(
     new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }))`);
   await wait("document.querySelector('.flow-sheet-select')?.textContent === 'Case'");
-  await wait("document.querySelector('.flow-grid [data-row=\"0\"][data-column=\"0\"]').textContent.includes('Cell before rename')");
+  await wait(
+    'document.querySelector(\'.flow-grid [data-row="0"][data-column="0"]\').textContent.includes(\'Cell before rename\')'
+  );
   await click('.flow-grid [data-row="0"][data-column="0"]');
   await wait("document.querySelector('.flow-grid textarea')?.value === 'Cell before rename'");
   await js(`document.querySelector('.flow-grid textarea').dispatchEvent(
