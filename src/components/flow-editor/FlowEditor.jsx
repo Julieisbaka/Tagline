@@ -387,7 +387,9 @@ export default function FlowEditor({
     const current = parseFlow(currentContent.current);
     const sheets = current.sheets.filter((_, j) => j !== i);
     saveFlowContent(JSON.stringify({ ...current, version: FLOW_VERSION, sheets }, null, 2));
-    setActive(Math.max(0, i - 1));
+    // Keep viewing the same sheet when an earlier one is removed; otherwise
+    // fall back to the previous sheet only when the active one was deleted.
+    setActive(i <= idx ? Math.max(0, idx - 1) : idx);
   };
 
   const updateDraftSheet = (patch) => {
