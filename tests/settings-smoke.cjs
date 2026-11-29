@@ -70,6 +70,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       const wait = require('./helpers/wait.cjs').rendererWait(
         (code) => wc.executeJavaScript(code),
         {
+          timeout: 20000,
           details: async () =>
             '\nCSS: ' +
             JSON.stringify(

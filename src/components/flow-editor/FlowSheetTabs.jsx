@@ -17,7 +17,7 @@ export default function FlowSheetTabs({
   sheetTabsRef,
   pendingSheetFocus,
   addSheet,
-  save,
+  renameSheet,
   t,
   context,
 }) {
@@ -32,10 +32,9 @@ export default function FlowSheetTabs({
             defaultValue={s.name}
             spellCheck={settings.flowSpellcheck !== false}
             onBlur={(e) => {
-              save(
-                data.sheets.map((x, j) => (j === i ? { ...x, name: e.target.value || x.name } : x))
-              );
-              setRenaming(null);
+              if (renameSheet(i, e.target.value)) {
+                setRenaming(null);
+              }
             }}
             onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
           />

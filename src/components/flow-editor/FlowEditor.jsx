@@ -1,4 +1,5 @@
 import { redo as redoEditor, undo as undoEditor } from '@codemirror/commands';
+import { flushSync } from 'react-dom';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { EMPTY_FLOW, FLOW_VERSION, flowColumns, parseFlow } from '../../../electron/flow.mjs';
 import {
@@ -210,7 +211,9 @@ export default function FlowEditor({
     };
   };
   const undoFlow = () => {
-    flushPendingEdits();
+    if (!flushSync(() => flushPendingEdits())) {
+      return;
+    }
     const history = flowHistory.current;
     const previous = history.undo.pop();
     if (previous === undefined) {
@@ -223,7 +226,9 @@ export default function FlowEditor({
     applyFlowContent(previous.content);
   };
   const redoFlow = () => {
-    flushPendingEdits();
+    if (!flushSync(() => flushPendingEdits())) {
+      return;
+    }
     const history = flowHistory.current;
     const next = history.redo.pop();
     if (next === undefined) {
@@ -311,12 +316,22 @@ export default function FlowEditor({
   }
 
   const { data } = parsed;
-  const save = (sheets) =>
-    saveFlowContent(JSON.stringify({ ...data, version: FLOW_VERSION, sheets }, null, 2));
-  const updateSheet = (patch) =>
-    save(data.sheets.map((s, i) => (i === idx ? { ...s, ...patch } : s)));
-
+  const renameSheet = (index, name) => {
+    if (!flushPendingEdits()) {
+      return false;
+    }
+    const current = parseFlow(currentContent.current);
+    const sheets = current.sheets.map((item, i) =>
+      i === index ? { ...item, name: name || item.name } : item
+    );
+    saveFlowContent(JSON.stringify({ ...current, version: FLOW_VERSION, sheets }, null, 2));
+    return true;
+  };
   const reorderSheet = (from, to) => {
+    if (!flushPendingEdits()) {
+      return;
+    }
+    const data = parseFlow(currentContent.current);
     if (
       from === to ||
       from < 0 ||
@@ -329,7 +344,7 @@ export default function FlowEditor({
     const sheets = [...data.sheets];
     const [moved] = sheets.splice(from, 1);
     sheets.splice(to, 0, moved);
-    save(sheets);
+    saveFlowContent(JSON.stringify({ ...data, version: FLOW_VERSION, sheets }, null, 2));
     setActive(
       idx === from
         ? to
@@ -343,31 +358,48 @@ export default function FlowEditor({
   };
 
   const addSheet = (preset) => {
+    if (!flushPendingEdits()) {
+      return;
+    }
+    const data = parseFlow(currentContent.current);
     const columns = flowColumns(
       preset,
       data.sheets.some((item) => item.columns.includes('2NC') && item.columns.includes('1NR'))
     );
     const name = preset.startsWith('Off') ? 'Off-case' : preset.startsWith('CX') ? 'CX' : 'Case';
-    save([...data.sheets, { name, columns, rows: [Array(columns.length).fill('')] }]);
+    const sheets = [...data.sheets, { name, columns, rows: [Array(columns.length).fill('')] }];
+    saveFlowContent(JSON.stringify({ ...data, version: FLOW_VERSION, sheets }, null, 2));
     setActive(data.sheets.length);
     setSelection(null);
   };
 
   const removeSheet = async (i) => {
+    if (!flushPendingEdits()) {
+      return;
+    }
+    const data = parseFlow(currentContent.current);
     if (data.sheets.length === 1) {
       return;
     }
     if (!(await confirm(t('Delete sheet "{name}"?', { name: data.sheets[i].name })))) {
       return;
     }
-    save(data.sheets.filter((_, j) => j !== i));
+    const current = parseFlow(currentContent.current);
+    const sheets = current.sheets.filter((_, j) => j !== i);
+    saveFlowContent(JSON.stringify({ ...current, version: FLOW_VERSION, sheets }, null, 2));
     setActive(Math.max(0, i - 1));
   };
 
+  const updateDraftSheet = (patch) => {
+    const current = parseFlow(currentContent.current);
+    const sheets = current.sheets.map((item, i) => (i === idx ? patch(item) : item));
+    saveFlowContent(JSON.stringify({ ...current, version: FLOW_VERSION, sheets }, null, 2));
+  };
   const setCell = (r, c, value) =>
-    updateSheet({
-      rows: sheet.rows.map((row, i) => (i === r ? row.map((v, j) => (j === c ? value : v)) : row)),
-    });
+    updateDraftSheet((item) => ({
+      ...item,
+      rows: item.rows.map((row, i) => (i === r ? row.map((v, j) => (j === c ? value : v)) : row)),
+    }));
 
   const linkCard = (cardPath) => {
     flushPendingEdits();
@@ -389,35 +421,56 @@ export default function FlowEditor({
     setCardTarget(null);
   };
 
-  const addRow = (after = sheet.rows.length - 1, column = null) => {
+  const addRow = (after, column = null) => {
+    if (!flushPendingEdits()) {
+      return;
+    }
+    const sheet = parseFlow(currentContent.current).sheets[idx];
+    after ??= sheet.rows.length - 1;
     setSelection(null);
     const rows = [...sheet.rows];
     rows.splice(after + 1, 0, Array(sheet.columns.length).fill(''));
     if (column !== null && focusNewFlowRow) {
       focusTarget.current = { row: after + 1, column };
     }
-    updateSheet({ rows });
+    updateDraftSheet((item) => ({ ...item, rows }));
   };
   const insertRowAbove = (row, column) => addRow(row - 1, column);
 
   const removeRow = (r) => {
+    if (!flushPendingEdits()) {
+      return;
+    }
+    const sheet = parseFlow(currentContent.current).sheets[idx];
     if (!canRemoveRow(sheet.rows.length)) {
       return;
     }
     setSelection(null);
-    updateSheet({ rows: sheet.rows.filter((_, i) => i !== r) });
+    updateDraftSheet((item) => ({ ...item, rows: item.rows.filter((_, i) => i !== r) }));
   };
 
   const renameColumn = (c, name) =>
-    updateSheet({ columns: sheet.columns.map((v, i) => (i === c ? name : v)) });
+    updateDraftSheet((item) => ({
+      ...item,
+      columns: item.columns.map((v, i) => (i === c ? name : v)),
+    }));
 
-  const addColumn = () =>
-    updateSheet({
-      columns: [...sheet.columns, 'New'],
-      rows: sheet.rows.map((row) => [...row, '']),
-    });
+  const addColumn = () => {
+    if (!flushPendingEdits()) {
+      return;
+    }
+    updateDraftSheet((item) => ({
+      ...item,
+      columns: [...item.columns, 'New'],
+      rows: item.rows.map((row) => [...row, '']),
+    }));
+  };
 
   const removeColumn = async (c) => {
+    if (!flushPendingEdits()) {
+      return;
+    }
+    const sheet = parseFlow(currentContent.current).sheets[idx];
     if (sheet.columns.length === 1) {
       return;
     }
@@ -427,10 +480,11 @@ export default function FlowEditor({
       return;
     }
     setSelection(null);
-    updateSheet({
-      columns: sheet.columns.filter((_, i) => i !== c),
-      rows: sheet.rows.map((row) => row.filter((_, i) => i !== c)),
-    });
+    updateDraftSheet((item) => ({
+      ...item,
+      columns: item.columns.filter((_, i) => i !== c),
+      rows: item.rows.map((row) => row.filter((_, i) => i !== c)),
+    }));
   };
   const selected =
     selection?.sheet === idx &&
@@ -453,24 +507,31 @@ export default function FlowEditor({
     setSelection({ sheet: idx, anchor, head: { row, column } });
   };
   const clear = (area = bounds) => {
-    if (!area) {
+    if (!area || !flushSync(() => flushPendingEdits())) {
       return;
     }
-    updateSheet({
-      rows: sheet.rows.map((row, r) =>
+    updateDraftSheet((item) => ({
+      ...item,
+      rows: item.rows.map((row, r) =>
         row.map((value, c) =>
           r >= area.top && r <= area.bottom && c >= area.left && c <= area.right ? '' : value
         )
       ),
-    });
+    }));
   };
   const clipboardError = (error) =>
     window.dispatchEvent(new CustomEvent('app-error', { detail: error.message }));
+  const copyCells = (area) => {
+    if (!area || !flushSync(() => flushPendingEdits())) {
+      return null;
+    }
+    return copyFlowCells(parseFlow(currentContent.current).sheets[idx].rows, area);
+  };
   const copy = async (area = bounds, cut = false) => {
-    if (!area) {
+    const text = copyCells(area);
+    if (text === null) {
       return;
     }
-    const text = copyFlowCells(sheet.rows, area);
     if (window.api?.clipboardWrite) {
       await window.api.clipboardWrite(text);
     } else {
@@ -483,7 +544,10 @@ export default function FlowEditor({
   };
   const paste = (text, row, column) => {
     const cells = parseFlowCells(text);
-    updateSheet(pasteFlowCells(sheet, row, column, cells));
+    if (!flushSync(() => flushPendingEdits())) {
+      return;
+    }
+    updateDraftSheet((item) => ({ ...item, ...pasteFlowCells(item, row, column, cells) }));
     setSelection({
       sheet: idx,
       anchor: { row, column },
@@ -554,7 +618,7 @@ export default function FlowEditor({
         sheetTabsRef={sheetTabsRef}
         pendingSheetFocus={pendingSheetFocus}
         addSheet={addSheet}
-        save={save}
+        renameSheet={renameSheet}
         t={t}
         context={context}
       />
@@ -575,6 +639,7 @@ export default function FlowEditor({
           setCell,
           clear,
           copy,
+          copyCells,
           paste,
           clipboardError,
           selectAll: liveActions.current['flow-select-all'],

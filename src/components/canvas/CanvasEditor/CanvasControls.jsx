@@ -9,7 +9,6 @@ export default function CanvasControls({
   removeEdge,
   edge,
   update,
-  canvas,
   relationType,
   setRelationType,
   zoom,
@@ -98,12 +97,12 @@ export default function CanvasControls({
               aria-label={t('Connection label')}
               value={edge.label || ''}
               onChange={(event) =>
-                update({
-                  ...canvas,
-                  edges: canvas.edges.map((item) =>
+                update((current) => ({
+                  ...current,
+                  edges: current.edges.map((item) =>
                     item.id === edge.id ? { ...item, label: event.target.value } : item
                   ),
-                })
+                }))
               }
             />
           </label>
@@ -113,12 +112,12 @@ export default function CanvasControls({
               aria-label={t('Connection color')}
               value={edge.color || ''}
               onChange={(event) =>
-                update({
-                  ...canvas,
-                  edges: canvas.edges.map((item) =>
+                update((current) => ({
+                  ...current,
+                  edges: current.edges.map((item) =>
                     item.id === edge.id ? { ...item, color: event.target.value || undefined } : item
                   ),
-                })
+                }))
               }
             >
               <option value=''>{t('Default')}</option>
@@ -136,12 +135,12 @@ export default function CanvasControls({
               aria-label={t('Endpoint')}
               value={edge.toEnd || 'arrow'}
               onChange={(event) =>
-                update({
-                  ...canvas,
-                  edges: canvas.edges.map((item) =>
+                update((current) => ({
+                  ...current,
+                  edges: current.edges.map((item) =>
                     item.id === edge.id ? { ...item, toEnd: event.target.value } : item
                   ),
-                })
+                }))
               }
             >
               <option value='arrow'>{t('Arrow')}</option>
