@@ -62,6 +62,16 @@
         <section id="v0-2-1">
           <p class="article-kicker">In development</p>
           <h2>0.2.1</h2>
+          <h3>Added</h3>
+          <ul>
+            <li>
+              Evidence Checkup now shows the background link-check status for the open vault,
+              including the last attempt and completion times and dead/unverified link counts.
+              You can run a check immediately with <strong>Check links now</strong>, reset the
+              status with <strong>Clear status</strong>, and set how long to wait before retrying a
+              failed check.
+            </li>
+          </ul>
           <h3>Improved</h3>
           <ul>
             <li>
@@ -86,6 +96,12 @@
             <li>
               Heading links now choose the first matching heading in document order, including
               headings nested in blockquotes or lists.
+            </li>
+            <li>
+              A failed or canceled weekly link check (for example, after switching vaults or
+              closing the app) no longer makes the vault wait another week. Failed attempts are
+              recorded and retried after the retry cooldown, and inconclusive network failures are
+              distinguished from confirmed dead links.
             </li>
           </ul>
         </section>

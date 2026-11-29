@@ -14,7 +14,13 @@ import {
   vaultHealthReport,
 } from '../../lib/evidence/evidenceCheckup.js';
 import { useI18n } from '../../lib/i18n/i18n.js';
-import { LINK_ROT_KEY } from '../../lib/evidence/useLinkRotMonitor.js';
+import { useLinkRotState, useLinkRotStatus } from '../../lib/evidence/useLinkRotMonitor.js';
+import {
+  clearVaultStatus,
+  readLinkRotState,
+  writeLinkRotState,
+} from '../../lib/evidence/linkRotState.js';
+import { runRecordedLinkRotCheck } from '../../lib/evidence/linkRotCheck.js';
 import { readStoredJson } from '../../lib/shared/storedJson.js';
 
 import ModalBackdrop from './ModalBackdrop.jsx';
@@ -52,6 +58,7 @@ const isSettings = (value) => !!value && typeof value === 'object';
  * @param {object} props
  * @param {function} props.onOpen - Opens a note by path.
  * @param {function} props.onClose - Closes the dialog.
+ * @param {string} [props.vaultKey] - Root of the open vault, for background status.
  */
 export default function EvidenceCheckupDialog({
   contents,
@@ -61,6 +68,7 @@ export default function EvidenceCheckupDialog({
   createFile,
   onOpen,
   onClose,
+  vaultKey = '',
 }) {
   const { t } = useI18n();
   const [settings, setSettings] = useState(() =>
@@ -73,9 +81,8 @@ export default function EvidenceCheckupDialog({
   const [error, setError] = useState('');
   const [addComments, setAddComments] = useState(false);
   const [message, setMessage] = useState('');
-  const [monitor, setMonitor] = useState(
-    () => !!readStoredJson(LINK_ROT_KEY, {}, isSettings).enabled
-  );
+  const linkRotState = useLinkRotState();
+  const linkRot = useLinkRotStatus(vaultKey);
   const [extract, setExtract] = useState({ tagline: false, firstLast: false });
 
   useEffect(() => {
@@ -172,6 +179,64 @@ export default function EvidenceCheckupDialog({
       }
       setLinks(results);
     });
+
+  const checkLinksNow = () =>
+    run('linkrot', async () => {
+      const { summary } = await runRecordedLinkRotCheck({
+        vaultKey,
+        contents,
+        createFile,
+        settings,
+        checkLinks: (urls, options) => window.api.checkEvidenceLinks(urls, options),
+        t,
+      });
+      setMessage(
+        t('Background link check completed. {dead} dead links, {unverified} unverified.', {
+          dead: summary.dead,
+          unverified: summary.unverified,
+        })
+      );
+    });
+
+  const clearLinkStatus = () => {
+    writeLinkRotState(clearVaultStatus(readLinkRotState(), vaultKey));
+    setMessage(t('Background link-check status cleared.'));
+  };
+
+  const formatWhen = (value) => (value ? new Date(value).toLocaleString() : '');
+  const linkStatusMessage = () => {
+    if (!vaultKey) {
+      return t('No vault is open.');
+    }
+    if (linkRot.status === 'idle') {
+      return t('No background link check has run for this vault yet.');
+    }
+    if (linkRot.status === 'running') {
+      return t('Background link check is running (started {when}).', {
+        when: formatWhen(linkRot.attemptedAt),
+      });
+    }
+    if (linkRot.status === 'failed') {
+      const reason =
+        linkRot.failureKind === 'canceled'
+          ? t('Background check was canceled.')
+          : linkRot.failureKind === 'network'
+            ? t('No conclusive link results; the cited sites may be temporarily unreachable.')
+            : linkRot.error || t('The background check failed.');
+      return t('Background link check failed: {reason}. Last attempt {when}.', {
+        reason,
+        when: formatWhen(linkRot.failedAt || linkRot.attemptedAt),
+      });
+    }
+    return t(
+      'Background link check completed {when}: {dead} dead links, {unverified} unverified.',
+      {
+        when: formatWhen(linkRot.completedAt),
+        dead: linkRot.deadCount,
+        unverified: linkRot.unverifiedCount,
+      }
+    );
+  };
 
   const compareSources = () =>
     run('sources', async () => {
@@ -451,30 +516,50 @@ export default function EvidenceCheckupDialog({
           </button>
         </div>
         <div className='evidence-utilities'>
-          <section className='evidence-utility'>
+          <section className='evidence-utility evidence-linkrot'>
             <label className='evidence-toggle'>
               <input
                 type='checkbox'
-                checked={monitor}
-                onChange={(e) => {
-                  setMonitor(e.target.checked);
-                  localStorage.setItem(
-                    LINK_ROT_KEY,
-                    JSON.stringify({
-                      ...readStoredJson(LINK_ROT_KEY, {}, isSettings),
-                      enabled: e.target.checked,
-                    })
-                  );
-                }}
+                checked={!!linkRotState.enabled}
+                disabled={!!busy}
+                onChange={(e) => writeLinkRotState({ ...linkRotState, enabled: e.target.checked })}
               />
               <span>{t('Weekly background link check (sends cited URLs to their sites)')}</span>
             </label>
-            <button
-              disabled={!!busy || !scan || !links}
-              onClick={() => saveDoc('Vault health report', vaultHealthReport(scan.cards, links))}
-            >
-              {t('Save health report')}
-            </button>
+            <label className='evidence-number'>
+              <span>{t('Retry cooldown (hours)')}</span>
+              <input
+                type='number'
+                min='1'
+                max='168'
+                value={settings.linkRotRetryHours}
+                disabled={!!busy || !linkRotState.enabled}
+                onChange={(e) => update({ linkRotRetryHours: e.target.value })}
+              />
+            </label>
+            <p className='hint evidence-linkrot-status' role='status'>
+              {linkStatusMessage()}
+            </p>
+            <div className='evidence-linkrot-actions'>
+              <button
+                disabled={!!busy || !vaultKey || linkRot.status === 'running'}
+                onClick={checkLinksNow}
+              >
+                {t(busy === 'linkrot' ? 'Checking links...' : 'Check links now')}
+              </button>
+              <button
+                disabled={!!busy || linkRot.status === 'running' || linkRot.status === 'idle'}
+                onClick={clearLinkStatus}
+              >
+                {t('Clear status')}
+              </button>
+              <button
+                disabled={!!busy || !scan || !links}
+                onClick={() => saveDoc('Vault health report', vaultHealthReport(scan.cards, links))}
+              >
+                {t('Save health report')}
+              </button>
+            </div>
           </section>
           <section className='evidence-utility'>
             <div className='evidence-extract-options'>

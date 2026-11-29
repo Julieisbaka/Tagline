@@ -646,6 +646,7 @@ export default function AppLayout({ app }) {
           updateContent={v.updateContent}
           flush={v.flush}
           createFile={v.createFile}
+          vaultKey={v.ready ? v.vault?.root : ''}
           onOpen={(path) => {
             setModal(null);
             open(path, false);

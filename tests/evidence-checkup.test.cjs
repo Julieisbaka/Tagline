@@ -284,6 +284,8 @@ test('normalizeCheckup clamps numeric settings and drops unknown fields', async 
   assert.equal(normalizeCheckup({ staleYears: 'abc' }).staleYears, DEFAULT_CHECKUP.staleYears);
   assert.equal(normalizeCheckup({ staleYears: 500 }).staleYears, 100);
   assert.equal(normalizeCheckup({ linkTimeoutSeconds: 0 }).linkTimeoutSeconds, 1);
+  assert.equal(normalizeCheckup({}).linkRotRetryHours, DEFAULT_CHECKUP.linkRotRetryHours);
+  assert.equal(normalizeCheckup({ linkRotRetryHours: 500 }).linkRotRetryHours, 168);
   assert.deepEqual(normalizeCheckup({ requiredFields: ['url', 'bogus'] }).requiredFields, ['url']);
 });
 

@@ -14,6 +14,7 @@ export const DEFAULT_CHECKUP = {
   staleYears: 5,
   linkTimeoutSeconds: 10,
   archiveFallback: true,
+  linkRotRetryHours: 1,
 };
 
 /**
@@ -39,6 +40,12 @@ export function normalizeCheckup(options = {}) {
       DEFAULT_CHECKUP.linkTimeoutSeconds
     ),
     archiveFallback: options.archiveFallback ?? DEFAULT_CHECKUP.archiveFallback,
+    linkRotRetryHours: clampInt(
+      options.linkRotRetryHours,
+      1,
+      168,
+      DEFAULT_CHECKUP.linkRotRetryHours
+    ),
   };
 }
 
