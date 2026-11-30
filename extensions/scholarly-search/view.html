@@ -1,15 +1,48 @@
 <style>
-  .search-row { display:flex; gap:8px; align-items:center; }
-  .search-row input { flex:1; min-width:0; }
-  .result { border-bottom:1px solid var(--border); padding:10px 0; }
-  .result p { margin:4px 0; }
-  label { display:block; margin:8px 0; }
-  label span { display:block; }
-  label input, textarea { width:100%; }
-  .actions { display:flex; gap:8px; margin-top:10px; }
+  .search-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .search-row input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .result {
+    border-bottom: 1px solid var(--border);
+    padding: 10px 0;
+  }
+
+  .result p {
+    margin: 4px 0;
+  }
+
+  label {
+    display: block;
+    margin: 8px 0;
+  }
+
+  label span {
+    display: block;
+  }
+
+  label input,
+  textarea {
+    width: 100%;
+  }
+
+  .actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+  }
 </style>
-<p>Search sends your query to Crossref. Results are scholarly metadata, not a direct JSTOR search. Full text may require access.</p>
-<div class="search-row"><input id="query" aria-label="Search scholarly works" placeholder="Search scholarly works…" maxlength="300"><button id="search">Search Crossref</button></div>
+<p>Search sends your query to Crossref. Results are scholarly metadata, not a direct JSTOR search. Full text may require
+  access.</p>
+<div class="search-row"><input id="query" aria-label="Search scholarly works" placeholder="Search scholarly works…"
+    maxlength="300"><button id="search">Search Crossref</button></div>
 <p id="status" role="status" aria-live="polite"></p>
 <div id="results"></div>
 <section id="draft" hidden>
