@@ -397,9 +397,13 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           await js(`document.querySelector('${auto}').getAttribute('aria-pressed')`),
           'false'
         );
-        await js(
-          "[...document.querySelectorAll('.timer-controls button')].find(b => b.textContent === 'Next').click()"
+        assert.equal(await js("document.querySelector('.speech-btn.active').textContent"), '1AC');
+        assert.equal(
+          await js("document.querySelector('.timer-controls button:nth-child(3)').textContent"),
+          'Next: CX'
         );
+        await js("document.querySelector('.timer-controls button:nth-child(3)').click()");
+        await wait("document.querySelector('.speech-btn.active').textContent === 'CX'");
         await delay(500);
         assert.equal(
           await js("document.querySelector('.timer-controls .primary').textContent"),
