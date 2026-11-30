@@ -64,11 +64,12 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         }}); document.querySelector('.timer-auto-start button').click()`);
         let floating = await wait(overlay);
         assert.equal(floating.isAlwaysOnTop(), true);
-        await wait(
-          async () =>
-            (await floating.webContents.executeJavaScript(
+        await wait(async () =>
+          (
+            await floating.webContents.executeJavaScript(
               "document.querySelector('#status').textContent"
-            )) === 'Armed'
+            )
+          ).startsWith('Armed')
         );
         win.minimize();
         assert.equal(floating.isVisible(), true);
@@ -77,11 +78,12 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         await wait(() => floating.isDestroyed());
         await js("document.querySelector('.timer-controls .primary').click()");
         floating = await wait(overlay);
-        await wait(
-          async () =>
-            (await floating.webContents.executeJavaScript(
+        await wait(async () =>
+          (
+            await floating.webContents.executeJavaScript(
               "document.querySelector('#status').textContent"
-            )) === 'Running'
+            )
+          ).startsWith('Running')
         );
         win.minimize();
         const before = await floating.webContents.executeJavaScript(

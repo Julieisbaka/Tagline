@@ -45,7 +45,7 @@ const assert = require('node:assert/strict');
   );
   await fs.writeFile(path.join(vault, 'Card.md'), '#### Impact\n**Smith 2001** — "Example"\n');
   await fs.writeFile(path.join(stage, 'package.json'), JSON.stringify({ type: 'module' }));
-  for (const file of ['mcp.cjs', 'vaultFiles.cjs', 'flow.mjs']) {
+  for (const file of ['mcp.cjs', 'vaultFiles.cjs', 'flow.mjs', 'canvas.mjs']) {
     await fs.copyFile(path.join(root, 'electron', file), path.join(stage, 'electron', file));
   }
   await fs.cp(path.join(root, 'electron', 'mcp'), path.join(stage, 'electron', 'mcp'), {

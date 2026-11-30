@@ -27,7 +27,9 @@ module.exports = async function runScenario({
       };
     }
   })()`);
-  await wait('window.graphPaint?.nodes.length === 2');
+  // The graph now renders every supported document, so the two linked notes are
+  // joined by the vault's Flow and Canvas files.
+  await wait('window.graphPaint?.nodes.length === 6');
   await delay(1000);
   const originalNode = await js('window.graphPaint.nodes[0]');
   const gp =
