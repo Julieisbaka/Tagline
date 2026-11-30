@@ -722,6 +722,9 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           true,
           'Reloading the application cleans up its native website view'
         );
+        await wait(
+          "document.querySelector('.tab.active')?.getAttribute('title') === 'Alpha.md' && !!document.querySelector('.ProseMirror')"
+        );
         await js(`window.open(${JSON.stringify(website)})`);
         await wait(
           `document.querySelector('.website-status')?.textContent === ${JSON.stringify(website)}`
