@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "description": "Demonstrates every Tagline extension API, including reviewed host-mediated network requests.",
   "authors": ["Tagline contributors"],
-  "sourceUrl": "https://github.com/Julieisbaka/Tagline/tree/main/demo/tagline-api-demo",
+  "sourceUrl": "https://github.com/Julieisbaka/Tagline/tree/main/extensions/tagline-api-demo",
   "main": "main.js",
   "permissions": [
     "editor",

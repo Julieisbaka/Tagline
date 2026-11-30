@@ -3,7 +3,7 @@
   "version": 1,
   "extensions": [
     {
-      "url": "https://github.com/Julieisbaka/Tagline/tree/main/demo/tagline-api-demo"
+      "url": "https://github.com/Julieisbaka/Tagline/tree/main/extensions/tagline-api-demo"
     },
     {
       "url": "https://github.com/Julieisbaka/Tagline/tree/main/extensions/scholarly-search"

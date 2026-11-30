@@ -12,7 +12,6 @@
     },
     {
       "fileMatch": [
-        "/demo/*/manifest.json",
         "**/extensions/*/manifest.json"
       ],
       "url": "./schemas/extension-manifest.schema.json"
@@ -20,7 +19,7 @@
     {
       "fileMatch": [
         "/src/themes/*.json",
-        "/demo/*/themes/*.json"
+        "/extensions/*/themes/*.json"
       ],
       "url": "./schemas/theme.schema.json"
     },
