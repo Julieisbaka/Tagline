@@ -52,24 +52,6 @@ npx mint@4.3.87 broken-links --check-anchors
 The GitHub Pages site is built with `npm run build:website`, which recreates `website-build/`; do not
 edit that output. Its documentation links point to the Mintlify site.
 
-### Publishing and hosting
-
-Connect this repository and its deployment branch in Mintlify's
-[Git settings](https://app.mintlify.com/settings/project/git-settings), setting the documentation directory
-to `/docs`. In [custom domain setup](https://app.mintlify.com/settings/project/custom-domain), configure
-`tagline.julieisbaka.dev/docs` as the base path. The directory setting and public base path are separate.
-Deploy the documentation before routing traffic to it.
-
-Follow Mintlify's [Cloudflare subpath guide](https://www.mintlify.com/docs/deploy/cloudflare) to deploy the
-Worker using the actual `*.mintlify.site` origin. Add Worker routes for `/docs*`, `/_mintlify/*`,
-`/mintlify-assets/*`, and `/.well-known/vercel/*`. The Worker must proxy `/docs`, `/docs/*`, and the
-asset and verification paths while passing other requests, including `/docs*` matches outside `/docs/`,
-to GitHub Pages. Follow the [reverse proxy requirements](https://www.mintlify.com/docs/deploy/reverse-proxy)
-for headers and caching. Do not replace the site's DNS or route all traffic to a docs-only Worker.
-After routing changes, verify the landing page, docs, assets, search, a legacy `.html` link with an anchor,
-and the generated `/docs/llms.txt`. DNS, account authorization, project settings, and the Cloudflare Worker
-must be configured by an authorized maintainer.
-
 ## Testing
 
 Tagline uses Node's built-in test runner (`node --test`) plus Electron smoke suites.

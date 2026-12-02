@@ -51,12 +51,14 @@ function buildGraph(index, activePath, local, showOrphans, showMarkdownExtension
     degree[a] = (degree[a] || 0) + 1;
     degree[b] = (degree[b] || 0) + 1;
   }
-  const nodes = [...include].filter((p) => docs.includes(p)).map((p) => ({
-    id: p,
-    label: displayName(p, true, showMarkdownExtension),
-    r: 4 + Math.sqrt(degree[p] || 0) * 2.5,
-    color: nodeColor(tagsOf[p] || []),
-  }));
+  const nodes = [...include]
+    .filter((p) => docs.includes(p))
+    .map((p) => ({
+      id: p,
+      label: displayName(p, true, showMarkdownExtension),
+      r: 4 + Math.sqrt(degree[p] || 0) * 2.5,
+      color: nodeColor(tagsOf[p] || []),
+    }));
   return { nodes, edges };
 }
 

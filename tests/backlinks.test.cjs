@@ -20,7 +20,9 @@ test('backlink snippets resolve aliases, headings, relative paths, and markdown 
   const index = buildIndex(contents);
   assert.deepEqual(index.backlinks[target].sort(), ['Notes/Source.md', 'Other.md']);
 
-  assert.deepEqual(backlinkSnippets(aliasContent, 'Notes/Source.md', target, paths), [aliasContent]);
+  assert.deepEqual(backlinkSnippets(aliasContent, 'Notes/Source.md', target, paths), [
+    aliasContent,
+  ]);
   assert.deepEqual(backlinkSnippets(headingContent, 'Notes/Source.md', target, paths), [
     headingContent,
   ]);

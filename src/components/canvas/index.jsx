@@ -70,7 +70,9 @@ export default function CanvasView({
           title={renameError || ''}
         />
         {renameError && (
-          <span className='error-text' role='alert'>{renameError}</span>
+          <span className='error-text' role='alert'>
+            {renameError}
+          </span>
         )}
         <div className='note-actions'>
           <button onClick={onOpenHistory}>{t('History')}</button>
