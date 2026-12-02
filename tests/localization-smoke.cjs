@@ -79,24 +79,15 @@ app.on('browser-window-created', (_event, win) => {
       const expected = { 'es-MX': 'es', 'fr-CA': 'fr', 'ja-JP': 'en', 'saved-en': 'en' }[locale];
       await wait(`document.documentElement.lang === '${expected}'`);
       if (locale !== 'saved-en') {
+        const title = {
+          es: 'Te damos la bienvenida a Tagline',
+          fr: 'Bienvenue dans Tagline',
+          en: 'Welcome to Tagline',
+        }[expected];
         await wait(
-          `document.querySelector('#onboarding-title').textContent === ${JSON.stringify(
-            {
-              es: 'Te damos la bienvenida a Tagline',
-              fr: 'Bienvenue dans Tagline',
-              en: 'Welcome to Tagline',
-            }[expected]
-          )}`
+          `document.querySelector('#onboarding-title').textContent === ${JSON.stringify(title)}`
         );
-        const title = await js("document.querySelector('#onboarding-title').textContent");
-        assert.equal(
-          title,
-          {
-            es: 'Te damos la bienvenida a Tagline',
-            fr: 'Bienvenue dans Tagline',
-            en: 'Welcome to Tagline',
-          }[expected]
-        );
+        assert.equal(await js("document.querySelector('#onboarding-title').textContent"), title);
       } else {
         await wait("!!document.querySelector('.ribbon-settings-button')");
       }
