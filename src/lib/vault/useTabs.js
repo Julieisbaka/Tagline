@@ -6,6 +6,31 @@ let nextId = 1;
 /** Generate a unique tab identifier for the current renderer session. @returns {string} */
 const newId = () => `t${Date.now()}-${nextId++}`;
 
+function tabMetadata(tab) {
+  const metadata = {};
+  if (typeof tab.split === 'boolean') {
+    metadata.split = tab.split;
+  }
+  if (Number.isFinite(tab.splitPosition)) {
+    metadata.splitPosition = Math.round(Math.max(20, Math.min(80, tab.splitPosition)));
+  }
+  if (Number.isFinite(tab.previewScrollTop)) {
+    metadata.previewScrollTop = Math.max(0, tab.previewScrollTop);
+  }
+  return metadata;
+}
+
+export function patchTabMetadata(tabs, id, metadata) {
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
+    return tabs;
+  }
+  const normalized = tabMetadata(metadata);
+  if (!Object.keys(normalized).length) {
+    return tabs;
+  }
+  return tabs.map((tab) => (tab.id === id ? { ...tab, ...normalized } : tab));
+}
+
 /**
  * Validate and normalize a saved tab snapshot.
  * @param {*} saved - Parsed local storage data.
@@ -54,6 +79,7 @@ export function restoreTabs(saved) {
       id: tab.id,
       kind: 'file',
       path: tab.path,
+      ...tabMetadata(tab),
     };
   });
   const hasSavedActive =
@@ -345,6 +371,20 @@ export function useTabs(vaultRoot, persist = true, onCloseFile = null) {
   const reorder = useCallback((id, targetIndex) => {
     setTabs((previous) => reorderTabs(previous, id, targetIndex));
   }, []);
+  const updateTab = useCallback((id, metadata) => {
+    const next = patchTabMetadata(tabsRef.current, id, metadata);
+    if (next === tabsRef.current) {
+      return;
+    }
+    const matches = next.every(
+      (tab, index) => tabsRef.current[index] === tab && tabsRef.current.length === next.length
+    );
+    if (matches) {
+      return;
+    }
+    tabsRef.current = next;
+    setTabs(next);
+  }, []);
   const clearError = useCallback(() => setError(null), []);
   return {
     tabs,
@@ -364,6 +404,7 @@ export function useTabs(vaultRoot, persist = true, onCloseFile = null) {
     removePath,
     prune,
     reorder,
+    updateTab,
     error,
     clearError,
   };

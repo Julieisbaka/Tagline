@@ -48,13 +48,24 @@ export default function NoteView({
   settings,
   onDismissVisualNotice,
   extensions,
+  tabId,
+  tabLayout,
+  onTabLayoutChange,
 }) {
   const { t } = useI18n();
   const previousMode = useRef({ path, mode });
   const [modeAnnouncement, setModeAnnouncement] = useState('');
-  const [split, setSplit] = useState(false);
-  const [splitPosition, setSplitPosition] = useState(50);
+  const split = tabLayout?.split === true;
+  const splitPosition = Math.max(20, Math.min(80, tabLayout?.splitPosition ?? 50));
+  const previewScrollTop = tabLayout?.previewScrollTop;
+  const previewPaneRef = useRef(null);
   const splitDrag = useRef(false);
+  useEffect(() => {
+    if (split && previewPaneRef.current && Number.isFinite(previewScrollTop)) {
+      previewPaneRef.current.scrollTop = previewScrollTop;
+    }
+  }, [mode, path, previewScrollTop, split]);
+  const updateTabLayout = (layout) => onTabLayoutChange?.(tabId, layout);
   useEffect(() => {
     const previous = previousMode.current;
     previousMode.current = { path, mode };
@@ -297,7 +308,7 @@ export default function NoteView({
             <option value='read'>{t('Read')}</option>
           </select>
           {mode !== 'read' && (
-            <button aria-pressed={split} onClick={() => setSplit((value) => !value)}>
+            <button aria-pressed={split} onClick={() => updateTabLayout({ split: !split })}>
               {t('Split view')}
             </button>
           )}
@@ -461,7 +472,9 @@ export default function NoteView({
                 }
                 const bounds = event.currentTarget.parentElement.getBoundingClientRect();
                 const position = ((event.clientX - bounds.left) / bounds.width) * 100;
-                setSplitPosition(Math.round(Math.max(20, Math.min(80, position))));
+                updateTabLayout({
+                  splitPosition: Math.round(Math.max(20, Math.min(80, position))),
+                });
               }}
               onPointerUp={(event) => {
                 if (!splitDrag.current) {
@@ -487,26 +500,34 @@ export default function NoteView({
                 splitDrag.current = false;
                 document.body.classList.remove('resizing-panels');
               }}
-              onDoubleClick={() => setSplitPosition(50)}
+              onDoubleClick={() => updateTabLayout({ splitPosition: 50 })}
               onKeyDown={(event) => {
                 const amount = event.shiftKey ? 8 : 2;
                 if (event.key === 'ArrowRight') {
-                  setSplitPosition((value) => Math.min(80, value + amount));
+                  updateTabLayout({ splitPosition: Math.min(80, splitPosition + amount) });
                 } else if (event.key === 'ArrowLeft') {
-                  setSplitPosition((value) => Math.max(20, value - amount));
+                  updateTabLayout({ splitPosition: Math.max(20, splitPosition - amount) });
                 } else if (event.key === 'Home') {
-                  setSplitPosition(20);
+                  updateTabLayout({ splitPosition: 20 });
                 } else if (event.key === 'End') {
-                  setSplitPosition(80);
+                  updateTabLayout({ splitPosition: 80 });
                 } else if (event.key === 'Enter') {
-                  setSplitPosition(50);
+                  updateTabLayout({ splitPosition: 50 });
                 } else {
                   return;
                 }
                 event.preventDefault();
               }}
             />
-            <div className='note-preview-pane' role='region' aria-label={t('Live preview')}>
+            <div
+              ref={previewPaneRef}
+              className='note-preview-pane'
+              role='region'
+              aria-label={t('Live preview')}
+              onScroll={(event) =>
+                updateTabLayout({ previewScrollTop: event.currentTarget.scrollTop })
+              }
+            >
               <Preview
                 content={content}
                 resolve={resolve}

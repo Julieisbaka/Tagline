@@ -528,6 +528,17 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
           splitBeforeKey - 2,
           'ArrowLeft shrinks the editor'
         );
+        await js("document.querySelector('.tab[title=\"Map.canvas\"]').click()");
+        await delay(100);
+        await js("document.querySelector('.tab[title=\"Doc.md\"]').click()");
+        await delay(250);
+        assert.equal(
+          await js(
+            "document.querySelector('.note-splitter').getAttribute('aria-valuenow')"
+          ),
+          String(splitBeforeKey - 2),
+          'split divider position is restored per tab'
+        );
         win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Return' });
         await delay(100);
         assert.equal(
