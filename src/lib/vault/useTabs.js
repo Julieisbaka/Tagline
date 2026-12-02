@@ -388,7 +388,7 @@ export function useTabs(vaultRoot, persist = true, onCloseFile = null) {
       return;
     }
     tabsRef.current = next;
-    setTabs(next);
+    setTabs((previous) => patchTabMetadata(previous, id, metadata));
   }, []);
   const clearError = useCallback(() => setError(null), []);
   return {

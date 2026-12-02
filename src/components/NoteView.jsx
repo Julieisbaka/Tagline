@@ -59,12 +59,26 @@ export default function NoteView({
   const splitPosition = Math.max(20, Math.min(80, tabLayout?.splitPosition ?? 50));
   const previewScrollTop = tabLayout?.previewScrollTop;
   const previewPaneRef = useRef(null);
+  const savedPreviewScroll = useRef(previewScrollTop);
+  savedPreviewScroll.current = previewScrollTop;
+  const pendingPreviewScroll = useRef(null);
+  const previewScrollTimer = useRef(null);
   const splitDrag = useRef(false);
-  useEffect(() => {
-    if (split && previewPaneRef.current && Number.isFinite(previewScrollTop)) {
-      previewPaneRef.current.scrollTop = previewScrollTop;
+  const restorePreviewScroll = useCallback(() => {
+    if (previewPaneRef.current && Number.isFinite(savedPreviewScroll.current)) {
+      previewPaneRef.current.scrollTop = savedPreviewScroll.current;
     }
-  }, [mode, path, previewScrollTop, split]);
+  }, []);
+  const flushPreviewScroll = useCallback(() => {
+    clearTimeout(previewScrollTimer.current);
+    previewScrollTimer.current = null;
+    const pending = pendingPreviewScroll.current;
+    pendingPreviewScroll.current = null;
+    if (pending) {
+      onTabLayoutChange?.(pending.tabId, { previewScrollTop: pending.scrollTop });
+    }
+  }, [onTabLayoutChange]);
+  useEffect(() => () => flushPreviewScroll(), [tabId, path, mode, split, flushPreviewScroll]);
   const updateTabLayout = (layout) => onTabLayoutChange?.(tabId, layout);
   useEffect(() => {
     const previous = previousMode.current;
@@ -524,9 +538,11 @@ export default function NoteView({
               className='note-preview-pane'
               role='region'
               aria-label={t('Live preview')}
-              onScroll={(event) =>
-                updateTabLayout({ previewScrollTop: event.currentTarget.scrollTop })
-              }
+              onScroll={(event) => {
+                pendingPreviewScroll.current = { tabId, scrollTop: event.currentTarget.scrollTop };
+                clearTimeout(previewScrollTimer.current);
+                previewScrollTimer.current = setTimeout(flushPreviewScroll, 250);
+              }}
             >
               <Preview
                 content={content}
@@ -534,6 +550,7 @@ export default function NoteView({
                 onOpenLink={onOpenLink}
                 onTagClick={onTagClick}
                 highlightOnly={false}
+                onReady={restorePreviewScroll}
               />
             </div>
           </>
