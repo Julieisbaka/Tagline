@@ -33,6 +33,7 @@ test('command palette hides tab pinning without an open file', async () => {
 test('command palette scores come from the keybindings, not from dead call arguments', async () => {
   const { buildCommands } = await import('../src/lib/commands/commands.js');
   const list = buildCommands(base);
+  assert.ok(list.find((item) => item.id === 'open-browser'));
   assert.equal(list.find((item) => item.id === 'switcher').hotkey, 'Ctrl+O');
   assert.equal(list.find((item) => item.id === 'search').hotkey, 'Ctrl+Shift+F');
   assert.equal(list.find((item) => item.id === 'graph').hotkey, 'Ctrl+G');

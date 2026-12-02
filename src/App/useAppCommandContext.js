@@ -30,6 +30,7 @@ export function useAppCommandContext({
   mode,
   sourceFallback,
   setModal,
+  setWebsite,
   setMode,
   v,
   tabs,
@@ -260,7 +261,9 @@ export function useAppCommandContext({
       if (settings.embedWebsites) {
         setWebsite('https://www.google.com/');
       } else {
-        window.api.websiteAction('external', 'https://www.google.com/');
+        window.api.websiteAction('external', 'https://www.google.com/').catch((error) => {
+          notify(error.message);
+        });
       }
     },
     openWorkspaceSettings: () => setModal({ type: 'settings', section: 'workspace' }),
