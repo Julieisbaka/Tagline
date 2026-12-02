@@ -600,7 +600,6 @@ function reviewSignature(manifest) {
       ? { panels: manifest.contributes.panels, webviews: manifest.contributes.webviews }
       : {}),
     ...(manifest.networkHosts?.length ? { networkHosts: [...manifest.networkHosts].sort() } : {}),
-    // A version bump can ship new code without changing any review-gated surface.
     version: manifest.version,
   });
 }
@@ -610,6 +609,7 @@ function needsReview(manifest, config) {
   if (approved !== undefined) {
     return approved !== reviewSignature(manifest);
   }
+  // TODO: Remove legacy support
   // Legacy extensions without a stored review may keep running only when they declare
   // no review-gated capability; settings, editor:active-note, events, ui, network and api
   // always require an explicit, matching review before they are enabled.
