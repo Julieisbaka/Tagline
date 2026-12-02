@@ -50,8 +50,7 @@ Symlinks and non-regular note entries are excluded from vault results.
 Native filesystem errors expose common Node error codes through the adapter,
 including for `listNotePaths`, but their messages and other error properties are
 not identical to Node's. Windows mappings cover only selected error codes.
-File symlinks are followed when collecting metadata and contents, as in the
-JavaScript implementation; neither probe establishes vault-boundary safety.
+Neither probe establishes vault-boundary safety against filesystem races.
 Symlink tests may be skipped on Windows when creating links is not permitted.
 Parity is not established for all ignore rules, platforms, concurrent cache
 updates, or filesystem races.
