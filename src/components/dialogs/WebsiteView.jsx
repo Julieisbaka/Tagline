@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../lib/i18n/i18n.js';
 
-export default function WebsiteView({ url, onClose }) {
+export default function WebsiteView({ url, onClose, blockAds = true }) {
   const { t } = useI18n();
   const surface = useRef(null);
   const [address, setAddress] = useState(url);
@@ -27,7 +27,7 @@ export default function WebsiteView({ url, onClose }) {
       return { x, y, width, height };
     };
     const report = (e) => setError(e.message);
-    window.api.openWebsite(url, rectangle()).catch(report);
+    window.api.openWebsite(url, rectangle(), { blockAds }).catch(report);
     const resize = () => window.api.resizeWebsite(rectangle()).catch(report);
     const unsubscribeResize = window.api.onWebsiteResize(resize);
     const observer = new ResizeObserver(resize);
@@ -46,7 +46,7 @@ export default function WebsiteView({ url, onClose }) {
         .closeWebsite()
         .catch((e) => window.dispatchEvent(new CustomEvent('app-error', { detail: e.message })));
     };
-  }, [url]);
+  }, [url, blockAds]);
   return (
     <section className='website-view' aria-label={t('Website browser')}>
       <div className='website-controls'>

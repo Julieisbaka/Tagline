@@ -152,3 +152,12 @@ test('embedded browser presents a standard Chrome user agent and builds archive 
   );
   assert.throws(() => archiveUrl('file:///C:/secret'));
 });
+
+test('embedded browser can identify common ad hosts without blocking the main page', () => {
+  const { isBlockedAdUrl } = require('../electron/browser.cjs');
+  assert.equal(isBlockedAdUrl('https://doubleclick.net/pagead.js'), true);
+  assert.equal(isBlockedAdUrl('https://cdn.example.com/ads/banner.js'), true);
+  assert.equal(isBlockedAdUrl('https://example.com/news'), false);
+  assert.equal(isBlockedAdUrl('javascript:alert(1)'), false);
+  assert.equal(isBlockedAdUrl('not a url'), false);
+});

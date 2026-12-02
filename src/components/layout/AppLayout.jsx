@@ -165,7 +165,12 @@ export default function AppLayout({ app }) {
     <TabroomDialog onClose={() => setModal(null)} />
   );
   const websiteView = website && !modal && (
-    <WebsiteView key={website} url={website} onClose={() => setWebsite(null)} />
+    <WebsiteView
+      key={website}
+      url={website}
+      blockAds={settings.blockAds}
+      onClose={() => setWebsite(null)}
+    />
   );
   const extensionWebviews = ext.surfaces
     .filter(

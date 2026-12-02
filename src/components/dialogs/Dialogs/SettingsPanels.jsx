@@ -303,6 +303,15 @@ export default function SettingsPanels({
               'Websites use a separate session and identify as Chrome. Disable to use your default browser.'
             )}
           </p>
+          <label className='setting-row'>
+            <span>{t('Block ads in built-in browser')}</span>
+            <input
+              type='checkbox'
+              data-setting='blockAds'
+              checked={settings.blockAds !== false}
+              onChange={(e) => update({ blockAds: e.target.checked })}
+            />
+          </label>
         </SettingsGroup>
         <IntegrationSettings settings={settings} />
       </section>

@@ -1098,6 +1098,7 @@
   "These flags record dismissed notices. Clear a flag to show its notice again.": "Ces indicateurs mémorisent les avis fermés. Désactivez un indicateur pour afficher à nouveau son avis.",
   "Visual editor notice dismissed": "Avis de l’éditeur visuel fermé",
   "Open websites inside Tagline": "Ouvrir les sites web dans Tagline",
+  "Block ads in built-in browser": "Bloquer les publicités dans le navigateur intégré",
   "Websites use a separate signed-in session and identify as standard Chrome. Disable this to use your default browser.": "Les sites utilisent une session séparée avec connexion et s’identifient comme Chrome standard. Désactivez cette option pour utiliser votre navigateur par défaut.",
   "Archived copy": "Copie archivée",
   "Evidence checkup": "Vérification des preuves",
