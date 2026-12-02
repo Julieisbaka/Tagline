@@ -181,7 +181,7 @@ export function useTabs(vaultRoot, persist = true, onCloseFile = null) {
   const storageKey = vaultRoot ? `tabs:${vaultRoot}` : null;
   const loadKey = `${storageKey}:${persist}`;
   const previousVault = useRef(null);
-  const [tabs, setTabs] = useState([]);
+  const [tabs, setTabsState] = useState([]);
   const [activeId, setActiveId] = useState(null);
   const [loadedKey, setLoadedKey] = useState(null);
   const [error, setError] = useState(null);
@@ -189,9 +189,13 @@ export function useTabs(vaultRoot, persist = true, onCloseFile = null) {
   // restoration, URIs, MCP opens, repeated UI actions) cannot all observe a
   // stale closure array and append the same path more than once.
   const tabsRef = useRef(tabs);
-  useEffect(() => {
-    tabsRef.current = tabs;
-  }, [tabs]);
+  const setTabs = useCallback((update) => {
+    const next = typeof update === 'function' ? update(tabsRef.current) : update;
+    if (next !== tabsRef.current) {
+      tabsRef.current = next;
+      setTabsState(next);
+    }
+  }, []);
 
   useEffect(() => {
     if (!persist || !storageKey) {
@@ -223,7 +227,7 @@ export function useTabs(vaultRoot, persist = true, onCloseFile = null) {
     }
     previousVault.current = storageKey;
     setLoadedKey(loadKey);
-  }, [storageKey, persist, loadKey]);
+  }, [storageKey, persist, loadKey, setTabs]);
 
   useEffect(() => {
     if (persist && storageKey && loadedKey === loadKey) {
@@ -254,29 +258,20 @@ export function useTabs(vaultRoot, persist = true, onCloseFile = null) {
       ) {
         return undefined;
       }
-      const result = openPathTabs(currentTabs, activeId, path, newTab, activate);
-      // Update the mirror synchronously so another call in the same tick sees
-      // the tab we just created or replaced.
-      tabsRef.current = result.tabs;
+      const result = openPathTabs(tabsRef.current, activeId, path, newTab, activate);
       if (result.added || result.replaced) {
-        setTabs((prev) => {
-          // Safety net: never append a path already present in committed state.
-          if (prev.some((t) => t.path === path)) {
-            return prev;
-          }
-          return openPathTabs(prev, activeId, path, newTab, activate, result.added?.id).tabs;
-        });
+        setTabs(result.tabs);
       }
       if (result.activeId !== activeId) {
         setActiveId(result.activeId);
       }
       return undefined;
     },
-    [activeId]
+    [activeId, setTabs]
   );
 
   const openGraph = useCallback(() => {
-    const existing = tabs.find((t) => t.kind === 'graph');
+    const existing = tabsRef.current.find((t) => t.kind === 'graph');
     if (existing?.id !== activeId && !flushPendingEdits()) {
       return undefined;
     }
@@ -287,51 +282,61 @@ export function useTabs(vaultRoot, persist = true, onCloseFile = null) {
     setTabs((prev) => [...prev, tab]);
     setActiveId(tab.id);
     return undefined;
-  }, [tabs, activeId]);
+  }, [activeId, setTabs]);
 
   const close = useCallback(
     (id) => {
       if (id === activeId && !flushPendingEdits()) {
         return;
       }
-      const i = tabs.findIndex((t) => t.id === id);
-      const closing = tabs[i];
+      const currentTabs = tabsRef.current;
+      const i = currentTabs.findIndex((t) => t.id === id);
+      const closing = currentTabs[i];
       if (closing?.kind === 'file') {
         onCloseFile?.(closing.path);
       }
-      const next = tabs.filter((t) => t.id !== id);
+      const next = tabsRef.current.filter((t) => t.id !== id);
       setTabs((prev) => prev.filter((t) => t.id !== id));
       playUiSound('close');
       if (id === activeId) {
         setActiveId(next[Math.min(i, next.length - 1)]?.id || null);
       }
     },
-    [tabs, activeId, onCloseFile]
+    [activeId, onCloseFile, setTabs]
   );
 
-  const renamePath = useCallback((from, to) => {
-    setTabs((prev) =>
-      prev.map((t) =>
-        t.path && (t.path === from || t.path.startsWith(from + '/'))
-          ? { ...t, path: to + t.path.slice(from.length) }
-          : t
-      )
-    );
-  }, []);
+  const renamePath = useCallback(
+    (from, to) => {
+      setTabs((prev) =>
+        prev.map((t) =>
+          t.path && (t.path === from || t.path.startsWith(from + '/'))
+            ? { ...t, path: to + t.path.slice(from.length) }
+            : t
+        )
+      );
+    },
+    [setTabs]
+  );
 
-  const removePath = useCallback((path) => {
-    setTabs((prev) =>
-      prev.filter((t) => !(t.path && (t.path === path || t.path.startsWith(path + '/'))))
-    );
-  }, []);
+  const removePath = useCallback(
+    (path) => {
+      setTabs((prev) =>
+        prev.filter((t) => !(t.path && (t.path === path || t.path.startsWith(path + '/'))))
+      );
+    },
+    [setTabs]
+  );
 
   // Drop tabs whose files vanished (e.g. deleted outside the app).
-  const prune = useCallback((existing) => {
-    setTabs((prev) => {
-      const next = prev.filter((t) => t.kind !== 'file' || existing.has(t.path));
-      return next.length === prev.length ? prev : next;
-    });
-  }, []);
+  const prune = useCallback(
+    (existing) => {
+      setTabs((prev) => {
+        const next = prev.filter((t) => t.kind !== 'file' || existing.has(t.path));
+        return next.length === prev.length ? prev : next;
+      });
+    },
+    [setTabs]
+  );
 
   /**
    * Keep the selected tab open and close all other tabs.
@@ -342,7 +347,7 @@ export function useTabs(vaultRoot, persist = true, onCloseFile = null) {
     if (id !== activeId && !flushPendingEdits()) {
       return;
     }
-    for (const tab of tabs) {
+    for (const tab of tabsRef.current) {
       if (tab.id !== id && tab.kind === 'file') {
         onCloseFile?.(tab.path);
       }
@@ -365,31 +370,32 @@ export function useTabs(vaultRoot, persist = true, onCloseFile = null) {
       if (closing.has(activeId) && !flushPendingEdits()) {
         return;
       }
-      for (const tab of tabs) {
+      for (const tab of tabsRef.current) {
         if (closing.has(tab.id) && tab.kind === 'file') {
           onCloseFile?.(tab.path);
         }
       }
-      const next = tabs.filter((tab) => !closing.has(tab.id));
-      setTabs(next);
+      const next = tabsRef.current.filter((tab) => !closing.has(tab.id));
+      setTabs((previous) => previous.filter((tab) => !closing.has(tab.id)));
       playUiSound('close');
       if (closing.has(activeId)) {
         setActiveId(next[0]?.id || null);
       }
     },
-    [tabs, activeId, onCloseFile]
+    [activeId, onCloseFile, setTabs]
   );
-  const reorder = useCallback((id, targetIndex) => {
-    setTabs((previous) => reorderTabs(previous, id, targetIndex));
-  }, []);
-  const updateTab = useCallback((id, metadata) => {
-    const next = patchTabMetadata(tabsRef.current, id, metadata);
-    if (next === tabsRef.current) {
-      return;
-    }
-    tabsRef.current = next;
-    setTabs((previous) => patchTabMetadata(previous, id, metadata));
-  }, []);
+  const reorder = useCallback(
+    (id, targetIndex) => {
+      setTabs((previous) => reorderTabs(previous, id, targetIndex));
+    },
+    [setTabs]
+  );
+  const updateTab = useCallback(
+    (id, metadata) => {
+      setTabs((previous) => patchTabMetadata(previous, id, metadata));
+    },
+    [setTabs]
+  );
   const clearError = useCallback(() => setError(null), []);
   return {
     tabs,

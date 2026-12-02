@@ -767,6 +767,19 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
           ['Map.canvas'],
           'flushing a closed tab does not reopen it'
         );
+        await js(`document.querySelector('.tree-item[title="Doc.md"]').dispatchEvent(
+          new MouseEvent('click', { bubbles: true, ctrlKey: true }))`);
+        await delay(250);
+        assert.deepEqual(
+          await js("[...document.querySelectorAll('.tab')].map(tab => tab.title)"),
+          ['Map.canvas', 'Doc.md'],
+          'a closed tab with pending preview scroll can be reopened'
+        );
+        assert.equal(
+          await js("!!document.querySelector('.note-actions')"),
+          true,
+          'the reopened note becomes active'
+        );
         console.log('PASS layout');
         app.exit(0);
       } catch (e) {
