@@ -3,6 +3,7 @@ const { ToolError } = require('./mcp/vault.cjs');
 const crypto = require('node:crypto');
 const { createMcpService } = require('./mcp/service.cjs');
 
+// TODO: Implement proper error handling and logging for the MCP server.
 // A minimal Model Context Protocol server (Streamable HTTP, JSON responses) that lets agents work
 // with the open vault. It listens on loopback only, requires a bearer token, and is off by default.
 const DEFAULT_PORT = 38419;
