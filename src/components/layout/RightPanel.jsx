@@ -1,7 +1,15 @@
 import { useMemo, useState } from 'react';
 import { useI18n } from '../../lib/i18n/i18n.js';
 import { flowsUsingCard } from '../../lib/flow/flowCardLinks.js';
-import { baseName, displayName, isFlow, isMarkdown, outline } from '../../lib/vault/vault.js';
+import { headingText } from '../../lib/markdown/markdown.js';
+import {
+  backlinkSnippets,
+  baseName,
+  displayName,
+  isFlow,
+  isMarkdown,
+  outline,
+} from '../../lib/vault/vault.js';
 import Icon from '../Icon.jsx';
 import Timer from '../Timer.jsx';
 import ExtensionPanelList from './ExtensionPanelList.jsx';
@@ -43,7 +51,7 @@ function Backlinks({ activePath, index, contents, onOpen, settings }) {
     return Object.keys(contents).filter(
       (p) =>
         p !== activePath &&
-        p.endsWith('.md') &&
+        isMarkdown(p) &&
         !linked.includes(p) &&
         contents[p].toLowerCase().includes(lower)
     );
@@ -84,7 +92,7 @@ function Backlinks({ activePath, index, contents, onOpen, settings }) {
           <div className='backlink-title'>
             {displayName(p, settings.hideFlowExtension, settings.showMarkdownExtension)}
           </div>
-          {snippetsFor(contents[p] || '', `[[${name}`).map((s, i) => (
+          {backlinkSnippets(contents[p] || '', p, activePath, index.paths || []).map((s, i) => (
             <div key={i} className='backlink-snippet'>
               {s}
             </div>
@@ -131,7 +139,7 @@ function Outline({ content, onJump }) {
           onClick={() => onJump(h)}
           title={t(labels[h.level])}
         >
-          {h.text.replace(/[=+*]/g, '')}
+          {headingText(h.text, content)}
         </div>
       ))}
     </div>

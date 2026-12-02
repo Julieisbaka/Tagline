@@ -22,10 +22,63 @@ function archiveUrl(value) {
   return `https://web.archive.org/web/${webUrl(value)}`;
 }
 
+const AD_HOSTS = [
+  '2mdn.net',
+  'adnxs.com',
+  'adsrvr.org',
+  'advertising.com',
+  'amazon-adsystem.com',
+  'bidswitch.net',
+  'casalemedia.com',
+  'contextweb.com',
+  'criteo.com',
+  'criteo.net',
+  'doubleclick.net',
+  'googleadservices.com',
+  'googlesyndication.com',
+  'googletagmanager.com',
+  'googletagservices.com',
+  'media.net',
+  'moatads.com',
+  'openx.net',
+  'outbrain.com',
+  'pagead2.googlesyndication.com',
+  'pubmatic.com',
+  'quantserve.com',
+  'rubiconproject.com',
+  'scorecardresearch.com',
+  'serving-sys.com',
+  'taboola.com',
+];
+
+function isBlockedAdUrl(value) {
+  try {
+    const url = new URL(value);
+    if (!['https:', 'http:'].includes(url.protocol)) {
+      return false;
+    }
+    const host = url.hostname.toLowerCase().replace(/\.$/, '');
+    if (AD_HOSTS.some((domain) => host === domain || host.endsWith(`.${domain}`))) {
+      return true;
+    }
+    const labels = host.split('.');
+    if (labels.some((label) =>
+      ['ad', 'ads', 'advert', 'advertising', 'adserver', 'beacon', 'tracker', 'tracking', 'telemetry'].includes(label)
+    )) {
+      return true;
+    }
+    return url.pathname.split(/[\/._-]+/)
+      .some((segment) => ['ad', 'ads', 'advert', 'advertising', 'tracker', 'tracking', 'telemetry'].includes(segment.toLowerCase()));
+  } catch {
+    return false;
+  }
+}
+
 function registerBrowser({ ipcMain, shell, getWindow }) {
   let view;
   let error = '';
   let downloadHandler;
+  let adBlockHandler;
   let browserSession;
   let resizeHandler;
   const close = () => {
@@ -36,6 +89,9 @@ function registerBrowser({ ipcMain, shell, getWindow }) {
     view = null;
     if (downloadHandler) {
       browserSession.removeListener('will-download', downloadHandler);
+    }
+    if (adBlockHandler && browserSession.webRequest?.onBeforeRequest) {
+      browserSession.webRequest.onBeforeRequest(null);
     }
     const window = getWindow();
     if (window && !window.isDestroyed()) {
@@ -109,7 +165,7 @@ function registerBrowser({ ipcMain, shell, getWindow }) {
       }
       return action(...args);
     });
-  handle('browser:open', async (url, rectangle) => {
+  handle('browser:open', async (url, rectangle, options = {}) => {
     const target = webUrl(url);
     const box = bounds(rectangle);
     close();
@@ -138,6 +194,17 @@ function registerBrowser({ ipcMain, shell, getWindow }) {
       state();
     };
     wc.session.on('will-download', downloadHandler);
+    adBlockHandler = null;
+    if (options.blockAds !== false && wc.session.webRequest?.onBeforeRequest) {
+      adBlockHandler = (details, callback) => {
+        callback({
+          cancel:
+            details.resourceType !== 'mainFrame' &&
+            isBlockedAdUrl(details.url),
+        });
+      };
+      wc.session.webRequest.onBeforeRequest(adBlockHandler);
+    }
     const checkNavigation = (event, destination) => {
       try {
         webUrl(destination);
@@ -225,4 +292,4 @@ function registerBrowser({ ipcMain, shell, getWindow }) {
   return close;
 }
 
-module.exports = { registerBrowser, webUrl, browserUserAgent, archiveUrl };
+module.exports = { registerBrowser, webUrl, browserUserAgent, archiveUrl, isBlockedAdUrl };

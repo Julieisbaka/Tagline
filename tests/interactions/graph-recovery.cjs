@@ -27,7 +27,9 @@ module.exports = async function runScenario({
       };
     }
   })()`);
-  await wait('window.graphPaint?.nodes.length === 2');
+  // The graph now renders every supported document, so the two linked notes are
+  // joined by the vault's Flow and Canvas files.
+  await wait('window.graphPaint?.nodes.length === 6');
   await delay(1000);
   const originalNode = await js('window.graphPaint.nodes[0]');
   const gp =
@@ -188,8 +190,9 @@ module.exports = async function runScenario({
     ['Map.canvas', '.canvas-file-map'],
   ]) {
     await js(`(() => { const el = document.querySelector('[data-node-id=embedded] [aria-label="File path"]');
+      el.focus();
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(file)});
-      el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+      el.dispatchEvent(new Event('input', { bubbles: true })); el.blur(); })()`);
     await wait(`!!document.querySelector('[data-node-id=embedded] ${selector}')`);
   }
   await click('[data-node-id=linked] .canvas-open-file');

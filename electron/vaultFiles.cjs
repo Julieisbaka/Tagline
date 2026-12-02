@@ -6,6 +6,11 @@ const ignore = require('ignore');
 const NOTE_EXTS = ['.md', '.flow', '.canvas', '.json'];
 const contentsCache = new Map();
 
+function isWithin(root, target) {
+  const rel = path.relative(root, target);
+  return rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+}
+
 function loadIgnoreRules(dir) {
   try {
     return ignore().add(fssync.readFileSync(path.join(dir, '.taglineignore'), 'utf8'));
@@ -18,6 +23,9 @@ const FILE_CONCURRENCY = 16;
 async function loadVault(dir, base, includeContents) {
   const tree = [];
   const root = path.resolve(dir);
+  // Resolve the vault root once so every entry can be checked against the real
+  // path rather than a path that may itself be a symlink.
+  const realRoot = await fs.realpath(root);
   let cachedContents;
   if (includeContents) {
     cachedContents = contentsCache.get(root);
@@ -41,6 +49,11 @@ async function loadVault(dir, base, includeContents) {
         continue;
       }
       const full = path.join(directory.dir, entry.name);
+      // Symlinks (including junctions) may point outside the vault; never
+      // enumerate or read them as snapshot entries.
+      if (entry.isSymbolicLink()) {
+        continue;
+      }
       if (entry.isDirectory()) {
         const children = [];
         directory.nodes.push({ type: 'folder', path: rel, name: entry.name, children });
@@ -48,7 +61,7 @@ async function loadVault(dir, base, includeContents) {
       } else if (NOTE_EXTS.includes(path.extname(entry.name).toLowerCase())) {
         const node = { type: 'file', path: rel, name: entry.name };
         directory.nodes.push(node);
-        files.push({ full, node });
+        files.push({ full, node, nodes: directory.nodes });
       }
     }
     directory.nodes.sort((a, b) =>
@@ -60,8 +73,24 @@ async function loadVault(dir, base, includeContents) {
   const workers = await Promise.allSettled(
     Array.from({ length: Math.min(FILE_CONCURRENCY, files.length) }, async () => {
       while (next < files.length) {
-        const { full, node } = files[next++];
-        const stat = await fs.stat(full);
+        const { full, node, nodes } = files[next++];
+        // lstat does not follow links: reject symlinks and non-regular files
+        // even if they were swapped in after directory enumeration.
+        const stat = await fs.lstat(full);
+        const drop = () => {
+          const at = nodes.indexOf(node);
+          if (at !== -1) {
+            nodes.splice(at, 1);
+          }
+        };
+        if (!stat.isFile()) {
+          drop();
+          continue;
+        }
+        if (!isWithin(realRoot, await fs.realpath(full))) {
+          drop();
+          continue;
+        }
         node.mtime = stat.mtimeMs;
         if (includeContents) {
           seen.add(node.path);

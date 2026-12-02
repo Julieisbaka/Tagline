@@ -1,48 +1,79 @@
-﻿import { useEffect, useRef } from 'react';
+﻿import { useEffect, useRef, useSyncExternalStore } from 'react';
 
-import { citedUrls, normalizeCheckup, scanCards, vaultHealthReport } from './evidenceCheckup.js';
+import { DEFAULT_CHECKUP, normalizeCheckup } from './evidenceCheckup.js';
+import { runRecordedLinkRotCheck } from './linkRotCheck.js';
+import {
+  LINK_ROT_INTERVAL_MS,
+  cancelAttempt,
+  getVaultRecord,
+  normalizeRetryCooldownMs,
+  readLinkRotState,
+  shouldRunBackgroundCheck,
+  subscribeLinkRot,
+  writeLinkRotState,
+} from './linkRotState.js';
 import { readStoredJson } from '../shared/storedJson.js';
 
-export const LINK_ROT_KEY = 'tagline.linkRot';
-const WEEK = 7 * 24 * 60 * 60 * 1000;
+export { LINK_ROT_KEY } from './linkRotState.js';
+
 const isState = (value) => !!value && typeof value === 'object';
+
+/** Subscribe to the persisted link-rot state for the current vault. */
+export function useLinkRotState() {
+  return useSyncExternalStore(subscribeLinkRot, readLinkRotState, readLinkRotState);
+}
+
+/** Convenience hook returning the current vault's link-check record. */
+export function useLinkRotStatus(vaultKey) {
+  return getVaultRecord(useLinkRotState(), vaultKey || '');
+}
 
 /** Opt-in: weekly idle link check of cited URLs; writes a health report note. */
 export function useLinkRotMonitor({ contents, createFile, vaultKey }) {
   const latest = useRef({ contents, createFile });
   latest.current = { contents, createFile };
   useEffect(() => {
-    const state = readStoredJson(LINK_ROT_KEY, {}, isState);
     const key = vaultKey || '';
-    if (!key || !state.enabled || Date.now() - (state.last?.[key] || 0) < WEEK) {
+    if (!key) {
       return undefined;
     }
-    const now = Date.now();
-    const fresh = readStoredJson(LINK_ROT_KEY, {}, isState);
-    localStorage.setItem(
-      LINK_ROT_KEY,
-      JSON.stringify({ ...fresh, last: { ...fresh.last, [key]: now } })
+    const state = readLinkRotState();
+    if (!state.enabled) {
+      return undefined;
+    }
+    const settings = normalizeCheckup(
+      readStoredJson('tagline.evidenceCheckup', DEFAULT_CHECKUP, isState)
     );
-    const timer = setTimeout(async () => {
-      try {
-        const cards = scanCards(latest.current.contents);
-        const urls = citedUrls(cards);
-        if (!urls.length) {
-          return;
-        }
-        const settings = normalizeCheckup(readStoredJson('tagline.evidenceCheckup', {}, isState));
-        const results = await window.api.checkEvidenceLinks(urls, {
-          timeoutSeconds: settings.linkTimeoutSeconds,
-          archiveFallback: settings.archiveFallback,
-        });
-        await latest.current.createFile(
-          `Vault health report ${new Date(now).toISOString().slice(0, 10)}.md`,
-          vaultHealthReport(cards, results, new Date(now))
-        );
-      } catch {
-        // Background check; retry next launch.
-      }
+    if (
+      !shouldRunBackgroundCheck(state, key, Date.now(), {
+        intervalMs: LINK_ROT_INTERVAL_MS,
+        cooldownMs: normalizeRetryCooldownMs(settings.linkRotRetryHours),
+      })
+    ) {
+      return undefined;
+    }
+    let canceled = false;
+    let started = false;
+    const timer = setTimeout(() => {
+      started = true;
+      runRecordedLinkRotCheck({
+        vaultKey: key,
+        contents: latest.current.contents,
+        createFile: latest.current.createFile,
+        settings,
+        checkLinks: (urls, options) => window.api.checkEvidenceLinks(urls, options),
+        isCanceled: () => canceled,
+        shouldRecord: () => !canceled,
+      }).catch(() => {
+        // The failure is already recorded by runRecordedLinkRotCheck.
+      });
     }, 30_000);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      if (started) {
+        canceled = true;
+        writeLinkRotState(cancelAttempt(readLinkRotState(), key, Date.now()));
+      }
+    };
   }, [vaultKey]);
 }

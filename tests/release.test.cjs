@@ -80,6 +80,10 @@ test('packaging includes the bundled core plugin and its registry', () => {
     'extensions/scholarly-search/manifest.json',
     'extensions/scholarly-search/main.js',
     'extensions/scholarly-search/view.html',
+    'extensions/tagline-spanish/manifest.json',
+    'extensions/tagline-spanish/es.json',
+    'extensions/tagline-french/manifest.json',
+    'extensions/tagline-french/fr.json',
   ]) {
     assert.equal(accepts(path.join(root, relative), fileStat), true, relative);
   }

@@ -35,6 +35,9 @@ fn collect(
     for entry in entries {
         let entry = entry.map_err(fs_error)?;
         let file_type = entry.file_type().map_err(fs_error)?;
+        if file_type.is_symlink() {
+            continue;
+        }
         let name = entry.file_name();
         if name.to_string_lossy().starts_with('.') {
             continue;
@@ -60,7 +63,9 @@ fn collect(
                 ext.to_lowercase().as_str(),
                 "md" | "flow" | "canvas" | "json"
             )
-        }) {
+        }) && fs::symlink_metadata(&path).map_err(fs_error)?.is_file()
+            && fs::canonicalize(&path).map_err(fs_error)?.starts_with(root)
+        {
             paths.push(value);
         }
     }
@@ -154,6 +159,7 @@ fn load_vault_entries(
     include_contents: bool,
 ) -> napi::Result<Vec<VaultEntry>> {
     let root_path = Path::new(&root);
+    let real_root = fs::canonicalize(root_path).map_err(fs_error)?;
     let matcher = load_ignore_rules(root_path);
     let mut entries: Vec<VaultEntry> = Vec::new();
     let mut directories = VecDeque::from([(root_path.to_path_buf(), base, -1)]);
@@ -176,7 +182,11 @@ fn load_vault_entries(
             {
                 continue;
             }
-            let folder = entry.file_type().map_err(fs_error)?.is_dir();
+            let file_type = entry.file_type().map_err(fs_error)?;
+            if file_type.is_symlink() {
+                continue;
+            }
+            let folder = file_type.is_dir();
             if !folder
                 && !Path::new(&name)
                     .extension()
@@ -210,8 +220,17 @@ fn load_vault_entries(
     }
     let cache = CONTENTS.get_or_init(|| Mutex::new(HashMap::new()));
     let mut seen = HashSet::new();
+    let mut skipped = HashSet::new();
     for (full, index) in files {
-        let metadata = fs::metadata(&full).map_err(fs_error)?;
+        let metadata = fs::symlink_metadata(&full).map_err(fs_error)?;
+        if !metadata.is_file()
+            || !fs::canonicalize(&full)
+                .map_err(fs_error)?
+                .starts_with(&real_root)
+        {
+            skipped.insert(index);
+            continue;
+        }
         let mtime = mtime_ms(metadata.modified().map_err(fs_error)?);
         let entry = &mut entries[index];
         entry.mtime = Some(mtime);
@@ -253,7 +272,19 @@ fn load_vault_entries(
             cached.retain(|path, _| seen.contains(path));
         }
     }
-    Ok(entries)
+    let mut indices = HashMap::new();
+    let mut retained = Vec::new();
+    for (old_index, mut entry) in entries.into_iter().enumerate() {
+        if skipped.contains(&old_index) {
+            continue;
+        }
+        if entry.parent != -1 {
+            entry.parent = indices[&(entry.parent as usize)];
+        }
+        indices.insert(old_index, retained.len() as i32);
+        retained.push(entry);
+    }
+    Ok(retained)
 }
 
 pub struct LoadVaultTask {

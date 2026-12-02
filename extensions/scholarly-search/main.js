@@ -25,8 +25,8 @@ const names = (value) =>
   []
     .concat(value || [])
     .map((item) => {
-      if (typeof item === 'string') return clean(item);
-      if (!item || typeof item !== 'object') return '';
+      if (typeof item === 'string') {return clean(item);}
+      if (!item || typeof item !== 'object') {return '';}
       return clean(
         item.name ||
           item.alternateName ||
@@ -52,10 +52,10 @@ async function search(query) {
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       response = await tagline.network.fetch(url.href, { responseType: 'json' });
-      if (!response.ok) throw new Error(`Crossref returned HTTP ${response.status}.`);
+      if (!response.ok) {throw new Error(`Crossref returned HTTP ${response.status}.`);}
       break;
     } catch (error) {
-      if (attempt === 2) throw error;
+      if (attempt === 2) {throw error;}
     }
   }
   const data = response.body;
@@ -67,10 +67,10 @@ async function search(query) {
     .filter((item) => item && typeof item === 'object' && !Array.isArray(item))
     .map((item) => {
       let doi = typeof item.DOI === 'string' ? item.DOI.trim() : '';
-      if (!/^10\.\d{4,9}\/[^\s]+$/i.test(doi) || doi.length > 500) doi = '';
+      if (!/^10\.\d{4,9}\/[^\s]+$/i.test(doi) || doi.length > 500) {doi = '';}
       doi = doi.replace(/[.,;:]+$/, '');
       while ((doi.match(/\)/g) || []).length > (doi.match(/\(/g) || []).length && doi.endsWith(')'))
-        doi = doi.slice(0, -1);
+        {doi = doi.slice(0, -1);}
       doi = doi.replace(/[.,;:]+$/, '');
       const year = Number(
         (item.published || item['published-online'] || item['published-print'] || item.issued)?.[
@@ -97,13 +97,13 @@ tagline.webviews.onMessage(surface, async (message) => {
       excerpt = '';
     } else if (message?.type === 'excerpt-chunk') {
       if (typeof message.text !== 'string' || excerpt.length + message.text.length > 200000)
-        throw new Error('Source excerpt is too long.');
+        {throw new Error('Source excerpt is too long.');}
       excerpt += message.text;
     } else if (message?.type === 'save') {
       const heading = String(message.tag || '')
         .trim()
         .replace(/\s+/g, ' ');
-      if (!heading || !excerpt.trim()) throw new Error('Enter a card tag and source excerpt.');
+      if (!heading || !excerpt.trim()) {throw new Error('Enter a card tag and source excerpt.');}
       const citation = await tagline.helpers.citations.create(message.citation);
       const name =
         heading

@@ -100,7 +100,7 @@ contextBridge.exposeInMainWorld('api', {
   },
   closeReady: (success) => ipcRenderer.send('app:closeReady', success),
   installPandoc: () => ipcRenderer.invoke('pandoc:install'),
-  openWebsite: (url, bounds) => ipcRenderer.invoke('browser:open', url, bounds),
+  openWebsite: (url, bounds, options) => ipcRenderer.invoke('browser:open', url, bounds, options),
   resizeWebsite: (bounds) => ipcRenderer.invoke('browser:bounds', bounds),
   onWebsiteResize: (callback) => {
     const listener = () => callback();

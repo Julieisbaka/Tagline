@@ -33,10 +33,25 @@ export default function CanvasView({
     }
   }, [content]);
   const editorMode = mode === 'edit' ? 'source' : 'visual';
+  const [renameSubmitting, setRenameSubmitting] = useState(false);
+  const [renameError, setRenameError] = useState('');
   const commitTitle = () => {
     const next = title.trim();
+    if (renameSubmitting) {
+      return;
+    }
     if (next && next !== baseName(path)) {
-      onRename(path, next);
+      setRenameSubmitting(true);
+      onRename(path, next, (error, result) => {
+        setRenameSubmitting(false);
+        if (error) {
+          setRenameError(error || 'Rename failed');
+          setTitle(baseName(path));
+        } else {
+          setRenameError('');
+          setTitle(result ? result : baseName(path));
+        }
+      });
     } else {
       setTitle(baseName(path));
     }
@@ -51,7 +66,14 @@ export default function CanvasView({
           onChange={(event) => setTitle(event.target.value)}
           onBlur={commitTitle}
           onKeyDown={(event) => event.key === 'Enter' && event.target.blur()}
+          disabled={renameSubmitting}
+          title={renameError || ''}
         />
+        {renameError && (
+          <span className='error-text' role='alert'>
+            {renameError}
+          </span>
+        )}
         <div className='note-actions'>
           <button onClick={onOpenHistory}>{t('History')}</button>
           <select

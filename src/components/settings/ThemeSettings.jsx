@@ -4,7 +4,7 @@ import CodeMirror from '@uiw/react-codemirror';
 import { useEffect, useMemo, useState } from 'react';
 import { getRuntimeLimits } from '../../../electron/customization.mjs';
 import { settingsCodeMirrorTheme } from '../../lib/editor/editorExtensions.js';
-import { LANGUAGES, useI18n } from '../../lib/i18n/i18n.js';
+import { LANGUAGES, LANGUAGE_DETAILS, useI18n } from '../../lib/i18n/i18n.js';
 import {
   BUILTIN_THEMES,
   COLOR_TOKENS,
@@ -198,12 +198,12 @@ export default function ThemeSettings({ settings, update }) {
         >
           {Object.entries(LANGUAGES).map(([id, name]) => (
             <option key={id} value={id}>
-              {id === 'fr' ? `${name} (${t('deprecated')})` : name}
+              {LANGUAGE_DETAILS[id]?.deprecated ? `${name} (${t('deprecated')})` : name}
             </option>
           ))}
         </select>
       </label>
-      {settings.language === 'fr' && (
+      {LANGUAGE_DETAILS[settings.language]?.deprecated && (
         <p className='hint' role='status'>
           {t(
             'French interface translations are deprecated and will be removed in a future version. Choose English or Español to continue receiving interface updates.'

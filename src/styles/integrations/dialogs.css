@@ -633,6 +633,21 @@
   align-self: flex-start;
 }
 
+.evidence-linkrot .evidence-number {
+  margin: 0;
+}
+
+.evidence-linkrot-status {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.evidence-linkrot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .evidence-extract-options {
   display: flex;
   flex-wrap: wrap;

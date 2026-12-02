@@ -275,7 +275,37 @@ test('MCP evidence scans reject oversized notes, excessive headings and links ou
           return;
         }
         assert.equal((await call('list_cards', { path: 'Outside.md' })).isError, true);
-        assert.equal((await call('audit_evidence', {})).isError, true);
+        // Snapshot-based scans now skip the symlink entirely instead of following it.
+        const audit = await call('audit_evidence', {});
+        assert.equal(audit.isError, undefined, audit.content?.[0]?.text);
+        assert.ok(!JSON.stringify(audit).includes('Private'));
+      } finally {
+        await fs.unlink(outside);
+      }
+    },
+    { allowWrites: false }
+  );
+});
+
+test('MCP search never returns content from symlinks outside the vault', async () => {
+  await withMcp(
+    async ({ vault, call }) => {
+      const outside = path.join(path.dirname(vault), `${path.basename(vault)}-outside.md`);
+      await fs.writeFile(outside, '#### Private needle');
+      try {
+        try {
+          await fs.symlink(outside, path.join(vault, 'Outside.md'));
+        } catch (error) {
+          if (error.code !== 'EPERM' && error.code !== 'EACCES') {
+            throw error;
+          }
+          return;
+        }
+        const result = await call('search_notes', { query: 'Private needle' });
+        assert.equal(result.isError, undefined, result.content?.[0]?.text);
+        const payload = JSON.parse(result.content[0].text);
+        assert.equal(payload.count, 0);
+        assert.deepEqual(payload.matches, []);
       } finally {
         await fs.unlink(outside);
       }

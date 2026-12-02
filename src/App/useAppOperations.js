@@ -8,6 +8,7 @@ import { makeJump } from '../lib/search/jump.js';
 import { slugify } from '../lib/markdown/markdown.js';
 import { playUiSound } from '../lib/ui/uiSounds.js';
 import { useAppExtensions } from '../lib/extensions/useAppExtensions.js';
+import { flushPendingEdits } from '../lib/vault/pendingEdits.js';
 import {
   baseName,
   dirName,
@@ -40,10 +41,17 @@ export function useAppOperations({
   confirm,
   t,
 }) {
-  const setMode = (m) => activePath && setModes((s) => ({ ...s, [activePath]: m }));
+  const setMode = (m) => {
+    if (activePath && (m === mode || flushPendingEdits())) {
+      setModes((s) => ({ ...s, [activePath]: m }));
+    }
+  };
 
   const open = useCallback(
     (path, newTab = false, line = null) => {
+      if (line != null && path === activePath && !flushPendingEdits()) {
+        return;
+      }
       setWebsite(null);
       tabs.openPath(path, newTab);
       playUiSound('open');
@@ -54,7 +62,7 @@ export function useAppOperations({
         setJump(makeJump(path, line));
       }
     },
-    [tabs, setWebsite, setModes, setJump]
+    [tabs, setWebsite, setModes, setJump, activePath]
   );
 
   const openLink = useCallback(
@@ -72,7 +80,9 @@ export function useAppOperations({
       }
       tabs.openPath(path, newTab);
       if (heading) {
-        const h = outline(v.contents[path] || '').find((x) => slugify(x.text) === slugify(heading));
+        const h = outline(v.contents[path] || '', { includeNested: true }).find(
+          (x) => slugify(x.text, v.contents[path]) === slugify(heading, v.contents[path])
+        );
         setJump({ path, heading, line: h?.line ?? null, n: Date.now() });
       }
     },
@@ -108,15 +118,21 @@ export function useAppOperations({
     [v, updateSettings, t]
   );
 
-  const doRename = async (from, to) => {
+  const doRename = async (from, to, onError) => {
+    // Prevent duplicate submissions while a rename is in flight
+    // Caller is responsible for checking/submitting state
     const result = await v.rename(from, to);
     if (!result) {
+      onError?.('Rename failed — no target path returned');
       return;
     }
     tabs.renamePath(from, result);
     favorites.rename(from, result);
     if (settings.speechDoc === from || settings.speechDoc.startsWith(from + '/')) {
       updateSettings({ speechDoc: result + settings.speechDoc.slice(from.length) });
+    }
+    if (onError) {
+      onError(null, result);
     }
     return result;
   };

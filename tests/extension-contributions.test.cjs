@@ -153,13 +153,25 @@ test('manifest validates extension contributions and includes them in explicit r
       ),
     /escapes/
   );
+  const arbitraryLocale = validateManifest(
+    { ...raw, contributes: { ...raw.contributes, translations: { de: 'de.json' } } },
+    root
+  );
+  assert.deepEqual(arbitraryLocale.contributes.translations, { de: 'de.json' });
   assert.throws(
     () =>
       validateManifest(
-        { ...raw, contributes: { ...raw.contributes, translations: { de: 'de.json' } } },
+        {
+          ...raw,
+          contributes: {
+            ...raw.contributes,
+            translations: { de: 'locales/de.json', en: 'locales/en.json' },
+            languages: [{ id: 'de', name: 'Deutsch', file: 'locales/de.json' }],
+          },
+        },
         root
       ),
-    /may only map/
+    /both/
   );
 });
 
@@ -167,7 +179,7 @@ test('extension catalogs are namespaced, interpolate values, and unload', async 
   const previousDocument = global.document;
   global.document = { documentElement: { lang: '' } };
   try {
-    const { registerExtensionTranslations, setLanguage, translate } =
+    const { registerExtensionLanguages, registerExtensionTranslations, setLanguage, translate } =
       await import('../src/lib/i18n/i18n.js');
     setLanguage('en');
     registerExtensionTranslations([
@@ -176,10 +188,15 @@ test('extension catalogs are namespaced, interpolate values, and unload', async 
         translations: {
           en: { greeting: 'Hello {name}', empty: '', constructor: 'Safe' },
           es: { greeting: 'Hola {name}' },
+          de: { greeting: 'Hallo {name}' },
         },
       },
       { id: 'beta-two', translations: { en: { greeting: 'Welcome {name}' } } },
     ]);
+    registerExtensionLanguages(
+      [{ id: 'de', name: 'Deutsch' }],
+      { de: { greeting: 'Hallo {name}' } }
+    );
     assert.equal(translate('ext.alpha-one.greeting', { name: 'Rae' }), 'Hello Rae');
     assert.equal(translate('ext.beta-two.greeting', { name: 'Rae' }), 'Welcome Rae');
     assert.equal(translate('ext.alpha-one.empty'), '');
@@ -187,7 +204,11 @@ test('extension catalogs are namespaced, interpolate values, and unload', async 
     setLanguage('es');
     assert.equal(translate('ext.alpha-one.greeting', { name: 'Rae' }), 'Hola Rae');
     assert.equal(translate('ext.beta-two.greeting', { name: 'Rae' }), 'Welcome Rae');
+    setLanguage('de');
+    assert.equal(translate('Welcome', { name: 'Rae' }), 'Welcome');
+    assert.equal(translate('ext.alpha-one.greeting', { name: 'Rae' }), 'Hallo Rae');
     registerExtensionTranslations([]);
+    registerExtensionLanguages([]);
     assert.equal(translate('ext.alpha-one.greeting'), 'ext.alpha-one.greeting');
     setLanguage('en');
   } finally {

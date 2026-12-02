@@ -45,14 +45,14 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function record(kind, detail) {
   log.unshift({ time: new Date().toISOString().slice(11, 19), kind, detail: truncate(describe(detail) ?? '', 300) });
-  if (log.length > 50) log.length = 50;
+  if (log.length > 50) {log.length = 50;}
   schedulePanelUpdate();
 }
 
 // Batch log updates so busy events (typing, selection) stay far below the
 // extension message-rate limit.
 function schedulePanelUpdate() {
-  if (!panelReady || panelUpdateTimer) return;
+  if (!panelReady || panelUpdateTimer) {return;}
   panelUpdateTimer = setTimeout(async () => {
     panelUpdateTimer = null;
     await postToPanel({ type: 'log', entries: log });
@@ -60,7 +60,7 @@ function schedulePanelUpdate() {
 }
 
 async function postToPanel(message) {
-  if (!panelReady) return;
+  if (!panelReady) {return;}
   try {
     await tagline.panels.postMessage(PANEL, message);
   } catch {
@@ -86,8 +86,8 @@ async function requireVisualEditor() {
 }
 
 function nodeSize(node) {
-  if (node.type === 'text') return node.text.length;
-  if (LEAF_NODES.has(node.type)) return 1;
+  if (node.type === 'text') {return node.text.length;}
+  if (LEAF_NODES.has(node.type)) {return 1;}
   return 2 + (node.content || []).reduce((sum, child) => sum + nodeSize(child), 0);
 }
 
@@ -99,10 +99,10 @@ function firstWordInDoc(doc) {
     for (const child of node.content || []) {
       if (child.type === 'text') {
         const match = /\S+/.exec(child.text);
-        if (match) return { from: pos + match.index, to: pos + match.index + match[0].length };
+        if (match) {return { from: pos + match.index, to: pos + match.index + match[0].length };}
       } else if (!LEAF_NODES.has(child.type)) {
         const found = walk(child, pos + 1);
-        if (found) return found;
+        if (found) {return found;}
       }
       pos += nodeSize(child);
     }
@@ -127,7 +127,7 @@ async function demoNotify() {
 
 async function demoDescribeNote() {
   const note = await tagline.editor.getActiveNote();
-  if (!note) return 'No active note.';
+  if (!note) {return 'No active note.';}
   const isFlow = /\.flow$/i.test(note.path);
   const words = isFlow
     ? null
@@ -159,13 +159,13 @@ async function demoSelectFirstWord() {
   if (note.editorKind === 'source') {
     // Source mode: 0-based character offsets into the Markdown source.
     const match = /[A-Za-z0-9][^\s]*/.exec(note.content);
-    if (!match) throw new Error('The note has no words to select.');
+    if (!match) {throw new Error('The note has no words to select.');}
     range = { from: match.index, to: match.index + match[0].length };
   } else {
     // Visual mode: ProseMirror document positions.
     const snapshot = await tagline.editor.tiptap.getSnapshot();
     range = firstWordInDoc(snapshot.doc);
-    if (!range || range.to > snapshot.size) throw new Error('The note has no words to select.');
+    if (!range || range.to > snapshot.size) {throw new Error('The note has no words to select.');}
   }
   await tagline.editor.setSelection(range);
   const after = await tagline.editor.getActiveNote();
@@ -177,17 +177,17 @@ async function demoSelectFirstWord() {
 // ---------------------------------------------------------------------------
 
 async function demoTiptap(command, options) {
-  if (!TIPTAP_COMMANDS.includes(command)) throw new Error(`Unsupported Tiptap command: ${command}`);
+  if (!TIPTAP_COMMANDS.includes(command)) {throw new Error(`Unsupported Tiptap command: ${command}`);}
   await requireVisualEditor();
   const before = await tagline.editor.tiptap.getSnapshot();
-  if (command === 'toggleHeading') await tagline.editor.tiptap.runCommand(command, { level: options?.level ?? 2 });
+  if (command === 'toggleHeading') {await tagline.editor.tiptap.runCommand(command, { level: options?.level ?? 2 });}
   else if (command === 'insertTable')
-    await tagline.editor.tiptap.runCommand(command, {
+    {await tagline.editor.tiptap.runCommand(command, {
       rows: options?.rows ?? 2,
       cols: options?.cols ?? 2,
       withHeaderRow: options?.withHeaderRow ?? true,
-    });
-  else await tagline.editor.tiptap.runCommand(command);
+    });}
+  else {await tagline.editor.tiptap.runCommand(command);}
   const after = await tagline.editor.tiptap.getSnapshot();
   const blocks = (after.doc.content || []).map((node) => node.type);
   return `${command} ran on ${after.path}; selection ${JSON.stringify(before.selection)} → ${JSON.stringify(after.selection)}; ` +
@@ -207,7 +207,7 @@ async function demoToggleActiveNoteTracking() {
   }
   stopActiveNoteTracking = await tagline.editor.onActiveNoteChanged(async ({ path }) => {
     record('editor.onActiveNoteChanged', { path });
-    if (!path) return;
+    if (!path) {return;}
     const recent = (await tagline.storage.get('recentNotes')) || [];
     await tagline.storage.set('recentNotes', [path, ...recent.filter((item) => item !== path)].slice(0, 10));
   });
@@ -220,7 +220,7 @@ async function demoToggleActiveNoteTracking() {
 // ---------------------------------------------------------------------------
 
 async function startEventLog() {
-  if (eventSubscriptions) return;
+  if (eventSubscriptions) {return;}
   const group = tagline.helpers.createDisposables();
   try {
     for (const name of [...BUILTIN_EVENTS, CUSTOM_EVENT]) {
@@ -234,7 +234,7 @@ async function startEventLog() {
 }
 
 async function stopEventLog() {
-  if (!eventSubscriptions) return;
+  if (!eventSubscriptions) {return;}
   const group = eventSubscriptions;
   eventSubscriptions = null;
   await group.dispose();
@@ -242,8 +242,8 @@ async function stopEventLog() {
 
 async function demoToggleEventLog() {
   const enable = !eventSubscriptions;
-  if (enable) await startEventLog();
-  else await stopEventLog();
+  if (enable) {await startEventLog();}
+  else {await stopEventLog();}
   await tagline.settings.set('log-events', enable);
   return enable
     ? `Listening to ${BUILTIN_EVENTS.length} application events and ${CUSTOM_EVENT}.`
@@ -300,7 +300,7 @@ async function demoHelpers() {
 async function demoSettings() {
   const ids = ['greeting', 'insert-style', 'index-limit', 'log-events', 'keep-scratch-note'];
   const values = [];
-  for (const id of ids) values.push(`${id}=${JSON.stringify(await tagline.settings.get(id))}`);
+  for (const id of ids) {values.push(`${id}=${JSON.stringify(await tagline.settings.get(id))}`);}
   let validation = 'string "5" for a number setting was accepted (unexpected)';
   try {
     await tagline.settings.set('index-limit', '5');
@@ -335,6 +335,7 @@ async function demoStorage() {
   const stored = await tagline.storage.get('temporary');
   await tagline.storage.set('temporary', null);
   const removed = await tagline.storage.get('temporary');
+  return `Storage round-trip ${stored?.createdAt ? 'succeeded' : 'failed'}; temporary value ${removed === null ? 'cleared' : 'still present'}.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -377,7 +378,7 @@ async function demoVaultIndex() {
 async function demoVaultLifecycle() {
   const existing = await tagline.vault.list();
   const leftover = [SCRATCH_NOTE, RENAMED_NOTE].find((path) => existing.includes(path));
-  if (leftover) throw new Error(`"${leftover}" already exists. Delete or rename it, then run the demo again.`);
+  if (leftover) {throw new Error(`"${leftover}" already exists. Delete or rename it, then run the demo again.`);}
 
   const events = [];
   const stopWatching = await tagline.vault.watch((event) => {
@@ -446,7 +447,7 @@ async function runDemo(id, options) {
   const demo = id === 'tiptap'
     ? { label: `Tiptap ${options?.command}`, run: () => demoTiptap(options?.command, options) }
     : DEMOS.find((item) => item.id === id);
-  if (!demo) return { ok: false, text: `Unknown demo: ${id}` };
+  if (!demo) {return { ok: false, text: `Unknown demo: ${id}` };}
   try {
     const text = await demo.run();
     record(`demo:${id}`, text);
@@ -460,7 +461,7 @@ async function runDemo(id, options) {
 
 async function snapshotForInspector() {
   const note = await tagline.editor.getActiveNote();
-  if (!note) return { type: 'snapshot', note: null };
+  if (!note) {return { type: 'snapshot', note: null };}
   let tiptap = null;
   if (note.editorKind === 'tiptap') {
     const snapshot = await tagline.editor.tiptap.getSnapshot();
@@ -486,7 +487,7 @@ async function snapshotForInspector() {
 }
 
 async function postToInspector(message) {
-  if (!inspectorReady) return;
+  if (!inspectorReady) {return;}
   try {
     await tagline.webviews.postMessage(WEBVIEW, message);
   } catch {
@@ -652,7 +653,7 @@ tagline.webviews.onMessage(WEBVIEW, async (message) => {
     await tagline.webviews.close(WEBVIEW);
     return;
   }
-  if (message?.ready) inspectorReady = true;
+  if (message?.ready) {inspectorReady = true;}
   if (message?.ready || message?.refresh) {
     try {
       await postToInspector(await snapshotForInspector());
@@ -685,7 +686,7 @@ async function registerDemoCommand(id) {
 }
 
 for (const demo of DEMOS) {
-  if (demo.id !== 'open-inspector') await registerDemoCommand(demo.id);
+  if (demo.id !== 'open-inspector') {await registerDemoCommand(demo.id);}
 }
 await tagline.commands.register('open-dashboard', openPanel);
 await tagline.commands.register('open-inspector', openInspector);
@@ -693,5 +694,5 @@ await tagline.commands.register('close-surfaces', async () => {
   await tagline.notify(await closeSurfaces());
 });
 
-if (await tagline.settings.get('log-events')) await startEventLog();
+if (await tagline.settings.get('log-events')) {await startEventLog();}
 record('extension', 'API demo loaded. Run "API Demo: Open API dashboard" to explore.');

@@ -74,6 +74,7 @@
   "keybindings": {},
   "modelAutoload": false,
   "embedWebsites": false,
+  "blockAds": true,
   "opencaselistRequirePasswordForWrites": false,
   "opencaselistWritePassword": null,
   "sidebarWidth": 260,

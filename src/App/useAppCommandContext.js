@@ -30,6 +30,7 @@ export function useAppCommandContext({
   mode,
   sourceFallback,
   setModal,
+  setWebsite,
   setMode,
   v,
   tabs,
@@ -256,6 +257,15 @@ export function useAppCommandContext({
     },
     openGraph: tabs.openGraph,
     openSettings: actions.settings,
+    openBrowser: () => {
+      if (settings.embedWebsites) {
+        setWebsite('https://www.google.com/');
+      } else {
+        window.api.websiteAction('external', 'https://www.google.com/').catch((error) => {
+          notify(error.message);
+        });
+      }
+    },
     openWorkspaceSettings: () => setModal({ type: 'settings', section: 'workspace' }),
     openExtensionsSettings: () => setModal({ type: 'settings', section: 'extensions' }),
     toggleLeft: () => setShowLeft((s) => !s),
@@ -433,8 +443,9 @@ export function useAppCommandContext({
           }
           openNote(link.path);
           if (link.heading) {
-            const h = outline(contents[link.path] || '').find(
-              (x) => slugify(x.text) === slugify(link.heading)
+            const h = outline(contents[link.path] || '', { includeNested: true }).find(
+              (x) =>
+                slugify(x.text, contents[link.path]) === slugify(link.heading, contents[link.path])
             );
             setJump({
               path: link.path,

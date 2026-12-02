@@ -87,9 +87,13 @@ function registerFloatingTimer({
         }
       };
       window.on('closed', () => {
-        owner.removeListener('closed', close);
-        owner.webContents.removeListener('render-process-gone', close);
-        owner.webContents.removeListener('did-start-navigation', onNavigation);
+        if (!owner.isDestroyed?.()) {
+          owner.removeListener('closed', close);
+          if (!owner.webContents.isDestroyed?.()) {
+            owner.webContents.removeListener('render-process-gone', close);
+            owner.webContents.removeListener('did-start-navigation', onNavigation);
+          }
+        }
         if (overlay === window) {
           overlay = null;
         }

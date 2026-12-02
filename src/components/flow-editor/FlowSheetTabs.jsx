@@ -12,17 +12,23 @@ export default function FlowSheetTabs({
   draggedSheet,
   reorderSheet,
   removeSheet,
+  reorderAnnouncement,
   setActive,
   setSelection,
   sheetTabsRef,
   pendingSheetFocus,
   addSheet,
-  save,
+  renameSheet,
   t,
   context,
 }) {
   return (
     <div className='flow-sheets' ref={sheetTabsRef} role='group' aria-label={t('Flow sheets')}>
+      {reorderAnnouncement && (
+        <span role='status' aria-live='polite' className='sr-only'>
+          {reorderAnnouncement}
+        </span>
+      )}
       {data.sheets.map((s, i) =>
         renaming === i ? (
           <input
@@ -32,10 +38,9 @@ export default function FlowSheetTabs({
             defaultValue={s.name}
             spellCheck={settings.flowSpellcheck !== false}
             onBlur={(e) => {
-              save(
-                data.sheets.map((x, j) => (j === i ? { ...x, name: e.target.value || x.name } : x))
-              );
-              setRenaming(null);
+              if (renameSheet(i, e.target.value)) {
+                setRenaming(null);
+              }
             }}
             onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
           />

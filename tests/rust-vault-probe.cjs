@@ -227,29 +227,36 @@ async function checkVaultContract(root) {
     console.log('Dangling symlink fixture skipped: symlink creation is not permitted.');
   }
   if (hasSymlink) {
-    await assert.rejects(listVault(root), { code: 'ENOENT' });
-    await assert.rejects(listRustVault(root), { code: 'ENOENT' });
-    await assert.rejects(readRustSnapshot(root), { code: 'ENOENT' });
+    assert.deepEqual(await listRustVault(root), await listVault(root));
+    assert.deepEqual(await readRustSnapshot(root), await readVaultSnapshot(root));
     await fs.unlink(path.join(root, 'dangling.md'));
     await fs.symlink('a.md', path.join(root, 'linked.md'), 'file');
     assert.deepEqual(await listRustVault(root), await listVault(root));
     assert.deepEqual(await readRustSnapshot(root), await readVaultSnapshot(root));
     await fs.writeFile(path.join(root, 'a.md'), 'updated target');
     const linkedSnapshot = await compareSnapshots();
-    assert.equal(linkedSnapshot.contents['linked.md'], 'updated target');
+    assert.equal(linkedSnapshot.contents['linked.md'], undefined);
     await fs.unlink(path.join(root, 'linked.md'));
+    const outside = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-rust-outside-'));
+    try {
+      await fs.writeFile(path.join(outside, 'private.md'), 'outside content');
+      await fs.symlink(path.join(outside, 'private.md'), path.join(root, 'outside.md'), 'file');
+      const snapshot = await compareSnapshots();
+      assert.equal(snapshot.contents['outside.md'], undefined);
+      assert.ok(!JSON.stringify(snapshot).includes('outside content'));
+      assert.ok(!listNotePaths(root).includes('outside.md'));
+      await fs.unlink(path.join(root, 'outside.md'));
+    } finally {
+      await fs.rm(outside, { recursive: true, force: true });
+    }
     if (process.platform !== 'win32') {
       await fs.symlink('z folder', path.join(root, 'folder.md'));
       assert.deepEqual(await listRustVault(root), await listVault(root));
-      const readError = await readVaultSnapshot(root).then(() => null, (error) => error);
-      assert.ok(readError);
-      await assert.rejects(readRustSnapshot(root), { code: readError.code });
+      assert.deepEqual(await readRustSnapshot(root), await readVaultSnapshot(root));
       await fs.unlink(path.join(root, 'folder.md'));
     }
     await fs.symlink('loop.md', path.join(root, 'loop.md'), 'file');
-    const expectedError = await readVaultSnapshot(root).then(() => null, (error) => error);
-    assert.ok(expectedError);
-    await assert.rejects(readRustSnapshot(root), { code: expectedError.code });
+    assert.deepEqual(await readRustSnapshot(root), await readVaultSnapshot(root));
     const loop = path.join(root, 'loop.md');
     const expectedLoopError = await listVault(loop).then(() => null, (error) => error);
     assert.ok(expectedLoopError);
@@ -288,7 +295,6 @@ async function main() {
       'Nested/Mixed.CaNvAs',
       'Nested/flow.json',
       'argument.md',
-      ...(hasSymlink ? ['linked.MD'] : []),
       '😀.md',
       '\uE000.md',
     ]);
@@ -312,8 +318,8 @@ async function main() {
     }
     if (hasSymlink) {
       await fs.symlink('missing-target.md', path.join(root, 'missing.md'), 'file');
-      assert.deepEqual(listNotePaths(root), [...expected, 'missing.md'].sort());
-      await assert.rejects(listVault(root), { code: 'ENOENT' });
+      assert.deepEqual(listNotePaths(root), expected);
+      assert.deepEqual(flatten(await listVault(root)), expected);
     }
     const ignoreRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-rust-ignore-'));
     try {

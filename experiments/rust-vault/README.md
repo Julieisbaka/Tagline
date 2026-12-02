@@ -46,6 +46,7 @@ filesystem primitive behind that handler.
 This probe intentionally omits native file watching, native addon packaging,
 and IPC registration. Snapshot caching, like the JavaScript implementation,
 uses file mtime and size and prunes entries missing from a successful snapshot.
+Symlinks and non-regular note entries are excluded from vault results.
 Native filesystem errors expose common Node error codes through the adapter,
 including for `listNotePaths`, but their messages and other error properties are
 not identical to Node's. Windows mappings cover only selected error codes.

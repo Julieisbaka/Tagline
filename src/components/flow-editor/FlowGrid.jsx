@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { binding, displayBinding, matchesBinding } from '../../lib/commands/keybindings.js';
-import { cellBounds, copyFlowCells } from '../../lib/flow/flowCells.js';
+import { cellBounds } from '../../lib/flow/flowCells.js';
 import { canRemoveRow } from '../../lib/flow/flowRows.js';
 import { pasteClipboardCells } from '../../lib/flow/pasteClipboardCells.js';
-import { registerPendingFlush } from '../../lib/vault/pendingEdits.js';
+import { useDraft } from '../../lib/vault/useDraft.js';
 import { renderMarkdown } from '../../lib/markdown/markdown.js';
 import Icon from '../Icon.jsx';
 
@@ -19,33 +19,10 @@ const sideOf = (col) => {
  * Cell textarea that keeps a local draft and commits on blur/unmount, so one
  * typed passage becomes one save and one undo step instead of one per keystroke.
  */
-function FlowCellEditor({ value, onCommit, onChange, onBlur, ...props }) {
-  const [draft, setDraft] = useState(value);
-  const draftRef = useRef(draft);
-  const valueRef = useRef(value);
-  draftRef.current = draft;
-  valueRef.current = value;
-  const dirty = draft !== value;
-  const commit = () => {
-    if (draftRef.current !== valueRef.current) {
-      valueRef.current = draftRef.current;
-      onCommit(draftRef.current);
-    }
-  };
-  const commitRef = useRef(commit);
-  commitRef.current = commit;
-  useEffect(() => {
-    setDraft(value);
-  }, [value]);
-  useEffect(() => () => commitRef.current(), []);
-  useEffect(() => {
-    if (!dirty) {
-      return undefined;
-    }
-    return registerPendingFlush(() => commitRef.current());
-  }, [dirty]);
+function FlowCellEditor({ value, onCommit, onChange, onBlur, as: Element = 'textarea', ...props }) {
+  const [draft, setDraft, commit] = useDraft(value, onCommit);
   return (
-    <textarea
+    <Element
       {...props}
       value={draft}
       onChange={(event) => {
@@ -159,6 +136,7 @@ export default function FlowGrid({
     setCell,
     clear,
     copy,
+    copyCells,
     paste,
     clipboardError,
     selectAll,
@@ -369,10 +347,11 @@ export default function FlowGrid({
                   ])
                 }
               >
-                <input
+                <FlowCellEditor
+                  as='input'
                   spellCheck={settings.flowSpellcheck !== false}
                   value={col}
-                  onChange={(e) => renameColumn(c, e.target.value)}
+                  onCommit={(name) => renameColumn(c, name)}
                 />
                 <button className='mini' title={t('Remove column')} onClick={() => removeColumn(c)}>
                   <Icon name='x' size={10} />
@@ -446,7 +425,10 @@ export default function FlowGrid({
                         run: () => insertRowAbove(r, c),
                       },
                       { label: 'Insert row below', command: 'flow-row', run: () => addRow(r, c) },
-                      { label: 'Clear cell', run: () => setCell(r, c, '') },
+                      {
+                        label: 'Clear cell',
+                        run: () => clear(cellBounds({ row: r, column: c }, { row: r, column: c })),
+                      },
                       ...(canRemoveRow(sheet.rows.length)
                         ? [{ label: 'Remove row', run: () => removeRow(r), danger: true }]
                         : []),
@@ -499,13 +481,12 @@ export default function FlowGrid({
                           return;
                         }
                         event.preventDefault();
-                        event.clipboardData.setData(
-                          'text/plain',
-                          copyFlowCells(
-                            sheet.rows,
-                            bounds || cellBounds({ row: r, column: c }, { row: r, column: c })
-                          )
+                        const text = copyCells(
+                          bounds || cellBounds({ row: r, column: c }, { row: r, column: c })
                         );
+                        if (text !== null) {
+                          event.clipboardData.setData('text/plain', text);
+                        }
                       }}
                       onCut={(event) => {
                         if (
@@ -517,8 +498,11 @@ export default function FlowGrid({
                         event.preventDefault();
                         const area =
                           bounds || cellBounds({ row: r, column: c }, { row: r, column: c });
-                        event.clipboardData.setData('text/plain', copyFlowCells(sheet.rows, area));
-                        clear(area);
+                        const text = copyCells(area);
+                        if (text !== null) {
+                          event.clipboardData.setData('text/plain', text);
+                          clear(area);
+                        }
                       }}
                       onPaste={(event) => {
                         const text = event.clipboardData.getData('text/plain');

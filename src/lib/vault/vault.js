@@ -3,6 +3,7 @@ import { Lexer } from 'marked';
 import { readFrontmatter, splitFrontmatter } from '../markdown/frontmatter.js';
 import { flowDocument } from '../flow/flowText.js';
 import { parseFlow } from '../../../electron/flow.mjs';
+import { parseCanvas } from '../../../electron/canvas.mjs';
 
 /**
  * Test a case-insensitive flow-document extension.
@@ -28,6 +29,12 @@ export const isCanvas = (p) => p.toLowerCase().endsWith('.canvas');
  * @returns {boolean} - True if the file has a '.json' extension, false otherwise.
  */
 export const isJson = (p) => p.toLowerCase().endsWith('.json');
+/**
+ * Test whether a path is a supported Tagline document type.
+ * @param {string} p - The vault-relative path of the file to test.
+ * @returns {boolean} - True for Markdown, Flow, and Canvas documents.
+ */
+export const isDocument = (p) => isMarkdown(p) || isFlow(p) || isCanvas(p);
 
 /**
  * Return the filename without a supported document extension.
@@ -78,6 +85,7 @@ export function joinPath(dir, name) {
 }
 
 const WIKILINK_RE = /(!?)\[\[([^\]|#]+)(#[^\]|]*)?(\|[^\]]*)?\]\]/g;
+const MDLINK_RE = /(?<!!)\[([^\]]*)\]\(([^)]+)\)/g;
 const TAG_RE = /(^|[\s(])#([A-Za-z][\w/-]*)/g;
 
 /**
@@ -102,6 +110,89 @@ export function extractLinks(content) {
     out.push(m[2].trim());
   }
   return out;
+}
+
+function normalizeMarkdownHref(href) {
+  let value = href.trim();
+  if (value.startsWith('<') && value.endsWith('>')) {
+    value = value.slice(1, -1).trim();
+  }
+  const titleMatch = value.match(/^(\S+)(?:\s+["'(].*)?$/);
+  if (titleMatch) {
+    value = titleMatch[1];
+  }
+  return value;
+}
+
+function normalizeVaultPath(path) {
+  const parts = [];
+  for (const part of path.replace(/\\/g, '/').split('/')) {
+    if (!part || part === '.') {
+      continue;
+    }
+    if (part === '..') {
+      parts.pop();
+      continue;
+    }
+    parts.push(part);
+  }
+  return parts.join('/');
+}
+
+function resolveDocumentTarget(target, sourcePath, paths) {
+  const value = target.trim();
+  if (!value || /^https?:\/\//i.test(value) || /^#/i.test(value) || /^mailto:/i.test(value)) {
+    return null;
+  }
+  const hash = value.indexOf('#');
+  const file = hash < 0 ? value : value.slice(0, hash);
+  const normalized =
+    file.startsWith('./') || file.startsWith('../')
+      ? normalizeVaultPath(joinPath(dirName(sourcePath), file))
+      : file;
+  return resolveLink(normalized, paths);
+}
+
+export function extractMarkdownLinks(content) {
+  const out = [];
+  for (const m of stripCode(content).matchAll(MDLINK_RE)) {
+    const href = normalizeMarkdownHref(m[2] || '');
+    if (href) {
+      out.push(href);
+    }
+  }
+  return out;
+}
+
+export function backlinkSnippets(content, sourcePath, targetPath, paths) {
+  const lines = content.split('\n');
+  const matched = new Set();
+  const addLine = (index) => {
+    let line = 0;
+    for (let i = 0; i < index && i < content.length; i++) {
+      if (content[i] === '\n') {
+        line++;
+      }
+    }
+    matched.add(line);
+  };
+  for (const m of stripCode(content).matchAll(WIKILINK_RE)) {
+    const resolved = resolveDocumentTarget(m[2], sourcePath, paths);
+    if (resolved === targetPath) {
+      addLine(m.index ?? 0);
+    }
+  }
+  for (const m of stripCode(content).matchAll(MDLINK_RE)) {
+    const href = normalizeMarkdownHref(m[2] || '');
+    const resolved = resolveDocumentTarget(href, sourcePath, paths);
+    if (resolved === targetPath) {
+      addLine(m.index ?? 0);
+    }
+  }
+  return [...matched]
+    .sort((a, b) => a - b)
+    .slice(0, 3)
+    .map((i) => (lines[i] || '').trim().slice(0, 160));
 }
 
 /**
@@ -147,13 +238,16 @@ export function resolveLink(target, paths) {
   if (exact) {
     return exact;
   }
-  const t = target.trim().toLowerCase().replace(/\.md$/, '');
+  const t = target
+    .trim()
+    .toLowerCase()
+    .replace(/\.(md|flow|canvas)$/i, '');
   if (!t) {
     return null;
   }
   let best = null;
   for (const p of paths) {
-    const lower = p.toLowerCase().replace(/\.(md|flow)$/, '');
+    const lower = p.toLowerCase().replace(/\.(md|flow|canvas)$/i, '');
     if (lower === t) {
       return p;
     }
@@ -162,52 +256,6 @@ export function resolveLink(target, paths) {
     }
   }
   return best;
-}
-
-/**
- * Build a precedence-preserving, map-backed resolver for a fixed path list.
- * @param {string[]} paths - The list of candidate document paths.
- * @returns {function} - A resolver function that maps a target name to a matched path or null.
- */
-function createLinkResolver(paths) {
-  const exactPaths = new Map();
-  const normalizedPaths = new Map();
-  const fallbackPaths = new Map();
-  /**
-   * Keep the first path registered for a case-normalized lookup key.
-   * @param {Map} map - The map in which to register the path.
-   * @param {string} key - The case-normalized key to associate with the path.
-   * @param {string} path - The document path to register.
-   * @returns {void}
-   */
-  const addFirst = (map, key, path) => {
-    if (!map.has(key)) {
-      map.set(key, path);
-    }
-  };
-  for (const path of paths) {
-    const lower = path.toLowerCase();
-    addFirst(exactPaths, lower, path);
-    const normalized = lower.replace(/\.(md|flow)$/, '');
-    addFirst(normalizedPaths, normalized, path);
-    for (
-      let slash = normalized.indexOf('/');
-      slash !== -1;
-      slash = normalized.indexOf('/', slash + 1)
-    ) {
-      addFirst(fallbackPaths, normalized.slice(slash + 1), path);
-    }
-    addFirst(fallbackPaths, baseName(path).toLowerCase(), path);
-  }
-  return (target) => {
-    const normalizedTarget = target.trim().toLowerCase();
-    const exact = exactPaths.get(normalizedTarget);
-    if (exact) {
-      return exact;
-    }
-    const name = normalizedTarget.replace(/\.md$/, '');
-    return name ? normalizedPaths.get(name) || fallbackPaths.get(name) || null : null;
-  };
 }
 
 const fileCache = new Map();
@@ -224,9 +272,45 @@ function parsedFile(content) {
   return hit;
 }
 
+function extractCanvasTargets(content) {
+  let canvas;
+  try {
+    canvas = parseCanvas(content);
+  } catch {
+    return { targets: [], tags: [] };
+  }
+  const targets = [];
+  const tags = [];
+  for (const node of canvas.nodes || []) {
+    if (node.type === 'file' && typeof node.file === 'string' && node.file.trim()) {
+      targets.push(node.file.trim());
+    } else if (node.type === 'link' && typeof node.url === 'string') {
+      const target = node.url.trim();
+      if (/^https?:\/\//i.test(target)) {
+        continue;
+      }
+      const wiki = target.match(/^\[\[([^\]]+)\]\]$/);
+      const raw = wiki ? wiki[1] : target;
+      const [destination] = wiki ? raw.split('|') : [raw];
+      const hash = destination.indexOf('#');
+      const file = hash < 0 ? destination : destination.slice(0, hash);
+      if (file.trim()) {
+        targets.push(file.trim());
+      }
+    } else if (node.type === 'text' && typeof node.text === 'string') {
+      targets.push(...extractLinks(node.text));
+      tags.push(...extractMetadataTags(node.text), ...extractTags(node.text));
+    } else if (node.type === 'group' && typeof node.label === 'string') {
+      targets.push(...extractLinks(node.label));
+      tags.push(...extractMetadataTags(node.label), ...extractTags(node.label));
+    }
+  }
+  return { targets, tags: [...new Set(tags)] };
+}
+
 /**
- * Build paths, links, backlinks, tags and unresolved-link maps from Markdown contents.
- * @param {object} contents - An object mapping vault-relative paths to their Markdown content.
+ * Build paths, links, backlinks, tags and unresolved-link maps from supported documents.
+ * @param {object} contents - An object mapping vault-relative paths to their content.
  * @returns {object} - An object containing the following properties:
  *   - paths: Array of all vault-relative paths.
  *   - links: Map of each path to an array of resolved link targets.
@@ -236,7 +320,6 @@ function parsedFile(content) {
  */
 export function buildIndex(contents) {
   const paths = Object.keys(contents);
-  const resolve = createLinkResolver(paths);
   const links = {};
   const backlinks = {};
   const tags = {};
@@ -250,17 +333,27 @@ export function buildIndex(contents) {
     }
   }
   for (const p of paths) {
-    if (!isMarkdown(p) && !isFlow(p)) {
+    if (!isDocument(p)) {
       continue;
     }
     const raw = contents[p] || '';
-    // Flow cells hold wiki links and tags just like note paragraphs; index the
-    // cell text rather than the surrounding JSON so only real content is parsed.
-    const content = isFlow(p) ? flowDocument(raw).cells : raw;
+    let targets = [];
+    let docTags = [];
+    if (isCanvas(p)) {
+      const parsed = extractCanvasTargets(raw);
+      targets = parsed.targets;
+      docTags = parsed.tags;
+    } else {
+      // Flow cells hold wiki links and tags just like note paragraphs; index the
+      // cell text rather than the surrounding JSON so only real content is parsed.
+      const content = isFlow(p) ? flowDocument(raw).cells : raw;
+      const parsed = parsedFile(content);
+      targets = parsed.targets;
+      docTags = parsed.tags;
+    }
     links[p] = [];
-    const parsed = parsedFile(content);
-    for (const target of parsed.targets) {
-      const resolved = resolve(target);
+    for (const target of targets) {
+      const resolved = resolveDocumentTarget(target, p, paths);
       if (resolved) {
         if (!links[p].includes(resolved)) {
           links[p].push(resolved);
@@ -270,7 +363,21 @@ export function buildIndex(contents) {
         (unresolved[target] ||= new Set()).add(p);
       }
     }
-    for (const tag of parsed.tags) {
+    if (!isCanvas(p)) {
+      const content = isFlow(p) ? flowDocument(raw).cells : raw;
+      for (const href of extractMarkdownLinks(content)) {
+        const resolved = resolveDocumentTarget(href, p, paths);
+        if (resolved) {
+          if (!links[p].includes(resolved)) {
+            links[p].push(resolved);
+          }
+          (backlinks[resolved] ||= new Set()).add(p);
+        } else {
+          (unresolved[href] ||= new Set()).add(p);
+        }
+      }
+    }
+    for (const tag of docTags) {
       (tags[tag] ||= []).push(p);
     }
   }
@@ -328,22 +435,48 @@ export function rewriteFlowLinks(content, oldPath, newPath, allPaths) {
 /**
  * Extract {level,text,line} headings outside fenced code; line is zero-based.
  * @param {string} content - The content of the document to scan for headings.
+ * @param {object} [options] - Control inclusion of nested and converted list-item headings.
  * @returns {object[]} - An array of heading objects, each containing:
  *   - level: The heading level (1-6).
  *   - text: The trimmed heading text.
  *   - line: The zero-based line number where the heading appears.
  */
-export function outline(content) {
+export function outline(content, { includeNested = false, skipListItemHeadings = false } = {}) {
   const metadata = splitFrontmatter(content);
   content = (metadata.prefix.replace(/[^\n]/g, '') + metadata.body).replace(/\r\n?/g, '\n');
   const out = [];
-  let line = 0;
-  for (const token of Lexer.lex(content)) {
-    if (token.type === 'heading') {
-      out.push({ level: token.depth, text: token.text.trim(), line });
+  const walk = (tokens, text, start, skipFirstHeading = false) => {
+    let offset = 0;
+    let line = start;
+    for (const token of tokens) {
+      const raw = token.raw.replace(/\n+$/, '');
+      const found = text.indexOf(raw, offset);
+      const position = found < 0 ? offset : found;
+      line += (text.slice(offset, position).match(/\n/g) || []).length;
+      if (token.type === 'heading' && !skipFirstHeading) {
+        out.push({ level: token.depth, text: token.text.trim(), line });
+      } else if (includeNested && token.type === 'blockquote') {
+        walk(token.tokens, token.text, line);
+      } else if (includeNested && token.type === 'list') {
+        let itemOffset = 0;
+        let itemLine = line;
+        for (const item of token.items) {
+          const itemRaw = item.raw.replace(/\n+$/, '');
+          const foundItem = token.raw.indexOf(itemRaw, itemOffset);
+          const itemPosition = foundItem < 0 ? itemOffset : foundItem;
+          itemLine += (token.raw.slice(itemOffset, itemPosition).match(/\n/g) || []).length;
+          const checkbox = item.task ? /^\[[ xX]\][ \t]+/.exec(item.tokens[0]?.raw)?.[0] || '' : '';
+          walk(item.tokens, checkbox + item.text, itemLine, skipListItemHeadings);
+          itemLine += (itemRaw.match(/\n/g) || []).length;
+          itemOffset = itemPosition + itemRaw.length;
+        }
+      }
+      skipFirstHeading = false;
+      line += (raw.match(/\n/g) || []).length;
+      offset = position + raw.length;
     }
-    line += (token.raw.match(/\n/g) || []).length;
-  }
+  };
+  walk(Lexer.lex(content), content, 0);
   return out;
 }
 

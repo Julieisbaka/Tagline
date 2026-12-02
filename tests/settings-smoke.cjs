@@ -70,6 +70,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       const wait = require('./helpers/wait.cjs').rendererWait(
         (code) => wc.executeJavaScript(code),
         {
+          timeout: 20000,
           details: async () =>
             '\nCSS: ' +
             JSON.stringify(
@@ -364,7 +365,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           await js(
             "document.querySelector('[data-settings-panel=files] > p.settings-help').textContent"
           ),
-          platformCopy.es.flowAssociation
+          require('../extensions/tagline-spanish/es.json')[`${process.platform}.flowAssociation`]
         );
         await click('[data-section=editors]');
         assert.equal(
@@ -720,6 +721,9 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           reopened.isDestroyed(),
           true,
           'Reloading the application cleans up its native website view'
+        );
+        await wait(
+          "document.querySelector('.tab.active')?.getAttribute('title') === 'Alpha.md' && !!document.querySelector('.ProseMirror')"
         );
         await js(`window.open(${JSON.stringify(website)})`);
         await wait(

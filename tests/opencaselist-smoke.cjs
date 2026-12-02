@@ -240,17 +240,17 @@ app.on('browser-window-created', (_event, win) => {
       assert.equal(apiRequests.length, 0, 'Opening Settings never contacts OpenCaselist');
       await wait("!document.querySelector('.opencaselist-password-settings fieldset').disabled");
       if (first) {
-        const originalSize = win.getSize();
-        await js(
-          "window.__testResizeCount = 0; window.addEventListener('resize', () => window.__testResizeCount++)"
-        );
+        // Emulate the viewport instead of resizing the native window: DOM
+        // `resize` events for programmatic setSize calls are not reliably
+        // delivered on headless Linux, and the window's minWidth would also
+        // clamp the 700px case. Wait for the viewport itself to settle.
         for (const width of [1100, 700]) {
-          const previousSize = win.getSize();
-          const previousResize = await js('window.__testResizeCount');
-          win.setSize(width, 850);
-          if (previousSize[0] !== width || previousSize[1] !== 850) {
-            await wait(`window.__testResizeCount > ${previousResize}`);
-          }
+          wc.enableDeviceEmulation({
+            screenPosition: 'desktop',
+            viewSize: { width, height: 850 },
+            deviceScaleFactor: 1,
+          });
+          await wait(`window.innerWidth === ${width} && window.innerHeight === 850`);
           const layout = await js(`(() => {
             const form = document.querySelector('.opencaselist-password-settings');
             const fieldset = form.querySelector('fieldset');
@@ -271,7 +271,7 @@ app.on('browser-window-created', (_event, win) => {
             `password layout at ${width}px`
           );
         }
-        win.setSize(...originalSize);
+        wc.disableDeviceEmulation();
         if (process.env.TAGLINE_SETTINGS_SCREENSHOT) {
           await js(
             "document.querySelector('.opencaselist-password-settings').scrollIntoView({block:'center'})"

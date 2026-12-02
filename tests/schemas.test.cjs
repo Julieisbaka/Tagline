@@ -97,9 +97,9 @@ test('flow schema matches supported structures and preserves extension fields', 
 
 test('platform: extension manifest schema accepts the demo and checks declarations, permissions and typed settings', () => {
   const { validateManifest } = require('../electron/extensions.cjs');
-  const demo = readJson('demo', 'tagline-api-demo', 'manifest.json');
+  const demo = readJson('extensions', 'tagline-api-demo', 'manifest.json');
   check('extension-manifest', demo);
-  validateManifest(demo, path.join(root, 'demo', 'tagline-api-demo'));
+  validateManifest(demo, path.join(root, 'extensions', 'tagline-api-demo'));
   const minimal = { manifestVersion: 1, id: 'test', name: 'Test', version: '1' };
   check('extension-manifest', minimal);
   const setting = { id: 'limit', title: 'Limit', type: 'number', default: 5, min: 1, max: 10 };
@@ -176,7 +176,7 @@ test('theme schema validates bundled themes, settings, CSS variables and metadat
   assert.deepEqual(new Set(schemas.theme.definitions.colorToken.enum), new Set(COLOR_TOKENS));
   for (const folder of [
     path.join('src', 'themes'),
-    path.join('demo', 'tagline-api-demo', 'themes'),
+    path.join('extensions', 'tagline-api-demo', 'themes'),
   ]) {
     for (const file of fs
       .readdirSync(path.join(root, folder))

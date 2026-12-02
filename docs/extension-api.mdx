@@ -155,7 +155,19 @@ debate-kit/
 }
 ```
 
-Catalogs are flat JSON string maps, such as `{ "welcome": "Welcome, {name}" }`. Keys are isolated under `ext.debate-kit`; an entry script can call `await tagline.i18n.t('welcome', { name: 'Kim' })`. Add a `main` script to the manifest to use that API. Contributed fonts appear in the font-family setting, and templates appear in template commands and **Settings &gt; General &gt; Templates**. Assets disappear when the extension is disabled; templates are never copied into the vault.
+Catalogs are flat JSON string maps, such as `{ "welcome": "Welcome, {name}" }`. Keys are isolated under `ext.debate-kit`; an entry script can call `await tagline.i18n.t('welcome', { name: 'Kim' })`. Add a `main` script to the manifest to use that API. Extensions can add a catalog for an existing locale or declare a new language with `contributes.languages`:
+
+```json
+{
+  "contributes": {
+    "languages": [
+      { "id": "de", "name": "Deutsch", "file": "locales/de.json" }
+    ]
+  }
+}
+```
+
+The new locale becomes available in **Settings &gt; Appearance &gt; Language** while the extension is enabled. An `en`, `es`, or `fr` catalog continues to translate built-in or existing locale behavior. Contributed fonts appear in the font-family setting, and templates appear in template commands and **Settings &gt; General &gt; Templates**. Assets disappear when the extension is disabled; templates are never copied into the vault.
 
 ## Manifest reference {#manifest}
 
@@ -175,7 +187,8 @@ Catalogs are flat JSON string maps, such as `{ "welcome": "Welcome, {name}" }`. 
 | `contributes.commands` | Up to {/* TAGLINE:LIMIT:extensionCommands */}50{/* /TAGLINE */} declarations; each has a unique ID and nonblank title (up to 80 characters). Requires `main`. |
 | `contributes.themes` | Up to 20 relative `.json` paths. |
 | `contributes.themeGroups` | Up to 10 `{id, title, light, dark}` light/dark pairs of relative `.json` paths; enables Match system. |
-| `contributes.translations` | Optional `{ "en": "locales/en.json" }` map for `en`, `es`, and `fr`. Each file is a flat JSON map of string keys to translations; keys are isolated by extension ID. Use `tagline.i18n.t(key, values)` in the extension script. |
+| `contributes.translations` | Optional locale-to-file map such as `{ "en": "locales/en.json", "de": "locales/de.json" }`. Keys use lowercase BCP 47-style locale IDs. Each file is a flat JSON map of string keys to translations; keys are isolated by extension ID. Use `tagline.i18n.t(key, values)` in the extension script. |
+| `contributes.languages` | Optional list of up to 32 wholly new languages, each as `{ "id": "de", "name": "Deutsch", "file": "locales/de.json", "deprecated": false }`. The locale ID must be new and lowercase; it cannot duplicate a built-in language or use the same file as `contributes.translations`. New languages appear in the app Language setting and make the matching catalog active. `deprecated` marks an optional language that should be displayed with a warning label. |
 | `contributes.fonts` | Up to 20 `{ family, file, license, source?, weight?, style? }` entries for bundled `.woff2`, `.woff`, `.ttf`, or `.otf` files. License is required; HTTPS source URL is optional. Families appear in the font-family setting while enabled. |
 | `contributes.templates` | Up to 50 `{ id, title, file }` Markdown files, available from template commands and **Settings &gt; General &gt; Templates** without copying into a vault. |
 | `contributes.settings` | Up to {/* TAGLINE:LIMIT:extensionSettings */}32{/* /TAGLINE */} typed settings; requires `settings` permission. |
@@ -450,7 +463,7 @@ const templateText = await tagline.helpers.templates.read(templatePaths[0]);
 | `flowCells` | `bounds`, `copy`, `parse`, `paste`. Cell positions are zero-based, bounds inclusive, and paste returns a copy. |
 | `folders`, `frontmatter` | `folders.paths`, `folders.normalize`, `frontmatter.split`, `frontmatter.markSpeech`, `frontmatter.speechPaths`. |
 | `canvas`, `flow` | Canvas parse/serialize, node and edge creation, group membership, ID creation, link resolution, file suggestions, and movement; flow parse/serialize/create and `setCell`. They return new values. Canvas relations are `supports`, `answers`, and `contradicts`. |
-| `countdown`, `language`, `keybindings`, `layout` | Deadline countdown; supported-language selection (`en`, `es`, `fr`); shortcut validation/display; ribbon and workspace item normalization/movement. |
+| `countdown`, `language`, `keybindings`, `layout` | Deadline countdown; built-in and extension-contributed language selection; shortcut validation/display; ribbon and workspace item normalization/movement. |
 | `nli` | `premise`, `hypotheses`, `label` for preparing text and mapping probabilities to Tagline entailment labels. |
 
 `templates.fill(template, title, context)` recognizes `{{date}}`, `{{time}}` (both local time, with optional formats such as `{{date:dddd, MMMM D}}` or `{{time:hh:mm A}}`), `{{title}}`, `{{path}}`, `{{content}}`, and `{{properties}}`. Pass a target vault-relative path and full Markdown content in `context`; content expands to the body without frontmatter and properties to the original YAML without delimiter lines. Pass `context.vars`, an object of string values (at most 100), to fill custom placeholders such as `{{author}}`; built-in names cannot be overridden. Values substitute literally in one pass, omitted values become empty strings, and unknown placeholders remain unchanged. `templates.list(folder?)` returns Markdown template paths from the configured template folder (or `folder`), and `templates.read(path)` returns a template's text; both require the `vault:read` permission.
@@ -607,7 +620,7 @@ Theme-only extensions need no script or permissions:
 Theme IDs are assigned as `ext:<extension-id>:<zero-based-file-index>`. Keep the theme list order stable to preserve saved selections. See the [Theme API](/theme-api) for the theme file format and the [JSON formats guide](/json-formats) for schemas.
 
 <Note>
-**Keep exploring:** Browse the [API demo extension](https://github.com/Julieisbaka/Tagline/tree/main/demo) for working examples, or open the [JSON schemas](https://github.com/Julieisbaka/Tagline/tree/main/schemas) for manifests, themes, and exported settings.
+**Keep exploring:** Browse the [API demo extension](https://github.com/Julieisbaka/Tagline/tree/main/extensions/tagline-api-demo) for working examples, or open the [JSON schemas](https://github.com/Julieisbaka/Tagline/tree/main/schemas) for manifests, themes, and exported settings.
 </Note>
 
 Source: [Extension API reference](https://github.com/Julieisbaka/Tagline/blob/main/docs/extension-api.mdx).

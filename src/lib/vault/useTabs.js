@@ -1,5 +1,6 @@
 ﻿import { useCallback, useEffect, useRef, useState } from 'react';
 import { playUiSound } from '../ui/uiSounds.js';
+import { flushPendingEdits } from './pendingEdits.js';
 
 let nextId = 1;
 /** Generate a unique tab identifier for the current renderer session. @returns {string} */
@@ -69,6 +70,48 @@ export function restoreTabs(saved) {
 }
 
 /**
+ * Resolve a file-path open against a tab list.
+ *
+ * Pure so callers can apply it to the freshest state — including state that
+ * React has not committed yet — without appending the same path twice.
+ *
+ * @param {Array} tabs - Current ordered tabs.
+ * @param {string|null} activeId - Currently active tab ID.
+ * @param {string} path - Vault-relative file path to open.
+ * @param {boolean} [newTab=false] - Force a new tab instead of reusing the active file tab.
+ * @param {boolean} [activate=true] - Whether the opened tab becomes active.
+ * @param {string} [id] - Tab ID to use when creating a tab (kept stable across reapplications).
+ * @returns {{tabs: Array, activeId: string|null, added: object|null, replaced: string|null}}
+ */
+export function openPathTabs(tabs, activeId, path, newTab = false, activate = true, id = newId()) {
+  const existing = tabs.find((tab) => tab.path === path);
+  if (existing) {
+    return {
+      tabs,
+      activeId: activate ? existing.id : activeId,
+      added: null,
+      replaced: null,
+    };
+  }
+  const current = tabs.find((tab) => tab.id === activeId);
+  if (!newTab && current && current.kind === 'file') {
+    return {
+      tabs: tabs.map((tab) => (tab.id === current.id ? { ...tab, path } : tab)),
+      activeId,
+      added: null,
+      replaced: current.id,
+    };
+  }
+  const added = { id, kind: 'file', path };
+  return {
+    tabs: [...tabs, added],
+    activeId: activate ? added.id : activeId,
+    added,
+    replaced: null,
+  };
+}
+
+/**
  * Move a tab to an index without mutating the input list.
  * @param {Array} tabs - Current ordered tabs.
  * @param {string} id - ID of the tab to move.
@@ -105,6 +148,13 @@ export function useTabs(vaultRoot, persist = true, onCloseFile = null) {
   const [activeId, setActiveId] = useState(null);
   const [loadedKey, setLoadedKey] = useState(null);
   const [error, setError] = useState(null);
+  // Synchronous mirror of `tabs` so rapid successive openPath calls (pinned
+  // restoration, URIs, MCP opens, repeated UI actions) cannot all observe a
+  // stale closure array and append the same path more than once.
+  const tabsRef = useRef(tabs);
+  useEffect(() => {
+    tabsRef.current = tabs;
+  }, [tabs]);
 
   useEffect(() => {
     if (!persist || !storageKey) {
@@ -158,30 +208,41 @@ export function useTabs(vaultRoot, persist = true, onCloseFile = null) {
 
   const openPath = useCallback(
     (path, newTab = false, activate = true) => {
-      const existing = tabs.find((t) => t.path === path);
-      if (existing) {
-        if (activate) {
-          setActiveId(existing.id);
-        }
+      const currentTabs = tabsRef.current;
+      const existing = currentTabs.find((t) => t.path === path);
+      if (
+        (activate || (!existing && !newTab)) &&
+        existing?.id !== activeId &&
+        !flushPendingEdits()
+      ) {
         return undefined;
       }
-      const current = tabs.find((t) => t.id === activeId);
-      if (!newTab && current && current.kind === 'file') {
-        setTabs((prev) => prev.map((t) => (t.id === current.id ? { ...t, path } : t)));
-        return undefined;
+      const result = openPathTabs(currentTabs, activeId, path, newTab, activate);
+      // Update the mirror synchronously so another call in the same tick sees
+      // the tab we just created or replaced.
+      tabsRef.current = result.tabs;
+      if (result.added || result.replaced) {
+        setTabs((prev) => {
+          // Safety net: never append a path already present in committed state.
+          if (prev.some((t) => t.path === path)) {
+            return prev;
+          }
+          return openPathTabs(prev, activeId, path, newTab, activate, result.added?.id).tabs;
+        });
       }
-      const tab = { id: newId(), kind: 'file', path };
-      setTabs((prev) => [...prev, tab]);
-      if (activate) {
-        setActiveId(tab.id);
+      if (result.activeId !== activeId) {
+        setActiveId(result.activeId);
       }
       return undefined;
     },
-    [tabs, activeId]
+    [activeId]
   );
 
   const openGraph = useCallback(() => {
     const existing = tabs.find((t) => t.kind === 'graph');
+    if (existing?.id !== activeId && !flushPendingEdits()) {
+      return undefined;
+    }
     if (existing) {
       return setActiveId(existing.id);
     }
@@ -189,10 +250,13 @@ export function useTabs(vaultRoot, persist = true, onCloseFile = null) {
     setTabs((prev) => [...prev, tab]);
     setActiveId(tab.id);
     return undefined;
-  }, [tabs]);
+  }, [tabs, activeId]);
 
   const close = useCallback(
     (id) => {
+      if (id === activeId && !flushPendingEdits()) {
+        return;
+      }
       const i = tabs.findIndex((t) => t.id === id);
       const closing = tabs[i];
       if (closing?.kind === 'file') {
@@ -238,6 +302,9 @@ export function useTabs(vaultRoot, persist = true, onCloseFile = null) {
    * @returns {void}
    */
   const closeOthers = (id) => {
+    if (id !== activeId && !flushPendingEdits()) {
+      return;
+    }
     for (const tab of tabs) {
       if (tab.id !== id && tab.kind === 'file') {
         onCloseFile?.(tab.path);
@@ -256,6 +323,9 @@ export function useTabs(vaultRoot, persist = true, onCloseFile = null) {
     (ids) => {
       const closing = new Set(ids);
       if (!closing.size) {
+        return;
+      }
+      if (closing.has(activeId) && !flushPendingEdits()) {
         return;
       }
       for (const tab of tabs) {
@@ -280,7 +350,11 @@ export function useTabs(vaultRoot, persist = true, onCloseFile = null) {
     tabs,
     activeTab,
     activeId,
-    setActiveId,
+    setActiveId: (id) => {
+      if (id === activeId || flushPendingEdits()) {
+        setActiveId(id);
+      }
+    },
     openPath,
     openGraph,
     close,

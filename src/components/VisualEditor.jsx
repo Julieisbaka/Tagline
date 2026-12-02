@@ -6,6 +6,7 @@ import { splitFrontmatter } from '../lib/markdown/frontmatter.js';
 import { useI18n } from '../lib/i18n/i18n.js';
 import { binding, KEYBINDINGS, matchesBinding } from '../lib/commands/keybindings.js';
 import { slugify } from '../lib/markdown/markdown.js';
+import { outline } from '../lib/vault/vault.js';
 import { draggedNoteLink, draggedNotePath, hasNoteDrag } from '../lib/vault/noteDrag.js';
 import { isCardLead } from '../lib/editor/smartPaste.js';
 import { cachedDocument, cacheDocument } from '../lib/editor/visualCache.js';
@@ -31,10 +32,12 @@ export default function VisualEditor({
   toolbarVisible = true,
   spellcheck = true,
   onReady,
+  onFrontmatterTransaction,
 }) {
   const metadata = useMemo(() => splitFrontmatter(value), [value]);
   const live = useRef({});
   live.current = {
+    value,
     onChange: (body) =>
       onChange(
         metadata.prefix +
@@ -47,6 +50,7 @@ export default function VisualEditor({
     keybindings,
     notePaths,
     notify,
+    onFrontmatterTransaction,
   };
   return (
     <MemoizedDocument
@@ -106,6 +110,9 @@ function VisualDocument({
       cacheDocument(text, ed.getJSON());
       live.current.onChange(text);
       live.current.onSection(visualSelection(ed, true));
+    },
+    onTransaction({ transaction }) {
+      live.current.onFrontmatterTransaction?.(transaction);
     },
     editorProps: {
       attributes: {
@@ -327,18 +334,76 @@ function VisualDocument({
     if (!heading) {
       return;
     }
+    const headings = outline(live.current.value, { includeNested: true });
+    const visualHeadings = outline(live.current.value, {
+      includeNested: true,
+      skipListItemHeadings: true,
+    });
+    const listHeadings = headings.filter(
+      (item) => !visualHeadings.some((visualHeading) => visualHeading.line === item.line)
+    );
+    const target = visualHeadings.findIndex((item) => item.line === jump.line);
+    const fallback = visualHeadings.findIndex(
+      (item) => slugify(item.text, live.current.value) === slugify(heading, live.current.value)
+    );
+    const targetIndex =
+      target >= 0 ? target : headings.some((item) => item.line === jump.line) ? -1 : fallback;
+    let index = 0;
     editor.state.doc.descendants((node, pos) => {
-      if (node.type.name === 'heading' && slugify(node.textContent) === slugify(heading)) {
+      if (node.type.name === 'heading' && index++ === targetIndex) {
         editor
           .chain()
           .setTextSelection(pos + 1)
+          .focus()
           .scrollIntoView()
           .run();
-        return false;
       }
-      return undefined;
     });
-  }, [jump, editor]);
+    const listHeading = listHeadings.find((item) => item.line === jump.line);
+    if (listHeading) {
+      const targetSlug = slugify(listHeading.text, live.current.value);
+      const targetOccurrence = listHeadings
+        .filter((item) => slugify(item.text, live.current.value) === targetSlug)
+        .findIndex((item) => item.line === listHeading.line);
+      let occurrence = 0;
+      let listItemPosition = null;
+      editor.state.doc.descendants((node, pos) => {
+        if (node.type.name !== 'listItem' || !node.firstChild?.isTextblock) {
+          return;
+        }
+        if (slugify(node.firstChild.textContent, live.current.value) === targetSlug) {
+          if (occurrence++ === targetOccurrence) {
+            listItemPosition = pos + 2;
+          }
+        }
+      });
+      if (listItemPosition !== null) {
+        editor.chain().setTextSelection(listItemPosition).focus().scrollIntoView().run();
+      }
+    }
+    if (targetIndex < 0 && !headings.some((item) => item.line === jump.line)) {
+      let found = false;
+      editor.state.doc.descendants((node, pos) => {
+        if (found) {
+          return false;
+        }
+        if (node.type.name === 'heading') {
+          const markdown = editor.markdown.serialize({ type: 'doc', content: [node.toJSON()] });
+          const title = outline(markdown)[0]?.text;
+          if (title && slugify(title) === slugify(heading)) {
+            found = true;
+            editor
+              .chain()
+              .setTextSelection(pos + 1)
+              .focus()
+              .scrollIntoView()
+              .run();
+          }
+        }
+        return undefined;
+      });
+    }
+  }, [jump, editor, live]);
 
   if (!editor) {
     return null;

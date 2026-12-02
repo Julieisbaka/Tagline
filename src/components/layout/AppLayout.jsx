@@ -165,7 +165,12 @@ export default function AppLayout({ app }) {
     <TabroomDialog onClose={() => setModal(null)} />
   );
   const websiteView = website && !modal && (
-    <WebsiteView key={website} url={website} onClose={() => setWebsite(null)} />
+    <WebsiteView
+      key={website}
+      url={website}
+      blockAds={settings.blockAds}
+      onClose={() => setWebsite(null)}
+    />
   );
   const extensionWebviews = ext.surfaces
     .filter(
@@ -646,6 +651,7 @@ export default function AppLayout({ app }) {
           updateContent={v.updateContent}
           flush={v.flush}
           createFile={v.createFile}
+          vaultKey={v.ready ? v.vault?.root : ''}
           onOpen={(path) => {
             setModal(null);
             open(path, false);

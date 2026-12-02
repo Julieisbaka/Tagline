@@ -46,7 +46,9 @@
       <aside class="docs-sidebar">
         <h2>Versions</h2>
         <nav aria-label="Changelog versions">
-          <a href="#v0-2-1">0.2.1 · In development</a>
+          <a href="#v0-2-3">0.2.3 In development</a>
+          <a href="#v0-2-2">0.2.2 In development</a>
+          <a href="#v0-2-1">0.2.1</a>
           <a href="#v0-2-0">0.2.0</a>
           <a href="#v0-1-6">0.1.6</a>
           <a href="#v0-1-5">0.1.5</a>
@@ -59,9 +61,126 @@
       </aside>
 
       <article class="docs-article">
-        <section id="v0-2-1">
+        <section id="v0-2-3">
           <p class="article-kicker">In development</p>
+          <h2>0.2.3</h2>
+          </section>
+        <section id="v0-2-2">
+          <p class="article-kicker">In development</p>
+          <h2>0.2.2</h2>
+          <h3>Added</h3>
+          <ul>
+            <li>
+              The built-in browser can block common ads. Enable or disable it in
+              <strong>Website behavior</strong>.
+            </li>
+          </ul>
+          <h3>Improved</h3>
+          <ul>
+            <li>
+              Updated some dependencies
+            </li>
+            <li>
+              Extensions can now declare entirely new interface languages with display names and
+              locale catalogs, in addition to translating existing languages.
+            </li>
+            <li>
+              Spanish and French are now bundled as core language extensions. French remains
+              deprecated.
+            </li>
+            <li>
+              Added an <strong>Open browser</strong> command that opens Google. Browser links
+              continue to follow the built-in browser setting.
+            </li>
+          </ul>
+
+        </section>
+        <section id="v0-2-1">
+          <p class="article-kicker">Released</p>
           <h2>0.2.1</h2>
+          <h3>Added</h3>
+          <ul>
+            <li>
+              Evidence Checkup now shows the background link-check status for the open vault,
+              including the last attempt and completion times and dead/unverified link counts.
+              You can run a check immediately with <strong>Check links now</strong>, reset the
+              status with <strong>Clear status</strong>, and set how long to wait before retrying a
+              failed check.
+            </li>
+          </ul>
+          <h3>Improved</h3>
+          <ul>
+            <li>
+              Formatted headings now display consistently in the outline, status bar, preview, and
+              search, with matching links and anchors.
+            </li>
+            <li>
+              Heading navigation now jumps to the correct repeated heading and supports nested
+              headings in Visual and Read modes.
+            </li>
+            <li>
+              Canvas, Flow, and note-property edits now have consistent undo behavior. Drafts apply
+              before saving or closing, and invalid drafts prevent saves or navigation.
+            </li>
+            <li>
+              Timer navigation now wraps at the end of a preset and previews the next speech.
+              Floating timer status includes phase progress and the next phase, and timer-state
+              persistence is throttled while running to reduce high-frequency settings writes.
+            </li>
+            <li>
+              Search now includes Canvas document content, and graph/backlink indexing uses the same
+              supported Markdown, Flow, and Canvas document set.
+            </li>
+            <li>
+              Reordering flow sheets now announces the move to screen readers, whether you drag a
+              tab or use Alt+Shift+Left / Alt+Shift+Right.
+            </li>
+          </ul>
+          <h3>Fixed</h3>
+          <ul>
+            <li>
+              Note links, app URI links, and canvas section previews now resolve headings containing
+              reference-style Markdown links using the note's reference definitions.
+            </li>
+            <li>
+              Heading links now choose the first matching heading in document order, including
+              headings nested in blockquotes or lists.
+            </li>
+            <li>
+              A failed or canceled weekly link check (for example, after switching vaults or
+              closing the app) no longer makes the vault wait another week. Failed attempts are
+              recorded and retried after the retry cooldown, and inconclusive network failures are
+              distinguished from confirmed dead links.
+            </li>
+            <li>
+              Timer speech and preset changes now stop and reset competing prep countdowns so only
+              the active timer phase runs.
+            </li>
+            <li>
+              Backlink snippets now resolve aliases, headings, vault-relative targets, and plain
+              Markdown links to the linked note.
+            </li>
+            <li>
+              Removing a flow sheet no longer jumps to the sheet before it; Tagline keeps showing
+              the sheet you were viewing unless you removed that sheet.
+            </li>
+            <li>
+              Cycling canvas selection no longer creates an unintended connection while the
+              Connect tool is active.
+            </li>
+            <li>
+              Renaming a note or canvas title now saves once on Enter or blur, reports failures, and
+              restores the previous title when the rename cannot be completed.
+            </li>
+            <li>
+              Opening the same document several times in quick succession no longer creates
+              duplicate tabs.
+            </li>
+            <li>
+              Vault snapshots and search no longer follow symbolic links, so files outside the
+              vault cannot be read into the app through a linked document.
+            </li>
+          </ul>
         </section>
 
         <section id="v0-2-0">
@@ -87,7 +206,7 @@
           <ul>
             <li>
               Fixed some race conditions. (I did this changelog entry on my phone - it makes me feel powerful)
-              </li>
+            </li>
             <li>
               The Research tools dialog keeps scan actions, background checks, and cite extraction
               controls organized without overflowing.

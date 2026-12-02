@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   canvasGroupMembers,
   canvasInvalidLinks,
@@ -11,6 +12,7 @@ import {
   serializeCanvas,
 } from '../../lib/canvas/canvas.js';
 import { binding, KEYBINDINGS, matchesBinding } from '../../lib/commands/keybindings.js';
+import { flushPendingEdits } from '../../lib/vault/pendingEdits.js';
 import CanvasBoard from './CanvasEditor/CanvasBoard.jsx';
 import CanvasControls from './CanvasEditor/CanvasControls.jsx';
 import openCanvasContextMenu from './CanvasEditor/canvasContextMenu.js';
@@ -82,9 +84,22 @@ export default function CanvasEditor({
         event.defaultPrevented ||
         event.isComposing ||
         !event.target.closest('.canvas-editor') ||
-        document.querySelector('[role="dialog"], .context-menu') ||
-        event.target.closest('input, textarea, select, [contenteditable="true"]')
+        document.querySelector('[role="dialog"], .context-menu')
       ) {
+        return;
+      }
+      if (event.target.closest('input, textarea, select, [contenteditable="true"]')) {
+        if (event.target.matches('[data-canvas-draft]')) {
+          const command = KEYBINDINGS.find(
+            (item) =>
+              ['canvas-undo', 'canvas-redo'].includes(item.id) &&
+              matchesBinding(event, binding(item.id, keybindings))
+          );
+          if (command) {
+            event.preventDefault();
+            liveActions.current[command.id]?.();
+          }
+        }
         return;
       }
       if (event.key === 'Escape') {
@@ -104,10 +119,10 @@ export default function CanvasEditor({
           const step = Math.max(1, Math.round((event.shiftKey ? 10 : 1) / state.camera.k));
           const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0;
           const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0;
-          state.update(
+          state.update((current) =>
             moveCanvasNodes(
-              state.canvas,
-              [state.selectedNode, ...canvasGroupMembers(state.canvas.nodes, state.selectedNode)],
+              current,
+              [state.selectedNode, ...canvasGroupMembers(current.nodes, state.selectedNode)],
               dx,
               dy
             )
@@ -265,7 +280,8 @@ export default function CanvasEditor({
     history.redo = [];
     history.expected = null;
   }, [path, currentSnapshot]);
-  const update = useCallback((next) => {
+  const update = useCallback((change) => {
+    const next = change(JSON.parse(currentSnapshotRef.current));
     const nextSnapshot = serializeCanvas(next);
     const history = canvasHistory.current;
     const previous = currentSnapshotRef.current;
@@ -280,7 +296,7 @@ export default function CanvasEditor({
     currentSnapshotRef.current = nextSnapshot;
     onChangeRef.current(nextSnapshot);
   }, []);
-  nudgeRef.current = { canvas, selectedNode, camera, update };
+  nudgeRef.current = { selectedNode, camera, update };
   const restoreCanvas = (snapshot) => {
     const history = canvasHistory.current;
     history.expected = snapshot;
@@ -293,6 +309,9 @@ export default function CanvasEditor({
     onChangeRef.current(snapshot);
   };
   const undoCanvas = () => {
+    if (!flushSync(() => flushPendingEdits())) {
+      return;
+    }
     const history = canvasHistory.current;
     const previous = history.undo.pop();
     if (previous === undefined) {
@@ -302,6 +321,9 @@ export default function CanvasEditor({
     restoreCanvas(previous);
   };
   const redoCanvas = () => {
+    if (!flushSync(() => flushPendingEdits())) {
+      return;
+    }
     const history = canvasHistory.current;
     const next = history.redo.pop();
     if (next === undefined) {
@@ -315,40 +337,37 @@ export default function CanvasEditor({
   };
   const updateNode = useCallback(
     (id, changes) => {
-      const current = canvasRef.current;
-      update({
+      update((current) => ({
         ...current,
         nodes: current.nodes.map((item) => (item.id === id ? { ...item, ...changes } : item)),
-      });
+      }));
     },
     [update]
   );
   const removeNode = useCallback(
     (id) => {
-      const current = canvasRef.current;
-      update({
+      update((current) => ({
         ...current,
         nodes: current.nodes.filter((item) => item.id !== id),
         edges: current.edges.filter((item) => item.fromNode !== id && item.toNode !== id),
-      });
+      }));
       setSelectedNode(null);
     },
     [update]
   );
   const removeEdge = useCallback(
     (id) => {
-      const current = canvasRef.current;
-      update({
+      update((current) => ({
         ...current,
         edges: current.edges.filter((item) => item.id !== id),
-      });
+      }));
       setSelectedEdge(null);
     },
     [update]
   );
   const addNode = useCallback(
     (type, position, wrapped = nodeRef.current) => {
-      const current = canvasRef.current;
+      const current = JSON.parse(currentSnapshotRef.current);
       const nextNode = createCanvasNode(type, current.nodes.length);
       const viewport = viewportRef.current;
       const camera = cameraRef.current;
@@ -367,7 +386,7 @@ export default function CanvasEditor({
           height: wrapped.height + 64,
         });
       }
-      update({ ...current, nodes: [...current.nodes, nextNode] });
+      update((current) => ({ ...current, nodes: [...current.nodes, nextNode] }));
       setSelectedNode(nextNode.id);
       setSelectedEdge(null);
     },
@@ -432,8 +451,7 @@ export default function CanvasEditor({
                   toSide: 'left',
                   toEnd: 'arrow',
                 };
-          const current = canvasRef.current;
-          update({ ...current, edges: [...current.edges, next] });
+          update((current) => ({ ...current, edges: [...current.edges, next] }));
           setSelectedEdge(next.id);
           setSelectedNode(null);
         }
@@ -508,7 +526,7 @@ export default function CanvasEditor({
     if (current) {
       suppressClick.current = !!current.moved || current.type === 'resize';
       if (current.type === 'move' && current.moved) {
-        update(
+        update((canvas) =>
           moveCanvasNodes(canvas, current.ids, Math.round(current.dx), Math.round(current.dy))
         );
       } else if (current.type === 'resize') {
@@ -563,40 +581,28 @@ export default function CanvasEditor({
     });
   };
   const cycleSelection = (direction) => {
-    const items = [
-      ...canvas.nodes.map((item) => ({ id: item.id, type: 'node' })),
-      ...canvas.edges.map((item) => ({ id: item.id, type: 'edge' })),
-    ];
-    if (!items.length) {
+    // Only cycle through nodes; selection should never create an edge.
+    // Connection endpoint selection is a separate operation.
+    const nodeItems = canvas.nodes.map((item) => ({ id: item.id, type: 'node' }));
+    if (!nodeItems.length) {
       return;
     }
-    const index = items.findIndex((item) => item.id === (selectedNode || selectedEdge));
+    const index = nodeItems.findIndex((item) => item.id === selectedNode);
     const next =
       index === -1
-        ? items[direction > 0 ? 0 : items.length - 1]
-        : items[(index + direction + items.length) % items.length];
-    if (next.type === 'node') {
-      selectNode(next.id);
-      const target = canvas.nodes.find((item) => item.id === next.id);
-      const screenX = target.x * camera.k + camera.x;
-      const screenY = target.y * camera.k + camera.y;
-      const offscreen =
-        screenX < 0 ||
-        screenY < 0 ||
-        screenX + target.width * camera.k > viewportSize.width ||
-        screenY + target.height * camera.k > viewportSize.height;
-      if (offscreen) {
-        centerOn(target.x + target.width / 2, target.y + target.height / 2);
-      }
-    } else {
-      selectEdge(next.id);
-    }
-    const selector =
-      next.type === 'node' ? `[data-node-id="${next.id}"]` : `[data-edge-id="${next.id}"]`;
-    const element = viewportRef.current?.querySelector(selector);
-    if (element) {
-      element.focus({ preventScroll: true });
-      element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        ? nodeItems[direction > 0 ? 0 : nodeItems.length - 1]
+        : nodeItems[(index + direction + nodeItems.length) % nodeItems.length];
+    selectNode(next.id);
+    const target = canvas.nodes.find((item) => item.id === next.id);
+    const screenX = target.x * camera.k + camera.x;
+    const screenY = target.y * camera.k + camera.y;
+    const offscreen =
+      screenX < 0 ||
+      screenY < 0 ||
+      screenX + target.width * camera.k > viewportSize.width ||
+      screenY + target.height * camera.k > viewportSize.height;
+    if (offscreen) {
+      centerOn(target.x + target.width / 2, target.y + target.height / 2);
     }
   };
   liveActions.current = {
@@ -641,7 +647,6 @@ export default function CanvasEditor({
         removeEdge={removeEdge}
         edge={edge}
         update={update}
-        canvas={canvas}
         relationType={relationType}
         setRelationType={setRelationType}
         zoom={zoom}

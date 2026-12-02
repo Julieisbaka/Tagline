@@ -3,6 +3,7 @@ const path = require('node:path');
 const SCHEME = 'tagline';
 const MAX_URI_LENGTH = 2000;
 
+// TODO: Expand URI handling to include application pages other than notes
 /**
  * Parse a `tagline://` link. Supported forms:
  *   tagline://note/<vault-relative path>[#heading]

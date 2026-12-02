@@ -1,4 +1,4 @@
-const VERSION = 1;
+const VERSION = 1; // I feel as if the version is needed
 const MAX_PINS = 10_000;
 const MAX_PATH_LENGTH = 4_096;
 const CORRUPT_PREFIX = 'pins.json.corrupt-';
