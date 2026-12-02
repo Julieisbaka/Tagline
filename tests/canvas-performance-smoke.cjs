@@ -54,6 +54,7 @@ fs.writeFileSync(
   JSON.stringify({ lastVault: vault, modelAutoload: false })
 );
 app.setPath('userData', profile);
+app.getAppPath = () => path.resolve(__dirname, '..');
 app.on('browser-window-created', (_event, win) => {
   win.webContents.setBackgroundThrottling(false);
   win.webContents.once('did-finish-load', async () => {
@@ -156,6 +157,7 @@ app.on('browser-window-created', (_event, win) => {
       await js("document.querySelector('.ribbon-settings-button').click()");
       await wait("!!document.querySelector('.settings')");
       await js("document.querySelector('[data-section=appearance]').click()");
+      await wait("!!document.querySelector('[data-setting=language] option[value=es]')");
       await js(`(() => {
         const language = document.querySelector('[data-setting=language]');
         language.value = 'es'; language.dispatchEvent(new Event('change', {bubbles: true}));

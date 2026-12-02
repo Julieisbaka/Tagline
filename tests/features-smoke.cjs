@@ -57,6 +57,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   );
   await fs.writeFile(path.join(userData, 'config.json'), JSON.stringify({ lastVault: vault }));
   app.setPath('userData', userData);
+  app.getAppPath = () => path.resolve(__dirname, '..');
   let pandocAvailable = false;
   let importFails = false;
   const realExec = childProcess.execFile;
@@ -572,6 +573,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           await select('[data-setting="theme"]', id);
           assert.equal(await js('document.documentElement.dataset.theme'), id);
         }
+        await wait("!!document.querySelector('[data-setting=language] option[value=es]')");
         await select('[data-setting="language"]', 'es');
         assert.equal(await js('document.documentElement.lang'), 'es');
         assert.equal(

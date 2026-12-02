@@ -47,7 +47,7 @@ function parseTranslationCatalog(text, locale) {
     entries.some(
       ([key, value]) =>
         !key ||
-        key.length > 128 ||
+        key.length > 512 ||
         key === '__proto__' ||
         typeof value !== 'string' ||
         value.length > 10000
