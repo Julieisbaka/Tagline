@@ -1,5 +1,24 @@
 export const LANGUAGES = { en: 'English', es: 'Español', fr: 'Français' };
 
+export function registerLanguages(languages = []) {
+  for (const id of Object.keys(LANGUAGES)) {
+    if (!['en', 'es', 'fr'].includes(id)) {
+      delete LANGUAGES[id];
+    }
+  }
+  for (const language of languages) {
+    if (
+      language &&
+      typeof language.id === 'string' &&
+      /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/.test(language.id) &&
+      typeof language.name === 'string' &&
+      language.name.trim()
+    ) {
+      LANGUAGES[language.id] = language.name.trim();
+    }
+  }
+}
+
 /**
  * Return the first supported language found among system locale identifiers.
  * @param {string[]} languages
@@ -10,7 +29,11 @@ export function systemLanguage(languages = []) {
     if (typeof locale !== 'string') {
       continue;
     }
-    const base = locale.toLowerCase().split(/[-_]/)[0];
+    const normalized = locale.toLowerCase().replace(/_/g, '-');
+    if (Object.hasOwn(LANGUAGES, normalized)) {
+      return normalized;
+    }
+    const base = normalized.split('-')[0];
     if (Object.hasOwn(LANGUAGES, base)) {
       return base;
     }
@@ -25,5 +48,11 @@ export function systemLanguage(languages = []) {
  * @returns {string}
  */
 export function initialLanguage(saved, languages) {
-  return Object.hasOwn(LANGUAGES, saved) ? saved : systemLanguage(languages);
+  if (
+    typeof saved === 'string' &&
+    /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/.test(saved)
+  ) {
+    return saved;
+  }
+  return systemLanguage(languages);
 }

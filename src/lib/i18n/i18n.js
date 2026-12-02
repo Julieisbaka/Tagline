@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import es from '../../locales/es.json' with { type: 'json' };
 import fr from '../../locales/fr.json' with { type: 'json' };
-import { LANGUAGES, systemLanguage } from './localization.js';
+import { LANGUAGES, registerLanguages, systemLanguage } from './localization.js';
 
 export { LANGUAGES };
 const catalogs = { en: {}, es, fr };
@@ -47,6 +47,28 @@ export function registerExtensionTranslations(extensions = []) {
   notify();
 }
 
+/** Register display names for locales contributed by extensions and remove stale names. */
+export function registerExtensionLanguages(languages = [], localeCatalogs = {}) {
+  registerLanguages(languages);
+  for (const id of Object.keys(catalogs)) {
+    if (!['en', 'es', 'fr'].includes(id)) {
+      delete catalogs[id];
+    }
+  }
+  for (const language of languages) {
+    if (
+      language &&
+      typeof language.id === 'string' &&
+      Object.hasOwn(localeCatalogs, language.id) &&
+      localeCatalogs[language.id] &&
+      typeof localeCatalogs[language.id] === 'object'
+    ) {
+      catalogs[language.id] = localeCatalogs[language.id];
+    }
+  }
+  notify();
+}
+
 /** Translate one extension-owned key, falling back to English and then the key itself. */
 export function translateExtension(extensionId, key, values = {}) {
   return interpolate(extensionText(extensionId, key) ?? key, values);
@@ -66,7 +88,11 @@ const subscribe = (fn) => {
  * @returns {void}
  */
 export function setLanguage(next) {
-  if (!Object.hasOwn(catalogs, next)) {
+  if (
+    !Object.hasOwn(catalogs, next) &&
+    !Object.hasOwn(LANGUAGES, next) &&
+    !/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/.test(next)
+  ) {
     throw new Error(`Unsupported language: ${next}`);
   }
   document.documentElement.lang = next;
@@ -86,7 +112,7 @@ export function translate(message, values = {}) {
   const extensionKey = /^ext\.([a-z0-9][a-z0-9-]{1,63})\.(.+)$/.exec(message);
   const text = extensionKey
     ? (extensionText(extensionKey[1], extensionKey[2]) ?? message)
-    : catalogs[language][message] || message;
+    : catalogs[language]?.[message] || message;
   return interpolate(text, values);
 }
 /**
