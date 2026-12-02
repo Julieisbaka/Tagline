@@ -47,6 +47,9 @@ try {
         if (!text) {
           continue;
         }
+        if (copy[target].en[field] === text) {
+          continue;
+        }
         assert.equal(bundle.includes(text), false, `${target}: excludes ${other} ${field}`);
       }
     }
