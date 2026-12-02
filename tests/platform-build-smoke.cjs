@@ -30,6 +30,9 @@ try {
       .filter((file) => file.endsWith('.js'))
       .map((file) => fs.readFileSync(path.join(assets, file), 'utf8'))
       .join('\n');
+    for (const field of ['flowAssociation', 'updates']) {
+      assert.equal(bundle.includes(copy[target].en[field]), true, `${target}: includes ${field}`);
+    }
     for (const other of targets) {
       if (other === target) {
         continue;
@@ -44,7 +47,7 @@ try {
         'manualUninstallRemove',
       ]) {
         const text = copy[other].en[field];
-        if (!text) {
+        if (!text || Object.values(copy[target].en).includes(text)) {
           continue;
         }
         if (copy[target].en[field] === text) {

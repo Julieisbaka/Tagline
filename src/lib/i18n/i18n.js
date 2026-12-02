@@ -9,6 +9,7 @@ import {
 export { LANGUAGES };
 export { LANGUAGE_DETAILS };
 const catalogs = { en: {} };
+let platformCatalog = {};
 let language = systemLanguage(globalThis.window?.api?.systemLanguages);
 const listeners = new Set();
 const extensionCatalogs = new Map();
@@ -17,6 +18,11 @@ const notify = () => {
   revision += 1;
   listeners.forEach((fn) => fn());
 };
+
+export function registerPlatformTranslations(translations) {
+  platformCatalog = translations;
+  notify();
+}
 
 function interpolate(text, values) {
   return text.replace(/\{(\w+)\}/g, (match, key) =>
@@ -73,20 +79,6 @@ export function registerExtensionLanguages(languages = [], localeCatalogs = {}) 
   notify();
 }
 
-/** Register build-selected platform copy as English fallback translations. */
-export function registerPlatformTranslations(platform, platformCatalog = {}) {
-  if (!/^(?:win32|darwin|linux)$/.test(platform) || !platformCatalog.en) {
-    return;
-  }
-  catalogs.en ??= {};
-  for (const [key, text] of Object.entries(platformCatalog.en)) {
-    if (typeof text === 'string') {
-      catalogs.en[`${platform}.${key}`] = text;
-    }
-  }
-  notify();
-}
-
 /** Translate one extension-owned key, falling back to English and then the key itself. */
 export function translateExtension(extensionId, key, values = {}) {
   return interpolate(extensionText(extensionId, key) ?? key, values);
@@ -132,15 +124,12 @@ export function translate(message, values = {}) {
   const platformKey = message.startsWith('platform.') ? message.slice(9) : '';
   const text = extensionKey
     ? (extensionText(extensionKey[1], extensionKey[2]) ?? message)
-    : catalogs[language]?.[message] ||
-      (platformKey
-        ? catalogs[language]?.[`${platform}.${platformKey}`]
-        : undefined) ||
-      catalogs[language]?.[platformKey] ||
-      (platformKey
-        ? catalogs.en?.[`${platform}.${platformKey}`]
-        : undefined) ||
-      catalogs.en?.[platformKey] ||
+    : (catalogs[language]?.[message] ||
+        (platformKey ? catalogs[language]?.[`${platform}.${platformKey}`] : undefined) ||
+        catalogs[language]?.[platformKey]) ??
+      (platformKey && Object.hasOwn(platformCatalog, platformKey)
+        ? platformCatalog[platformKey]
+        : undefined) ??
       message;
   return interpolate(text, values);
 }

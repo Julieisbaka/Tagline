@@ -528,6 +528,43 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
           splitBeforeKey - 2,
           'ArrowLeft shrinks the editor'
         );
+        await js(`(() => {
+          window.tabWrites = 0;
+          const setItem = Storage.prototype.setItem;
+          Storage.prototype.setItem = function(key, value) {
+            if (key.startsWith('tabs:')) window.tabWrites++;
+            return setItem.call(this, key, value);
+          };
+          const pane = document.querySelector('.note-preview-pane');
+          for (const top of [40, 80, 120]) {
+            pane.scrollTop = top;
+            pane.dispatchEvent(new Event('scroll'));
+          }
+        })()`);
+        await delay(100);
+        assert.equal(await js('window.tabWrites'), 0, 'scroll events do not persist immediately');
+        await delay(300);
+        assert.equal(await js('window.tabWrites'), 1, 'scroll position is persisted once on idle');
+        await js(`(() => {
+          const pane = document.querySelector('.note-preview-pane');
+          pane.scrollTop = 180;
+          pane.dispatchEvent(new Event('scroll'));
+        })()`);
+        await js('document.querySelector(\'.tab[title="Map.canvas"]\').click()');
+        await delay(100);
+        await js('document.querySelector(\'.tab[title="Doc.md"]\').click()');
+        await delay(250);
+        assert.equal(
+          await js("document.querySelector('.note-splitter').getAttribute('aria-valuenow')"),
+          String(splitBeforeKey - 2),
+          'split divider position is restored per tab'
+        );
+        assert.equal(
+          await js("Math.round(document.querySelector('.note-preview-pane').scrollTop)"),
+          180,
+          'pending split preview scroll is restored after an immediate tab switch'
+        );
+        await js("document.querySelector('.note-splitter').focus()");
         win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Return' });
         await delay(100);
         assert.equal(
@@ -642,11 +679,33 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
           settings.rightPanelWidth = 10000;
           localStorage.setItem('tagline-settings', JSON.stringify(settings));
         })()`);
+        let releasePreview;
+        win.webContents.session.webRequest.onBeforeRequest(
+          { urls: ['file://*/*'] },
+          (details, callback) => {
+            if (/\/Preview-[^/]+\.js$/.test(details.url)) {
+              releasePreview = callback;
+            } else {
+              callback({});
+            }
+          }
+        );
         const reloadComplete = new Promise((resolve) =>
           win.webContents.once('did-finish-load', resolve)
         );
         win.webContents.reload();
         await reloadComplete;
+        for (let i = 0; i < 100 && !releasePreview; i++) {
+          await delay(50);
+        }
+        assert.ok(releasePreview, 'the deferred preview request is intercepted');
+        assert.equal(
+          await js('!!document.querySelector(\'.note-preview-pane [role="status"]\')'),
+          true,
+          'the split pane shows a placeholder while the preview loads'
+        );
+        releasePreview({});
+        win.webContents.session.webRequest.onBeforeRequest(null);
         await delay(500);
         const normalizedWidths = await js(`(() => {
           const settings = JSON.parse(localStorage.getItem('tagline-settings'));
@@ -666,6 +725,60 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
           normalizedWidths.right,
           normalizedWidths.renderedRight,
           'right panel width is normalized during vault initialization'
+        );
+        for (
+          let i = 0;
+          i < 100 && !(await js("!!document.querySelector('.note-preview-pane .preview')"));
+          i++
+        ) {
+          await delay(50);
+        }
+        assert.equal(
+          await js("Math.round(document.querySelector('.note-preview-pane').scrollTop)"),
+          180,
+          'saved split preview scroll is restored after the preview loads on startup'
+        );
+        await js(`(() => {
+          const pane = document.querySelector('.note-preview-pane');
+          pane.scrollTop = 260;
+          pane.dispatchEvent(new Event('scroll'));
+          [...document.querySelectorAll('.note-actions button')]
+            .find(button => button.textContent === 'Split view').click();
+        })()`);
+        await delay(100);
+        await js(` [...document.querySelectorAll('.note-actions button')]
+          .find(button => button.textContent === 'Split view').click()`);
+        await delay(100);
+        assert.equal(
+          await js("Math.round(document.querySelector('.note-preview-pane').scrollTop)"),
+          260,
+          'pending scroll is restored after hiding and reopening the split'
+        );
+        await js(`(() => {
+          const pane = document.querySelector('.note-preview-pane');
+          pane.scrollTop = 300;
+          pane.dispatchEvent(new Event('scroll'));
+          document.querySelector('.tab[title="Doc.md"] .tab-close').click();
+        })()`);
+        await delay(400);
+        assert.deepEqual(
+          await js(`JSON.parse(localStorage.getItem(
+            Object.keys(localStorage).find(key => key.startsWith('tabs:')))).tabs.map(tab => tab.path)`),
+          ['Map.canvas'],
+          'flushing a closed tab does not reopen it'
+        );
+        await js(`document.querySelector('.tree-item[title="Doc.md"]').dispatchEvent(
+          new MouseEvent('click', { bubbles: true, ctrlKey: true }))`);
+        await delay(250);
+        assert.deepEqual(
+          await js("[...document.querySelectorAll('.tab')].map(tab => tab.title)"),
+          ['Map.canvas', 'Doc.md'],
+          'a closed tab with pending preview scroll can be reopened'
+        );
+        assert.equal(
+          await js("!!document.querySelector('.note-actions')"),
+          true,
+          'the reopened note becomes active'
         );
         console.log('PASS layout');
         app.exit(0);

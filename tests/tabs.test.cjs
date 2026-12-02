@@ -83,6 +83,80 @@ test('workspace tabs drop persisted pinned flags (pins live in .tagline/pins.jso
   );
 });
 
+test('workspace tabs restore and update per-tab split layout metadata', async () => {
+  const { patchTabMetadata, restoreTabs } = await import('../src/lib/vault/useTabs.js');
+  const restored = restoreTabs({
+    tabs: [
+      {
+        id: 'one',
+        kind: 'file',
+        path: 'Note.md',
+        split: true,
+        splitPosition: 64.4,
+        previewScrollTop: 125.5,
+      },
+    ],
+    activeId: 'one',
+  });
+  assert.deepEqual(restored.tabs, [
+    {
+      id: 'one',
+      kind: 'file',
+      path: 'Note.md',
+      split: true,
+      splitPosition: 64,
+      previewScrollTop: 125.5,
+    },
+  ]);
+  const invalid = restoreTabs({
+    tabs: [
+      {
+        id: 'one',
+        kind: 'file',
+        path: 'Note.md',
+        split: 'yes',
+        splitPosition: 100,
+        previewScrollTop: -10,
+      },
+    ],
+    activeId: 'one',
+  });
+  assert.deepEqual(invalid.tabs, [
+    {
+      id: 'one',
+      kind: 'file',
+      path: 'Note.md',
+      splitPosition: 80,
+      previewScrollTop: 0,
+    },
+  ]);
+
+  const next = patchTabMetadata(restored.tabs, 'one', {
+    split: false,
+    splitPosition: 22,
+    path: 'Do-not-replace.md',
+  });
+  assert.deepEqual(next, [
+    {
+      id: 'one',
+      kind: 'file',
+      path: 'Note.md',
+      split: false,
+      splitPosition: 22,
+      previewScrollTop: 125.5,
+    },
+  ]);
+  assert.notEqual(next, restored.tabs);
+  assert.equal(restored.tabs[0].split, true);
+  assert.equal(
+    patchTabMetadata(restored.tabs, 'one', {
+      split: true,
+      splitPosition: 64,
+    }),
+    restored.tabs
+  );
+});
+
 test('tabs reorder by destination index without mutating the existing order', async () => {
   const { reorderTabs } = await import('../src/lib/vault/useTabs.js');
   const tabs = [{ id: 'one' }, { id: 'two' }, { id: 'three' }];

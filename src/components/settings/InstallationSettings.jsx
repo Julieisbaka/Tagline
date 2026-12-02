@@ -1,10 +1,7 @@
 import { useEffect, useState } from 'react';
-import platformSettings from '@platform-settings';
-import { registerPlatformTranslations, useI18n } from '../../lib/i18n/i18n.js';
+import { useI18n } from '../../lib/i18n/i18n.js';
 import ModalBackdrop from '../dialogs/ModalBackdrop.jsx';
 import SettingsGroup from './SettingsGroup.jsx';
-
-registerPlatformTranslations(window.api?.platform, platformSettings);
 
 export default function InstallationSettings() {
   const { t } = useI18n();

@@ -44,8 +44,8 @@ const { app } = require('electron');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const locale = process.env.TAGLINE_TEST_LOCALE;
-app.setPath('userData', process.env.TAGLINE_LOCALE_PROFILE);
 app.getAppPath = () => path.resolve(__dirname, '..');
+app.setPath('userData', process.env.TAGLINE_LOCALE_PROFILE);
 app.getPreferredSystemLanguages = () => [locale === 'saved-en' ? 'fr-FR' : locale];
 app.on('browser-window-created', (_event, win) => {
   win.webContents.once('did-finish-load', async () => {
@@ -87,6 +87,7 @@ app.on('browser-window-created', (_event, win) => {
         await wait(
           `document.querySelector('#onboarding-title').textContent === ${JSON.stringify(title)}`
         );
+        assert.equal(await js("document.querySelector('#onboarding-title').textContent"), title);
       } else {
         await wait("!!document.querySelector('.ribbon-settings-button')");
       }

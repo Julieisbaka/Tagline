@@ -381,6 +381,9 @@ export default function AppLayout({ app }) {
             internalFlags: { ...settings.internalFlags, visualNoticeDismissed: true },
           })
         }
+        tabId={tab.id}
+        tabLayout={tab}
+        onTabLayoutChange={tabs.updateTab}
       />
     );
   };

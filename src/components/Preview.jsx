@@ -9,10 +9,15 @@ export default function Preview({
   onTagClick,
   highlightOnly,
   scrollTo,
+  onReady,
   className = '',
 }) {
   const ref = useRef(null);
   const html = useMemo(() => renderMarkdown(content, resolve), [content, resolve]);
+
+  useEffect(() => {
+    onReady?.();
+  }, [onReady]);
 
   useEffect(() => {
     if (!scrollTo?.heading || !ref.current) {
