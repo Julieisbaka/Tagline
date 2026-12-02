@@ -1,10 +1,14 @@
 import { useSyncExternalStore } from 'react';
-import es from '../../locales/es.json' with { type: 'json' };
-import fr from '../../locales/fr.json' with { type: 'json' };
-import { LANGUAGES, registerLanguages, systemLanguage } from './localization.js';
+import {
+  LANGUAGES,
+  LANGUAGE_DETAILS,
+  registerLanguages,
+  systemLanguage,
+} from './localization.js';
 
 export { LANGUAGES };
-const catalogs = { en: {}, es, fr };
+export { LANGUAGE_DETAILS };
+const catalogs = { en: {} };
 let language = systemLanguage(globalThis.window?.api?.systemLanguages);
 const listeners = new Set();
 const extensionCatalogs = new Map();
@@ -51,7 +55,7 @@ export function registerExtensionTranslations(extensions = []) {
 export function registerExtensionLanguages(languages = [], localeCatalogs = {}) {
   registerLanguages(languages);
   for (const id of Object.keys(catalogs)) {
-    if (!['en', 'es', 'fr'].includes(id)) {
+    if (id !== 'en') {
       delete catalogs[id];
     }
   }
@@ -110,9 +114,16 @@ export function setLanguage(next) {
  */
 export function translate(message, values = {}) {
   const extensionKey = /^ext\.([a-z0-9][a-z0-9-]{1,63})\.(.+)$/.exec(message);
+  const platform = globalThis.window?.api?.platform || 'win32';
+  const platformKey = message.startsWith('platform.') ? message.slice(9) : '';
   const text = extensionKey
     ? (extensionText(extensionKey[1], extensionKey[2]) ?? message)
-    : catalogs[language]?.[message] || message;
+    : catalogs[language]?.[message] ||
+      (platformKey
+        ? catalogs[language]?.[`${platform}.${platformKey}`]
+        : undefined) ||
+      catalogs[language]?.[platformKey] ||
+      message;
   return interpolate(text, values);
 }
 /**

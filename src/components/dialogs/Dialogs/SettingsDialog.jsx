@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import platformCopy from '@platform-settings';
 import { useI18n } from '../../../lib/i18n/i18n.js';
 import ModalBackdrop from '../ModalBackdrop.jsx';
 import SettingsPanels from './SettingsPanels.jsx';
@@ -17,8 +16,7 @@ export function SettingsDialog({
   initialSection = 'workspace',
   contents = {},
 }) {
-  const { t, locale } = useI18n();
-  const platform = platformCopy[locale] || platformCopy.en;
+  const { t } = useI18n();
   const [section, setSection] = useState(initialSection);
   const [query, setQuery] = useState('');
   const [searchIndex, setSearchIndex] = useState([]);
@@ -226,7 +224,6 @@ export function SettingsDialog({
             extensions={extensions}
             onOpenCaselist={onOpenCaselist}
             onOpenTabroom={onOpenTabroom}
-            platform={platform}
             onClose={onClose}
           />
           <footer className='settings-footer'>

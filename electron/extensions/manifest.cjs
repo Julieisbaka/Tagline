@@ -20,7 +20,6 @@ const PERMISSIONS = [
 ];
 const ID = /^[a-z0-9][a-z0-9-]{1,63}$/;
 const TRANSLATION_LOCALE = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/;
-const BUILTIN_TRANSLATION_LOCALES = new Set(['en', 'es', 'fr']);
 const FONT_EXTENSIONS = ['.woff2', '.woff', '.ttf', '.otf'];
 const REVIEW_PERMISSIONS = [
   'settings',
@@ -202,11 +201,11 @@ function validateManifest(value, root, limits = DEFAULT_LIMITS, options = {}) {
       !language ||
       typeof language.id !== 'string' ||
       !TRANSLATION_LOCALE.test(language.id) ||
-      BUILTIN_TRANSLATION_LOCALES.has(language.id) ||
       languageIds.has(language.id) ||
       typeof language.name !== 'string' ||
       !language.name.trim() ||
       language.name.trim().length > 80 ||
+      (language.deprecated !== undefined && typeof language.deprecated !== 'boolean') ||
       typeof language.file !== 'string'
     ) {
       fail('each language needs a unique new locale id, display name, and JSON file.');
@@ -217,7 +216,12 @@ function validateManifest(value, root, limits = DEFAULT_LIMITS, options = {}) {
       fail(`language ${language.id} cannot define both translations and languages.file.`);
     }
     translations = { ...translations, [language.id]: language.file };
-    return { id: language.id, name: language.name.trim(), file: language.file };
+    return {
+      id: language.id,
+      name: language.name.trim(),
+      file: language.file,
+      ...(language.deprecated ? { deprecated: true } : {}),
+    };
   });
   const rawFonts = contributes.fonts ?? [];
   if (!Array.isArray(rawFonts) || rawFonts.length > 20) {

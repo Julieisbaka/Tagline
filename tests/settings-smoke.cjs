@@ -365,7 +365,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           await js(
             "document.querySelector('[data-settings-panel=files] > p.settings-help').textContent"
           ),
-          platformCopy.es.flowAssociation
+          require('../extensions/tagline-spanish/es.json')[`${process.platform}.flowAssociation`]
         );
         await click('[data-section=editors]');
         assert.equal(

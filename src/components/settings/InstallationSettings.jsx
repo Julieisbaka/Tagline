@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react';
-import platformCopy from '@platform-settings';
 import { useI18n } from '../../lib/i18n/i18n.js';
 import ModalBackdrop from '../dialogs/ModalBackdrop.jsx';
 import SettingsGroup from './SettingsGroup.jsx';
 
 export default function InstallationSettings() {
-  const { t, locale } = useI18n();
-  const platform = platformCopy[locale] || platformCopy.en;
+  const { t } = useI18n();
   const [info, setInfo] = useState(null);
   const [error, setError] = useState('');
   const [showUninstall, setShowUninstall] = useState(false);
@@ -56,7 +54,7 @@ export default function InstallationSettings() {
     try {
       const result = await window.api.installUpdate();
       if (result.manual) {
-        setInstallMessage(platform.manualUpdate);
+        setInstallMessage(t('platform.manualUpdate'));
       }
     } catch (failure) {
       setUpdateError(failure.message);
@@ -74,7 +72,7 @@ export default function InstallationSettings() {
             : t('You are up to date.')
         );
       } else if (outcome.result?.manual) {
-        setInstallMessage(platform.manualUpdate);
+        setInstallMessage(t('platform.manualUpdate'));
       }
     } catch (failure) {
       setUpdateError(failure.message);
@@ -181,7 +179,9 @@ export default function InstallationSettings() {
       if (result.manual) {
         setShowUninstall(false);
         setUninstallMessage(
-          removeProfile ? platform.manualUninstallRemove : platform.manualUninstallKeep
+          removeProfile
+            ? t('platform.manualUninstallRemove')
+            : t('platform.manualUninstallKeep')
         );
       }
     } catch (failure) {
@@ -217,7 +217,7 @@ export default function InstallationSettings() {
         </SettingsGroup>
       )}
       <SettingsGroup title={t('Updates')}>
-        <p>{platform.updates}</p>
+        <p>{t('platform.updates')}</p>
         <label>
           <input
             type='checkbox'
@@ -275,7 +275,7 @@ export default function InstallationSettings() {
             )}
             {updateState.status === 'ready' && (
               <button className='primary' disabled={updating} onClick={installUpdate}>
-                {platform.installButton}
+                {t('platform.installButton')}
               </button>
             )}
           </div>
@@ -293,7 +293,9 @@ export default function InstallationSettings() {
             <span>{Math.round((updateState.received / (updateState.total || 1)) * 100)}%</span>
           </div>
         )}
-        {updateState.status === 'installing' && <p role='status'>{platform.installing}</p>}
+        {updateState.status === 'installing' && (
+          <p role='status'>{t('platform.installing')}</p>
+        )}
         {release?.updateAvailable && !release.download && (
           <p>
             {t(
@@ -342,7 +344,7 @@ export default function InstallationSettings() {
           <p>{t('Uninstall is available only in a packaged installation.')}</p>
         )}
       </SettingsGroup>
-      <p>{platform.installInstructions}</p>
+      <p>{t('platform.installInstructions')}</p>
       <p>
         {t(
           'Keep your profile folder to preserve settings, themes, extensions, and downloaded models. Vaults and revision history remain in their own folders. Back up your profile and vaults before updating.'
@@ -409,7 +411,7 @@ export default function InstallationSettings() {
                 </small>
               </span>
             </label>
-            {platform.manualUninstall && <p>{platform.manualUninstall}</p>}
+            {t('platform.manualUninstall') && <p>{t('platform.manualUninstall')}</p>}
             {uninstallError && (
               <p className='error-text' role='alert'>
                 {uninstallError}

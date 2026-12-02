@@ -101,7 +101,6 @@ export function useExtensions({ bridgeRef, notify }) {
     hosts.current = new Map();
     setTemplates([]);
     registerExtensionTranslations([]);
-    registerExtensionLanguages([]);
     void registerExtensionFonts([]);
     setStatusBarItems([]);
     setSurfaces([]);
@@ -362,7 +361,11 @@ export function useExtensions({ bridgeRef, notify }) {
           }
           extensionTranslations.push({ id: item.id, translations });
           for (const language of item.contributes.languages || []) {
-            extensionLanguages.push({ id: language.id, name: language.name });
+            extensionLanguages.push({
+              id: language.id,
+              name: language.name,
+              deprecated: language.deprecated === true,
+            });
             if (translations[language.id]) {
               extensionLocaleCatalogs[language.id] = {
                 ...(extensionLocaleCatalogs[language.id] || {}),

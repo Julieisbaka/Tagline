@@ -35,7 +35,6 @@ export default function SettingsPanels({
   extensions,
   onOpenCaselist,
   onOpenTabroom,
-  platform,
   onClose,
 }) {
   const customPresets = Array.isArray(settings.timerPresets) ? settings.timerPresets : [];
@@ -234,7 +233,7 @@ export default function SettingsPanels({
       </section>
       <section data-settings-panel='files' hidden={section !== 'files'} className='settings-panel'>
         <AdvancedSettings settings={settings} update={update} section='files' />
-        <p className='settings-help'>{platform.flowAssociation}</p>
+        <p className='settings-help'>{t('platform.flowAssociation')}</p>
       </section>
       <section
         data-settings-panel='workspace'

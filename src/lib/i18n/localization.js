@@ -1,10 +1,16 @@
 export const LANGUAGES = { en: 'English', es: 'Español', fr: 'Français' };
+export const LANGUAGE_DETAILS = {
+  es: { deprecated: false },
+  fr: { deprecated: true },
+};
 
 export function registerLanguages(languages = []) {
   for (const id of Object.keys(LANGUAGES)) {
-    if (!['en', 'es', 'fr'].includes(id)) {
-      delete LANGUAGES[id];
-    }
+    delete LANGUAGES[id];
+  }
+  LANGUAGES.en = 'English';
+  for (const id of Object.keys(LANGUAGE_DETAILS)) {
+    delete LANGUAGE_DETAILS[id];
   }
   for (const language of languages) {
     if (
@@ -15,6 +21,9 @@ export function registerLanguages(languages = []) {
       language.name.trim()
     ) {
       LANGUAGES[language.id] = language.name.trim();
+      LANGUAGE_DETAILS[language.id] = {
+        deprecated: language.deprecated === true,
+      };
     }
   }
 }

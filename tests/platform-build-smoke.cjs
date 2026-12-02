@@ -31,26 +31,23 @@ try {
       .map((file) => fs.readFileSync(path.join(assets, file), 'utf8'))
       .join('\n');
     for (const other of targets) {
-      for (const locale of ['en', 'es', 'fr']) {
-        for (const field of [
-          'flowAssociation',
-          'updates',
-          'installInstructions',
-          'applyCssShortcut',
-          'manualUninstall',
-          'manualUninstallKeep',
-          'manualUninstallRemove',
-        ]) {
-          const text = copy[other][locale][field];
-          if (!text) {
-            continue;
-          }
-          assert.equal(
-            bundle.includes(text),
-            text === copy[target][locale][field],
-            `${target}: ${other} ${locale} ${field}`
-          );
+      if (other === target) {
+        continue;
+      }
+      for (const field of [
+        'flowAssociation',
+        'updates',
+        'installInstructions',
+        'applyCssShortcut',
+        'manualUninstall',
+        'manualUninstallKeep',
+        'manualUninstallRemove',
+      ]) {
+        const text = copy[other].en[field];
+        if (!text) {
+          continue;
         }
+        assert.equal(bundle.includes(text), false, `${target}: excludes ${other} ${field}`);
       }
     }
   }

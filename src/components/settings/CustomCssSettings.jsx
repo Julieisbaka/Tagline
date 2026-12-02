@@ -3,15 +3,13 @@ import { Prec } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import CodeMirror from '@uiw/react-codemirror';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import platformCopy from '@platform-settings';
 import { settingsCodeMirrorTheme } from '../../lib/editor/editorExtensions.js';
 import { useI18n } from '../../lib/i18n/i18n.js';
 import SettingsGroup from './SettingsGroup.jsx';
 import { useConfirm } from '../dialogs/ConfirmProvider.jsx';
 
 export default function CustomCssSettings({ settings, update }) {
-  const { t, locale } = useI18n();
-  const platform = platformCopy[locale] || platformCopy.en;
+  const { t } = useI18n();
   const confirm = useConfirm();
   const [draft, setDraft] = useState(settings.customCss);
   const [error, setError] = useState('');
@@ -91,7 +89,7 @@ export default function CustomCssSettings({ settings, update }) {
         </label>
         <div className='custom-css-editor'>
           <span>
-            {label} <small>{platform.applyCssShortcut}</small>
+            {label} <small>{t('platform.applyCssShortcut')}</small>
           </span>
           <CodeMirror
             value={draft}
