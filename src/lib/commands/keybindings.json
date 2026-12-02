@@ -49,6 +49,13 @@
     "key": "Mod+,"
   },
   {
+    "id": "open-browser",
+    "label": "Open browser",
+    "action": "openBrowser",
+    "scope": "app",
+    "key": ""
+  },
+  {
     "id": "citation",
     "label": "Create citation",
     "action": "createCitation",

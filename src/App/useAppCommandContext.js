@@ -256,6 +256,13 @@ export function useAppCommandContext({
     },
     openGraph: tabs.openGraph,
     openSettings: actions.settings,
+    openBrowser: () => {
+      if (settings.embedWebsites) {
+        setWebsite('https://www.google.com/');
+      } else {
+        window.api.websiteAction('external', 'https://www.google.com/');
+      }
+    },
     openWorkspaceSettings: () => setModal({ type: 'settings', section: 'workspace' }),
     openExtensionsSettings: () => setModal({ type: 'settings', section: 'extensions' }),
     toggleLeft: () => setShowLeft((s) => !s),
