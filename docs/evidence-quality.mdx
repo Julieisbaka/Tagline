@@ -15,7 +15,17 @@ The scan runs locally. A source flagged as old or incomplete needs review; age a
 
 Enable **Check cited links**, scan the vault, then select **Check links** to request cited URLs. The button requires at least one cited URL. The check marks links dead for a 404, 410, or nonexistent domain; other failures may need a manual retry. Archived copies can be checked when that option is selected.
 
-**Compare sources** sends citation URLs to their sites or Crossref and compares available, certain author, year, title, and publication fields. Treat differences as prompts to check the original, not automatic corrections. An optional weekly background link check also makes network requests.
+**Compare sources** sends citation URLs to their sites or Crossref and compares available, certain author, year, title, and publication fields. Treat differences as prompts to check the original, not automatic corrections.
+
+## Run the weekly background link check {#background-link-check}
+
+Turn on **Weekly background link check (sends cited URLs to their sites)** in the Evidence checkup dialog to check the open vault's cited links about once a week. Each completed check saves a dated vault health report to the vault.
+
+The status line under the setting shows whether a check is running, when it last completed with its dead and unverified link counts, or why the last attempt failed. A canceled check or one with no conclusive results counts as failed. No conclusive results usually means the cited sites were temporarily unreachable, not that the links are dead.
+
+- **Retry cooldown (hours)** sets how long Tagline waits before retrying a failed check, from 1 to 168 hours. The default is 1 hour. A completed check waits for the next weekly run.
+- **Check links now** runs a check for the open vault immediately, even during the cooldown.
+- **Clear status** resets the recorded status for the open vault.
 
 ## Keep and act on findings {#findings}
 
