@@ -9,6 +9,7 @@ import {
 export { LANGUAGES };
 export { LANGUAGE_DETAILS };
 const catalogs = { en: {} };
+let platformCatalog = {};
 let language = systemLanguage(globalThis.window?.api?.systemLanguages);
 const listeners = new Set();
 const extensionCatalogs = new Map();
@@ -17,6 +18,11 @@ const notify = () => {
   revision += 1;
   listeners.forEach((fn) => fn());
 };
+
+export function registerPlatformTranslations(translations) {
+  platformCatalog = translations;
+  notify();
+}
 
 function interpolate(text, values) {
   return text.replace(/\{(\w+)\}/g, (match, key) =>
@@ -118,11 +124,12 @@ export function translate(message, values = {}) {
   const platformKey = message.startsWith('platform.') ? message.slice(9) : '';
   const text = extensionKey
     ? (extensionText(extensionKey[1], extensionKey[2]) ?? message)
-    : catalogs[language]?.[message] ||
-      (platformKey
-        ? catalogs[language]?.[`${platform}.${platformKey}`]
-        : undefined) ||
-      catalogs[language]?.[platformKey] ||
+    : (catalogs[language]?.[message] ||
+        (platformKey ? catalogs[language]?.[`${platform}.${platformKey}`] : undefined) ||
+        catalogs[language]?.[platformKey]) ??
+      (platformKey && Object.hasOwn(platformCatalog, platformKey)
+        ? platformCatalog[platformKey]
+        : undefined) ??
       message;
   return interpolate(text, values);
 }

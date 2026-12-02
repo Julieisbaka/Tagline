@@ -179,9 +179,15 @@ test('extension catalogs are namespaced, interpolate values, and unload', async 
   const previousDocument = global.document;
   global.document = { documentElement: { lang: '' } };
   try {
-    const { registerExtensionLanguages, registerExtensionTranslations, setLanguage, translate } =
-      await import('../src/lib/i18n/i18n.js');
+    const {
+      registerExtensionLanguages,
+      registerExtensionTranslations,
+      registerPlatformTranslations,
+      setLanguage,
+      translate,
+    } = await import('../src/lib/i18n/i18n.js');
     setLanguage('en');
+    registerPlatformTranslations({ updates: 'English updates', manualUninstall: '' });
     registerExtensionTranslations([
       {
         id: 'alpha-one',
@@ -195,20 +201,26 @@ test('extension catalogs are namespaced, interpolate values, and unload', async 
     ]);
     registerExtensionLanguages(
       [{ id: 'de', name: 'Deutsch' }],
-      { de: { greeting: 'Hallo {name}' } }
+      { de: { greeting: 'Hallo {name}', 'win32.updates': 'Deutsche Updates' } }
     );
     assert.equal(translate('ext.alpha-one.greeting', { name: 'Rae' }), 'Hello Rae');
     assert.equal(translate('ext.beta-two.greeting', { name: 'Rae' }), 'Welcome Rae');
     assert.equal(translate('ext.alpha-one.empty'), '');
     assert.equal(translate('ext.alpha-one.constructor'), 'Safe');
+    assert.equal(translate('platform.updates'), 'English updates');
+    assert.equal(translate('platform.manualUninstall'), '');
+    assert.equal(translate('platform.unknown'), 'platform.unknown');
     setLanguage('es');
+    assert.equal(translate('platform.updates'), 'English updates');
     assert.equal(translate('ext.alpha-one.greeting', { name: 'Rae' }), 'Hola Rae');
     assert.equal(translate('ext.beta-two.greeting', { name: 'Rae' }), 'Welcome Rae');
     setLanguage('de');
+    assert.equal(translate('platform.updates'), 'Deutsche Updates');
     assert.equal(translate('Welcome', { name: 'Rae' }), 'Welcome');
     assert.equal(translate('ext.alpha-one.greeting', { name: 'Rae' }), 'Hallo Rae');
     registerExtensionTranslations([]);
     registerExtensionLanguages([]);
+    assert.equal(translate('platform.updates'), 'English updates');
     assert.equal(translate('ext.alpha-one.greeting'), 'ext.alpha-one.greeting');
     setLanguage('en');
   } finally {

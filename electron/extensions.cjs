@@ -31,7 +31,7 @@ const FONT_MIME_TYPES = {
   '.otf': 'font/otf',
 };
 
-function parseTranslationCatalog(text, locale) {
+function parseTranslationCatalog(text, locale, maxKeyLength = 128) {
   let catalog;
   try {
     catalog = JSON.parse(text);
@@ -47,7 +47,7 @@ function parseTranslationCatalog(text, locale) {
     entries.some(
       ([key, value]) =>
         !key ||
-        key.length > 128 ||
+        key.length > maxKeyLength ||
         key === '__proto__' ||
         typeof value !== 'string' ||
         value.length > 10000
@@ -354,7 +354,12 @@ function registerExtensions({
       if (size > MAX_TRANSLATION_BYTES) {
         throw new Error(`Translation catalog exceeds ${MAX_TRANSLATION_BYTES} bytes.`);
       }
-      translations[locale] = parseTranslationCatalog(await fs.readFile(file, 'utf8'), locale);
+      const isLanguage = item.contributes.languages.some((language) => language.id === locale);
+      translations[locale] = parseTranslationCatalog(
+        await fs.readFile(file, 'utf8'),
+        locale,
+        isLanguage ? 10000 : 128
+      );
     }
     for (const font of item.contributes.fonts ?? []) {
       const extension = path.extname(font.file).toLowerCase();

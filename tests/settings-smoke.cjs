@@ -14,6 +14,8 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+app.getAppPath = () => path.resolve(__dirname, '..');
+
 (async () => {
   const root = process.env.TAGLINE_SETTINGS_ROOT;
   if (!root) {
