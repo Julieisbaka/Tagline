@@ -148,6 +148,13 @@ test('workspace tabs restore and update per-tab split layout metadata', async ()
   ]);
   assert.notEqual(next, restored.tabs);
   assert.equal(restored.tabs[0].split, true);
+  assert.equal(
+    patchTabMetadata(restored.tabs, 'one', {
+      split: true,
+      splitPosition: 64,
+    }),
+    restored.tabs
+  );
 });
 
 test('tabs reorder by destination index without mutating the existing order', async () => {

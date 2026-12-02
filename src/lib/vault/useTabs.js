@@ -28,7 +28,18 @@ export function patchTabMetadata(tabs, id, metadata) {
   if (!Object.keys(normalized).length) {
     return tabs;
   }
-  return tabs.map((tab) => (tab.id === id ? { ...tab, ...normalized } : tab));
+  let changed = false;
+  const next = tabs.map((tab) => {
+    if (
+      tab.id !== id ||
+      Object.entries(normalized).every(([key, value]) => tab[key] === value)
+    ) {
+      return tab;
+    }
+    changed = true;
+    return { ...tab, ...normalized };
+  });
+  return changed ? next : tabs;
 }
 
 /**
@@ -374,12 +385,6 @@ export function useTabs(vaultRoot, persist = true, onCloseFile = null) {
   const updateTab = useCallback((id, metadata) => {
     const next = patchTabMetadata(tabsRef.current, id, metadata);
     if (next === tabsRef.current) {
-      return;
-    }
-    const matches = next.every(
-      (tab, index) => tabsRef.current[index] === tab && tabsRef.current.length === next.length
-    );
-    if (matches) {
       return;
     }
     tabsRef.current = next;

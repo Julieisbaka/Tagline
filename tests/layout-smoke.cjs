@@ -528,6 +528,8 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
           splitBeforeKey - 2,
           'ArrowLeft shrinks the editor'
         );
+        await js("document.querySelector('.note-preview-pane').scrollTop = 120");
+        await delay(100);
         await js("document.querySelector('.tab[title=\"Map.canvas\"]').click()");
         await delay(100);
         await js("document.querySelector('.tab[title=\"Doc.md\"]').click()");
@@ -539,6 +541,12 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
           String(splitBeforeKey - 2),
           'split divider position is restored per tab'
         );
+        assert.equal(
+          await js("Math.round(document.querySelector('.note-preview-pane').scrollTop)"),
+          120,
+          'split preview scroll is restored per tab'
+        );
+        await js("document.querySelector('.note-splitter').focus()");
         win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Return' });
         await delay(100);
         assert.equal(
