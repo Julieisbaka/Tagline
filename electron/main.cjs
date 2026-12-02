@@ -83,6 +83,8 @@ const state = {
 if (process.platform === 'win32') {
   app.setAppUserModelId('app.tagline');
 }
+
+// TODO: Look into improving below.
 // Apps launched from Finder/Dock get a minimal PATH; add Homebrew and MacTeX so Pandoc and its PDF engines resolve.
 if (process.platform === 'darwin') {
   const current = (process.env.PATH || '').split(':').filter(Boolean);

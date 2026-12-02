@@ -5,7 +5,11 @@ const BACKGROUND_STYLES = new Set(['cover', 'ratio', 'repeat']);
 
 export const EMPTY_CANVAS = `${JSON.stringify({ nodes: [], edges: [] }, null, 2)}\n`;
 
-/** Generate a fresh node or edge identifier. @returns {string} */
+/** 
+ * Generate a fresh node or edge identifier.
+ * This identifier is suitable for use as a unique ID for nodes and edges within the canvas.
+ * @returns {string} 
+ */
 export function createCanvasId() {
   return (
     globalThis.crypto?.randomUUID?.() ||

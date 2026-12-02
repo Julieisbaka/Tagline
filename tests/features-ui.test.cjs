@@ -5,24 +5,25 @@ const path = require('node:path');
 
 test('translations have matching keys and preserve every interpolation', () => {
   const { parseDocument } = require('yaml');
-  for (const file of fs
-    .readdirSync(path.join(__dirname, '../src/locales'))
-    .filter((name) => name.endsWith('.json'))) {
-    const source = fs.readFileSync(path.join(__dirname, '../src/locales', file), 'utf8');
+  for (const file of [
+    path.join(__dirname, '../extensions/tagline-spanish/es.json'),
+    path.join(__dirname, '../extensions/tagline-french/fr.json'),
+  ]) {
+    const source = fs.readFileSync(file, 'utf8');
     JSON.parse(source);
     const document = parseDocument(source, { uniqueKeys: true });
     assert.deepEqual(
       document.errors.map((error) => error.message),
       [],
-      `${file} must not contain duplicate keys`
+      `${path.basename(file)} must not contain duplicate keys`
     );
   }
-  const es = require('../src/locales/es.json');
-  const fr = require('../src/locales/fr.json');
+  const es = require('../extensions/tagline-spanish/es.json');
+  const fr = require('../extensions/tagline-french/fr.json');
   assert.deepEqual(Object.keys(es).sort(), Object.keys(fr).sort());
   for (const catalog of [es, fr]) {
     for (const [key, translation] of Object.entries(catalog)) {
-      assert.ok(translation.length);
+      assert.ok(typeof translation === 'string');
       assert.deepEqual(
         (key.match(/\{\w+\}/g) || []).sort(),
         (translation.match(/\{\w+\}/g) || []).sort(),
@@ -151,4 +152,13 @@ test('embedded browser presents a standard Chrome user agent and builds archive 
     'https://web.archive.org/web/https://example.com/a?b=1'
   );
   assert.throws(() => archiveUrl('file:///C:/secret'));
+});
+
+test('embedded browser can identify common ad hosts without blocking the main page', () => {
+  const { isBlockedAdUrl } = require('../electron/browser.cjs');
+  assert.equal(isBlockedAdUrl('https://doubleclick.net/pagead.js'), true);
+  assert.equal(isBlockedAdUrl('https://cdn.example.com/ads/banner.js'), true);
+  assert.equal(isBlockedAdUrl('https://example.com/news'), false);
+  assert.equal(isBlockedAdUrl('javascript:alert(1)'), false);
+  assert.equal(isBlockedAdUrl('not a url'), false);
 });

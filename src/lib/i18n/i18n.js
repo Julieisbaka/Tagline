@@ -1,10 +1,14 @@
 import { useSyncExternalStore } from 'react';
-import es from '../../locales/es.json' with { type: 'json' };
-import fr from '../../locales/fr.json' with { type: 'json' };
-import { LANGUAGES, systemLanguage } from './localization.js';
+import {
+  LANGUAGES,
+  LANGUAGE_DETAILS,
+  registerLanguages,
+  systemLanguage,
+} from './localization.js';
 
 export { LANGUAGES };
-const catalogs = { en: {}, es, fr };
+export { LANGUAGE_DETAILS };
+const catalogs = { en: {} };
 let language = systemLanguage(globalThis.window?.api?.systemLanguages);
 const listeners = new Set();
 const extensionCatalogs = new Map();
@@ -47,6 +51,42 @@ export function registerExtensionTranslations(extensions = []) {
   notify();
 }
 
+/** Register display names for locales contributed by extensions and remove stale names. */
+export function registerExtensionLanguages(languages = [], localeCatalogs = {}) {
+  registerLanguages(languages);
+  for (const id of Object.keys(catalogs)) {
+    if (id !== 'en') {
+      delete catalogs[id];
+    }
+  }
+  for (const language of languages) {
+    if (
+      language &&
+      typeof language.id === 'string' &&
+      Object.hasOwn(localeCatalogs, language.id) &&
+      localeCatalogs[language.id] &&
+      typeof localeCatalogs[language.id] === 'object'
+    ) {
+      catalogs[language.id] = localeCatalogs[language.id];
+    }
+  }
+  notify();
+}
+
+/** Register build-selected platform copy as English fallback translations. */
+export function registerPlatformTranslations(platform, platformCatalog = {}) {
+  if (!/^(?:win32|darwin|linux)$/.test(platform) || !platformCatalog.en) {
+    return;
+  }
+  catalogs.en ??= {};
+  for (const [key, text] of Object.entries(platformCatalog.en)) {
+    if (typeof text === 'string') {
+      catalogs.en[`${platform}.${key}`] = text;
+    }
+  }
+  notify();
+}
+
 /** Translate one extension-owned key, falling back to English and then the key itself. */
 export function translateExtension(extensionId, key, values = {}) {
   return interpolate(extensionText(extensionId, key) ?? key, values);
@@ -66,7 +106,11 @@ const subscribe = (fn) => {
  * @returns {void}
  */
 export function setLanguage(next) {
-  if (!Object.hasOwn(catalogs, next)) {
+  if (
+    !Object.hasOwn(catalogs, next) &&
+    !Object.hasOwn(LANGUAGES, next) &&
+    !/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/.test(next)
+  ) {
     throw new Error(`Unsupported language: ${next}`);
   }
   document.documentElement.lang = next;
@@ -84,9 +128,20 @@ export function setLanguage(next) {
  */
 export function translate(message, values = {}) {
   const extensionKey = /^ext\.([a-z0-9][a-z0-9-]{1,63})\.(.+)$/.exec(message);
+  const platform = globalThis.window?.api?.platform || 'win32';
+  const platformKey = message.startsWith('platform.') ? message.slice(9) : '';
   const text = extensionKey
     ? (extensionText(extensionKey[1], extensionKey[2]) ?? message)
-    : catalogs[language][message] || message;
+    : catalogs[language]?.[message] ||
+      (platformKey
+        ? catalogs[language]?.[`${platform}.${platformKey}`]
+        : undefined) ||
+      catalogs[language]?.[platformKey] ||
+      (platformKey
+        ? catalogs.en?.[`${platform}.${platformKey}`]
+        : undefined) ||
+      catalogs.en?.[platformKey] ||
+      message;
   return interpolate(text, values);
 }
 /**

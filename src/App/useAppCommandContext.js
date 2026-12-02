@@ -30,6 +30,7 @@ export function useAppCommandContext({
   mode,
   sourceFallback,
   setModal,
+  setWebsite,
   setMode,
   v,
   tabs,
@@ -256,6 +257,15 @@ export function useAppCommandContext({
     },
     openGraph: tabs.openGraph,
     openSettings: actions.settings,
+    openBrowser: () => {
+      if (settings.embedWebsites) {
+        setWebsite('https://www.google.com/');
+      } else {
+        window.api.websiteAction('external', 'https://www.google.com/').catch((error) => {
+          notify(error.message);
+        });
+      }
+    },
     openWorkspaceSettings: () => setModal({ type: 'settings', section: 'workspace' }),
     openExtensionsSettings: () => setModal({ type: 'settings', section: 'extensions' }),
     toggleLeft: () => setShowLeft((s) => !s),

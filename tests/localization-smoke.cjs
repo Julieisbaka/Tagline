@@ -42,8 +42,10 @@ if (!process.versions.electron) {
 
 const { app } = require('electron');
 const assert = require('node:assert/strict');
+const path = require('node:path');
 const locale = process.env.TAGLINE_TEST_LOCALE;
 app.setPath('userData', process.env.TAGLINE_LOCALE_PROFILE);
+app.getAppPath = () => path.resolve(__dirname, '..');
 app.getPreferredSystemLanguages = () => [locale === 'saved-en' ? 'fr-FR' : locale];
 app.on('browser-window-created', (_event, win) => {
   win.webContents.once('did-finish-load', async () => {
@@ -77,14 +79,13 @@ app.on('browser-window-created', (_event, win) => {
       const expected = { 'es-MX': 'es', 'fr-CA': 'fr', 'ja-JP': 'en', 'saved-en': 'en' }[locale];
       await wait(`document.documentElement.lang === '${expected}'`);
       if (locale !== 'saved-en') {
-        const title = await js("document.querySelector('#onboarding-title').textContent");
-        assert.equal(
-          title,
-          {
-            es: 'Te damos la bienvenida a Tagline',
-            fr: 'Bienvenue dans Tagline',
-            en: 'Welcome to Tagline',
-          }[expected]
+        const title = {
+          es: 'Te damos la bienvenida a Tagline',
+          fr: 'Bienvenue dans Tagline',
+          en: 'Welcome to Tagline',
+        }[expected];
+        await wait(
+          `document.querySelector('#onboarding-title').textContent === ${JSON.stringify(title)}`
         );
       } else {
         await wait("!!document.querySelector('.ribbon-settings-button')");

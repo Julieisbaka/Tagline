@@ -1,3 +1,4 @@
+// TODO: Store the sample vault as data instead of in the code.
 // Starter content written when the user chooses "Create sample vault".
 // All evidence below is fictional placeholder text for demonstration only.
 

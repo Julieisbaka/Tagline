@@ -1,3 +1,5 @@
+// TODO: Remove native UI support
+
 // Converts Tagline shortcut syntax to an Electron accelerator shown beside a native menu item.
 function toAccelerator(shortcut) {
   if (!shortcut) {

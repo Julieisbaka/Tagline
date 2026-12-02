@@ -93,6 +93,7 @@ export function buildCommands(ctx, overrides = {}) {
     c('from-template', 'Create new note from template', ctx.newFromTemplate),
     c('graph', 'Open graph view', ctx.openGraph),
     c('settings', 'Open settings', ctx.openSettings),
+    c('open-browser', 'Open browser', ctx.openBrowser),
     c('toggle-left', 'Toggle left sidebar', ctx.toggleLeft),
     c('toggle-right', 'Toggle right sidebar', ctx.toggleRight),
     c('close-unpinned-tabs', 'Close unpinned tabs', ctx.closeUnpinnedTabs),

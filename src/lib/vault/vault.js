@@ -146,9 +146,10 @@ function resolveDocumentTarget(target, sourcePath, paths) {
   }
   const hash = value.indexOf('#');
   const file = hash < 0 ? value : value.slice(0, hash);
-  const normalized = file.startsWith('./') || file.startsWith('../')
-    ? normalizeVaultPath(joinPath(dirName(sourcePath), file))
-    : file;
+  const normalized =
+    file.startsWith('./') || file.startsWith('../')
+      ? normalizeVaultPath(joinPath(dirName(sourcePath), file))
+      : file;
   return resolveLink(normalized, paths);
 }
 

@@ -8,7 +8,11 @@ import {
 } from './extensionSettings.js';
 import { registerExtensionThemes, validateTheme } from '../ui/themes.js';
 import { registerExtensionFonts } from './extensionFonts.js';
-import { registerExtensionTranslations, translateExtension } from '../i18n/i18n.js';
+import {
+  registerExtensionLanguages,
+  registerExtensionTranslations,
+  translateExtension,
+} from '../i18n/i18n.js';
 import { createExtensionQuickFixRegistry } from './extensionQuickFixes.js';
 
 const readSurfaceVisibility = (key) => {
@@ -253,6 +257,8 @@ export function useExtensions({ bridgeRef, notify }) {
     }
     const themes = [];
     const extensionTranslations = [];
+    const extensionLanguages = [];
+    const extensionLocaleCatalogs = {};
     const extensionFonts = [];
     const extensionTemplates = [];
     const nextCommands = [];
@@ -354,6 +360,19 @@ export function useExtensions({ bridgeRef, notify }) {
             }
           }
           extensionTranslations.push({ id: item.id, translations });
+          for (const language of item.contributes.languages || []) {
+            extensionLanguages.push({
+              id: language.id,
+              name: language.name,
+              deprecated: language.deprecated === true,
+            });
+            if (translations[language.id]) {
+              extensionLocaleCatalogs[language.id] = {
+                ...(extensionLocaleCatalogs[language.id] || {}),
+                ...translations[language.id],
+              };
+            }
+          }
           extensionFonts.push(...fonts.map((font) => ({ ...font, extensionId: item.id })));
           extensionTemplates.push(
             ...contributedTemplates.map((template) => ({
@@ -404,6 +423,7 @@ export function useExtensions({ bridgeRef, notify }) {
       }
     }
     registerExtensionTranslations(extensionTranslations);
+    registerExtensionLanguages(extensionLanguages, extensionLocaleCatalogs);
     await registerExtensionFonts(extensionFonts);
     if (current !== generation.current) {
       return;

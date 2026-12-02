@@ -25,7 +25,9 @@ export default function FlowSheetTabs({
   return (
     <div className='flow-sheets' ref={sheetTabsRef} role='group' aria-label={t('Flow sheets')}>
       {reorderAnnouncement && (
-        <span role='status' aria-live='polite' className='sr-only'>{reorderAnnouncement}</span>
+        <span role='status' aria-live='polite' className='sr-only'>
+          {reorderAnnouncement}
+        </span>
       )}
       {data.sheets.map((s, i) =>
         renaming === i ? (

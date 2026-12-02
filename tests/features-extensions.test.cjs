@@ -934,6 +934,57 @@ test('platform: bundled plugins use extension lifecycle, permissions and protect
   }
 });
 
+test('platform: bundled language catalogs load with bounded translation keys', async () => {
+  const fs = require('node:fs/promises');
+  const { registerExtensions } = require('../electron/extensions.cjs');
+  const root = await fs.mkdtemp(path.join(require('node:os').tmpdir(), 'tagline-languages-'));
+  try {
+    const appPath = path.join(root, 'app');
+    const extensions = path.join(appPath, 'extensions');
+    await fs.mkdir(extensions, { recursive: true });
+    for (const folder of ['tagline-spanish', 'tagline-french']) {
+      await fs.cp(path.resolve(__dirname, '../extensions', folder), path.join(extensions, folder), {
+        recursive: true,
+      });
+    }
+    const handlers = {};
+    registerExtensions({
+      assertMainFrameSender: () => {},
+      app: { getPath: () => path.join(root, 'profile'), getAppPath: () => appPath },
+      ipcMain: { handle: (name, fn) => (handlers[name] = fn) },
+      readConfig: () => ({}),
+      writeConfig: () => {},
+    });
+    const items = await handlers['extensions:list']();
+    for (const [id, locale] of [
+      ['tagline-spanish', 'es'],
+      ['tagline-french', 'fr'],
+    ]) {
+      assert.equal(items.find((item) => item.id === id).enabled, true);
+      const { translations } = await handlers['extensions:load'](null, id);
+      assert.deepEqual(translations[locale], require(`../extensions/${id}/${locale}.json`));
+    }
+    const catalog = path.join(extensions, 'tagline-spanish', 'es.json');
+    await fs.writeFile(catalog, JSON.stringify({ ['x'.repeat(512)]: 'valid' }));
+    assert.equal(
+      (await handlers['extensions:load'](null, 'tagline-spanish')).translations.es['x'.repeat(512)],
+      'valid'
+    );
+    await fs.writeFile(catalog, JSON.stringify({ ['x'.repeat(513)]: 'invalid' }));
+    await assert.rejects(
+      handlers['extensions:load'](null, 'tagline-spanish'),
+      /Invalid es translation catalog/
+    );
+    await fs.writeFile(catalog, '{"__proto__":"invalid"}');
+    await assert.rejects(
+      handlers['extensions:load'](null, 'tagline-spanish'),
+      /Invalid es translation catalog/
+    );
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
 test('extension scans cache manifests by modification time and size', async () => {
   const fsAsync = require('node:fs/promises');
   const { registerExtensions } = require('../electron/extensions.cjs');

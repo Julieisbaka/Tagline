@@ -49,8 +49,8 @@ async function load({ source, storage, token, online }, report) {
     const tokenizer = await AutoTokenizer.from_pretrained(id, options);
     const model = await AutoModelForSequenceClassification.from_pretrained(id, {
       ...options,
-      dtype: 'q8',
-      device: 'cpu',
+      dtype: 'q8', // TODO: Make the quantization type configurable
+      device: 'cpu', // TODO: Make the device configurable
     });
     const labels = Object.entries(model.config.id2label || {});
     const entailment = labels.find(([, label]) => String(label).toLowerCase() === 'entailment');

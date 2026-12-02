@@ -151,7 +151,7 @@ test('runLinkRotCheck reports dead links but treats all-unverified runs as failu
   });
   assert.equal(created.length, 1);
   assert.equal(created[0].name, 'Vault health report 2026-11-29.md');
-  assert.match(created[0].text, /https:\/\/example\.com\/gone/);
+  assert.ok(created[0].text.includes(urls[0]));
 
   created.length = 0;
   await assert.rejects(

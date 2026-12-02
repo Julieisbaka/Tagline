@@ -1,3 +1,5 @@
+// TODO: Rewrite in typescript for a better developer experience.
+
 import { EMPTY_CANVAS } from '../canvas/canvas.js';
 import { containsEvidence } from '../evidence/card.js';
 import { detectCards } from '../evidence/cardDetection.js';

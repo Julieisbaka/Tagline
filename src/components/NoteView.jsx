@@ -231,7 +231,9 @@ export default function NoteView({
             title={renameError || ''}
           />
           {renameError && (
-            <span className='error-text' role='alert'>{renameError}</span>
+            <span className='error-text' role='alert'>
+              {renameError}
+            </span>
           )}
           <div className='note-actions'>
             <button onClick={onOpenHistory}>{t('History')}</button>
@@ -279,7 +281,9 @@ export default function NoteView({
           title={renameError || ''}
         />
         {renameError && (
-          <span className='error-text' role='alert'>{renameError}</span>
+          <span className='error-text' role='alert'>
+            {renameError}
+          </span>
         )}
         <div className='note-actions'>
           <button onClick={onOpenHistory}>{t('History')}</button>

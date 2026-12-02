@@ -19,7 +19,7 @@ const PERMISSIONS = [
   'api',
 ];
 const ID = /^[a-z0-9][a-z0-9-]{1,63}$/;
-const TRANSLATION_LOCALES = ['en', 'es', 'fr'];
+const TRANSLATION_LOCALE = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/;
 const FONT_EXTENSIONS = ['.woff2', '.woff', '.ttf', '.otf'];
 const REVIEW_PERMISSIONS = [
   'settings',
@@ -181,16 +181,48 @@ function validateManifest(value, root, limits = DEFAULT_LIMITS, options = {}) {
     !rawTranslations ||
     typeof rawTranslations !== 'object' ||
     Array.isArray(rawTranslations) ||
-    Object.keys(rawTranslations).some((locale) => !TRANSLATION_LOCALES.includes(locale))
+    Object.keys(rawTranslations).some((locale) => !TRANSLATION_LOCALE.test(locale))
   ) {
-    fail(`contributes.translations may only map ${TRANSLATION_LOCALES.join(', ')} to files.`);
+    fail('contributes.translations keys must be lowercase BCP 47-style locale IDs.');
   }
-  const translations = Object.fromEntries(
+  let translations = Object.fromEntries(
     Object.entries(rawTranslations).map(([locale, file]) => {
       relativeFile(root, file, '.json');
       return [locale, file];
     })
   );
+  const rawLanguages = contributes.languages ?? [];
+  if (!Array.isArray(rawLanguages) || rawLanguages.length > 32) {
+    fail('contributes.languages must be a list of at most 32 languages.');
+  }
+  const languageIds = new Set();
+  const languages = rawLanguages.map((language) => {
+    if (
+      !language ||
+      typeof language.id !== 'string' ||
+      !TRANSLATION_LOCALE.test(language.id) ||
+      languageIds.has(language.id) ||
+      typeof language.name !== 'string' ||
+      !language.name.trim() ||
+      language.name.trim().length > 80 ||
+      (language.deprecated !== undefined && typeof language.deprecated !== 'boolean') ||
+      typeof language.file !== 'string'
+    ) {
+      fail('each language needs a unique new locale id, display name, and JSON file.');
+    }
+    languageIds.add(language.id);
+    relativeFile(root, language.file, '.json');
+    if (translations[language.id] !== undefined) {
+      fail(`language ${language.id} cannot define both translations and languages.file.`);
+    }
+    translations = { ...translations, [language.id]: language.file };
+    return {
+      id: language.id,
+      name: language.name.trim(),
+      file: language.file,
+      ...(language.deprecated ? { deprecated: true } : {}),
+    };
+  });
   const rawFonts = contributes.fonts ?? [];
   if (!Array.isArray(rawFonts) || rawFonts.length > 20) {
     fail('contributes.fonts must be a list of at most 20.');
@@ -542,6 +574,7 @@ function validateManifest(value, root, limits = DEFAULT_LIMITS, options = {}) {
       themes,
       themeGroups,
       translations,
+      languages,
       fonts,
       templates,
       settings,
@@ -594,13 +627,15 @@ function reviewSignature(manifest) {
     ...(Object.keys(manifest.contributes.translations).length
       ? { translations: manifest.contributes.translations }
       : {}),
+    ...(manifest.contributes.languages.length
+      ? { languages: manifest.contributes.languages }
+      : {}),
     ...(manifest.contributes.fonts.length ? { fonts: manifest.contributes.fonts } : {}),
     ...(manifest.contributes.templates.length ? { templates: manifest.contributes.templates } : {}),
     ...(manifest.contributes.panels.length || manifest.contributes.webviews.length
       ? { panels: manifest.contributes.panels, webviews: manifest.contributes.webviews }
       : {}),
     ...(manifest.networkHosts?.length ? { networkHosts: [...manifest.networkHosts].sort() } : {}),
-    // A version bump can ship new code without changing any review-gated surface.
     version: manifest.version,
   });
 }
@@ -610,6 +645,7 @@ function needsReview(manifest, config) {
   if (approved !== undefined) {
     return approved !== reviewSignature(manifest);
   }
+  // TODO: Remove legacy support
   // Legacy extensions without a stored review may keep running only when they declare
   // no review-gated capability; settings, editor:active-note, events, ui, network and api
   // always require an explicit, matching review before they are enabled.

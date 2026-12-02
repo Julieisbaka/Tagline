@@ -5,7 +5,7 @@ export const FLOW_PRESETS = {
 };
 
 export function flowColumns(preset, separateNegativeBlock = false) {
-  if (!Object.hasOwn(FLOW_PRESETS, preset) || typeof separateNegativeBlock !== 'boolean') throw new Error('Invalid flow creation options.');
+  if (!Object.hasOwn(FLOW_PRESETS, preset) || typeof separateNegativeBlock !== 'boolean') {throw new Error('Invalid flow creation options.');}
   return FLOW_PRESETS[preset].flatMap((column) => column === 'Block' && separateNegativeBlock ? ['2NC', '1NR'] : [column]);
 }
 
@@ -21,15 +21,15 @@ export function createFlow(separateNegativeBlock = false) {
 export const EMPTY_FLOW = createFlow();
 
 export function parseFlow(content) {
-  if (typeof content !== 'string') throw new Error('Flow content must be JSON text.');
+  if (typeof content !== 'string') {throw new Error('Flow content must be JSON text.');}
   const data = JSON.parse(content);
   if (!data || typeof data !== 'object' || Array.isArray(data) ||
     !Array.isArray(data.sheets) || !data.sheets.length || data.sheets.some((sheet) =>
       !sheet || typeof sheet.name !== 'string' || !Array.isArray(sheet.columns) || !sheet.columns.length ||
       sheet.columns.some((column) => typeof column !== 'string') || !Array.isArray(sheet.rows) ||
       sheet.rows.some((row) => !Array.isArray(row) || row.length !== sheet.columns.length ||
-        row.some((cell) => typeof cell !== 'string')))) throw new Error('Invalid flow structure.');
-  if (data.version !== 1 && data.version !== FLOW_VERSION) throw new Error('Unsupported flow version.');
+        row.some((cell) => typeof cell !== 'string')))) {throw new Error('Invalid flow structure.');}
+  if (data.version !== 1 && data.version !== FLOW_VERSION) {throw new Error('Unsupported flow version.');}
   return data;
 }
 
