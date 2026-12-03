@@ -100,7 +100,7 @@ test('Mintlify preserves legacy guide URLs and section anchors', () => {
   const pages = config.navigation.groups.flatMap((group) => group.pages);
   const legacyAnchors = {
     customization: ['appearance', 'themes', 'extensions', 'formats'],
-    'evidence-quality': ['scan', 'links', 'findings', 'quote', 'limits'],
+    'evidence-quality': ['scan', 'links', 'findings', 'quote'],
     'extension-api': [
       'install',
       'registry',

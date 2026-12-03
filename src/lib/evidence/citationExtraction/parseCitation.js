@@ -347,7 +347,6 @@ export function parseCitation(leadText, suffixText, previous) {
       confidence.author = 0;
     }
   }
-  // Backward-compat: omit empty extra fields from citation object shape
   const result = {
     author: citation.author,
     year: citation.year,
