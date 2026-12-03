@@ -1,7 +1,6 @@
-export const LANGUAGES = { en: 'English', es: 'Español', fr: 'Français' };
+export const LANGUAGES = { en: 'English', es: 'Español' };
 export const LANGUAGE_DETAILS = {
   es: { deprecated: false },
-  fr: { deprecated: true },
 };
 
 export function registerLanguages(languages = []) {

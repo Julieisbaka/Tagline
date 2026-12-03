@@ -573,10 +573,10 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           await js("document.querySelector('.settings-header h2').textContent"),
           'Apariencia'
         );
-        await select('[data-setting="language"]', 'fr');
+        await select('[data-setting="language"]', 'es');
         assert.equal(
           await js("document.querySelector('.settings-header h2').textContent"),
-          'Apparence'
+          'Apariencia'
         );
         await js("document.querySelector('[data-section=editors]').click()");
         assert.deepEqual(
@@ -698,7 +698,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         );
         assert.deepEqual(errors, []);
         console.log(
-          'PASS: flow focus on/off, cell/sheet/tab menus, editor parse cache/invalidation, native HTML export without Pandoc, four themes, custom theme validation, Spanish/French UI, Pandoc import and highlight-preserving revision history.'
+          'PASS: flow focus on/off, cell/sheet/tab menus, editor parse cache/invalidation, native HTML export without Pandoc, four themes, custom theme validation, Spanish UI, Pandoc import and highlight-preserving revision history.'
         );
       } catch (error) {
         console.error(error);

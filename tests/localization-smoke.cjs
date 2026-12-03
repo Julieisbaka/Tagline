@@ -5,7 +5,7 @@ if (!process.versions.electron) {
     os = require('node:os');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tagline-localization-'));
   try {
-    for (const locale of ['es-MX', 'fr-CA', 'ja-JP', 'saved-en']) {
+    for (const locale of ['es-MX', 'ja-JP', 'saved-en']) {
       const profile = path.join(root, locale);
       fs.mkdirSync(profile);
       if (locale === 'saved-en') {
@@ -46,7 +46,7 @@ const path = require('node:path');
 const locale = process.env.TAGLINE_TEST_LOCALE;
 app.getAppPath = () => path.resolve(__dirname, '..');
 app.setPath('userData', process.env.TAGLINE_LOCALE_PROFILE);
-app.getPreferredSystemLanguages = () => [locale === 'saved-en' ? 'fr-FR' : locale];
+app.getPreferredSystemLanguages = () => [locale === 'saved-en' ? 'ja-JP' : locale];
 app.on('browser-window-created', (_event, win) => {
   win.webContents.once('did-finish-load', async () => {
     const js = (code) => win.webContents.executeJavaScript(code);
@@ -76,12 +76,11 @@ app.on('browser-window-created', (_event, win) => {
           win.webContents.reload();
         });
       }
-      const expected = { 'es-MX': 'es', 'fr-CA': 'fr', 'ja-JP': 'en', 'saved-en': 'en' }[locale];
+      const expected = { 'es-MX': 'es', 'ja-JP': 'en', 'saved-en': 'en' }[locale];
       await wait(`document.documentElement.lang === '${expected}'`);
       if (locale !== 'saved-en') {
         const title = {
           es: 'Te damos la bienvenida a Tagline',
-          fr: 'Bienvenue dans Tagline',
           en: 'Welcome to Tagline',
         }[expected];
         await wait(

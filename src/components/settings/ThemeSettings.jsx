@@ -203,13 +203,6 @@ export default function ThemeSettings({ settings, update }) {
           ))}
         </select>
       </label>
-      {LANGUAGE_DETAILS[settings.language]?.deprecated && (
-        <p className='hint' role='status'>
-          {t(
-            'French interface translations are deprecated and will be removed in a future version. Choose English or Español to continue receiving interface updates.'
-          )}
-        </p>
-      )}
       <label className='setting-row'>
         <span>{t('Theme')}</span>
         <select

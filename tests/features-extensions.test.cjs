@@ -87,7 +87,7 @@ test('extension capabilities validate selection, command, helper, event and UI c
   const cardMarkdown = '#### Climate impact\n\n**Smith 2024**\n\n==The impact is significant.==';
   assert.equal(extensionHelper('helpers.markdown.slugify', ['Climate Impact']), 'climate-impact');
   assert.equal(extensionHelper('helpers.countdown.remainingAt', [20_000, 10_000]), 10);
-  assert.equal(extensionHelper('helpers.language.system', [['fr-CA', 'en']]), 'fr');
+  assert.equal(extensionHelper('helpers.language.system', [['es-MX', 'en']]), 'es');
   assert.equal(extensionHelper('helpers.language.initial', ['invalid', ['es-MX']]), 'es');
   assert.equal(extensionHelper('helpers.keybindings.valid', ['Mod+Shift+K']), true);
   assert.equal(extensionHelper('helpers.keybindings.valid', ['not-a-shortcut']), false);
@@ -942,7 +942,7 @@ test('platform: bundled language catalogs load with bounded translation keys', a
     const appPath = path.join(root, 'app');
     const extensions = path.join(appPath, 'extensions');
     await fs.mkdir(extensions, { recursive: true });
-    for (const folder of ['tagline-spanish', 'tagline-french']) {
+    for (const folder of ['tagline-spanish']) {
       await fs.cp(path.resolve(__dirname, '../extensions', folder), path.join(extensions, folder), {
         recursive: true,
       });
@@ -958,7 +958,6 @@ test('platform: bundled language catalogs load with bounded translation keys', a
     const items = await handlers['extensions:list']();
     for (const [id, locale] of [
       ['tagline-spanish', 'es'],
-      ['tagline-french', 'fr'],
     ]) {
       assert.equal(items.find((item) => item.id === id).enabled, true);
       const { translations } = await handlers['extensions:load'](null, id);

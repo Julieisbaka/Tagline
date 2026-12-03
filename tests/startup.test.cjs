@@ -216,10 +216,9 @@ test('visual fallback checks do not depend on loading the visual editor', async 
 test('first-run language matches supported OS locales and respects saved choices', async () => {
   const { systemLanguage, initialLanguage } = await import('../src/lib/i18n/localization.js');
   for (const [locales, expected] of [
-    [['fr-CA'], 'fr'],
-    [['es_MX'], 'es'],
+    [['es-MX'], 'es'],
     [['EN-us'], 'en'],
-    [['ja-JP', 'fr-FR'], 'fr'],
+    [['ja-JP', 'es-ES'], 'es'],
     [['ja-JP'], 'en'],
     [[], 'en'],
     [[null, 12], 'en'],
@@ -227,9 +226,9 @@ test('first-run language matches supported OS locales and respects saved choices
     assert.equal(systemLanguage(locales), expected, `OS locales ${JSON.stringify(locales)}`);
   }
   assert.equal(initialLanguage('en', ['es-ES']), 'en', 'explicit English remains English');
-  assert.equal(initialLanguage('fr', ['es-ES']), 'fr');
+  assert.equal(initialLanguage('es', ['en-US']), 'es');
   assert.equal(initialLanguage(undefined, ['es-ES']), 'es');
-  assert.equal(initialLanguage('unsupported', ['fr-CA']), 'fr');
+  assert.equal(initialLanguage('unsupported', ['es-MX']), 'es');
 });
 
 test('YAML frontmatter supports mappings, preserves exact prefixes and reports invalid metadata', async () => {
