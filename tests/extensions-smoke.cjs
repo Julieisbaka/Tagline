@@ -404,13 +404,18 @@ tagline.commands.register('save-checks', async () => {
     ext('demo')
   );
   const demoReview = require('../electron/extensions/manifest.cjs').reviewSignature(demoManifest);
+  const nosyManifest = require('../electron/extensions.cjs').validateManifest(
+    JSON.parse(await fs.readFile(path.join(ext('nosy'), 'manifest.json'), 'utf8')),
+    ext('nosy')
+  );
+  const nosyReview = require('../electron/extensions/manifest.cjs').reviewSignature(nosyManifest);
   await fs.writeFile(
     path.join(profile, 'config.json'),
     JSON.stringify({
       modelAutoload: false,
       lastVault: vault,
       enabledExtensions: ['demo', 'nosy'],
-      extensionReviews: { demo: demoReview },
+      extensionReviews: { demo: demoReview, nosy: nosyReview },
     })
   );
 
@@ -664,7 +669,6 @@ tagline.commands.register('save-checks', async () => {
             { level: 4, text: 'Card', line: 2 },
           ],
           links: ['Card'],
-          tags: ['aff'],
           card: { text: '#### Card\n\n==Evidence==', level: 4, title: 'Card' },
           speech: 2,
           duration: '1:30',
