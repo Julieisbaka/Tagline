@@ -199,10 +199,9 @@ test('extension catalogs are namespaced, interpolate values, and unload', async 
       },
       { id: 'beta-two', translations: { en: { greeting: 'Welcome {name}' } } },
     ]);
-    registerExtensionLanguages(
-      [{ id: 'de', name: 'Deutsch' }],
-      { de: { greeting: 'Hallo {name}', 'win32.updates': 'Deutsche Updates' } }
-    );
+    registerExtensionLanguages([{ id: 'de', name: 'Deutsch' }], {
+      de: { greeting: 'Hallo {name}', 'win32.updates': 'Deutsche Updates' },
+    });
     assert.equal(translate('ext.alpha-one.greeting', { name: 'Rae' }), 'Hello Rae');
     assert.equal(translate('ext.beta-two.greeting', { name: 'Rae' }), 'Welcome Rae');
     assert.equal(translate('ext.alpha-one.empty'), '');

@@ -101,7 +101,11 @@ test('platform: extension manifest schema accepts a first-party extension and ch
   const bundled = JSON.parse(fs.readFileSync(registryFile, 'utf8')).plugins;
   for (const plugin of bundled) {
     check('extension-manifest', readJson('extensions', plugin.folder, 'manifest.json'));
-    assert.equal(reviewTokenFor(plugin.folder), plugin.reviewToken, `${plugin.id} reviewToken is stale`);
+    assert.equal(
+      reviewTokenFor(plugin.folder),
+      plugin.reviewToken,
+      `${plugin.id} reviewToken is stale`
+    );
   }
   const first = readJson('extensions', 'scholarly-search', 'manifest.json');
   check('extension-manifest', first);

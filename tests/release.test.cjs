@@ -38,6 +38,11 @@ test('packaging unpacks the Pandoc Lua filter for external document conversion',
   assert.ok(build.asarUnpack.includes('electron/highlightRoundTrip.lua'));
 });
 
+test('packaging retains only English and Spanish Electron locales', () => {
+  const { build } = require('../package.json');
+  assert.deepEqual(build.electronLanguages, ['en-US', 'es']);
+});
+
 test('packaging excludes tests, documentation, and source maps', () => {
   const { FileMatcher } = require('app-builder-lib/out/fileMatcher');
   const { build } = require('../package.json');

@@ -179,9 +179,7 @@ export default function InstallationSettings() {
       if (result.manual) {
         setShowUninstall(false);
         setUninstallMessage(
-          removeProfile
-            ? t('platform.manualUninstallRemove')
-            : t('platform.manualUninstallKeep')
+          removeProfile ? t('platform.manualUninstallRemove') : t('platform.manualUninstallKeep')
         );
       }
     } catch (failure) {
@@ -293,9 +291,7 @@ export default function InstallationSettings() {
             <span>{Math.round((updateState.received / (updateState.total || 1)) * 100)}%</span>
           </div>
         )}
-        {updateState.status === 'installing' && (
-          <p role='status'>{t('platform.installing')}</p>
-        )}
+        {updateState.status === 'installing' && <p role='status'>{t('platform.installing')}</p>}
         {release?.updateAvailable && !release.download && (
           <p>
             {t(

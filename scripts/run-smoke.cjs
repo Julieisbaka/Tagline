@@ -17,7 +17,9 @@ function run(executable, args) {
 function main() {
   const suite = Object.hasOwn(suites, name) ? suites[name] : null;
   if (!suite) {
-    console.error(`Usage: npm run test:smoke -- <suite>\nSuites: ${Object.keys(suites).join(', ')}`);
+    console.error(
+      `Usage: npm run test:smoke -- <suite>\nSuites: ${Object.keys(suites).join(', ')}`
+    );
     process.exitCode = 2;
     return;
   }

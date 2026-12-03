@@ -4,7 +4,6 @@ const path = require('node:path');
 const fsAsync = require('node:fs/promises');
 const os = require('node:os');
 
-
 test('platform: case-only revision history rename preserves revisions', async (t) => {
   const { createRevisionHistory } = require('../electron/revisionHistory.cjs');
   const root = await fsAsync.mkdtemp(path.join(os.tmpdir(), 'tagline-case-history-'));

@@ -7,10 +7,7 @@ const os = require('node:os');
 test('syllable rate is direct and reading time uses it', async () => {
   const { readingSeconds } = await import('../src/lib/speech/readTime.js');
   assert.equal(readingSeconds({ weightedSyllables: 300 }, 300), 60);
-  assert.equal(
-    readingSeconds({ weightedSyllables: 375, pauseUnits: 1 }, 375),
-    61
-  );
+  assert.equal(readingSeconds({ weightedSyllables: 375, pauseUnits: 1 }, 375), 61);
 });
 
 test('speech trigger filters quiet, out-of-band and narrow tonal sounds', async () => {

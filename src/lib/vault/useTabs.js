@@ -30,10 +30,7 @@ export function patchTabMetadata(tabs, id, metadata) {
   }
   let changed = false;
   const next = tabs.map((tab) => {
-    if (
-      tab.id !== id ||
-      Object.entries(normalized).every(([key, value]) => tab[key] === value)
-    ) {
+    if (tab.id !== id || Object.entries(normalized).every(([key, value]) => tab[key] === value)) {
       return tab;
     }
     changed = true;

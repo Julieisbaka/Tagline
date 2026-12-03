@@ -133,7 +133,7 @@ function registerIpc() {
       ipcMain,
       clipboard,
       shell,
-  registerSpellcheck,
+      registerSpellcheck,
       createUpdateManager,
       installationInfo,
       REPOSITORY_URL,

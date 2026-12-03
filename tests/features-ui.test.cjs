@@ -5,9 +5,7 @@ const path = require('node:path');
 
 test('translations have matching keys and preserve every interpolation', () => {
   const { parseDocument } = require('yaml');
-  for (const file of [
-    path.join(__dirname, '../extensions/tagline-spanish/es.json'),
-  ]) {
+  for (const file of [path.join(__dirname, '../extensions/tagline-spanish/es.json')]) {
     const source = fs.readFileSync(file, 'utf8');
     JSON.parse(source);
     const document = parseDocument(source, { uniqueKeys: true });

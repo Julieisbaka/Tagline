@@ -67,12 +67,14 @@ test('flow cells contribute links and backlinks without indexing inline tags', a
   assert.deepEqual(index.backlinks['Round.flow'], ['Notes.md']);
   assert.ok(index.backlinks['Notes.md'].includes('Round.flow'));
   assert.deepEqual(index.tags.neg, ['Notes.md']);
-  assert.deepEqual(searchVault(contents, index, '"#neg"').map((result) => result.path), [
-    'Round.flow',
-  ]);
-  assert.deepEqual(searchVault(contents, index, 'tag:neg').map((result) => result.path), [
-    'Notes.md',
-  ]);
+  assert.deepEqual(
+    searchVault(contents, index, '"#neg"').map((result) => result.path),
+    ['Round.flow']
+  );
+  assert.deepEqual(
+    searchVault(contents, index, 'tag:neg').map((result) => result.path),
+    ['Notes.md']
+  );
 });
 
 test('flowDocument maps synthetic cell lines back to sheet, row and column', async () => {

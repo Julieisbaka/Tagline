@@ -32,7 +32,9 @@ function main(argv) {
   }
   if (check) {
     if (stale) {
-      console.error(`${stale} reviewToken value(s) out of date. Run: node scripts/update-core-registry.cjs`);
+      console.error(
+        `${stale} reviewToken value(s) out of date. Run: node scripts/update-core-registry.cjs`
+      );
       return 1;
     }
     return 0;

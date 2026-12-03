@@ -624,9 +624,7 @@ function reviewSignature(manifest) {
     ...(Object.keys(manifest.contributes.translations).length
       ? { translations: manifest.contributes.translations }
       : {}),
-    ...(manifest.contributes.languages.length
-      ? { languages: manifest.contributes.languages }
-      : {}),
+    ...(manifest.contributes.languages.length ? { languages: manifest.contributes.languages } : {}),
     ...(manifest.contributes.fonts.length ? { fonts: manifest.contributes.fonts } : {}),
     ...(manifest.contributes.templates.length ? { templates: manifest.contributes.templates } : {}),
     ...(manifest.contributes.panels.length || manifest.contributes.webviews.length

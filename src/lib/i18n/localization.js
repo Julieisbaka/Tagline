@@ -47,10 +47,7 @@ export function systemLanguage(languages = []) {
  * @returns {string}
  */
 export function initialLanguage(saved, languages) {
-  if (
-    typeof saved === 'string' &&
-    /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/.test(saved)
-  ) {
+  if (typeof saved === 'string' && /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/.test(saved)) {
     return saved;
   }
   return systemLanguage(languages);

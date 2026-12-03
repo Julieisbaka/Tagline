@@ -62,13 +62,30 @@ function isBlockedAdUrl(value) {
       return true;
     }
     const labels = host.split('.');
-    if (labels.some((label) =>
-      ['ad', 'ads', 'advert', 'advertising', 'adserver', 'beacon', 'tracker', 'tracking', 'telemetry'].includes(label)
-    )) {
+    if (
+      labels.some((label) =>
+        [
+          'ad',
+          'ads',
+          'advert',
+          'advertising',
+          'adserver',
+          'beacon',
+          'tracker',
+          'tracking',
+          'telemetry',
+        ].includes(label)
+      )
+    ) {
       return true;
     }
-    return url.pathname.split(/[\/._-]+/)
-      .some((segment) => ['ad', 'ads', 'advert', 'advertising', 'tracker', 'tracking', 'telemetry'].includes(segment.toLowerCase()));
+    return url.pathname
+      .split(/[\/._-]+/)
+      .some((segment) =>
+        ['ad', 'ads', 'advert', 'advertising', 'tracker', 'tracking', 'telemetry'].includes(
+          segment.toLowerCase()
+        )
+      );
   } catch {
     return false;
   }
@@ -198,9 +215,7 @@ function registerBrowser({ ipcMain, shell, getWindow }) {
     if (options.blockAds !== false && wc.session.webRequest?.onBeforeRequest) {
       adBlockHandler = (details, callback) => {
         callback({
-          cancel:
-            details.resourceType !== 'mainFrame' &&
-            isBlockedAdUrl(details.url),
+          cancel: details.resourceType !== 'mainFrame' && isBlockedAdUrl(details.url),
         });
       };
       wc.session.webRequest.onBeforeRequest(adBlockHandler);

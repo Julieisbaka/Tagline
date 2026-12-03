@@ -35,6 +35,10 @@
     "appId": "app.tagline",
     "productName": "Tagline",
     "artifactName": "Tagline-${version}-${os}-${arch}.${ext}",
+    "electronLanguages": [
+      "en-US",
+      "es"
+    ],
     "directories": {
       "output": "release"
     },

@@ -1,9 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import {
-  LANGUAGES,
-  registerLanguages,
-  systemLanguage,
-} from './localization.js';
+import { LANGUAGES, registerLanguages, systemLanguage } from './localization.js';
 
 export { LANGUAGES };
 const catalogs = { en: {} };
@@ -122,13 +118,13 @@ export function translate(message, values = {}) {
   const platformKey = message.startsWith('platform.') ? message.slice(9) : '';
   const text = extensionKey
     ? (extensionText(extensionKey[1], extensionKey[2]) ?? message)
-    : (catalogs[language]?.[message] ||
+    : ((catalogs[language]?.[message] ||
         (platformKey ? catalogs[language]?.[`${platform}.${platformKey}`] : undefined) ||
         catalogs[language]?.[platformKey]) ??
       (platformKey && Object.hasOwn(platformCatalog, platformKey)
         ? platformCatalog[platformKey]
         : undefined) ??
-      message;
+      message);
   return interpolate(text, values);
 }
 /**

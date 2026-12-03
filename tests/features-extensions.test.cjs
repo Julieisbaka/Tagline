@@ -944,9 +944,7 @@ test('platform: bundled language catalogs load with bounded translation keys', a
       writeConfig: () => {},
     });
     const items = await handlers['extensions:list']();
-    for (const [id, locale] of [
-      ['tagline-spanish', 'es'],
-    ]) {
+    for (const [id, locale] of [['tagline-spanish', 'es']]) {
       assert.equal(items.find((item) => item.id === id).enabled, true);
       const { translations } = await handlers['extensions:load'](null, id);
       assert.deepEqual(translations[locale], require(`../extensions/${id}/${locale}.json`));
