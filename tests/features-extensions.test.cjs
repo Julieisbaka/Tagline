@@ -111,10 +111,6 @@ test('extension capabilities validate selection, command, helper, event and UI c
     ['words', 'cards']
   );
   assert.deepEqual(extensionHelper('helpers.vault.extractLinks', ['[[Evidence]]']), ['Evidence']);
-  assert.deepEqual(extensionHelper('helpers.vault.extractTags', ['#aff #impact']), [
-    'aff',
-    'impact',
-  ]);
   assert.equal(
     extensionHelper('helpers.vault.resolveLink', ['Evidence', ['Evidence.md']]),
     'Evidence.md'
@@ -155,10 +151,6 @@ test('extension capabilities validate selection, command, helper, event and UI c
   ]);
   assert.deepEqual(extensionHelper('helpers.markdown.extractLinks', ['[[Evidence]]']), [
     'Evidence',
-  ]);
-  assert.deepEqual(extensionHelper('helpers.markdown.extractTags', ['#aff #impact']), [
-    'aff',
-    'impact',
   ]);
   const metadata = '---\nspeech: true\n---\n# Speech';
   assert.deepEqual(

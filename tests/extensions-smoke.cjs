@@ -44,7 +44,6 @@ tagline.commands.register('capabilities', async () => {
     slug: await tagline.helpers.markdown.slugify('Climate Impact'),
     outline: await tagline.helpers.markdown.outline('# Case\\n\\n#### Card'),
     links: await tagline.helpers.markdown.extractLinks('[[Card]]'),
-    tags: await tagline.helpers.markdown.extractTags('#aff'),
     card: await tagline.helpers.cards.getAt('#### Card\\n\\n==Evidence==', 10),
     speech: (await tagline.helpers.speech.estimate('Evidence matters.')).spokenWords,
     duration: await tagline.helpers.cards.formatDuration(90),

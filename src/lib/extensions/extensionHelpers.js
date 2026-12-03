@@ -62,7 +62,6 @@ import {
   dirName,
   displayName,
   extractLinks,
-  extractTags,
   flattenTree,
   fuzzyScore,
   isCanvas,
@@ -265,8 +264,6 @@ export function extensionHelper(method, args) {
       return buildIndex(requireDocuments(args[0]));
     case 'helpers.vault.extractLinks':
       return extractLinks(requireHelperText(args[0], 'Markdown'));
-    case 'helpers.vault.extractTags':
-      return extractTags(requireHelperText(args[0], 'Markdown'));
     case 'helpers.vault.resolveLink':
       return resolveLink(requireHelperText(args[0], 'Link target'), requirePaths(args[1]));
     case 'helpers.vault.outline':
@@ -393,8 +390,6 @@ export function extensionHelper(method, args) {
       return outline(requireHelperText(args[0], 'Markdown'));
     case 'helpers.markdown.extractLinks':
       return extractLinks(requireHelperText(args[0], 'Markdown'));
-    case 'helpers.markdown.extractTags':
-      return extractTags(requireHelperText(args[0], 'Markdown'));
     case 'helpers.markdown.resolveLink':
       return resolveLink(requireHelperText(args[0], 'Link target'), requirePaths(args[1]));
     case 'helpers.cards.getAt': {

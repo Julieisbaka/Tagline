@@ -86,7 +86,6 @@ export function joinPath(dir, name) {
 
 const WIKILINK_RE = /(!?)\[\[([^\]|#]+)(#[^\]|]*)?(\|[^\]]*)?\]\]/g;
 const MDLINK_RE = /(?<!!)\[([^\]]*)\]\(([^)]+)\)/g;
-const TAG_RE = /(^|[\s(])#([A-Za-z][\w/-]*)/g;
 
 /**
  * Remove YAML metadata and inline/fenced code before link or tag extraction.
@@ -195,21 +194,6 @@ export function backlinkSnippets(content, sourcePath, targetPath, paths) {
     .map((i) => (lines[i] || '').trim().slice(0, 160));
 }
 
-/**
- * @deprecated Use `extractMetadataTags` for structured tag extraction instead, non metadata tags are considered legacy and may not be consistently recognized; they may also be removed in a future version.
- * Extract unique tag names outside code and Markdown heading markers.
- * @param {string} content - The content of the document to scan for tags.
- * @returns {string[]} - An array of unique tag names.
- */
-export function extractTags(content) {
-  const out = new Set();
-  const text = stripCode(content).replace(/^#{1,6}\s/gm, '');
-  for (const m of text.matchAll(TAG_RE)) {
-    out.add(m[2].toLowerCase());
-  }
-  return [...out];
-}
-
 export function extractMetadataTags(content) {
   const value = readFrontmatter(content).data?.tags;
   const values = Array.isArray(value)
@@ -266,7 +250,7 @@ function parsedFile(content) {
     return hit;
   }
   const targets = extractLinks(content);
-  const tags = [...new Set([...extractMetadataTags(content), ...extractTags(content)])];
+  const tags = [...new Set(extractMetadataTags(content))];
   hit = { targets, tags };
   fileCache.set(content, hit);
   return hit;
@@ -299,10 +283,10 @@ function extractCanvasTargets(content) {
       }
     } else if (node.type === 'text' && typeof node.text === 'string') {
       targets.push(...extractLinks(node.text));
-      tags.push(...extractMetadataTags(node.text), ...extractTags(node.text));
+      tags.push(...extractMetadataTags(node.text));
     } else if (node.type === 'group' && typeof node.label === 'string') {
       targets.push(...extractLinks(node.label));
-      tags.push(...extractMetadataTags(node.label), ...extractTags(node.label));
+      tags.push(...extractMetadataTags(node.label));
     }
   }
   return { targets, tags: [...new Set(tags)] };

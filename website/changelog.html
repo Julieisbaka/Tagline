@@ -95,6 +95,19 @@
               extension storage.
             </li>
             <li>
+              Inline <code>#tags</code> in note text are no longer recognized. Tags must be set in
+              the note's frontmatter <code>tags</code> property. <code>extractTags()</code> and the
+              matching extension helpers have been removed.
+            </li>
+            <li>
+              Extension manifests no longer accept the singular <code>author</code> field. Use
+              <code>authors</code> instead.
+            </li>
+            <li>
+              The <code>deprecated</code> flag on extension languages has been removed.
+            </li>
+            </li>
+            <li>
               Extensions without a stored review are always reviewed before they run. Legacy
               approval handling has been removed.
             </li>

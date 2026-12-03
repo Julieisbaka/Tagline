@@ -4,7 +4,7 @@ import CodeMirror from '@uiw/react-codemirror';
 import { useEffect, useMemo, useState } from 'react';
 import { getRuntimeLimits } from '../../../electron/customization.mjs';
 import { settingsCodeMirrorTheme } from '../../lib/editor/editorExtensions.js';
-import { LANGUAGES, LANGUAGE_DETAILS, useI18n } from '../../lib/i18n/i18n.js';
+import { LANGUAGES, useI18n } from '../../lib/i18n/i18n.js';
 import {
   BUILTIN_THEMES,
   COLOR_TOKENS,
@@ -198,7 +198,7 @@ export default function ThemeSettings({ settings, update }) {
         >
           {Object.entries(LANGUAGES).map(([id, name]) => (
             <option key={id} value={id}>
-              {LANGUAGE_DETAILS[id]?.deprecated ? `${name} (${t('deprecated')})` : name}
+              {name}
             </option>
           ))}
         </select>

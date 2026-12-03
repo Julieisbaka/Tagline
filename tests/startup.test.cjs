@@ -321,7 +321,7 @@ test('duplicate evidence detection ignores whitespace and frontmatter', async ()
 
 test('metadata is excluded from note structure, evidence statistics and spoken text', async () => {
   const { cardStats, getSectionAt, spokenEvidence } = await import('../src/lib/evidence/card.js');
-  const { outline, extractTags, extractLinks } = await import('../src/lib/vault/vault.js');
+  const { outline, extractLinks } = await import('../src/lib/vault/vault.js');
   const { speechStats } = await import('../src/lib/speech/readTime.js');
   const { visualBlocker } = await import('../src/lib/editor/visualHelpers.js');
   const prefix =
@@ -330,7 +330,6 @@ test('metadata is excluded from note structure, evidence statistics and spoken t
   assert.deepEqual(cardStats(prefix + body), cardStats(body));
   assert.deepEqual(speechStats(prefix + body), speechStats(body));
   assert.equal(spokenEvidence(prefix + body), spokenEvidence(body));
-  assert.deepEqual(extractTags(prefix + body), ['body']);
   assert.deepEqual(extractLinks(prefix + body), ['Visible']);
   assert.deepEqual(outline(prefix + body), [
     { level: 1, text: 'Case', line: 4 },

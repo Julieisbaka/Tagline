@@ -149,7 +149,7 @@ test('extension manifest metadata supports authors and HTTPS source URLs', () =>
       { manifestVersion: 1, id: 'legacy-author', name: 'Legacy', version: '1', author: 'Single' },
       root
     ).authors,
-    ['Single']
+    []
   );
 
   for (const invalid of [

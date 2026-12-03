@@ -1,13 +1,11 @@
 import { useSyncExternalStore } from 'react';
 import {
   LANGUAGES,
-  LANGUAGE_DETAILS,
   registerLanguages,
   systemLanguage,
 } from './localization.js';
 
 export { LANGUAGES };
-export { LANGUAGE_DETAILS };
 const catalogs = { en: {} };
 let platformCatalog = {};
 let language = systemLanguage(globalThis.window?.api?.systemLanguages);

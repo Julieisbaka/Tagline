@@ -76,16 +76,16 @@ test('vault indexing preserves link resolution precedence with indexed path look
   }
 });
 
-test('vault tags prefer note metadata and keep legacy inline tags searchable', async () => {
+test('vault tags come from note metadata only', async () => {
   const { buildIndex } = await import('../src/lib/vault/vault.js');
   const index = buildIndex({
     'Metadata.md': '---\ntags: [Aff, "#NEG", aff]\n---\n#legacy #AFF',
-    'Legacy.md': '#impact',
+    'Inline.md': '#impact',
   });
   assert.deepEqual(index.tags.aff, ['Metadata.md']);
   assert.deepEqual(index.tags.neg, ['Metadata.md']);
-  assert.deepEqual(index.tags.legacy, ['Metadata.md']);
-  assert.deepEqual(index.tags.impact, ['Legacy.md']);
+  assert.equal(index.tags.legacy, undefined);
+  assert.equal(index.tags.impact, undefined);
 });
 
 test('JSON Canvas validates spec fields and round-trips unknown properties', async () => {

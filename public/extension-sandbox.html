@@ -406,8 +406,6 @@
             index: (documents) => call('helpers.vault.index', documents),
             /** Extract wiki-link target names outside code. @returns {Promise<string[]>} */
             extractLinks: (markdown) => call('helpers.vault.extractLinks', markdown),
-            /** Extract unique tag names outside code. @returns {Promise<string[]>} */
-            extractTags: (markdown) => call('helpers.vault.extractTags', markdown),
             /** Resolve a note name or exact path against supplied vault paths. @returns {Promise<string|null>} */
             resolveLink: (target, paths) => call('helpers.vault.resolveLink', target, paths),
             /** Extract headings as {level,text,line}, skipping fenced code. @returns {Promise<object[]>} */
@@ -434,8 +432,6 @@
             outline: (markdown) => call('helpers.markdown.outline', markdown),
             /** Extract wiki-link target names outside code. @returns {Promise<string[]>} */
             extractLinks: (markdown) => call('helpers.markdown.extractLinks', markdown),
-            /** Extract unique tag names outside code. @returns {Promise<string[]>} */
-            extractTags: (markdown) => call('helpers.markdown.extractTags', markdown),
             /** Resolve a note name or exact path against supplied vault paths. @returns {Promise<string|null>} */
             resolveLink: (target, paths) => call('helpers.markdown.resolveLink', target, paths),
           }),

@@ -364,7 +364,6 @@ export function useExtensions({ bridgeRef, notify }) {
             extensionLanguages.push({
               id: language.id,
               name: language.name,
-              deprecated: language.deprecated === true,
             });
             if (translations[language.id]) {
               extensionLocaleCatalogs[language.id] = {

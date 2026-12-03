@@ -449,7 +449,6 @@ export class ExtensionHost {
       case 'helpers.vault.joinPath':
       case 'helpers.vault.index':
       case 'helpers.vault.extractLinks':
-      case 'helpers.vault.extractTags':
       case 'helpers.vault.resolveLink':
       case 'helpers.vault.outline':
       case 'helpers.vault.flattenTree':
@@ -473,7 +472,6 @@ export class ExtensionHost {
       case 'helpers.markdown.toHtml':
       case 'helpers.markdown.outline':
       case 'helpers.markdown.extractLinks':
-      case 'helpers.markdown.extractTags':
       case 'helpers.markdown.resolveLink':
       case 'helpers.cards.getAt':
       case 'helpers.cards.stats':

@@ -10,8 +10,7 @@
       {
         "id": "es",
         "name": "Español",
-        "file": "es.json",
-        "deprecated": false
+        "file": "es.json"
       }
     ]
   }

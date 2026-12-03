@@ -102,7 +102,7 @@ function validateManifest(value, root, limits = DEFAULT_LIMITS, options = {}) {
       fail(`${key} is required.`);
     }
   }
-  for (const key of ['description', 'author']) {
+  for (const key of ['description']) {
     if (value[key] !== undefined && (typeof value[key] !== 'string' || value[key].length > 500)) {
       fail(`${key} must be text.`);
     }
@@ -135,7 +135,7 @@ function validateManifest(value, root, limits = DEFAULT_LIMITS, options = {}) {
   }
   let authors;
   if (value.authors === undefined) {
-    authors = value.author?.trim() ? [value.author.trim()] : [];
+    authors = [];
   } else {
     if (
       !Array.isArray(value.authors) ||
@@ -205,7 +205,6 @@ function validateManifest(value, root, limits = DEFAULT_LIMITS, options = {}) {
       typeof language.name !== 'string' ||
       !language.name.trim() ||
       language.name.trim().length > 80 ||
-      (language.deprecated !== undefined && typeof language.deprecated !== 'boolean') ||
       typeof language.file !== 'string'
     ) {
       fail('each language needs a unique new locale id, display name, and JSON file.');
@@ -220,7 +219,6 @@ function validateManifest(value, root, limits = DEFAULT_LIMITS, options = {}) {
       id: language.id,
       name: language.name.trim(),
       file: language.file,
-      ...(language.deprecated ? { deprecated: true } : {}),
     };
   });
   const rawFonts = contributes.fonts ?? [];
@@ -561,7 +559,6 @@ function validateManifest(value, root, limits = DEFAULT_LIMITS, options = {}) {
     name: value.name.trim(),
     version: value.version.trim(),
     description: value.description || '',
-    author: value.author || '',
     authors,
     sourceUrl,
     engines: enginesTagline ? { tagline: enginesTagline } : undefined,

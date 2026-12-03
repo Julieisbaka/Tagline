@@ -177,8 +177,8 @@ The new locale becomes available in **Settings \> Appearance \> Language** while
 | `id` | Required, 2 - 64 characters; starts with a lowercase letter or digit and contains only lowercase letters, digits, or hyphens. Unique across valid installed manifests. |
 | `name` | Required nonblank string, at most 80 characters. |
 | `version` | Required nonblank string, at most 80 characters; semantic-version syntax is not enforced. |
-| `description`, `author` | Optional description and legacy single-author strings, each at most 500 characters. Use `authors` for multiple authors. |
-| `authors` | Optional list of 1 - 20 unique, nonblank author names, each at most 200 characters. If omitted, the legacy `author` value is shown as the sole author. |
+| `description` | Optional description, at most 500 characters. |
+| `authors` | Optional list of 1 - 20 unique, nonblank author names, each at most 200 characters. |
 | `sourceUrl` | Optional HTTPS URL (up to 2,048 characters), without embedded credentials. It appears on the extension card as a link to the source or project page. |
 | `engines.tagline` | Optional semver range declaring compatible Tagline versions. Incompatible extensions are reported in Settings and cannot run until updated or explicitly force-enabled there with a warning confirmation. |
 | `main` | Relative path to a `.js` file when commands or script contributions are used; optional for extensions with only declarative assets. |
@@ -188,7 +188,7 @@ The new locale becomes available in **Settings \> Appearance \> Language** while
 | `contributes.themes` | Up to 20 relative `.json` paths. |
 | `contributes.themeGroups` | Up to 10 `{id, title, light, dark}` light/dark pairs of relative `.json` paths; enables Match system. |
 | `contributes.translations` | Optional locale-to-file map such as `{ "en": "locales/en.json", "de": "locales/de.json" }`. Keys use lowercase BCP 47-style locale IDs. Each file is a flat JSON map of string keys to translations; keys are isolated by extension ID. Use `tagline.i18n.t(key, values)` in the extension script. |
-| `contributes.languages` | Optional list of up to 32 wholly new languages, each as `{ "id": "de", "name": "Deutsch", "file": "locales/de.json", "deprecated": false }`. The locale ID must be new and lowercase; it cannot duplicate a built-in language or use the same file as `contributes.translations`. New languages appear in the app Language setting and make the matching catalog active. `deprecated` marks an optional language that should be displayed with a warning label. |
+| `contributes.languages` | Optional list of up to 32 wholly new languages, each as `{ "id": "de", "name": "Deutsch", "file": "locales/de.json" }`. The locale ID must be new and lowercase; it cannot duplicate a built-in language or use the same file as `contributes.translations`. New languages appear in the app Language setting and make the matching catalog active. |
 | `contributes.fonts` | Up to 20 `{ family, file, license, source?, weight?, style? }` entries for bundled `.woff2`, `.woff`, `.ttf`, or `.otf` files. License is required; HTTPS source URL is optional. Families appear in the font-family setting while enabled. |
 | `contributes.templates` | Up to 50 `{ id, title, file }` Markdown files, available from template commands and **Settings \> General \> Templates** without copying into a vault. |
 | `contributes.settings` | Up to {/* TAGLINE:LIMIT:extensionSettings */}32{/* /TAGLINE */} typed settings; requires `settings` permission. |
@@ -438,7 +438,6 @@ const text = await tagline.helpers.markdown.toText('**Evidence**');
 const outline = await tagline.helpers.markdown.outline('# Case\n\n#### Card');
 const html = await tagline.helpers.markdown.toHtml('**Safe**');
 const metadata = await tagline.helpers.markdown.frontmatter(markdown);
-const tags = await tagline.helpers.markdown.extractTags(markdown);
 const card = await tagline.helpers.cards.getAt(markdown, 0);
 const stats = await tagline.helpers.cards.stats(card.text);
 const timing = await tagline.helpers.speech.estimate(card.text, 250);
@@ -448,7 +447,7 @@ const templatePaths = await tagline.helpers.templates.list();
 const templateText = await tagline.helpers.templates.read(templatePaths[0]);
 ```
 
-- **Markdown:** `toText`, `toHtml` (sanitized), `frontmatter`, `slugify`, `outline`, `extractLinks`, `extractTags`, and `resolveLink(target, paths)`. Frontmatter returns `{ data, body, prefix }`; invalid YAML rejects. Outline line numbers are zero-based and include frontmatter lines.
+- **Markdown:** `toText`, `toHtml` (sanitized), `frontmatter`, `slugify`, `outline`, `extractLinks`, and `resolveLink(target, paths)`. Frontmatter returns `{ data, body, prefix }`; invalid YAML rejects. Outline line numbers are zero-based and include frontmatter lines.
 - **Cards and speech:** `cards.getAt`, `cards.stats`, `cards.spokenEvidence`, `cards.formatDuration`, `speech.analyze`, and `speech.estimate(text, wordsPerMinute = 250)`.
 - **Other helpers:** `templates.fill`, `citations.create`, `search.fuzzyScore`, `countdown.remainingAt`, `language.system`/`initial`, `keybindings.valid`/`display`, and layout normalization/movement helpers.
 - **Structured data:** canvas and flow parse/serialize/create helpers; folder path normalization; frontmatter and speech-path helpers; calendar date/grid helpers; vault path/index/link helpers; and NLI premise, hypothesis, and label helpers.
