@@ -328,7 +328,7 @@ export function buildIndex(contents) {
       targets = parsed.targets;
       docTags = parsed.tags;
     } else {
-      // Flow cells hold wiki links and tags just like note paragraphs; index the
+      // Flow cells hold wiki links just like note paragraphs; index the
       // cell text rather than the surrounding JSON so only real content is parsed.
       const content = isFlow(p) ? flowDocument(raw).cells : raw;
       const parsed = parsedFile(content);
