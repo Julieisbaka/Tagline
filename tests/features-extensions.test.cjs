@@ -944,7 +944,6 @@ test('platform: bundled language catalogs load with bounded translation keys', a
       writeConfig: () => {},
     });
     const items = await handlers['extensions:list']();
-    console.log('DBG', JSON.stringify(items.map((i) => [i.id, i.folder, i.enabled, i.error || i.incompatible || ''])));
     for (const [id, locale] of [
       ['tagline-spanish', 'es'],
     ]) {
