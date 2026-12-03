@@ -167,7 +167,7 @@ Catalogs are flat JSON string maps, such as `{ "welcome": "Welcome, {name}" }`. 
 }
 ```
 
-The new locale becomes available in **Settings \> Appearance \> Language** while the extension is enabled. An `en`, `es`, or `fr` catalog continues to translate built-in or existing locale behavior. Contributed fonts appear in the font-family setting, and templates appear in template commands and **Settings \> General \> Templates**. Assets disappear when the extension is disabled; templates are never copied into the vault.
+The new locale becomes available in **Settings \> Appearance \> Language** while the extension is enabled. An `en` or `es` catalog continues to translate built-in or existing locale behavior. Contributed fonts appear in the font-family setting, and templates appear in template commands and **Settings \> General \> Templates**. Assets disappear when the extension is disabled; templates are never copied into the vault.
 
 ## Manifest reference {#manifest}
 
@@ -455,7 +455,7 @@ const templateText = await tagline.helpers.templates.read(templatePaths[0]);
 | Namespace | Pure helper methods |
 | --- | --- |
 | `path` | `join`, `normalize`, `basename`, `dirname`, `extname`. |
-| `markdown`, `vault` | Markdown text/rendering/frontmatter/outline/link/tag helpers; vault path classification, naming, indexing, flattening, link rewriting, and fuzzy scoring. These helpers parse supplied data and do not read files. |
+| `markdown`, `vault` | Markdown text/rendering/frontmatter/outline/link helpers; vault path classification, naming, indexing, flattening, link rewriting, and fuzzy scoring. These helpers parse supplied data and do not read files. |
 | `cards`, `speech` | Card lookup/statistics/spoken evidence/duration formatting; speech text, analysis, estimates, reading time, sample validation/calibration, and assessment. |
 | `templates`, `citations`, `search` | Template filling, citation Markdown creation, and fuzzy relevance scoring. |
 | `calendar` | `dateValue`, `parseDate`, `moveMonth`, `monthDays`. Date strings must be strict `YYYY-MM-DD`; month grids start on Sunday. |
@@ -469,7 +469,7 @@ const templateText = await tagline.helpers.templates.read(templatePaths[0]);
 
 Additional bounds include 10,000 supplied paths for link resolution; 10,000 document paths and 1,000,000 total text characters; 1,000 entries for layout catalogs and ID arrays; 10,000 folder-tree nodes and 100 levels; and 100,000 flow cells. Speech estimates accept 50 - 1,000 words per minute, and calibration accepts up to 100 validated samples.
 
-Invalid or oversized inputs reject rather than being silently truncated. Markdown rendering, text, links/tags, card analysis, and speech timing exclude frontmatter; link and tag extraction skip fenced and inline code.
+Invalid or oversized inputs reject rather than being silently truncated. Markdown rendering, text, links, card analysis, and speech timing exclude frontmatter; link extraction skips fenced and inline code.
 
 ### Expanded helper surface
 
