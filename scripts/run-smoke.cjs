@@ -2,7 +2,8 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
-const [runtime, testPath] = process.argv.slice(2);
+const suites = require('./smoke-suites.json');
+const [name] = process.argv.slice(2);
 
 function run(executable, args) {
   const result = spawnSync(executable, args, { cwd: root, env: process.env, stdio: 'inherit' });
@@ -14,13 +15,14 @@ function run(executable, args) {
 }
 
 function main() {
-  if (!['node', 'electron'].includes(runtime) || !testPath) {
-    console.error('Usage: run-smoke.cjs <node|electron> <test-script>');
+  const suite = Object.hasOwn(suites, name) ? suites[name] : null;
+  if (!suite) {
+    console.error(`Usage: npm run test:smoke -- <suite>\nSuites: ${Object.keys(suites).join(', ')}`);
     process.exitCode = 2;
     return;
   }
 
-  if (process.env.TAGLINE_TEST_DIST_READY !== '1') {
+  if (suite.build !== false && process.env.TAGLINE_TEST_DIST_READY !== '1') {
     const npmCli = process.env.npm_execpath;
     if (!npmCli) {
       console.error('Run smoke suites through npm so the renderer build can use npm_execpath.');
@@ -34,8 +36,8 @@ function main() {
     }
   }
 
-  const executable = runtime === 'electron' ? require('electron') : process.execPath;
-  process.exitCode = run(executable, [path.resolve(root, testPath)]);
+  const executable = suite.runtime === 'electron' ? require('electron') : process.execPath;
+  process.exitCode = run(executable, [path.resolve(root, suite.file)]);
 }
 
 main();

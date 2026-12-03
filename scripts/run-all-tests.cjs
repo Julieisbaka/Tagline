@@ -4,12 +4,8 @@ const { spawn } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
 const logPath = path.join(root, 'test-all.log');
-const { scripts } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-const subsets = new Set(['test:all', 'test:shared', 'test:platform']);
-const allSuites = [
-  'test',
-  ...Object.keys(scripts).filter((name) => name.startsWith('test:') && !subsets.has(name)),
-];
+const smokeSuiteNames = Object.keys(require('./smoke-suites.json')).map((name) => `test:${name}`);
+const allSuites = ['test', ...smokeSuiteNames];
 const args = process.argv.slice(2);
 const bail = args.includes('--bail');
 const skipUnit = args.includes('--skip-unit');
@@ -70,7 +66,10 @@ function runSuite(name) {
       });
     };
     try {
-      child = spawn(process.execPath, [npmCli, 'run', name], {
+      const npmArgs = smokeSuiteNames.includes(name)
+        ? ['run', 'test:smoke', '--', name.slice('test:'.length)]
+        : ['run', name];
+      child = spawn(process.execPath, [npmCli, ...npmArgs], {
         cwd: root,
         env: process.env,
         stdio: ['inherit', 'pipe', 'pipe'],

@@ -18,7 +18,7 @@ const nativeFetch = global.fetch;
 (async () => {
   const root = process.env.TAGLINE_GOOGLE_DOCS_ROOT;
   if (!root) {
-    throw new Error('Run through npm run test:google-docs.');
+    throw new Error('Run through npm run test:smoke -- google-docs.');
   }
   const profile = path.join(root, 'profile');
   const vault = path.join(root, 'vault');

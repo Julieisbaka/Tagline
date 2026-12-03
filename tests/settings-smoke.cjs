@@ -19,7 +19,7 @@ app.getAppPath = () => path.resolve(__dirname, '..');
 (async () => {
   const root = process.env.TAGLINE_SETTINGS_ROOT;
   if (!root) {
-    throw new Error('Run through npm run test:settings.');
+    throw new Error('Run through npm run test:smoke -- settings.');
   }
   const profile = path.join(root, 'profile');
   const vault = path.join(root, 'vault');

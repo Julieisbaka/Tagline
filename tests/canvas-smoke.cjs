@@ -16,7 +16,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 (async () => {
   const root = process.env.TAGLINE_CANVAS_ROOT;
   if (!root) {
-    throw new Error('Run through npm run test:canvas.');
+    throw new Error('Run through npm run test:smoke -- canvas.');
   }
   const vault = path.join(root, 'vault');
   const profile = path.join(root, 'profile');

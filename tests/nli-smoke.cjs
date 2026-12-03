@@ -1,6 +1,6 @@
 // End-to-end check of the Political DEBATE worker.
-// Local folder: set TAGLINE_NLI_MODEL=<folder from scripts/convert-political-debate.py> && npm run test:nli
-// Published repo: set TAGLINE_NLI_REPO=Appleinteligence/Political_DEBATE_large_v1.0-onnx && npm run test:nli
+// Local folder: set TAGLINE_NLI_MODEL=<folder from scripts/convert-political-debate.py> && npm run test:smoke -- nli
+// Published repo: set TAGLINE_NLI_REPO=Appleinteligence/Political_DEBATE_large_v1.0-onnx && npm run test:smoke -- nli
 //   (downloads about 650 MB into a temporary cache without a token, as the app does)
 const { Worker } = require('node:worker_threads');
 const fs = require('node:fs');

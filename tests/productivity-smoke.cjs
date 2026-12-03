@@ -18,7 +18,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 (async () => {
   const root = process.env.TAGLINE_PRODUCTIVITY_ROOT;
   if (!root) {
-    throw new Error('Run through npm run test:productivity.');
+    throw new Error('Run through npm run test:smoke -- productivity.');
   }
   const profile = path.join(root, 'profile');
   app.setPath('userData', profile);

@@ -37,7 +37,7 @@ if (!process.versions.electron) {
 
 const { app, BrowserWindow, safeStorage, session, shell } = require('electron');
 const root = process.env.TAGLINE_INSTALLATION_ROOT;
-assert.ok(root, 'Run through npm run test:installation after building.');
+assert.ok(root, 'Run through npm run test:smoke -- installation after building.');
 const version = process.env.TAGLINE_INSTALLATION_VERSION;
 const first = version === '1.0.0';
 const profile = path.join(root, 'Tagline');

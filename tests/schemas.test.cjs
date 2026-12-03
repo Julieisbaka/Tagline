@@ -97,6 +97,12 @@ test('flow schema matches supported structures and preserves extension fields', 
 
 test('platform: extension manifest schema accepts a first-party extension and checks declarations, permissions and typed settings', () => {
   const { validateManifest } = require('../electron/extensions.cjs');
+  const { registryFile, reviewTokenFor } = require('../scripts/update-core-registry.cjs');
+  const bundled = JSON.parse(fs.readFileSync(registryFile, 'utf8')).plugins;
+  for (const plugin of bundled) {
+    check('extension-manifest', readJson('extensions', plugin.folder, 'manifest.json'));
+    assert.equal(reviewTokenFor(plugin.folder), plugin.reviewToken, `${plugin.id} reviewToken is stale`);
+  }
   const first = readJson('extensions', 'scholarly-search', 'manifest.json');
   check('extension-manifest', first);
   validateManifest(first, path.join(root, 'extensions', 'scholarly-search'));

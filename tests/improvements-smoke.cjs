@@ -16,7 +16,7 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   const root = process.env.TAGLINE_IMPROVEMENTS_ROOT;
   if (!root) {
-    throw new Error('Run this test through Node or npm run test:improvements.');
+    throw new Error('Run this test through Node or npm run test:smoke -- improvements.');
   }
   const vault = path.join(root, 'vault');
   const profile = path.join(root, 'profile');

@@ -28,7 +28,7 @@ const assert = require('node:assert/strict');
 (async () => {
   const temp = process.env.TAGLINE_MCP_ASAR_TEMP;
   if (!temp) {
-    throw new Error('Run through npm run test:mcp.');
+    throw new Error('Run through npm run test:smoke -- mcp.');
   }
   const root = path.join(__dirname, '..');
   const stage = path.join(temp, 'stage');

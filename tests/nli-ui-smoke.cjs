@@ -19,7 +19,7 @@ const assert = require('node:assert/strict');
 (async () => {
   const root = process.env.TAGLINE_NLI_ROOT;
   if (!root) {
-    throw new Error('Run through npm run test:nli-ui.');
+    throw new Error('Run through npm run test:smoke -- nli-ui.');
   }
   const model = process.env.TAGLINE_NLI_MODEL ? path.resolve(process.env.TAGLINE_NLI_MODEL) : null;
   const profile = path.join(root, 'profile');

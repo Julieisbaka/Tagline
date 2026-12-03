@@ -16,7 +16,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 (async () => {
   const root = process.env.TAGLINE_SEARCH_ROOT;
   if (!root) {
-    throw new Error('Run through npm run test:search.');
+    throw new Error('Run through npm run test:smoke -- search.');
   }
   const profile = path.join(root, 'profile');
   const vault = path.join(root, 'vault');
@@ -95,7 +95,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         await wait("!!document.querySelector('.onboarding-skip')");
         await js("document.querySelector('.onboarding-skip').click()");
         await wait("document.querySelectorAll('.tree-item').length === 6");
-        // Stub only inference for deterministic UI/race checks. test:semantic covers the real model.
+        // Stub only inference for deterministic UI/race checks. the semantic smoke suite covers the real model.
         ipcMain.removeHandler('embeddings:search');
         ipcMain.handle('embeddings:search', async (_event, request) => {
           requests.push(request);

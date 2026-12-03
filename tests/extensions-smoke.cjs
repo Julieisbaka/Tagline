@@ -196,7 +196,7 @@ tagline.commands.register('save-checks', async () => {
 (async () => {
   const root = process.env.TAGLINE_EXTENSIONS_ROOT;
   if (!root) {
-    throw new Error('Run through npm run test:extensions.');
+    throw new Error('Run through npm run test:smoke -- extensions.');
   }
   const profile = path.join(root, 'profile');
   const vault = path.join(root, 'vault');

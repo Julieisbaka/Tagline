@@ -268,10 +268,16 @@ test('full test runner builds the renderer once and standalone smoke scripts pre
   assert.match(runner, /runSuite\('build'\)/);
   assert.match(runner, /TAGLINE_TEST_DIST_READY = '1'/);
   assert.match(smokeRunner, /TAGLINE_TEST_DIST_READY !== '1'/);
+  assert.equal(scripts['test:smoke'], 'node scripts/run-smoke.cjs');
+  const suites = require('../scripts/smoke-suites.json');
+  for (const [name, suite] of Object.entries(suites)) {
+    assert.ok(['node', 'electron'].includes(suite.runtime), `${name} runtime`);
+    assert.ok(fs.existsSync(path.join(__dirname, '..', suite.file)), `${name} file exists`);
+  }
   assert.equal(
-    Object.values(scripts).filter((command) => command.includes('scripts/run-smoke.cjs')).length,
+    Object.values(suites).filter((suite) => suite.build !== false).length,
     20,
-    'all renderer-dependent smoke commands should prepare the build'
+    'all renderer-dependent smoke suites should prepare the build'
   );
 });
 

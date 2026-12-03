@@ -14,16 +14,18 @@ async function fixture(t) {
   );
   await fs.writeFile(
     path.join(root, 'package.json'),
-    JSON.stringify({
-      scripts: { test: '', 'test:all': '', 'test:a': '', 'test:b': '', 'test:c': '' },
-    })
+    JSON.stringify({ scripts: { test: '', 'test:all': '', 'test:smoke': '' } })
+  );
+  await fs.writeFile(
+    path.join(root, 'scripts/smoke-suites.json'),
+    JSON.stringify({ a: {}, b: {}, c: {} })
   );
   const cli = path.join(root, 'fake-npm.cjs');
   await fs.writeFile(
     cli,
     `
     const fs = require('node:fs');
-    const name = process.argv[3];
+    const name = process.argv[3] === 'test:smoke' ? 'test:' + process.argv[5] : process.argv[3];
     const event = (phase) => fs.appendFileSync(process.env.EVENT_LOG, phase + ':' + name + '\\n');
     event('start');
     const finish = () => {

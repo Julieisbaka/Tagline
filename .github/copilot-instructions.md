@@ -30,7 +30,7 @@ If build, lint, or unit tests fail because a tool or module listed in `package-l
 - `npm run build` — build the renderer.
 - `npm test` — run the Node.js unit tests.
 - `node --test tests/<file>.test.cjs` — run one unit-test file; add `--test-name-pattern="<pattern>"` to filter its tests.
-- `npm run test:<name>` — run a focused smoke suite, such as `npm run test:canvas`.
+- `npm run test:smoke -- <name>` — run a focused smoke suite from `scripts/smoke-suites.json`, such as `npm run test:smoke -- canvas`.
 - `npm run test:all` — run the configured unit and smoke-test suite sequentially.
 
 ## Project conventions

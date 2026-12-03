@@ -24,7 +24,7 @@ if (!process.versions.electron) {
 const { app, dialog } = require('electron');
 const root = process.env.TAGLINE_PROFILE_ROOT;
 if (!root) {
-  throw new Error('Run this test through Node or npm run test:profile.');
+  throw new Error('Run this test through Node or npm run test:smoke -- profile.');
 }
 const legacy = path.join(root, 'debate-vault');
 const profile = path.join(root, 'Tagline');
