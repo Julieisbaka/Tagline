@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "tagline-spanish",
   "name": "Tagline Spanish",
-  "version": "0.2.3",
+  "version": "0.3.0-dev",
   "description": "Adds the built-in Spanish interface language.",
   "authors": ["Tagline contributors"],
   "contributes": {
