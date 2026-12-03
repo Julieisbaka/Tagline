@@ -3,6 +3,8 @@ import logo from '../../../build/icon.svg';
 import { useI18n } from '../../lib/i18n/i18n.js';
 import ModalBackdrop from './ModalBackdrop.jsx';
 
+
+// TODO: Overhaul onboarding
 const STEPS = [
   [
     'Welcome to Tagline',
