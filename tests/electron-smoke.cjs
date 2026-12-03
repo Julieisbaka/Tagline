@@ -339,7 +339,7 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
         wc.sendInputEvent({ type: 'keyDown', keyCode: 'S', modifiers: ['control', 'shift'] });
         wc.sendInputEvent({ type: 'keyUp', keyCode: 'S', modifiers: ['control', 'shift'] });
         await delay(800);
-        const speech = await fs.readFile(path.join(vault, 'Speech_Docs', 'Speech.md'), 'utf8');
+        const speech = await fs.readFile(path.join(vault, 'Speech Docs', 'Speech.md'), 'utf8');
         assert.match(speech, /First card/);
         assert.doesNotMatch(speech, /Second card/);
         await click('.note-actions button', 'Export');

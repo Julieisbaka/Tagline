@@ -135,6 +135,9 @@ session.fromPartition = (partition, ...args) => {
       ]);
     }
     if (route === '/v1/caselists') {
+      if (first && loginWindows === 2) {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
       return reply([
         {
           caselist_id: 1,
@@ -212,7 +215,7 @@ app.on('browser-window-created', (_event, win) => {
     const js = (code) => wc.executeJavaScript(code);
     const wait = require('./helpers/wait.cjs').rendererWait(js, { timeout: 5000 });
     const click = async (text, scope = '.opencaselist-dialog') => {
-      const expression = `[...document.querySelectorAll(${JSON.stringify(`${scope} button`)})].find(button => button.textContent.trim() === ${JSON.stringify(text)} && !button.disabled)`;
+      const expression = `[...document.querySelectorAll(${JSON.stringify(`${scope} button`)})].find(button => button.textContent.trim() === ${JSON.stringify(text)} && !button.matches(':disabled'))`;
       await wait(`!!(${expression})`);
       await js(`(${expression}).click()`);
     };
@@ -544,6 +547,7 @@ app.on('browser-window-created', (_event, win) => {
         'Preserved draft'
       );
       await click('Cancel');
+      await wait("!document.querySelector('.opencaselist-form')");
       await input('Search disclosures', 'expire');
       await click('Search');
       await wait("!!document.querySelector('.opencaselist-dialog [role=alert]')");
