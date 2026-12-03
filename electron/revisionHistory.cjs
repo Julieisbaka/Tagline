@@ -1,6 +1,6 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { randomUUID, createHash } = require('node:crypto');
+const { randomUUID } = require('node:crypto');
 const { isDeepStrictEqual } = require('node:util');
 const { parseCanvas, serializeCanvas } = require('./canvas.mjs');
 const { parseFlow } = require('./flow.mjs');
@@ -8,7 +8,6 @@ const { parseFlow } = require('./flow.mjs');
 const DEFAULT_RETENTION = 50;
 const MAX_RETENTION = 5000;
 const SNAPSHOT_ID = /^\d{13}-[0-9a-f-]{36}\.snapshot$/;
-const hash = (content) => createHash('sha256').update(content, 'utf8').digest('hex');
 const DOCUMENT = /\.(md|flow|canvas)$/i;
 const HISTORY_TYPES = 'Revision history supports Markdown, flow, and Canvas documents only.';
 

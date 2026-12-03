@@ -3,7 +3,6 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
-const { createRevisionHistory } = require('../electron/revisionHistory.cjs');
 
 test('Canvas groups move enclosed and nested nodes without moving unrelated nodes', async () => {
   const { canvasGroupMembers, moveCanvasNodes, createCanvasNode } =
