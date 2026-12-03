@@ -1283,6 +1283,14 @@ app.getAppPath = () => path.resolve(__dirname, '..');
           await js("document.querySelector('.source-editor .cm-content').focus()");
           wc.sendInputEvent({ type: 'keyDown', keyCode: 'End', modifiers: ['control'] });
           wc.sendInputEvent({ type: 'keyUp', keyCode: 'End', modifiers: ['control'] });
+          await wait(`(() => {
+            const content = document.querySelector('.source-editor .cm-content');
+            const selection = window.getSelection();
+            if (!selection.isCollapsed || !content.contains(selection.anchorNode)) return false;
+            const range = selection.getRangeAt(0).cloneRange();
+            range.setEnd(content, content.childNodes.length);
+            return range.toString() === '';
+          })()`);
           await wc.insertText(text);
         };
         const selectWord = async () => {
