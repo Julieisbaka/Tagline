@@ -86,6 +86,15 @@
               removed. The in-app versions are always used.
             </li>
             <li>
+              Calling <code>detectCards()</code> without a <code>depth</code> or <code>weak</code>
+              option no longer returns the legacy result shape. Use the full result, which includes
+              <code>depth</code>, <code>confidence</code>, and offset fields.
+            </li>
+            <li>
+              Extension data is no longer migrated from plain browser storage into encrypted
+              extension storage.
+            </li>
+            <li>
               Extensions without a stored review are always reviewed before they run. Legacy
               approval handling has been removed.
             </li>

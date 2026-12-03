@@ -796,51 +796,10 @@ export class ExtensionHost {
     }
   }
 
-  /**
-   * @deprecated Migrating extension data out of plain `localStorage` (`tagline-extension:<id>`)
-   * into the encrypted storage bridge is legacy and planned for removal.
-   */
   async storage() {
     if (!this.storagePromise) {
       this.storagePromise = (async () => {
-        const key = `tagline-extension:${this.manifest.id}`;
-        const legacy = localStorage.getItem(key);
-        let data = await this.bridge.extensionStorage(this.manifest.id, 'get');
-        if (data === null && legacy) {
-          try {
-            const parsed = JSON.parse(legacy);
-            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-              const text = JSON.stringify(parsed);
-              if (
-                new TextEncoder().encode(text).byteLength <= this.limits.extensionStorageCharacters
-              ) {
-                const replaced = await this.bridge.extensionStorage(
-                  this.manifest.id,
-                  'replace',
-                  null,
-                  parsed
-                );
-                data = replaced
-                  ? await this.bridge.extensionStorage(this.manifest.id, 'get')
-                  : null;
-              }
-            }
-          } catch {
-            data = null;
-          }
-        }
-        if (legacy !== null) {
-          let equivalent = false;
-          if (data && typeof data === 'object' && !Array.isArray(data)) {
-            try {
-              const parsedLegacy = JSON.parse(legacy);
-              equivalent = JSON.stringify(data) === JSON.stringify(parsedLegacy);
-            } catch {}
-          }
-          if (equivalent) {
-            localStorage.removeItem(key);
-          }
-        }
+        const data = await this.bridge.extensionStorage(this.manifest.id, 'get');
         this.storageCache = data && typeof data === 'object' && !Array.isArray(data) ? data : {};
         return this.storageCache;
       })();

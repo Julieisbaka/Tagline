@@ -623,21 +623,18 @@ test('extension settings have validated types, bounds, defaults and scoped stora
   assert.equal(storage.has('tagline-extension:typed'), false);
 });
 
-test('extension secret values use the encrypted storage bridge and legacy local storage is migrated', async (t) => {
+test('extension secret values use the encrypted storage bridge', async (t) => {
   const { ExtensionHost } = await import('../src/lib/extensions/extensions.js');
   const original = global.localStorage;
-  const legacyStorage = new Map([
-    ['tagline-extension:secure', JSON.stringify({ existing: 'legacy' })],
-  ]);
   global.localStorage = {
-    getItem: (key) => legacyStorage.get(key) ?? null,
-    removeItem: (key) => legacyStorage.delete(key),
+    getItem: () => assert.fail('Extension storage must not read localStorage.'),
+    removeItem: () => assert.fail('Extension storage must not clear localStorage.'),
     setItem: () => assert.fail('Extension storage must not write to localStorage.'),
   };
   t.after(() => {
     global.localStorage = original;
   });
-  let persisted = null;
+  let persisted = { existing: 'stored' };
   const calls = [];
   const messages = [];
   const host = new ExtensionHost({ id: 'secure', permissions: ['secrets'], contributes: {} }, '', {
@@ -662,14 +659,13 @@ test('extension secret values use the encrypted storage bridge and legacy local 
   });
   host.frame = { contentWindow: { postMessage: () => assert.fail('Replies must use the port.') } };
   host.port = { postMessage: (message) => messages.push(message) };
-  assert.equal(await host.handle('storage.get', ['existing']), 'legacy');
-  assert.equal(legacyStorage.has('tagline-extension:secure'), false);
+  assert.equal(await host.handle('storage.get', ['existing']), 'stored');
   const secret = await host.handle('secrets.get', ['token']);
   await host.handle('storage.set', ['token', secret]);
-  assert.deepEqual(persisted, { existing: 'legacy', token: 'private token' });
+  assert.deepEqual(persisted, { existing: 'stored', token: 'private token' });
   assert.deepEqual(
     calls.map(([action]) => action),
-    ['get', 'replace', 'get', 'set']
+    ['get', 'set']
   );
   await host.onMessage({
     data: { type: 'call', id: 1, method: 'secrets.get', args: ['token'] },
