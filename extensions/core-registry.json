@@ -10,6 +10,11 @@
       "id": "tagline-spanish",
       "folder": "tagline-spanish",
       "reviewToken": "d7d27222843f57151599f997807dcb5ccb7b20a2e94ebd39d27db8edf8f599d9"
+    },
+    {
+      "id": "migrator",
+      "folder": "migrator",
+      "reviewToken": "949a0d3a4b1e38bdf21a7305f89da865ff953f4fbc242e00226222d304e1a862"
     }
   ]
 }

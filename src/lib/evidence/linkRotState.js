@@ -37,9 +37,9 @@ function normalizeRecord(value) {
   const source = isObject(value) ? value : {};
   return {
     status: LINK_ROT_STATUSES.includes(source.status) ? source.status : 'idle',
-    attemptedAt: timestamp(source.attemptedAt ?? source.attempted ?? source.last),
-    completedAt: timestamp(source.completedAt ?? source.completed),
-    failedAt: timestamp(source.failedAt ?? source.failed),
+    attemptedAt: timestamp(source.attemptedAt),
+    completedAt: timestamp(source.completedAt),
+    failedAt: timestamp(source.failedAt),
     error: typeof source.error === 'string' ? source.error : '',
     failureKind: FAILURE_KINDS.includes(source.failureKind) ? source.failureKind : '',
     deadCount: count(source.deadCount),
@@ -47,21 +47,13 @@ function normalizeRecord(value) {
   };
 }
 
-/**
- * Validate persisted state and migrate the old single `last` timestamp, which
- * was written before the check ran and therefore could represent a failure.
- */
+/** Validate persisted state and normalize each vault record. */
 export function normalizeLinkRotState(raw = {}) {
   const source = isObject(raw) ? raw : {};
   const stored = isObject(source.vaults) ? source.vaults : {};
   const vaults = {};
   for (const [key, value] of Object.entries(stored)) {
     vaults[key] = normalizeRecord(value);
-  }
-  if (!Object.keys(stored).length && isObject(source.last)) {
-    for (const [key, value] of Object.entries(source.last)) {
-      vaults[key] = normalizeRecord({ attemptedAt: value });
-    }
   }
   return { enabled: source.enabled === true, vaults };
 }

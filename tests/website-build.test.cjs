@@ -232,11 +232,7 @@ test('website and repository documentation links target existing Mintlify pages 
     visit(html);
     assert.ok(links > 0, `${file}: no documentation links`);
   }
-  for (const file of [
-    'README.md',
-    'CONTRIBUTING.md',
-    path.join('extensions', 'tagline-api-demo', 'README.md'),
-  ]) {
+  for (const file of ['README.md', 'CONTRIBUTING.md']) {
     const content = fs.readFileSync(path.join(rootDir, file), 'utf8');
     const links = [
       ...content.matchAll(/\]\((https:\/\/tagline\.julieisbaka\.dev\/docs[^)\s]*)\)/g),

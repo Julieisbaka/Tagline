@@ -6,14 +6,8 @@ const DAY = 24 * HOUR;
 const NOW = Date.parse('2026-11-29T12:00:00Z');
 const KEY = '/vault';
 
-test('linkRot state migrates the old pre-check timestamp and validates records', async () => {
+test('linkRot state validates records', async () => {
   const state = await import('../src/lib/evidence/linkRotState.js');
-  const migrated = state.normalizeLinkRotState({ enabled: true, last: { [KEY]: NOW } });
-  assert.equal(migrated.enabled, true);
-  assert.equal(migrated.vaults[KEY].attemptedAt, NOW);
-  assert.equal(migrated.vaults[KEY].completedAt, 0);
-  assert.equal(migrated.vaults[KEY].status, 'idle');
-
   const normalized = state.normalizeLinkRotState({
     enabled: 'yes',
     vaults: {

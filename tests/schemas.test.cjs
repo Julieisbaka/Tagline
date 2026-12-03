@@ -95,11 +95,11 @@ test('flow schema matches supported structures and preserves extension fields', 
   );
 });
 
-test('platform: extension manifest schema accepts the demo and checks declarations, permissions and typed settings', () => {
+test('platform: extension manifest schema accepts a first-party extension and checks declarations, permissions and typed settings', () => {
   const { validateManifest } = require('../electron/extensions.cjs');
-  const demo = readJson('extensions', 'tagline-api-demo', 'manifest.json');
-  check('extension-manifest', demo);
-  validateManifest(demo, path.join(root, 'extensions', 'tagline-api-demo'));
+  const first = readJson('extensions', 'scholarly-search', 'manifest.json');
+  check('extension-manifest', first);
+  validateManifest(first, path.join(root, 'extensions', 'scholarly-search'));
   const minimal = { manifestVersion: 1, id: 'test', name: 'Test', version: '1' };
   check('extension-manifest', minimal);
   const setting = { id: 'limit', title: 'Limit', type: 'number', default: 5, min: 1, max: 10 };
@@ -174,10 +174,7 @@ test('extension manifest metadata supports authors and HTTPS source URLs', () =>
 test('theme schema validates bundled themes, settings, CSS variables and metadata', async () => {
   const { COLOR_TOKENS, validateTheme } = await import('../src/lib/ui/themes.js');
   assert.deepEqual(new Set(schemas.theme.definitions.colorToken.enum), new Set(COLOR_TOKENS));
-  for (const folder of [
-    path.join('src', 'themes'),
-    path.join('extensions', 'tagline-api-demo', 'themes'),
-  ]) {
+  for (const folder of [path.join('src', 'themes')]) {
     for (const file of fs
       .readdirSync(path.join(root, folder))
       .filter((name) => name.endsWith('.json'))) {

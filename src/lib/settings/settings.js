@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { setRuntimeLimits } from '../../../electron/customization.mjs';
 import DEFAULTS from './defaultSettings.json' with { type: 'json' };
-import { migrateEditorModes } from '../editor/editorModes.js';
 import { setLanguage } from '../i18n/i18n.js';
 import { initialLanguage } from '../i18n/localization.js';
 import { resourceLimits } from './resourceLimits.js';
-import { speechRateFromSettings } from '../speech/speechRate.js';
 import { applyTheme, getTheme } from '../ui/themes.js';
 import { configureVisualCache } from '../editor/visualCache.js';
 
@@ -20,13 +18,9 @@ function load() {
   try {
     const saved = localStorage.getItem(KEY);
     const parsed = JSON.parse(saved || '{}');
-    const current = { ...parsed };
-    delete current.wpm;
     return {
       ...DEFAULTS,
-      ...current,
-      syllablesPerMinute: speechRateFromSettings(parsed),
-      ...migrateEditorModes(parsed),
+      ...parsed,
       language: initialLanguage(parsed?.language, window.api.systemLanguages),
       internalFlags: { ...DEFAULTS.internalFlags, ...parsed?.internalFlags },
     };

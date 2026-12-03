@@ -64,6 +64,12 @@
         <section id="v0-2-3">
           <p class="article-kicker">In development</p>
           <h2>0.2.3 <span class="feature-status">In development</span></h2>
+          <h3>Added</h3>
+          <ul>
+            <li>
+              Migrator, a first-party extension for migrating data from older Tagline versions.
+            </li>
+          </ul>
           <h3>Improved</h3>
           <ul>
             <li>
@@ -106,10 +112,21 @@
             <li>
               The <code>deprecated</code> flag on extension languages has been removed.
             </li>
-            </li>
             <li>
               Extensions without a stored review are always reviewed before they run. Legacy
               approval handling has been removed.
+            </li>
+            <li>
+              Legacy <code>.delta</code> revisions are no longer read. Revision history stores full
+              snapshots only.
+            </li>
+            <li>
+              One-time upgrades of old settings and stored state (editor modes, speech rate, and
+              link-check state) have been removed from the app.
+            </li>
+            <li>
+              The <code>tagline-api-demo</code> example extension has been removed. Examples now
+              point to first-party extensions.
             </li>
           </ul>
           <h3>Fixed</h3>

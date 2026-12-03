@@ -7,8 +7,7 @@ const { parseFlow } = require('./flow.mjs');
 
 const DEFAULT_RETENTION = 50;
 const MAX_RETENTION = 5000;
-const SNAPSHOT_ID = /^\d{13}-[0-9a-f-]{36}\.(snapshot|delta)$/;
-const MAX_DELTA_DEPTH = 9;
+const SNAPSHOT_ID = /^\d{13}-[0-9a-f-]{36}\.snapshot$/;
 const hash = (content) => createHash('sha256').update(content, 'utf8').digest('hex');
 const DOCUMENT = /\.(md|flow|canvas)$/i;
 const HISTORY_TYPES = 'Revision history supports Markdown, flow, and Canvas documents only.';
@@ -91,54 +90,13 @@ function createHistory({ getVaultRoot, resolveInVault }) {
     }
   };
 
-  async function readStored(directory, id, seen = new Set()) {
-    if (!SNAPSHOT_ID.test(id) || seen.has(id) || seen.size > MAX_DELTA_DEPTH) {
-      throw new Error('Invalid revision history dependency chain.');
+  async function readStored(directory, id) {
+    if (!SNAPSHOT_ID.test(id)) {
+      throw new Error('Invalid revision history entry.');
     }
-    seen.add(id);
     const storedPath = path.join(directory, id);
     await assertSafeHistoryPath(storedPath);
-    const stored = await fs.readFile(storedPath, 'utf8');
-    if (id.endsWith('.snapshot')) {
-      return { content: stored, depth: 0 };
-    }
-    const delta = JSON.parse(stored);
-    if (delta?.version !== 1 || typeof delta.hash !== 'string') {
-      throw new Error('Invalid revision history delta.');
-    }
-    let content;
-    let depth = 0;
-    if (delta.base === null && typeof delta.content === 'string') {
-      content = delta.content;
-    } else {
-      if (
-        typeof delta.base !== 'string' ||
-        !SNAPSHOT_ID.test(delta.base) ||
-        !Number.isSafeInteger(delta.start) ||
-        delta.start < 0 ||
-        !Number.isSafeInteger(delta.deleteCount) ||
-        delta.deleteCount < 0 ||
-        typeof delta.insert !== 'string'
-      ) {
-        throw new Error('Invalid revision history delta.');
-      }
-      const base = await readStored(directory, delta.base, seen);
-      if (
-        hash(base.content) !== delta.baseHash ||
-        delta.start + delta.deleteCount > base.content.length
-      ) {
-        throw new Error('Revision history delta base is damaged.');
-      }
-      content =
-        base.content.slice(0, delta.start) +
-        delta.insert +
-        base.content.slice(delta.start + delta.deleteCount);
-      depth = base.depth + 1;
-    }
-    if (hash(content) !== delta.hash) {
-      throw new Error('Revision history checksum does not match.');
-    }
-    return { content, depth };
+    return fs.readFile(storedPath, 'utf8');
   }
 
   async function snapshot(
@@ -236,23 +194,6 @@ function createHistory({ getVaultRoot, resolveInVault }) {
     await assertSafeHistoryPath(snapshotPath);
     await fs.writeFile(snapshotPath, snapshotContent, { encoding: 'utf8', flag: 'wx' });
     const snapshots = await listFiles(directory);
-    const oldestKept = snapshots[retention - 1];
-    if (snapshots.length > retention && oldestKept.endsWith('.delta')) {
-      // Rebase the retention boundary before deleting anything it could depend on.
-      const { content } = await readStored(directory, oldestKept);
-      const temporary = path.join(directory, `${randomUUID()}.tmp`);
-      await assertSafeHistoryPath(temporary);
-      try {
-        await fs.writeFile(
-          temporary,
-          JSON.stringify({ version: 1, base: null, content, hash: hash(content) }),
-          { encoding: 'utf8', flag: 'wx' }
-        );
-        await fs.rename(temporary, path.join(directory, oldestKept));
-      } finally {
-        await fs.rm(temporary, { force: true });
-      }
-    }
     await assertSafeHistoryPath(directory);
     await Promise.all(
       snapshots.slice(retention).map(async (file) => {
@@ -284,7 +225,7 @@ function createHistory({ getVaultRoot, resolveInVault }) {
       throw new Error(HISTORY_TYPES);
     }
     const directory = historyDir(relativePath);
-    const { content } = await readStored(directory, id);
+    const content = await readStored(directory, id);
     if (/\.canvas$/i.test(documentPath)) {
       let saved;
       try {

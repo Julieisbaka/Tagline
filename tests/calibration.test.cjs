@@ -4,15 +4,11 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
 
-test('syllable rate is direct and old settings preserve their effective timing', async () => {
+test('syllable rate is direct and reading time uses it', async () => {
   const { readingSeconds } = await import('../src/lib/speech/readTime.js');
-  const { speechRateFromSettings } = await import('../src/lib/speech/speechRate.js');
   assert.equal(readingSeconds({ weightedSyllables: 300 }, 300), 60);
-  assert.equal(speechRateFromSettings({ wpm: 250 }), 375);
-  assert.equal(speechRateFromSettings({ wpm: 250, syllablesPerMinute: 600 }), 600);
-  assert.equal(speechRateFromSettings({}), 375);
   assert.equal(
-    readingSeconds({ weightedSyllables: 375, pauseUnits: 1 }, speechRateFromSettings({ wpm: 250 })),
+    readingSeconds({ weightedSyllables: 375, pauseUnits: 1 }, 375),
     61
   );
 });
