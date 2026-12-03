@@ -22,7 +22,6 @@ test('update IPC forwards live states to the current application window only', (
     {
       app: {},
       ipcMain: { handle: () => {} },
-      registerNativeUi: () => {},
       registerSpellcheck: () => {},
       createRevisionHistory: () => ({}),
       createUpdateManager: (options) => {

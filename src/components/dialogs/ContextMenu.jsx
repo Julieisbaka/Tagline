@@ -2,61 +2,10 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../../lib/i18n/i18n.js';
 import { containFocus, trapTabKey } from '../../lib/ui/focusScope.js';
-import { useNativeUi } from '../../lib/ui/nativeUi.js';
 import { useShortcutLookup } from '../../lib/commands/keybindingContext.js';
 import { displayBinding } from '../../lib/commands/keybindings.js';
 
-export default function ContextMenu({ x, y, items, onClose, forceApp = false }) {
-  const native = useNativeUi();
-  return native && !forceApp ? (
-    <NativeContextMenu items={items} onClose={onClose} />
-  ) : (
-    <AppContextMenu x={x} y={y} items={items} onClose={onClose} />
-  );
-}
-
-function NativeContextMenu({ items, onClose }) {
-  const { t } = useI18n();
-  const shortcut = useShortcutLookup();
-  const initial = useRef({ items, onClose, t, shortcut });
-  useEffect(() => {
-    let active = true;
-    const { items, onClose, t, shortcut } = initial.current;
-    window.api
-      .nativeContextMenu(
-        items.map((item) =>
-          item.separator
-            ? { separator: true }
-            : {
-                label: item.translate === false ? item.label : t(item.label),
-                disabled: !!item.disabled,
-                accelerator: shortcut(item.command),
-              }
-        )
-      )
-      .then(async (index) => {
-        if (!active) {
-          return;
-        }
-        onClose();
-        if (index !== null) {
-          await items[index].run();
-        }
-      })
-      .catch((error) => {
-        if (active) {
-          onClose();
-          window.dispatchEvent(new CustomEvent('app-error', { detail: error.message }));
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-  return null;
-}
-
-function AppContextMenu({ x, y, items, onClose }) {
+export default function ContextMenu({ x, y, items, onClose }) {
   const ref = useRef(null);
   const previousFocus = useRef(document.activeElement);
   const { t } = useI18n();

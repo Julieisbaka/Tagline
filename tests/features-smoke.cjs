@@ -501,21 +501,14 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         wc.sendInputEvent({ type: 'mouseDown', ...editorPoint, button: 'right', clickCount: 1 });
         wc.sendInputEvent({ type: 'mouseUp', ...editorPoint, button: 'right', clickCount: 1 });
         await delay(250);
-        if (await js("document.documentElement.classList.contains('native-ui')")) {
-          assert.ok(
-            nativeMenus.some((roles) => roles.includes('paste') && roles.includes('undo')),
-            'Editable text must expose native clipboard and undo commands'
-          );
-        } else {
-          await wait("!!document.querySelector('.context-menu')");
-          assert.ok(
-            await js(`['Undo', 'Redo', 'Paste'].every(label =>
-            [...document.querySelectorAll('.context-menu button')].some(button => button.textContent.trim() === label))`),
-            'Editable text must expose clipboard and undo commands'
-          );
-          wc.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' });
-          await wait("!document.querySelector('.context-menu')");
-        }
+        await wait("!!document.querySelector('.context-menu')");
+        assert.ok(
+          await js(`['Undo', 'Redo', 'Paste'].every(label =>
+          [...document.querySelectorAll('.context-menu button')].some(button => button.textContent.trim() === label))`),
+          'Editable text must expose clipboard and undo commands'
+        );
+        wc.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' });
+        await wait("!document.querySelector('.context-menu')");
         // Cache hits must avoid Markdown parsing even across editor remounts.
         await js(`(() => { const proto = Object.getPrototypeOf(document.querySelector('.visual-document').editor.markdown);
           const original = proto.parse; window.parseCount = 0;

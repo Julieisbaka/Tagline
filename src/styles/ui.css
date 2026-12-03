@@ -140,7 +140,7 @@ input[type='checkbox'] {
   vertical-align: middle;
 }
 
-:root:not(.native-ui) input[type='checkbox'] {
+input[type='checkbox'] {
   appearance: none;
   display: inline-grid;
   place-content: center;
@@ -149,12 +149,12 @@ input[type='checkbox'] {
   background: var(--bg);
 }
 
-:root:not(.native-ui) input[type='checkbox']:checked {
+input[type='checkbox']:checked {
   background: var(--accent);
   border-color: var(--accent);
 }
 
-:root:not(.native-ui) input[type='checkbox']:checked::after {
+input[type='checkbox']:checked::after {
   content: '';
   width: 4px;
   height: 8px;

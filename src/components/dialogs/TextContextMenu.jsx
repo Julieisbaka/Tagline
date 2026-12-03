@@ -190,5 +190,5 @@ export default function TextContextMenu({ extensions, activePath }) {
       spellWaiters.clear();
     };
   }, []);
-  return menu && <ContextMenu {...menu} forceApp={menu.spellcheck} onClose={() => setMenu(null)} />;
+  return menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />;
 }

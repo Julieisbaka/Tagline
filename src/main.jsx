@@ -7,7 +7,6 @@ import './styles/base.css';
 import './styles/content.css';
 import './styles/integrations.css';
 import './styles/layout.css';
-import './styles/native-ui.css';
 import './styles/widgets.css';
 
 registerPlatformTranslations(platformTranslations.en);

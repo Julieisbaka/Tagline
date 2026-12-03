@@ -7,7 +7,6 @@ const {
   Menu,
   safeStorage,
   session,
-  nativeTheme,
   clipboard,
   screen,
 } = require('electron');
@@ -40,7 +39,6 @@ const { registerOpenCaselist } = require('./opencaselist.cjs');
 const { registerTabroom } = require('./tabroom.cjs');
 const { registerGoogleDocs } = require('./googleDocs.cjs');
 const keyDefinitions = require('../src/lib/commands/keybindings.json');
-const { registerNativeUi } = require('./nativeUi.cjs');
 const { registerMcp } = require('./mcp.cjs');
 const { registerSpellcheck } = require('./spellcheck.cjs');
 
@@ -133,13 +131,9 @@ function registerIpc() {
     {
       app,
       ipcMain,
-      nativeTheme,
-      Menu,
-      dialog,
       clipboard,
       shell,
-      registerNativeUi,
-      registerSpellcheck,
+  registerSpellcheck,
       createUpdateManager,
       installationInfo,
       REPOSITORY_URL,

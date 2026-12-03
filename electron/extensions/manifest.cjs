@@ -642,14 +642,7 @@ function reviewSignature(manifest) {
 
 function needsReview(manifest, config) {
   const approved = config.extensionReviews?.[manifest.id];
-  if (approved !== undefined) {
-    return approved !== reviewSignature(manifest);
-  }
-  // TODO: Remove legacy support
-  // Legacy extensions without a stored review may keep running only when they declare
-  // no review-gated capability; settings, editor:active-note, events, ui, network and api
-  // always require an explicit, matching review before they are enabled.
-  return manifest.permissions.some((permission) => REVIEW_PERMISSIONS.includes(permission));
+  return approved === undefined || approved !== reviewSignature(manifest);
 }
 
 module.exports = {

@@ -2,9 +2,6 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('api', {
   platform: process.platform,
-  setNativeUi: (options) => ipcRenderer.invoke('app:setNativeUi', options),
-  nativeContextMenu: (items) => ipcRenderer.invoke('app:nativeContextMenu', items),
-  nativeConfirm: (options) => ipcRenderer.invoke('app:nativeConfirm', options),
   editText: (action) => ipcRenderer.invoke('app:editText', action),
   spellcheck: {
     replace: (suggestion) => ipcRenderer.invoke('spellcheck:replace', suggestion),

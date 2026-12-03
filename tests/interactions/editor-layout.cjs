@@ -29,7 +29,6 @@ module.exports = async function runScenario({
         ] }
       ]
     }, { emitUpdate: false });
-    document.documentElement.classList.add('underline-links');
   })()`);
   const underlineLayers = (selector) =>
     js(`(() => {
@@ -89,7 +88,6 @@ module.exports = async function runScenario({
     'nested CodeMirror link marks draw one underline layer'
   );
   await js(`(() => {
-    document.documentElement.classList.remove('underline-links');
     const select = document.querySelector('[aria-label="Editor mode"]');
     select.value = 'visual'; select.dispatchEvent(new Event('change', { bubbles: true }));
   })()`);
@@ -98,34 +96,6 @@ module.exports = async function runScenario({
     "document.querySelector('.visual-document').editor.commands.setContent(window.originalLinkTestMarkdown, { contentType: 'markdown' })"
   );
   await wait("!!document.querySelector('.visual-document mark')");
-  const chromeStyles = () =>
-    js(`['.visual-toolbar button', '.ribbon button', '.note-title'].map(selector => {
-      const style = getComputedStyle(document.querySelector(selector));
-      return [style.backgroundColor, style.color, style.borderWidth, style.borderRadius];
-    })`);
-  const themedChrome = await chromeStyles();
-  await js("document.documentElement.classList.add('native-ui')");
-  assert.deepEqual(
-    await chromeStyles(),
-    themedChrome,
-    'native forms preserve toolbar and title styling'
-  );
-  assert.equal(
-    await js("getComputedStyle(document.querySelector('.visual-toolbar button')).appearance"),
-    'none'
-  );
-  assert.equal(
-    await js('getComputedStyle(document.querySelector(\'[aria-label="Editor mode"]\')).appearance'),
-    'auto'
-  );
-  assert.equal(
-    await js(
-      "getComputedStyle(document.querySelector('[aria-label=\"Editor mode\"]'), '::picker-icon').display"
-    ),
-    'none',
-    'native selects do not retain the custom picker arrow'
-  );
-  await js("document.documentElement.classList.remove('native-ui')");
   await js(`(() => {
     const editor = document.querySelector('.visual-document');
     editor.focus();

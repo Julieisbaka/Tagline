@@ -4,7 +4,6 @@ import DEFAULTS from './defaultSettings.json' with { type: 'json' };
 import { migrateEditorModes } from '../editor/editorModes.js';
 import { setLanguage } from '../i18n/i18n.js';
 import { initialLanguage } from '../i18n/localization.js';
-import { setNativeUi } from '../ui/nativeUi.js';
 import { resourceLimits } from './resourceLimits.js';
 import { speechRateFromSettings } from '../speech/speechRate.js';
 import { applyTheme, getTheme } from '../ui/themes.js';
@@ -103,32 +102,12 @@ export function useSettings() {
     themeRevision,
   ]);
   useLayoutEffect(() => {
-    try {
-      const theme = getTheme(settings.theme, settings.customTheme, settings.themeSettings);
-      setNativeUi(settings.nativeUi);
-      window.api
-        .setNativeUi({ enabled: settings.nativeUi, mode: theme.mode })
-        .catch((error) =>
-          window.dispatchEvent(new CustomEvent('app-error', { detail: error.message }))
-        );
-    } catch (error) {
-      window.dispatchEvent(new CustomEvent('app-error', { detail: error.message }));
-    }
-  }, [
-    settings.nativeUi,
-    settings.theme,
-    settings.customTheme,
-    settings.themeSettings,
-    themeRevision,
-  ]);
-  useLayoutEffect(() => {
     const root = document.documentElement;
     for (const [name, enabled] of [
       ['reduce-motion', settings.reduceMotion || settings.disableAnimations],
       ['strong-focus', settings.strongFocusIndicators],
       ['large-interface-text', settings.largerInterfaceText],
       ['large-click-targets', settings.largerClickTargets],
-      ['underline-links', settings.underlineLinks],
     ]) {
       root.classList.toggle(name, enabled);
     }
@@ -140,7 +119,6 @@ export function useSettings() {
     settings.strongFocusIndicators,
     settings.largerInterfaceText,
     settings.largerClickTargets,
-    settings.underlineLinks,
     settings.readableWidthPixels,
   ]);
   useLayoutEffect(() => {

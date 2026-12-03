@@ -159,7 +159,7 @@ export default function FlowEditor({
       }
       event.preventDefault();
       if (phase === 'open') {
-        setMenu({ ...pendingMenu.current, forceApp: pending });
+        setMenu({ ...pendingMenu.current });
         if (!pending) {
           pendingMenu.current = null;
         }
@@ -664,7 +664,6 @@ export default function FlowEditor({
       {menu && (
         <ContextMenu
           {...menu}
-          forceApp={menu.forceApp}
           onClose={() => {
             setMenu(null);
             menuEvent.current = null;

@@ -106,24 +106,6 @@ module.exports = async function runScenario({
   await wait(
     "[...document.querySelectorAll('.flow-grid tbody tr:first-child textarea')].every((el, index) => el.offsetHeight === window.__taglineTestShortHeights[index])"
   );
-  const flowStyles = () =>
-    js(`['.flow-grid textarea', '.flow-grid th input', '.flow-add-row', '.flow-grid .mini']
-      .map(selector => {
-        const style = getComputedStyle(document.querySelector(selector));
-        return [style.backgroundColor, style.color, style.borderWidth, style.borderRadius];
-      })`);
-  const themedFlowStyles = await flowStyles();
-  await js("document.documentElement.classList.add('native-ui')");
-  assert.deepEqual(
-    await flowStyles(),
-    themedFlowStyles,
-    'native form styles leave flow controls intact'
-  );
-  assert.equal(
-    await js("getComputedStyle(document.querySelector('.flow-grid textarea')).appearance"),
-    'none'
-  );
-  await js("document.documentElement.classList.remove('native-ui')");
   await delay(200);
   await js("document.querySelector('.flow-grid textarea')?.blur()");
   await wait("!document.querySelector('.flow-grid textarea')");
@@ -263,14 +245,6 @@ module.exports = async function runScenario({
   await button('.history-dialog button', 'Close');
   await click('.ribbon-settings-button');
   await wait("!!document.querySelector('.settings')");
-  await js("document.documentElement.classList.add('native-ui')");
-  assert.deepEqual(
-    await js(`['.settings-search input', '.settings-footer button', '.settings input[type="checkbox"]']
-      .map(selector => getComputedStyle(document.querySelector(selector)).appearance)`),
-    ['auto', 'auto', 'auto'],
-    'ordinary form fields, actions and checkboxes use native appearance'
-  );
-  await js("document.documentElement.classList.remove('native-ui')");
   await js(`document.querySelector('.settings-search input').focus()`);
   await context('.settings-search input');
   await wait("document.querySelector('.context-menu').contains(document.activeElement)");

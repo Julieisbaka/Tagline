@@ -2,12 +2,8 @@ function registerAppIpc(
   {
     app,
     ipcMain,
-    nativeTheme,
-    Menu,
-    dialog,
     clipboard,
     shell,
-    registerNativeUi,
     registerSpellcheck,
     createUpdateManager,
     installationInfo,
@@ -28,7 +24,6 @@ function registerAppIpc(
   },
   state
 ) {
-  registerNativeUi({ ipcMain, nativeTheme, Menu, dialog, getWindow: () => state.win });
   registerSpellcheck({ ipcMain, assertMainFrame: assertMainFrameSender });
   ipcMain.handle('app:editText', (event, action) => {
     assertMainFrameSender(event, 'Text editing');

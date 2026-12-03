@@ -4,24 +4,8 @@ import { dateValue, monthDays, moveMonth, parseDate } from '../lib/shared/calend
 import { containFocus, trapTabKey } from '../lib/ui/focusScope.js';
 import { useI18n } from '../lib/i18n/i18n.js';
 import Icon from './Icon.jsx';
-import { useNativeUi } from '../lib/ui/nativeUi.js';
 
 export default function DatePicker({ name, label, value, onChange }) {
-  const native = useNativeUi();
-  return native ? (
-    <input
-      type='date'
-      name={name}
-      aria-label={label}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  ) : (
-    <AppDatePicker name={name} label={label} value={value} onChange={onChange} />
-  );
-}
-
-function AppDatePicker({ name, label, value, onChange }) {
   const { t, locale } = useI18n();
   const id = useId();
   const root = useRef(null);

@@ -1169,7 +1169,6 @@ app.getAppPath = () => path.resolve(__dirname, '..');
           'strongFocusIndicators',
           'largerInterfaceText',
           'largerClickTargets',
-          'underlineLinks',
         ];
         for (const key of accessibilityKeys) {
           assert.equal(

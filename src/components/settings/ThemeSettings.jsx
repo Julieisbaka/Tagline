@@ -331,20 +331,6 @@ export default function ThemeSettings({ settings, update }) {
         />
       </SettingRow>
       <label className='setting-row'>
-        <span>{t('Use native UI controls')}</span>
-        <input
-          type='checkbox'
-          data-setting='nativeUi'
-          checked={settings.nativeUi}
-          onChange={(event) => update({ nativeUi: event.target.checked })}
-        />
-      </label>
-      <p>
-        {t(
-          'Use system date pickers, context menus, confirmations and standard form controls where available. Native controls follow the app light/dark mode and OS high-contrast settings where supported. Complex application dialogs remain in-app. May conflict with custom themes.'
-        )}
-      </p>
-      <label className='setting-row'>
         <span>{t('Import JSON theme')}</span>
         <input
           className='theme-file-input'

@@ -179,12 +179,6 @@ export default function SettingsPanels({
               'largerClickTargets',
               'Increase the size of controls to make them easier to activate.',
             ],
-            // DEPRECATED, TODO: Remove
-            [
-              'Always underline links',
-              'underlineLinks',
-              'Keep links underlined so they are recognizable without relying on color.',
-            ],
           ].map(([label, key, description]) => (
             <SettingRow key={key} label={t(label)} description={t(description)}>
               <input
