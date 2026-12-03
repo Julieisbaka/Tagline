@@ -13,14 +13,11 @@ function TreeNode({
   onOpen,
   onContext,
   onDropMove,
-  spaced,
   hideFlowExtension,
   showMarkdownExtension,
   pinnedPaths,
 }) {
   const { t } = useI18n();
-  // Folder underscores are an on-disk detail; show them as spaces only when the setting creates them.
-  const show = (name) => (spaced ? name.replace(/_/g, ' ') : name);
   const isFolder = node.type === 'folder';
   const open = expanded.has(node.path);
   const [dragOver, setDragOver] = useState(false);
@@ -57,10 +54,7 @@ function TreeNode({
           e.preventDefault();
           onContext(e, node);
         }}
-        title={node.path
-          .split('/')
-          .map((s, i, a) => (isFolder || i < a.length - 1 ? show(s) : s))
-          .join('/')}
+        title={node.path}
         {...dropProps}
       >
         {isFolder ? (
@@ -72,9 +66,7 @@ function TreeNode({
           />
         )}
         <span className='tree-label'>
-          {isFolder
-            ? show(node.name)
-            : displayName(node.path, hideFlowExtension, showMarkdownExtension)}
+          {isFolder ? node.name : displayName(node.path, hideFlowExtension, showMarkdownExtension)}
         </span>
         {pinnedPaths.has(node.path) && (
           <span className='tree-pin' title={t('Pinned')} aria-label={t('Pinned')} role='img'>
@@ -95,7 +87,6 @@ function TreeNode({
             onOpen={onOpen}
             onContext={onContext}
             onDropMove={onDropMove}
-            spaced={spaced}
             hideFlowExtension={hideFlowExtension}
             showMarkdownExtension={showMarkdownExtension}
             pinnedPaths={pinnedPaths}
@@ -112,7 +103,6 @@ export default function FileTree({
   onContext,
   onDropMove,
   revealPath,
-  spaced = false,
   hideFlowExtension = true,
   showMarkdownExtension = false,
   pinnedPaths = [],
@@ -193,7 +183,6 @@ export default function FileTree({
           onOpen={onOpen}
           onContext={onContext}
           onDropMove={onDropMove}
-          spaced={spaced}
           hideFlowExtension={hideFlowExtension}
           showMarkdownExtension={showMarkdownExtension}
           pinnedPaths={pinnedSet}

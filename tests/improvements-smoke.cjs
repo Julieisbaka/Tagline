@@ -432,22 +432,19 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
           );
         };
         await createFolder('New Folder');
-        assert.ok(await fs.stat(path.join(vault, 'New_Folder')));
+        assert.ok(await fs.stat(path.join(vault, 'New Folder')));
         await createFolder('New Folder', 'New Folder 1');
-        assert.ok(await fs.stat(path.join(vault, 'New_Folder_1')));
-        await settings('files');
-        await js("document.querySelector('[data-setting=underscoreFolders]').click()");
-        await click('.settings button', 'Done');
+        assert.ok(await fs.stat(path.join(vault, 'New Folder 1')));
         await createFolder('Literal Folder');
         assert.ok(await fs.stat(path.join(vault, 'Literal Folder')));
         await createFolder('Literal Folder', 'Literal Folder 1');
         assert.ok(await fs.stat(path.join(vault, 'Literal Folder 1')));
-        // With the setting off, the explorer shows on-disk underscores verbatim.
+        // Folder names are shown exactly as they are stored on disk.
         await wait(
           "[...document.querySelectorAll('.tree-label')].some(e => e.textContent === 'Old Folder')"
         );
         await wait(
-          "[...document.querySelectorAll('.tree-label')].some(e => e.textContent === 'New_Folder')"
+          "[...document.querySelectorAll('.tree-label')].some(e => e.textContent === 'New Folder')"
         );
         assert.ok(await fs.stat(path.join(vault, 'Old Folder', 'Sub Folder', 'Nested.md')));
         assert.equal(await fs.readFile(path.join(vault, 'Links.md'), 'utf8'), links);

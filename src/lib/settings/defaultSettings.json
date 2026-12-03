@@ -58,7 +58,6 @@
   "searchMaxResults": 200,
   "historyRetention": 50,
   "canvasHistoryMode": "complete",
-  "underscoreFolders": true,
   "hideFlowExtension": true,
   "showMarkdownExtension": false,
   "autoRelink": true,

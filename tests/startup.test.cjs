@@ -112,6 +112,36 @@ test('platform: snapshot scans once, reads each file once, and bounds parallel f
   assert.equal(reads, 65, 'Listing files never reads their content');
 });
 
+test('snapshot reserves its byte budget before concurrent reads', async (t) => {
+  const dir = await fixture(t);
+  for (let i = 0; i < 30; i++) {
+    await fs.writeFile(path.join(dir, `${i}.md`), 'x');
+  }
+
+  // Report the largest allowed file size: only 25 of these fit in 128 MiB.
+  const size = 5 * 1024 * 1024;
+  const lstat = fs.lstat;
+  t.mock.method(fs, 'lstat', async (file, ...args) => ({
+    ...(await lstat(file, ...args)),
+    size,
+    isFile: () => true,
+  }));
+
+  let reads = 0;
+  const readFile = fs.readFile;
+  t.mock.method(fs, 'readFile', async (file, ...args) => {
+    reads++;
+    // Yield so every worker reaches the budget check before the first read
+    // finishes. Without an atomic reservation they all pass it and read.
+    await new Promise((resolve) => setImmediate(resolve));
+    return readFile(file, ...args);
+  });
+
+  const snapshot = await readVaultSnapshot(dir);
+  assert.equal(reads, 25, 'concurrent workers do not read past the snapshot budget');
+  assert.equal(Object.keys(snapshot.contents).length, 25);
+});
+
 test('snapshot content cache invalidates on mtime or size changes', async (t) => {
   const dir = await fixture(t);
   const file = path.join(dir, 'Note.md');

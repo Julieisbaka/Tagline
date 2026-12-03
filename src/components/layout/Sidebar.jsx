@@ -83,7 +83,6 @@ export default function Sidebar({
   actions,
   settings,
   updateSettings,
-  spacedFolders = false,
   hideFlowExtension = true,
   showMarkdownExtension = false,
   extensions,
@@ -96,10 +95,7 @@ export default function Sidebar({
   const folders = useMemo(() => new Set(folderPaths(tree)), [tree]);
   const available = useMemo(() => new Set([...paths, ...folders]), [paths, folders]);
   const pinned = favorites.paths.filter((path) => available.has(path));
-  const folderLabel = (path) => {
-    const name = path.split('/').pop();
-    return spacedFolders ? name.replace(/_/g, ' ') : name;
-  };
+  const folderLabel = (path) => path.split('/').pop();
 
   const onDropMove = (from, toDir) => {
     const name = from.split('/').pop();
@@ -180,7 +176,6 @@ export default function Sidebar({
         onContext={(e, node) => setMenu({ x: e.clientX, y: e.clientY, node })}
         onDropMove={onDropMove}
         revealPath={revealPath}
-        spaced={spacedFolders}
         hideFlowExtension={hideFlowExtension}
         showMarkdownExtension={showMarkdownExtension}
         pinnedPaths={favorites.paths}

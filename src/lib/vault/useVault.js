@@ -1,5 +1,4 @@
 ﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { folderPaths, normalizeFolders } from './folderPaths.js';
 import { translate } from '../i18n/i18n.js';
 import {
   buildIndex,
@@ -20,18 +19,12 @@ const SAVED_STATUS_MS = 1400;
 
 /**
  * React hook that loads a vault and provides indexed, persisted vault operations.
- * @param {boolean} [underscoreFolders] - Indicates whether folder names should be prefixed with underscores.
  * @param {boolean} [autoRelink] - Enables automatic relinking of references within the vault.
  * @param {number} [historyRetention] - The number of historical versions to retain for each file.
  * @param {string} [canvasHistoryMode] - The mode for handling canvas history, e.g., 'complete'.
  * @returns {object} - An object containing the vault state, tree structure, contents, error state, readiness, initialization status, save statuses, and various vault operations.
  */
-export function useVault(
-  underscoreFolders = true,
-  autoRelink = true,
-  historyRetention = 50,
-  canvasHistoryMode = 'complete'
-) {
+export function useVault(autoRelink = true, historyRetention = 50, canvasHistoryMode = 'complete') {
   const [vault, setVault] = useState(null);
   const [tree, setTree] = useState([]);
   const [contents, setContents] = useState({});
@@ -55,19 +48,6 @@ export function useVault(
   historyRetentionRef.current = historyRetention;
   const canvasHistoryModeRef = useRef(canvasHistoryMode);
   canvasHistoryModeRef.current = canvasHistoryMode;
-  const directories = useMemo(() => folderPaths(tree), [tree]);
-
-  /**
-   * Normalize a new vault path according to the folder underscore preference.
-   * @param {string} path - The vault path to normalize.
-   * @param {boolean} [folder=false] - Indicates whether the path represents a folder.
-   * @returns {string} - The normalized vault path.
-   */
-  const normalize = useCallback(
-    (path, folder = false) =>
-      underscoreFolders ? normalizeFolders(path, folder, directories) : path,
-    [underscoreFolders, directories]
-  );
 
   /**
    * Store a vault operation error in hook state.
@@ -368,7 +348,7 @@ export function useVault(
   const createFile = useCallback(
     async (path, content = '') => {
       try {
-        const finalPath = await api.create(normalize(path), content);
+        const finalPath = await api.create(path, content);
         await reload();
         return finalPath;
       } catch (e) {
@@ -376,13 +356,13 @@ export function useVault(
         return null;
       }
     },
-    [reload, normalize]
+    [reload]
   );
 
   const createFolder = useCallback(
     async (path) => {
       try {
-        const p = await api.mkdir(normalize(path, true), underscoreFolders);
+        const p = await api.mkdir(path);
         await reload();
         return p;
       } catch (e) {
@@ -390,13 +370,12 @@ export function useVault(
         return null;
       }
     },
-    [reload, underscoreFolders, normalize]
+    [reload]
   );
 
   // Renames a file or folder and rewrites [[links]] and Canvas file nodes to renamed paths.
   const rename = useCallback(
     async (from, to) => {
-      to = normalize(to, directories.includes(from));
       if (from === to) {
         return to;
       }
@@ -475,7 +454,7 @@ export function useVault(
         return null;
       }
     },
-    [flush, reload, autoRelink, directories, normalize]
+    [flush, reload, autoRelink]
   );
 
   const remove = useCallback(

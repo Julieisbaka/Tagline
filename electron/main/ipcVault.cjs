@@ -355,7 +355,7 @@ function registerVaultIpc(
       }
       await fs.mkdir(path.dirname(resolveInVault(rel, vaultRoot)), { recursive: true });
       for (let attempt = 0; attempt < 10; attempt++) {
-        const finalRel = uniquePath(rel, false, false, vaultRoot);
+        const finalRel = uniquePath(rel, false, vaultRoot);
         try {
           await fs.writeFile(resolveInVault(finalRel, vaultRoot), content, {
             encoding: 'utf8',
@@ -375,11 +375,8 @@ function registerVaultIpc(
     });
   });
 
-  ipcMain.handle('fs:mkdir', async (event, rel, underscoreFolders) => {
+  ipcMain.handle('fs:mkdir', async (event, rel) => {
     assertMainFrameSender(event, 'Vault file access');
-    if (typeof underscoreFolders !== 'boolean') {
-      throw new Error('Invalid folder path preference.');
-    }
     const vaultRoot = state.vaultRoot;
     return serializeVaultMutation(async () => {
       if (state.vaultRoot !== vaultRoot) {
@@ -387,7 +384,7 @@ function registerVaultIpc(
       }
       await fs.mkdir(path.dirname(resolveInVault(rel, vaultRoot)), { recursive: true });
       for (let attempt = 0; attempt < 10; attempt++) {
-        const finalRel = uniquePath(rel, true, underscoreFolders, vaultRoot);
+        const finalRel = uniquePath(rel, true, vaultRoot);
         try {
           await fs.mkdir(resolveInVault(finalRel, vaultRoot));
           return toPosix(finalRel);

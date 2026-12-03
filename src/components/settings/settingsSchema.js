@@ -89,17 +89,6 @@ export const SETTING_GROUPS = [
   },
   {
     section: 'files',
-    title: 'Folder paths',
-    items: [
-      {
-        key: 'underscoreFolders',
-        type: 'checkbox',
-        label: 'Use underscores for spaces in folder paths',
-      },
-    ],
-  },
-  {
-    section: 'files',
     title: 'File names',
     items: [
       {

@@ -109,21 +109,29 @@ async function loadVault(dir, base, includeContents) {
           const cached = cachedContents.get(node.path);
           let text;
           if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
-            text = cached.text;
-          } else {
+            // Cached content still occupies space in the snapshot, so it must
+            // be budgeted just like a fresh read.
             if (totalBytes + stat.size > MAX_SNAPSHOT_TOTAL_BYTES) {
               continue;
             }
-            text = await fs.readFile(full, 'utf8');
+            totalBytes += stat.size;
+            text = cached.text;
+          } else {
+            // Reserve the budget before awaiting the read. Checking before and
+            // after the await lets every concurrent worker pass the check while
+            // totalBytes is still unchanged, so they all read beyond the limit.
             if (totalBytes + stat.size > MAX_SNAPSHOT_TOTAL_BYTES) {
               continue;
+            }
+            totalBytes += stat.size;
+            try {
+              text = await fs.readFile(full, 'utf8');
+            } catch (error) {
+              totalBytes -= stat.size;
+              throw error;
             }
             cachedContents.set(node.path, { mtimeMs: stat.mtimeMs, size: stat.size, text });
           }
-          if (totalBytes + stat.size > MAX_SNAPSHOT_TOTAL_BYTES) {
-            continue;
-          }
-          totalBytes += stat.size;
           texts.set(node.path, text);
         }
       }

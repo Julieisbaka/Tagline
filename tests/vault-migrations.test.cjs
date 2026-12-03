@@ -734,7 +734,7 @@ test('fs:create and fs:mkdir stop after ten EEXIST collisions', async () => {
     {}
   );
   await assert.rejects(handlers['fs:create']({}, 'Note.md'), /after 10 attempts/);
-  await assert.rejects(handlers['fs:mkdir']({}, 'Folder', false), /after 10 attempts/);
+  await assert.rejects(handlers['fs:mkdir']({}, 'Folder'), /after 10 attempts/);
   assert.equal(fileAttempts, 10);
   assert.equal(folderAttempts, 10);
 });

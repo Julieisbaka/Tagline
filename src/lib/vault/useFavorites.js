@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { MAX_PINS } from '../../../electron/pinsLimits.mjs';
 import { translate } from '../i18n/i18n.js';
-
-// Mirrors MAX_PINS in electron/pinsFile.cjs: the writer rejects anything longer.
-const MAX_PINS = 10_000;
 
 /**
  * Drop entries the pins writer would reject and cap the list to its limit.

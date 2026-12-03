@@ -23,12 +23,7 @@ export default function App() {
   const { t } = useI18n();
   const confirm = useConfirm();
   const [settings, updateSettings] = useSettings();
-  const v = useVault(
-    settings.underscoreFolders,
-    settings.autoRelink,
-    settings.historyRetention,
-    settings.canvasHistoryMode
-  );
+  const v = useVault(settings.autoRelink, settings.historyRetention, settings.canvasHistoryMode);
   const favorites = useFavorites(v.vault?.root);
   const tabs = useTabs(v.vault?.root, settings.persistWorkspaceTabs, favorites.unpinTab);
   const [modes, setModes] = useState({});

@@ -414,7 +414,6 @@ export default function AppLayout({ app }) {
           paths={paths}
           settings={settings}
           updateSettings={updateSettings}
-          spacedFolders={settings.underscoreFolders}
           hideFlowExtension={settings.hideFlowExtension}
           showMarkdownExtension={settings.showMarkdownExtension}
           extensions={ext}

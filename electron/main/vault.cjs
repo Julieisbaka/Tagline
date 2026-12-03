@@ -288,11 +288,11 @@ function createVault({ app, path, fs, fssync, randomUUID, process, dialog }, sta
 
   const toPosix = (p) => p.split(path.sep).join('/');
 
-  function uniquePath(rel, folder = false, underscoreFolders = false, vaultRoot = state.vaultRoot) {
+  function uniquePath(rel, folder = false, vaultRoot = state.vaultRoot) {
     const ext = folder ? '' : path.extname(rel);
     const stem = rel.slice(0, rel.length - ext.length);
     for (let i = 0; i < 10; i++) {
-      const candidate = i === 0 ? rel : `${stem}${underscoreFolders ? '_' : ' '}${i}${ext}`;
+      const candidate = i === 0 ? rel : `${stem} ${i}${ext}`;
       if (!fssync.existsSync(resolveInVault(candidate, vaultRoot))) {
         return candidate;
       }
