@@ -5,6 +5,7 @@ const { publicLookup, validateUrl } = require('./citationMetadata.cjs');
 const MAX_URLS = 500;
 const MAX_CONCURRENT = 4;
 const MAX_REDIRECTS = 4;
+const MAX_ARCHIVE_BYTES = 1024 * 1024;
 const USER_AGENT = 'Tagline/0.0.1 EvidenceCheckup';
 const DEAD_STATUSES = new Set([404, 410]);
 
@@ -75,9 +76,26 @@ function archiveSnapshot(address, timeoutMs) {
           return resolve('');
         }
         const chunks = [];
-        response.on('data', (chunk) => chunks.push(chunk));
+        let received = 0;
+        let truncated = false;
+        response.on('data', (chunk) => {
+          if (truncated) {
+            return;
+          }
+          received += chunk.length;
+          if (received > MAX_ARCHIVE_BYTES) {
+            truncated = true;
+            response.resume();
+            response.destroy();
+            return;
+          }
+          chunks.push(chunk);
+        });
         response.on('error', () => resolve(''));
         response.on('end', () => {
+          if (truncated) {
+            return resolve('');
+          }
           try {
             const closest = JSON.parse(Buffer.concat(chunks).toString('utf8')).archived_snapshots
               ?.closest;

@@ -314,6 +314,7 @@ async function migrateVault(root, steps = migrations) {
       preserveTimestamps: true,
       errorOnExist: true,
       force: false,
+      verbatimSymlinks: true,
     });
     for (const step of plan) {
       await step.up(stage);

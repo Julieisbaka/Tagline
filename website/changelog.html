@@ -71,6 +71,21 @@
               position when switching tabs or reopening the workspace.
             </li>
           </ul>
+          <h3>Fixed</h3>
+          <ul>
+            <li>
+              Vault migration staging now preserves symbolic links
+              (<code>verbatimSymlinks: true</code>) instead of dereferencing them into static
+              copies, matching the file move path. Symlinked vault folders stay as links, outside
+              targets are not copied in, and cyclic links cannot cause unbounded disk growth or
+              aborts during migration.
+            </li>
+            <li>
+              Wayback Machine archive responses during link-rot checks are capped at 1 MB.
+              Oversized responses are treated as unavailable instead of being fully buffered and
+              parsed, preventing a hostile archive response from OOMing the background link check.
+            </li>
+          </ul>
         </section>
         <section id="v0-2-2">
           <span id="v0.2.2"></span>
