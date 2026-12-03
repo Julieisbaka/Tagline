@@ -53,19 +53,26 @@ test('keyword search finds flow cells and treats sheet and column names as headi
   assert.ok(filtered['Round.flow'].includes('Neg block text'));
 });
 
-test('flow cells contribute links, backlinks and tags to the vault index', async () => {
+test('flow cells contribute links and backlinks without indexing inline tags', async () => {
   const { buildIndex } = await import('../src/lib/vault/vault.js');
+  const { searchVault } = await import('../src/lib/search/search.js');
   const contents = {
     'Round.flow': flowFile([
       { name: 'Case', columns: ['1AC'], rows: [['See [[Notes]] and #neg']] },
     ]),
-    'Notes.md': 'Links to [[Round.flow#Case]].',
+    'Notes.md': '---\ntags: [neg]\n---\nLinks to [[Round.flow#Case]].',
   };
   const index = buildIndex(contents);
   assert.deepEqual(index.links['Round.flow'], ['Notes.md']);
   assert.deepEqual(index.backlinks['Round.flow'], ['Notes.md']);
   assert.ok(index.backlinks['Notes.md'].includes('Round.flow'));
-  assert.ok(index.tags.neg.includes('Round.flow'));
+  assert.deepEqual(index.tags.neg, ['Notes.md']);
+  assert.deepEqual(searchVault(contents, index, '"#neg"').map((result) => result.path), [
+    'Round.flow',
+  ]);
+  assert.deepEqual(searchVault(contents, index, 'tag:neg').map((result) => result.path), [
+    'Notes.md',
+  ]);
 });
 
 test('flowDocument maps synthetic cell lines back to sheet, row and column', async () => {
