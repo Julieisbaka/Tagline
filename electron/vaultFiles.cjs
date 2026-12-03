@@ -4,6 +4,8 @@ const path = require('node:path');
 const ignore = require('ignore');
 
 const NOTE_EXTS = ['.md', '.flow', '.canvas', '.json'];
+const MAX_SNAPSHOT_FILE_BYTES = 5 * 1024 * 1024;
+const MAX_SNAPSHOT_TOTAL_BYTES = 128 * 1024 * 1024;
 const contentsCache = new Map();
 
 function isWithin(root, target) {
@@ -28,6 +30,11 @@ async function loadVault(dir, base, includeContents) {
   const realRoot = await fs.realpath(root);
   let cachedContents;
   if (includeContents) {
+    for (const cachedRoot of contentsCache.keys()) {
+      if (cachedRoot !== root) {
+        contentsCache.delete(cachedRoot);
+      }
+    }
     cachedContents = contentsCache.get(root);
     if (!cachedContents) {
       cachedContents = new Map();
@@ -70,6 +77,7 @@ async function loadVault(dir, base, includeContents) {
   }
   const texts = new Map();
   let next = 0;
+  let totalBytes = 0;
   const workers = await Promise.allSettled(
     Array.from({ length: Math.min(FILE_CONCURRENCY, files.length) }, async () => {
       while (next < files.length) {
@@ -94,12 +102,28 @@ async function loadVault(dir, base, includeContents) {
         node.mtime = stat.mtimeMs;
         if (includeContents) {
           seen.add(node.path);
+          if (stat.size > MAX_SNAPSHOT_FILE_BYTES) {
+            cachedContents.delete(node.path);
+            continue;
+          }
           const cached = cachedContents.get(node.path);
-          const text =
-            cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size
-              ? cached.text
-              : await fs.readFile(full, 'utf8');
-          cachedContents.set(node.path, { mtimeMs: stat.mtimeMs, size: stat.size, text });
+          let text;
+          if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
+            text = cached.text;
+          } else {
+            if (totalBytes + stat.size > MAX_SNAPSHOT_TOTAL_BYTES) {
+              continue;
+            }
+            text = await fs.readFile(full, 'utf8');
+            if (totalBytes + stat.size > MAX_SNAPSHOT_TOTAL_BYTES) {
+              continue;
+            }
+            cachedContents.set(node.path, { mtimeMs: stat.mtimeMs, size: stat.size, text });
+          }
+          if (totalBytes + stat.size > MAX_SNAPSHOT_TOTAL_BYTES) {
+            continue;
+          }
+          totalBytes += stat.size;
           texts.set(node.path, text);
         }
       }
@@ -114,7 +138,7 @@ async function loadVault(dir, base, includeContents) {
     for (const node of nodes) {
       if (node.type === 'folder') {
         collect(node.children);
-      } else {
+      } else if (texts.has(node.path)) {
         contents[node.path] = texts.get(node.path);
       }
     }
@@ -124,6 +148,30 @@ async function loadVault(dir, base, includeContents) {
     for (const rel of cachedContents.keys()) {
       if (!seen.has(rel)) {
         cachedContents.delete(rel);
+      }
+    }
+    let cachedBytes = 0;
+    for (const entry of cachedContents.values()) {
+      cachedBytes += entry.size || 0;
+    }
+    if (cachedBytes > MAX_SNAPSHOT_TOTAL_BYTES) {
+      for (const [rel, entry] of cachedContents) {
+        if (cachedBytes <= MAX_SNAPSHOT_TOTAL_BYTES) {
+          break;
+        }
+        if (!texts.has(rel)) {
+          cachedContents.delete(rel);
+          cachedBytes -= entry.size || 0;
+        }
+      }
+      if (cachedBytes > MAX_SNAPSHOT_TOTAL_BYTES) {
+        for (const [rel, entry] of cachedContents) {
+          if (cachedBytes <= MAX_SNAPSHOT_TOTAL_BYTES) {
+            break;
+          }
+          cachedContents.delete(rel);
+          cachedBytes -= entry.size || 0;
+        }
       }
     }
   }
