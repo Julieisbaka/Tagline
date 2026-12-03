@@ -127,7 +127,11 @@ function createVaultContext({
   const readNote = async (rel) => {
     const target = resolve(rel, { note: true });
     try {
-      return { ...target, text: await fs.readFile(target.full, 'utf8') };
+      const text = await fs.readFile(target.full, 'utf8');
+      if (text.length > MAX_NOTE_CHARACTERS) {
+        throw new ToolError(`Note content exceeds ${MAX_NOTE_CHARACTERS} characters.`);
+      }
+      return { ...target, text };
     } catch (error) {
       if (error.code === 'ENOENT' || error.code === 'EISDIR') {
         throw new ToolError(`Note not found: ${target.rel}`);

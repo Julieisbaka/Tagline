@@ -236,11 +236,14 @@ export function useAppExtensions({
         return path;
       }),
     compareAndSwap: (path, expected, content) =>
-      enqueueVault(() => {
+      enqueueVault(async () => {
         if (requireNote(path) !== expected) {
           return false;
         }
         v.updateContent(path, content);
+        if (!(await v.flush())) {
+          throw new Error(`Could not save ${path}.`);
+        }
         return true;
       }),
     delete: (path) =>

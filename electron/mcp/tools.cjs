@@ -77,10 +77,15 @@ function createTools(
         required: ['text'],
       },
       annotations: { readOnlyHint: true },
-      run: async ({ text } = {}) => ({
-        model: 'Xenova/all-MiniLM-L6-v2',
-        vector: await requireModels().embeddings.embed(text),
-      }),
+      run: async ({ text } = {}) => {
+        if (typeof text !== 'string' || text.length > 10000) {
+          throw new ToolError('text must be a string of at most 10000 characters.');
+        }
+        return {
+          model: 'Xenova/all-MiniLM-L6-v2',
+          vector: await requireModels().embeddings.embed(text),
+        };
+      },
     },
     {
       name: 'summarize_text',
@@ -93,7 +98,12 @@ function createTools(
         required: ['text'],
       },
       annotations: { readOnlyHint: true },
-      run: async ({ text } = {}) => ({ summary: await requireModels().summary.summarize(text) }),
+      run: async ({ text } = {}) => {
+        if (typeof text !== 'string' || text.length > 500000) {
+          throw new ToolError('text must be a string of at most 500000 characters.');
+        }
+        return { summary: await requireModels().summary.summarize(text) };
+      },
     },
     {
       name: 'analyze_hypotheses',

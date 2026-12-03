@@ -274,11 +274,13 @@ function createVault({ app, path, fs, fssync, randomUUID, process, dialog }, sta
     const root = path.resolve(vaultRoot);
     const full = path.resolve(root, rel);
     const relCheck = path.relative(root, full);
-    if (relCheck.startsWith('..') || path.isAbsolute(relCheck)) {
+    // Allow filenames starting with . or .. (e.g., .notes.md) but reject path traversal (../)
+    if ((relCheck.startsWith('../') || relCheck === '..') || path.isAbsolute(relCheck)) {
       throw new Error('Path escapes vault: ' + rel);
     }
     const realCheck = path.relative(nearestRealpath(root), nearestRealpath(full));
-    if (realCheck.startsWith('..') || path.isAbsolute(realCheck)) {
+    // Allow filenames starting with . or .. (e.g., .notes.md) but reject path traversal (../)
+    if ((realCheck.startsWith('../') || realCheck === '..') || path.isAbsolute(realCheck)) {
       throw new Error('Path escapes vault: ' + rel);
     }
     return full;
