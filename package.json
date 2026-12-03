@@ -66,6 +66,14 @@
       "!**/tests/**/*",
       "!**/docs/**/*",
       "!**/*.map",
+      "!node_modules/.bin/**/*",
+      "!node_modules/**/package-lock.json",
+      "!node_modules/**/*.md",
+      "!node_modules/**/__tests__/**/*",
+      "!node_modules/**/example/**/*",
+      "!node_modules/**/examples/**/*",
+      "!node_modules/**/test/**/*",
+      "!node_modules/**/tests/**/*",
       "!node_modules/onnxruntime-node/bin/napi-v*/*/!(${arch})/**/*"
     ],
     "asarUnpack": [

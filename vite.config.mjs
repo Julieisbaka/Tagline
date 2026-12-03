@@ -42,5 +42,16 @@ export default defineConfig({
     emptyOutDir: true,
     chunkSizeWarningLimit: 2000,
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks: (id) => {
+          if (id.includes('node_modules')) {
+            if (id.includes('@tiptap') || id.includes('@codemirror')) {return 'vendor-editor';}
+            if (id.includes('react') || id.includes('react-dom')) {return 'vendor-react';}
+            return 'vendor';
+          }
+        },
+      },
+    },    
   },
 });
