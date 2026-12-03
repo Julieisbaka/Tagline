@@ -338,28 +338,21 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
         });
         await wait("!!document.querySelector('.note-actions')");
         await click('.note-actions button', 'Create citation');
-        await wait("document.querySelector('[name=accessed]')");
+        await wait("!!document.querySelector('[name=accessed]')");
         await input('[name=accessed]', '2024-03-04');
         assert.equal(await js("document.querySelector('[name=accessed]').value"), '2024-03-04');
+        await click('.citation-dialog button', 'Cancel');
 
-        const messageBox = dialog.showMessageBox;
-        let confirmation;
-        dialog.showMessageBox = async (_win, options) => {
-          confirmation = options;
-          return { response: 0 };
-        };
-        try {
-          await js("document.querySelector('[data-setting=customCssEnabled]').click()");
-          for (let i = 0; i < 40 && !confirmation; i++) {
-            await delay(25);
-          }
-          assert.ok(confirmation?.message.includes('Custom CSS'));
-          await wait("!document.querySelector('[data-setting=customCssEnabled]').checked");
-          assert.equal(await js("!!document.querySelector('.confirm-dialog')"), false);
-        } finally {
-          dialog.showMessageBox = messageBox;
-        }
+        await settings();
         await js("document.querySelector('[data-section=appearance]').click()");
+        await js("document.querySelector('[data-setting=customCssEnabled]').click()");
+        await wait("!!document.querySelector('.confirm-dialog')");
+        assert.ok(
+          await js("document.querySelector('.confirm-dialog').textContent.includes('Custom CSS')")
+        );
+        await click('.confirm-dialog button', 'Cancel');
+        await wait("!document.querySelector('[data-setting=customCssEnabled]').checked");
+        assert.equal(await js("!!document.querySelector('.confirm-dialog')"), false);
         await click('.settings button', 'Done');
         await click('.note-actions button', 'Create citation');
         await wait("document.querySelector('[name=accessed]')?.type === 'text'");
