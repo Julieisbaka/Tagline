@@ -179,6 +179,7 @@ export default function SettingsPanels({
               'largerClickTargets',
               'Increase the size of controls to make them easier to activate.',
             ],
+            // DEPRECATED, TODO: Remove
             [
               'Always underline links',
               'underlineLinks',
