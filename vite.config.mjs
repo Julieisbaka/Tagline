@@ -48,6 +48,8 @@ export default defineConfig({
           if (id.includes('node_modules')) {
             if (id.includes('@tiptap') || id.includes('@codemirror')) {return 'vendor-editor';}
             if (id.includes('react') || id.includes('react-dom')) {return 'vendor-react';}
+            if (id.includes('compromise')) {return 'vendor-nlp';}
+            if (id.includes('dompurify')) {return 'vendor-sanitize';}
             return 'vendor';
           }
         },
