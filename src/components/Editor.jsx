@@ -138,6 +138,10 @@ export default function Editor({
 
     const actions = {
       find: openSearchPanel,
+      'send-card': (view) => {
+        const { from, to, head } = view.state.selection.main;
+        cb.current.onSendCard(head, view.state.sliceDoc(from, to));
+      },
       ...SOURCE_ACTIONS,
     };
     const debateKeys = Prec.highest(
@@ -166,6 +170,10 @@ export default function Editor({
         : []),
       ...(settings.sourceAutocomplete ? [autocompletion({ override: [wikiComplete] })] : []),
       debateKeys,
+      keymap.of({
+        key: editorBinding(binding('send-card', keybindings)),
+        run: actions['send-card'],
+      }),
       ...debateDecorations,
       extensionDiagnostics,
       ...editorTheme,
