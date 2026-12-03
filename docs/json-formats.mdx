@@ -40,7 +40,7 @@ The Tagline repository includes VS Code settings that associate speech flows, bu
 
 For example, this setting associates every `.flow` file in the workspace with a local copy of the flow schema:
 
-```json
+```json settings.json
 {
   "json.schemas": [
     {
@@ -74,6 +74,5 @@ Alternatively, add a `$schema` property near the top of a JSON document. This ex
 References are relative to each schema's location rather than an absolute remote ID, so a copied schema folder can be used offline. Some application import/export paths normalize files; do not rely on `$schema` being retained by every exporter.
 
 <Note>
-**Related:** See [themes](/customization#themes), the [extension overview](/customization#extensions), and the [Extension API reference](/extension-api) for application setup and development.
+  **Related:** See [themes](/customization#themes), the [extension overview](/customization#extensions), and the [Extension API reference](/extension-api) for application setup and development.
 </Note>
-

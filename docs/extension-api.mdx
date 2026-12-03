@@ -5,10 +5,10 @@ description: "Build Tagline extensions with the manifest format, permissions, sa
 
 ## Install and reload {#install}
 
-1. Open **Settings &gt; Extensions &gt; Open extensions folder**.
+1. Open **Settings \> Extensions \> Open extensions folder**.
 2. Create a subfolder containing `manifest.json` and its referenced files.
 3. Select **Reload extensions**, review the requested permissions, and enable the extension.
-4. Find contributed commands in the command palette (<kbd>{/* TAGLINE:KEY:commands */}Mod+P{/* /TAGLINE */}</kbd>) and themes in **Settings &gt; Appearance &gt; Theme**.
+4. Find contributed commands in the command palette (<kbd>Mod\+P</kbd>) and themes in **Settings \> Appearance \> Theme**.
 
 Extensions live in the app profile, not in a vault. Reload after changing extension files. Reloading recreates enabled script hosts; disabling removes the host and its contributions but does not explicitly delete its private stored data.
 
@@ -35,7 +35,7 @@ This example needs `ui` permission and a declared `welcome` webview. Entry evalu
 
 ## Browse and publish extensions {#registry}
 
-**Settings &gt; Extensions &gt; Browse extensions** lists community extensions from the [Tagline extension registry](https://github.com/Julieisbaka/Tagline/blob/main/extensions/registry.json). Tagline contacts GitHub only after you select **Browse registry**. Each card shows the name, version, authors, description, permissions, and network hosts read from the extension's `manifest.json`. Installed extensions show **Installed**, or **Update to vX** when the registry version differs.
+**Settings \> Extensions \> Browse extensions** lists community extensions from the [Tagline extension registry](https://github.com/Julieisbaka/Tagline/blob/main/extensions/registry.json). Tagline contacts GitHub only after you select **Browse registry**. Each card shows the name, version, authors, description, permissions, and network hosts read from the extension's `manifest.json`. Installed extensions show **Installed**, or **Update to vX** when the registry version differs.
 
 Installing resolves the listed ref to a commit, downloads only the files in that folder, checks every file against its Git blob hash, then uses the same validation, size limits, and permission review as installing from a folder. Registry extensions are not reviewed by Tagline; install only extensions you trust.
 
@@ -44,7 +44,7 @@ Installing resolves the listed ref to a commit, downloads only the files in that
 1. Publish the extension folder (with `manifest.json` at its root) in a public GitHub repository. Declare `authors`, and set `sourceUrl` to exactly the URL you will list in the registry.
 2. Open a pull request that appends its URL to `extensions/registry.json`:
 
-```json
+```json registry.json
 {
   "version": 1,
   "extensions": [
@@ -72,11 +72,11 @@ Enabling an extension that declares any of these capabilities requires an explic
 
 Tagline computes a review signature from the manifest’s declared permissions (sorted), network hosts, settings, ribbon items, panels, and webviews, then derives a SHA-256 token from that value. Reloading extensions recomputes the token and compares it with the stored approval. Changing any reviewed field invalidates the approval; for example, adding `network`, `secrets`, or `api`, changing `networkHosts`, or changing a declared setting requires a new review.
 
-Only **Settings &gt; Extensions** can enable or approve an extension, and enabling requires the token for its current manifest. A missing or stale token is rejected with “Extension permissions or settings changed. Reload and review before enabling.” After a successful enable, the approval signature is stored in `extensionReviews` in the app's `config.json`. On every launch and reload, Tagline scans each manifest and checks its stored approval again.
+Only **Settings \> Extensions** can enable or approve an extension, and enabling requires the token for its current manifest. A missing or stale token is rejected with “Extension permissions or settings changed. Reload and review before enabling.” After a successful enable, the approval signature is stored in `extensionReviews` in the app's `config.json`. On every launch and reload, Tagline scans each manifest and checks its stored approval again.
 
-If an approval no longer matches, the extension is treated as disabled: its host does not start, its commands are unavailable, and its selectable themes fall back to the default palette until you review and enable it again. Extensions that declare a gated capability but have no stored approval—including extensions installed before reviews were introduced—also need review. The native menu can open **Settings &gt; Extensions** only; it cannot enable or approve an extension.
+If an approval no longer matches, the extension is treated as disabled: its host does not start, its commands are unavailable, and its selectable themes fall back to the default palette until you review and enable it again. Extensions that declare a gated capability but have no stored approval—including extensions installed before reviews were introduced—also need review. The native menu can open **Settings \> Extensions** only; it cannot enable or approve an extension.
 
-An extension declaring `network` must also declare `networkHosts`, a list of exact lowercase hostnames. Tagline includes this list in the review signature and shows it in **Settings &gt; Extensions**. Review the requested hosts before approving the extension.
+An extension declaring `network` must also declare `networkHosts`, a list of exact lowercase hostnames. Tagline includes this list in the review signature and shows it in **Settings \> Extensions**. Review the requested hosts before approving the extension.
 
 ## A minimal command extension {#minimal}
 
@@ -88,7 +88,7 @@ debate-tools/
   main.js
 ```
 
-```json
+```json manifest.json
 {
   "manifestVersion": 1,
   "id": "debate-tools",
@@ -107,7 +107,7 @@ debate-tools/
 }
 ```
 
-```js
+```js main.js
 await tagline.commands.register('insert-reminder', async () => {
   const note = await tagline.editor.getActiveNote();
   if (!note || !/\.md$/i.test(note.path) || note.mode === 'read') {
@@ -134,7 +134,7 @@ debate-kit/
   templates/case-note.md
 ```
 
-```json
+```json manifest.json
 {
   "manifestVersion": 1,
   "id": "debate-kit",
@@ -157,7 +157,7 @@ debate-kit/
 
 Catalogs are flat JSON string maps, such as `{ "welcome": "Welcome, {name}" }`. Keys are isolated under `ext.debate-kit`; an entry script can call `await tagline.i18n.t('welcome', { name: 'Kim' })`. Add a `main` script to the manifest to use that API. Extensions can add a catalog for an existing locale or declare a new language with `contributes.languages`:
 
-```json
+```json manifest.json
 {
   "contributes": {
     "languages": [
@@ -167,7 +167,7 @@ Catalogs are flat JSON string maps, such as `{ "welcome": "Welcome, {name}" }`. 
 }
 ```
 
-The new locale becomes available in **Settings &gt; Appearance &gt; Language** while the extension is enabled. An `en`, `es`, or `fr` catalog continues to translate built-in or existing locale behavior. Contributed fonts appear in the font-family setting, and templates appear in template commands and **Settings &gt; General &gt; Templates**. Assets disappear when the extension is disabled; templates are never copied into the vault.
+The new locale becomes available in **Settings \> Appearance \> Language** while the extension is enabled. An `en`, `es`, or `fr` catalog continues to translate built-in or existing locale behavior. Contributed fonts appear in the font-family setting, and templates appear in template commands and **Settings \> General \> Templates**. Assets disappear when the extension is disabled; templates are never copied into the vault.
 
 ## Manifest reference {#manifest}
 
@@ -190,7 +190,7 @@ The new locale becomes available in **Settings &gt; Appearance &gt; Language** w
 | `contributes.translations` | Optional locale-to-file map such as `{ "en": "locales/en.json", "de": "locales/de.json" }`. Keys use lowercase BCP 47-style locale IDs. Each file is a flat JSON map of string keys to translations; keys are isolated by extension ID. Use `tagline.i18n.t(key, values)` in the extension script. |
 | `contributes.languages` | Optional list of up to 32 wholly new languages, each as `{ "id": "de", "name": "Deutsch", "file": "locales/de.json", "deprecated": false }`. The locale ID must be new and lowercase; it cannot duplicate a built-in language or use the same file as `contributes.translations`. New languages appear in the app Language setting and make the matching catalog active. `deprecated` marks an optional language that should be displayed with a warning label. |
 | `contributes.fonts` | Up to 20 `{ family, file, license, source?, weight?, style? }` entries for bundled `.woff2`, `.woff`, `.ttf`, or `.otf` files. License is required; HTTPS source URL is optional. Families appear in the font-family setting while enabled. |
-| `contributes.templates` | Up to 50 `{ id, title, file }` Markdown files, available from template commands and **Settings &gt; General &gt; Templates** without copying into a vault. |
+| `contributes.templates` | Up to 50 `{ id, title, file }` Markdown files, available from template commands and **Settings \> General \> Templates** without copying into a vault. |
 | `contributes.settings` | Up to {/* TAGLINE:LIMIT:extensionSettings */}32{/* /TAGLINE */} typed settings; requires `settings` permission. |
 | `contributes.panels`, `contributes.webviews` | Up to 10 `{ id, title }` declarations each; require `ui` permission and `main`. Panels may set `placement` to `right-panel` (default), `sidebar-bottom`, or `editor-side`, `persistVisibility: true`, and a simple `when` filter using `extensions` and/or `mode`. |
 | `contributes.ribbonItems` | Up to 10 `{ id, title, icon, command }` shortcuts; requires `ui` and a declared command. Unknown icon names use the file icon. |
@@ -198,7 +198,7 @@ The new locale becomes available in **Settings &gt; Appearance &gt; Language** w
 | `contributes.contextMenus` | Up to 50 `{ id, title, context, command }` actions for `editor`, `file-explorer`, `tab`, `canvas`, or `flow`; require `ui` and a declared command. |
 | `contributes.fileHandlers` | Up to 20 explicit “Open with” actions for `.md`, `.flow`, or `.canvas`. Priority (0–100) only orders matching handlers; native open behavior is unchanged. |
 
-Contribution IDs use the extension-ID character rules. Paths must remain inside the extension folder; absolute paths, traversal, and symlinks resolving outside it are rejected. Default file limits are 1 MiB for scripts and 64 KiB per contributed theme. Translation catalogs are limited to 256 KiB each; fonts to 10 MiB each and 20 MiB in total; templates to 1 MiB each and 4 MiB in total. These declarative assets need no permissions and are removed from the app when the extension is disabled. The aggregate JSON size of theme files loaded from one extension is limited to {/* TAGLINE:LIMIT:themePreviewBytes */}524,288{/* /TAGLINE */} bytes by default; this **Theme preview bytes** limit can be adjusted from {/* TAGLINE:LIMIT:themePreviewBytes.min */}1,024{/* /TAGLINE */} to {/* TAGLINE:LIMIT:themePreviewBytes.max */}4,194,304{/* /TAGLINE */} bytes. Per-file limits apply independently. Limits are adjustable within fixed bounds in **Settings &gt; Advanced settings &gt; Theme and extension limits**.
+Contribution IDs use the extension-ID character rules. Paths must remain inside the extension folder; absolute paths, traversal, and symlinks resolving outside it are rejected. Default file limits are 1 MiB for scripts and 64 KiB per contributed theme. Translation catalogs are limited to 256 KiB each; fonts to 10 MiB each and 20 MiB in total; templates to 1 MiB each and 4 MiB in total. These declarative assets need no permissions and are removed from the app when the extension is disabled. The aggregate JSON size of theme files loaded from one extension is limited to {/* TAGLINE:LIMIT:themePreviewBytes */}524,288{/* /TAGLINE */} bytes by default; this **Theme preview bytes** limit can be adjusted from {/* TAGLINE:LIMIT:themePreviewBytes.min */}1,024{/* /TAGLINE */} to {/* TAGLINE:LIMIT:themePreviewBytes.max */}4,194,304{/* /TAGLINE */} bytes. Per-file limits apply independently. Limits are adjustable within fixed bounds in **Settings \> Advanced settings \> Theme and extension limits**.
 
 Invalid manifests and load failures are shown in extension settings. A script must finish initialization within 10 seconds. See the [JSON formats guide](/json-formats) for schema validation and editor completion.
 
@@ -336,7 +336,7 @@ API methods do not inherit permissions: the provider must independently validate
 
 Declare surfaces before using them. IDs use command-ID syntax; titles are nonblank and at most 80 characters. Each surface belongs to its extension.
 
-```json
+```json manifest.json
 {
   "permissions": ["ui"],
   "main": "main.js",
@@ -352,7 +352,7 @@ Declare surfaces before using them. IDs use command-ID syntax; titles are nonbla
 }
 ```
 
-```js
+```js main.js
 await tagline.commands.register('open-research', async (context) => {
   // Context is bounded and may contain a path, selected text or range, and Tagline URI.
   await tagline.notify(context?.path || 'No file selected');
@@ -528,7 +528,7 @@ Each setting has a unique ID, a nonblank title (up to 80 characters), and a type
 
 Invalid definitions, unsupported properties, undeclared IDs, and type or range mismatches reject instead of coercing values.
 
-Users can edit, save, and reset settings on the extension card under **Settings &gt; Extensions**. Settings are scoped to the extension ID and separate from private storage. Settings other than `secret` are not encrypted; use a `secret` setting or the [secrets API](#secrets) for credentials. Invalid saved values surface errors and can be reset by the user.
+Users can edit, save, and reset settings on the extension card under **Settings \> Extensions**. Settings are scoped to the extension ID and separate from private storage. Settings other than `secret` are not encrypted; use a `secret` setting or the [secrets API](#secrets) for credentials. Invalid saved values surface errors and can be reset by the user.
 
 ## Canvas and flow documents {#canvas-flow}
 
@@ -580,7 +580,7 @@ Do not store API keys or other credentials here. Use [`tagline.secrets`](#secret
 
 Declare the review-gated `secrets` permission in `manifest.json` to use `tagline.secrets`:
 
-```json
+```json manifest.json
 "permissions": ["secrets"]
 ```
 
@@ -595,19 +595,19 @@ Keys are non-empty strings up to {/* TAGLINE:CONST:electron/extensions/storage.c
 
 Secrets are encrypted with the operating-system credential service through Electron `safeStorage` in the main process and stored in `<userData>/extension-secrets/<extension-id>.bin`, scoped by extension ID. They are never written to the vault, settings exports, `tagline.storage`, or `localStorage`. Calls reject if OS encryption is unavailable or the extension is disabled; there is no unencrypted fallback.
 
-Users can remove an extension's secrets with **Clear stored secrets** on its card in **Settings &gt; Extensions**. Disabling an extension blocks access but does not clear its stored secrets.
+Users can remove an extension's secrets with **Clear stored secrets** on its card in **Settings \> Extensions**. Disabling an extension blocks access but does not clear its stored secrets.
 
 <Warning>
-**Keep secrets out of UI and logs.** Do not log secret values or send them to panels or webviews. Read and use them in your entry script (`main.js`) with `tagline.network.fetch()`. Network requests also require the reviewed `network` permission and the destination hostname in `networkHosts`.
+  **Keep secrets out of UI and logs.** Do not log secret values or send them to panels or webviews. Read and use them in your entry script (`main.js`) with `tagline.network.fetch()`. Network requests also require the reviewed `network` permission and the destination hostname in `networkHosts`.
 </Warning>
 
 ## Shortcuts and contributed themes {#themes-shortcuts}
 
-`Mod+Alt+K` uses the portable primary modifier. Valid modifiers include `Mod`, `Ctrl`, `Meta`, `Alt`, and `Shift`; use uppercase letter keys in manifests. Users can change or clear extension shortcuts in **Settings &gt; Keyboard shortcuts &gt; Extensions**. Malformed, reserved, or already-used defaults are dropped rather than overriding another command; the command remains available in the palette.
+`Mod+Alt+K` uses the portable primary modifier. Valid modifiers include `Mod`, `Ctrl`, `Meta`, `Alt`, and `Shift`; use uppercase letter keys in manifests. Users can change or clear extension shortcuts in **Settings \> Keyboard shortcuts \> Extensions**. Malformed, reserved, or already-used defaults are dropped rather than overriding another command; the command remains available in the palette.
 
 Theme-only extensions need no script or permissions:
 
-```json
+```json manifest.json
 {
   "manifestVersion": 1,
   "id": "ocean-themes",
@@ -620,8 +620,7 @@ Theme-only extensions need no script or permissions:
 Theme IDs are assigned as `ext:<extension-id>:<zero-based-file-index>`. Keep the theme list order stable to preserve saved selections. See the [Theme API](/theme-api) for the theme file format and the [JSON formats guide](/json-formats) for schemas.
 
 <Note>
-**Keep exploring:** Browse the [API demo extension](https://github.com/Julieisbaka/Tagline/tree/main/extensions/tagline-api-demo) for working examples, or open the [JSON schemas](https://github.com/Julieisbaka/Tagline/tree/main/schemas) for manifests, themes, and exported settings.
+  **Keep exploring:** Browse the [API demo extension](https://github.com/Julieisbaka/Tagline/tree/main/extensions/tagline-api-demo) for working examples, or open the [JSON schemas](https://github.com/Julieisbaka/Tagline/tree/main/schemas) for manifests, themes, and exported settings.
 </Note>
 
 Source: [Extension API reference](https://github.com/Julieisbaka/Tagline/blob/main/docs/extension-api.mdx).
-
