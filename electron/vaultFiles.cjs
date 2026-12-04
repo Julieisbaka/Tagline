@@ -124,11 +124,28 @@ async function loadVault(dir, base, includeContents) {
               continue;
             }
             totalBytes += stat.size;
+            let handle;
             try {
-              text = await fs.readFile(full, 'utf8');
+              handle = await fs.open(
+                full,
+                fssync.constants.O_RDONLY | (fssync.constants.O_NOFOLLOW || 0)
+              );
+              const openedStat = await handle.stat();
+              if (
+                !openedStat.isFile() ||
+                openedStat.dev !== stat.dev ||
+                openedStat.ino !== stat.ino
+              ) {
+                totalBytes -= stat.size;
+                drop();
+                continue;
+              }
+              text = await fs.readFile(handle, 'utf8');
             } catch (error) {
               totalBytes -= stat.size;
               throw error;
+            } finally {
+              await handle?.close();
             }
             cachedContents.set(node.path, { mtimeMs: stat.mtimeMs, size: stat.size, text });
           }
