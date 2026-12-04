@@ -381,6 +381,8 @@ test('platform: macOS desktop wiring provides native window controls, menus and 
   let menu;
   let dockIcon;
   let quit = false;
+  let startupError;
+  let spellcheckOptions;
   const ipcMain = new EventEmitter();
   const handlers = new Map();
   ipcMain.handle = (name, callback) => handlers.set(name, callback);
@@ -396,6 +398,9 @@ test('platform: macOS desktop wiring provides native window controls, menus and 
   app.setName = () => {};
   app.quit = () => {
     quit = true;
+  };
+  app.exit = (code) => {
+    startupError = `app.exit(${code}): ${startupError}`;
   };
   class BrowserWindow extends EventEmitter {
     constructor(options) {
@@ -435,10 +440,15 @@ test('platform: macOS desktop wiring provides native window controls, menus and 
     app,
     BrowserWindow,
     ipcMain,
-    session: { defaultSession: {} },
-    dialog: { showMessageBox: async () => ({ response: 0 }) },
+    dialog: {
+      showMessageBox: async () => ({ response: 0 }),
+      showErrorBox: (_title, error) => {
+        startupError = error;
+      },
+    },
     shell: {},
     safeStorage: {},
+    session: { defaultSession: {} },
     Menu: {
       buildFromTemplate: (template) => template,
       setApplicationMenu: (template) => {
@@ -484,6 +494,14 @@ test('platform: macOS desktop wiring provides native window controls, menus and 
         if (name === './browser.cjs') {
           return { registerBrowser: () => () => {} };
         }
+        if (name === './spellcheck.cjs') {
+          return {
+            configureSpellcheck: (options) => {
+              spellcheckOptions = options;
+            },
+            registerSpellcheck: () => {},
+          };
+        }
         if (name === './revisionHistory.cjs') {
           return {
             DEFAULT_RETENTION: 50,
@@ -524,6 +542,9 @@ test('platform: macOS desktop wiring provides native window controls, menus and 
     },
   });
   await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(startupError, undefined);
+  assert.equal(spellcheckOptions.session, electron.session.defaultSession);
+  assert.equal(spellcheckOptions.platform, 'darwin');
   // Finder/Dock launches gain Homebrew and MacTeX without duplicating existing entries.
   assert.equal(
     fakeProcess.env.PATH,
