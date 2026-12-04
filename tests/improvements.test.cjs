@@ -435,6 +435,7 @@ test('platform: macOS desktop wiring provides native window controls, menus and 
     app,
     BrowserWindow,
     ipcMain,
+    session: { defaultSession: {} },
     dialog: { showMessageBox: async () => ({ response: 0 }) },
     shell: {},
     safeStorage: {},
@@ -499,6 +500,7 @@ test('platform: macOS desktop wiring provides native window controls, menus and 
         return Object.fromEntries(
           [
             'registerPandoc',
+            'configureSpellcheck',
             'registerSpellcheck',
             'registerEmbeddings',
             'registerDocuments',
