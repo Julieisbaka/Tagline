@@ -1,5 +1,3 @@
-// TODO: Expand migration support to handle more complex vault format changes and transformations, and overhaul migration system in general as well.
-
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');

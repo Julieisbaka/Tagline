@@ -120,12 +120,16 @@ test('snapshot reserves its byte budget before concurrent reads', async (t) => {
 
   // Report the largest allowed file size: only 25 of these fit in 128 MiB.
   const size = 5 * 1024 * 1024;
-  const lstat = fs.lstat;
-  t.mock.method(fs, 'lstat', async (file, ...args) => ({
-    ...(await lstat(file, ...args)),
-    size,
-    isFile: () => true,
-  }));
+  const open = fs.open;
+  t.mock.method(fs, 'open', async (...args) => {
+    const handle = await open(...args);
+    const stat = handle.stat;
+    t.mock.method(handle, 'stat', async (...statArgs) => {
+      const actual = await stat.call(handle, ...statArgs);
+      return Object.assign(Object.create(Object.getPrototypeOf(actual)), actual, { size });
+    });
+    return handle;
+  });
 
   let reads = 0;
   const readFile = fs.readFile;
@@ -149,11 +153,9 @@ test('snapshot content cache invalidates on mtime or size changes', async (t) =>
   await readVaultSnapshot(dir);
   const originalReadFile = fs.readFile;
   let reads = 0;
-  t.mock.method(fs, 'readFile', async (target, ...args) => {
-    if (target === file) {
-      reads++;
-    }
-    return originalReadFile(target, ...args);
+  t.mock.method(fs, 'readFile', async (...args) => {
+    reads++;
+    return originalReadFile(...args);
   });
 
   await readVaultSnapshot(dir);
@@ -213,16 +215,59 @@ test('platform: snapshot rejects symlinks and never reads targets outside the va
   );
 });
 
+test('snapshot does not read a file replaced by a symlink after validation', async (t) => {
+  const dir = await fixture(t);
+  const outsideDir = await temporaryDirectory(t, 'tagline-outside-');
+  const file = path.join(dir, 'Note.md');
+  const outside = path.join(outsideDir, 'Private.md');
+  await fs.writeFile(file, 'Original content');
+  await fs.writeFile(outside, 'TOP SECRET OUTSIDE CONTENT');
+  const probe = path.join(dir, 'Probe.md');
+  try {
+    await fs.symlink(outside, probe);
+    await fs.unlink(probe);
+  } catch (error) {
+    if (error.code === 'EPERM' || error.code === 'EACCES') {
+      return;
+    }
+    throw error;
+  }
+
+  const open = fs.open;
+  t.mock.method(fs, 'open', async (target, ...args) => {
+    if (target === file) {
+      await fs.unlink(file);
+      await fs.symlink(outside, file);
+    }
+    return open(target, ...args);
+  });
+  let reads = 0;
+  const readFile = fs.readFile;
+  t.mock.method(fs, 'readFile', async (...args) => {
+    reads++;
+    return readFile(...args);
+  });
+
+  let snapshot;
+  try {
+    snapshot = await readVaultSnapshot(dir);
+  } catch (error) {
+    assert.ok(['ELOOP', 'EMLINK'].includes(error.code), `Unexpected error: ${error}`);
+  }
+  assert.equal(reads, 0);
+  assert.ok(!snapshot || !JSON.stringify(snapshot).includes('TOP SECRET'));
+});
+
 test('platform: snapshot propagates filesystem errors instead of returning a partial vault', async (t) => {
   const dir = await fixture(t);
   await assert.rejects(readVaultSnapshot(path.join(dir, 'missing')), { code: 'ENOENT' });
   await fs.writeFile(path.join(dir, 'Note.md'), 'Note');
-  const readFile = fs.readFile;
-  t.mock.method(fs, 'readFile', async (file, ...args) => {
+  const open = fs.open;
+  t.mock.method(fs, 'open', async (file, ...args) => {
     if (file === path.join(dir, 'Note.md')) {
       throw new Error('Cannot read note');
     }
-    return readFile(file, ...args);
+    return open(file, ...args);
   });
   await assert.rejects(readVaultSnapshot(dir), /Cannot read note/);
 });
