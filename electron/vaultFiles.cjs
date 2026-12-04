@@ -82,25 +82,58 @@ async function loadVault(dir, base, includeContents) {
     Array.from({ length: Math.min(FILE_CONCURRENCY, files.length) }, async () => {
       while (next < files.length) {
         const { full, node, nodes } = files[next++];
-        // lstat does not follow links: reject symlinks and non-regular files
-        // even if they were swapped in after directory enumeration.
-        const stat = await fs.lstat(full);
         const drop = () => {
           const at = nodes.indexOf(node);
           if (at !== -1) {
             nodes.splice(at, 1);
           }
         };
-        if (!stat.isFile()) {
-          drop();
-          continue;
-        }
-        if (!isWithin(realRoot, await fs.realpath(full))) {
-          drop();
-          continue;
-        }
-        node.mtime = stat.mtimeMs;
-        if (includeContents) {
+        let handle;
+        try {
+          let stat;
+          if (includeContents) {
+            try {
+              handle = await fs.open(
+                full,
+                fssync.constants.O_RDONLY |
+                  (fssync.constants.O_NOFOLLOW || 0) |
+                  (fssync.constants.O_NONBLOCK || 0)
+              );
+            } catch (error) {
+              if (error.code === 'ELOOP' || error.code === 'EMLINK') {
+                drop();
+                continue;
+              }
+              throw error;
+            }
+            stat = await handle.stat();
+            if (!stat.isFile()) {
+              drop();
+              continue;
+            }
+            const pathStat = await fs.lstat(full);
+            if (
+              !pathStat.isFile() ||
+              pathStat.dev !== stat.dev ||
+              pathStat.ino !== stat.ino ||
+              !isWithin(realRoot, await fs.realpath(full))
+            ) {
+              drop();
+              continue;
+            }
+          } else {
+            // lstat does not follow links: reject symlinks and non-regular files
+            // even if they were swapped in after directory enumeration.
+            stat = await fs.lstat(full);
+            if (!stat.isFile() || !isWithin(realRoot, await fs.realpath(full))) {
+              drop();
+              continue;
+            }
+          }
+          node.mtime = stat.mtimeMs;
+          if (!includeContents) {
+            continue;
+          }
           seen.add(node.path);
           if (stat.size > MAX_SNAPSHOT_FILE_BYTES) {
             cachedContents.delete(node.path);
@@ -124,32 +157,17 @@ async function loadVault(dir, base, includeContents) {
               continue;
             }
             totalBytes += stat.size;
-            let handle;
             try {
-              handle = await fs.open(
-                full,
-                fssync.constants.O_RDONLY | (fssync.constants.O_NOFOLLOW || 0)
-              );
-              const openedStat = await handle.stat();
-              if (
-                !openedStat.isFile() ||
-                openedStat.dev !== stat.dev ||
-                openedStat.ino !== stat.ino
-              ) {
-                totalBytes -= stat.size;
-                drop();
-                continue;
-              }
               text = await fs.readFile(handle, 'utf8');
             } catch (error) {
               totalBytes -= stat.size;
               throw error;
-            } finally {
-              await handle?.close();
             }
             cachedContents.set(node.path, { mtimeMs: stat.mtimeMs, size: stat.size, text });
           }
           texts.set(node.path, text);
+        } finally {
+          await handle?.close();
         }
       }
     })

@@ -120,12 +120,16 @@ test('snapshot reserves its byte budget before concurrent reads', async (t) => {
 
   // Report the largest allowed file size: only 25 of these fit in 128 MiB.
   const size = 5 * 1024 * 1024;
-  const lstat = fs.lstat;
-  t.mock.method(fs, 'lstat', async (file, ...args) => ({
-    ...(await lstat(file, ...args)),
-    size,
-    isFile: () => true,
-  }));
+  const open = fs.open;
+  t.mock.method(fs, 'open', async (...args) => {
+    const handle = await open(...args);
+    const stat = handle.stat;
+    t.mock.method(handle, 'stat', async (...statArgs) => {
+      const actual = await stat.call(handle, ...statArgs);
+      return Object.assign(Object.create(Object.getPrototypeOf(actual)), actual, { size });
+    });
+    return handle;
+  });
 
   let reads = 0;
   const readFile = fs.readFile;
