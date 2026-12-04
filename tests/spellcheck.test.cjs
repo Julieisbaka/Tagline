@@ -1,6 +1,39 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { registerSpellcheck } = require('../electron/spellcheck.cjs');
+const { configureSpellcheck, registerSpellcheck } = require('../electron/spellcheck.cjs');
+
+test('spellcheck enables Electron dictionaries for supported Tagline languages', () => {
+  const calls = [];
+  configureSpellcheck({
+    platform: 'win32',
+    session: {
+      availableSpellCheckerLanguages: ['en-US', 'es', 'fr'],
+      setSpellCheckerEnabled: (enabled) => calls.push(['enabled', enabled]),
+      setSpellCheckerLanguages: (languages) => calls.push(['languages', languages]),
+    },
+  });
+  assert.deepEqual(calls, [
+    ['enabled', true],
+    ['languages', ['en-US', 'es']],
+  ]);
+});
+
+test('spellcheck reports missing Hunspell dictionaries and preserves macOS behavior', () => {
+  const calls = [];
+  const session = {
+    availableSpellCheckerLanguages: [],
+    setSpellCheckerEnabled: (enabled) => calls.push(['enabled', enabled]),
+    setSpellCheckerLanguages: (languages) => calls.push(['languages', languages]),
+  };
+  assert.throws(
+    () => configureSpellcheck({ session, platform: 'linux' }),
+    /No supported Hunspell dictionaries/
+  );
+  assert.deepEqual(calls, [['enabled', true]]);
+
+  configureSpellcheck({ session, platform: 'darwin' });
+  assert.deepEqual(calls, [['enabled', true], ['enabled', true]]);
+});
 
 test('spellcheck IPC routes main-frame actions to Electron spellchecker APIs', async () => {
   const handlers = new Map();

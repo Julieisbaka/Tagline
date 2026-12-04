@@ -40,7 +40,7 @@ const { registerTabroom } = require('./tabroom.cjs');
 const { registerGoogleDocs } = require('./googleDocs.cjs');
 const keyDefinitions = require('../src/lib/commands/keybindings.json');
 const { registerMcp } = require('./mcp.cjs');
-const { registerSpellcheck } = require('./spellcheck.cjs');
+const { configureSpellcheck, registerSpellcheck } = require('./spellcheck.cjs');
 
 const { parseCli } = require(path.join(__dirname, 'cli.cjs'));
 const cli = parseCli(process.argv, process.env);
@@ -192,6 +192,7 @@ if (primary) {
   app
     .whenReady()
     .then(() => {
+      configureSpellcheck({ session: session.defaultSession, platform: process.platform });
       cleanupConfigTemps();
       if (process.platform === 'darwin') {
         app.dock.setIcon(path.join(__dirname, '..', 'build', 'icon.png'));

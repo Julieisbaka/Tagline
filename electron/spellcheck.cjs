@@ -1,3 +1,18 @@
+const SPELLCHECK_LANGUAGES = ['en-US', 'es'];
+
+function configureSpellcheck({ session, platform }) {
+  session.setSpellCheckerEnabled(true);
+  const languages = SPELLCHECK_LANGUAGES.filter((language) =>
+    session.availableSpellCheckerLanguages.includes(language)
+  );
+  if (!languages.length && platform !== 'darwin') {
+    throw new Error('No supported Hunspell dictionaries are available.');
+  }
+  if (languages.length) {
+    session.setSpellCheckerLanguages(languages);
+  }
+}
+
 function registerSpellcheck({ ipcMain, assertMainFrame }) {
   const checkSender = (event) => assertMainFrame(event, 'Spellcheck');
   const validateWord = (word) => {
@@ -28,4 +43,4 @@ function registerSpellcheck({ ipcMain, assertMainFrame }) {
   });
 }
 
-module.exports = { registerSpellcheck };
+module.exports = { configureSpellcheck, registerSpellcheck };
