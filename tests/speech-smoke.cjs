@@ -32,7 +32,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   );
   await fs.writeFile(path.join(userData, 'config.json'), JSON.stringify({ lastVault: vault }));
   app.setPath('userData', userData);
-  const speech = path.join(vault, 'Speech_Docs', 'Speech.md');
+  const speech = path.join(vault, 'Speech Docs', 'Speech.md');
   const exists = () => fs.readFile(speech, 'utf8').catch(() => null);
 
   app.on('browser-window-created', (_event, win) => {
@@ -460,11 +460,20 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           "[...document.querySelectorAll('.cm-line')].some(e => e.textContent === 'Other evidence')"
         );
         await js(`(() => {
-          const line = [...document.querySelectorAll('.cm-line')].find(e => e.textContent === 'Other evidence');
-          const range = document.createRange(); range.selectNodeContents(line);
-          const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range);
           document.querySelector('.cm-content').focus();
         })()`);
+        wc.sendInputEvent({
+          type: 'keyDown',
+          keyCode: 'End',
+          modifiers: [process.platform === 'darwin' ? 'meta' : 'control'],
+        });
+        wc.sendInputEvent({
+          type: 'keyUp',
+          keyCode: 'End',
+          modifiers: [process.platform === 'darwin' ? 'meta' : 'control'],
+        });
+        wc.sendInputEvent({ type: 'keyDown', keyCode: 'Home', modifiers: ['shift'] });
+        wc.sendInputEvent({ type: 'keyUp', keyCode: 'Home', modifiers: ['shift'] });
         await delay(100);
         await js("document.querySelector('[data-editor-action=mark-card]').click()");
         await wait(

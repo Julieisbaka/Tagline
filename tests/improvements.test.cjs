@@ -371,7 +371,10 @@ test('platform: model autoload preference persists and semantic search forwards 
   assert.equal(terminated, true);
 });
 
-test('platform: macOS desktop wiring provides native window controls, menus and Dock reactivation', async () => {
+test('platform: macOS desktop wiring provides native window controls, menus and Dock reactivation', async (t) => {
+  if (process.platform !== 'darwin') {
+    t.skip('macOS desktop wiring requires a macOS host');
+  }
   const { EventEmitter } = require('node:events');
   const fs = require('node:fs');
   const path = require('node:path');

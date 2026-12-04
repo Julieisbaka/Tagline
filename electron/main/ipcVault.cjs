@@ -204,7 +204,9 @@ function registerVaultIpc(
     return cleanupMigrationArtifacts(resolvedRoot);
   });
 
-  // TODO: Coordinate with external programs editing vault files to prevent races and lost updates.
+  // TODO: Coordinate with external programs editing vault files to prevent races and
+  // lost updates. writeVaultFile only checks the vault root, not the target file's
+  // mtime/hash, so autosave can silently overwrite edits made in another editor.
   let vaultMutationQueue = Promise.resolve();
   function serializeVaultMutation(task) {
     const run = vaultMutationQueue.catch(() => {}).then(task);

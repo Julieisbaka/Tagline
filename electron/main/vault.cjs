@@ -274,6 +274,10 @@ function createVault({ app, path, fs, fssync, randomUUID, process, dialog }, sta
     const root = path.resolve(vaultRoot);
     const full = path.resolve(root, rel);
     const relCheck = path.relative(root, full);
+    // TODO(security): On Windows path.relative() returns backslashes, so the '../'
+    // checks below miss '..\...' traversal and junction escapes. Reject absolute
+    // paths before path.resolve() and compare with path.sep; see
+    // tests/vault-migrations.test.cjs for the failing containment case.
     // Allow filenames starting with . or .. (e.g., .notes.md) but reject path traversal (../)
     if (relCheck.startsWith('../') || relCheck === '..' || path.isAbsolute(relCheck)) {
       throw new Error('Path escapes vault: ' + rel);

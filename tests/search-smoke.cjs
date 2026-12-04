@@ -29,14 +29,14 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   );
   const documents = {
     'Grid.md':
-      '# **Grid** [[Network|transmission]]\n#neg\nExact keyword evidence.\n' +
+      '---\ntags: [neg]\n---\n# **Grid** [[Network|transmission]]\nExact keyword evidence.\n' +
       'Background context. '.repeat(60) +
       'Électricité supports resilience.',
-    'Both.md': '# Evidence\n#neg\nGrid transmission upgrades.',
-    'Meaning.md': '#neg\nPower networks need renewable energy.',
-    'Phrase.md': '#neg\nPolitical capital evidence.',
-    'Split.md': '#neg\nPolitical hard-earned capital.',
-    'Excluded.md': '#aff\nGrid transmission and political capital.',
+    'Both.md': '---\ntags: [neg]\n---\n# Evidence\nGrid transmission upgrades.',
+    'Meaning.md': '---\ntags: [neg]\n---\nPower networks need renewable energy.',
+    'Phrase.md': '---\ntags: [neg]\n---\nPolitical capital evidence.',
+    'Split.md': '---\ntags: [neg]\n---\nPolitical hard-earned capital.',
+    'Excluded.md': '---\ntags: [aff]\n---\nGrid transmission and political capital.',
   };
   await Promise.all(
     Object.entries(documents).map(([file, text]) => fs.writeFile(path.join(vault, file), text))

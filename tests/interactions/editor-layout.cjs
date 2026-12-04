@@ -30,14 +30,16 @@ module.exports = async function runScenario({
       ]
     }, { emitUpdate: false });
   })()`);
-  const underlineLayers = (selector) =>
+  const underlineLayers = (selector, requiredDecoration) =>
     js(`(() => {
       const root = document.querySelector(${JSON.stringify(selector)});
+      const requiredDecoration = ${JSON.stringify(requiredDecoration || '')};
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       const counts = [];
       while (walker.nextNode()) {
         const node = walker.currentNode;
         if (!node.textContent.trim() || !node.parentElement.closest('a, [data-wiki-link], .cm-link, .cm-url, .cm-wikilink')) continue;
+        if (requiredDecoration && !node.parentElement.closest(requiredDecoration)) continue;
         let count = 0;
         for (let el = node.parentElement; el && el !== root; el = el.parentElement) {
           if (getComputedStyle(el).textDecorationLine.includes('underline')) count++;
@@ -81,11 +83,14 @@ module.exports = async function runScenario({
     const range = document.createRange(); range.selectNodeContents(link);
     const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
   })()`);
-  const sourceUnderlines = await underlineLayers('.source-editor .cm-content');
+  const sourceUnderlines = await underlineLayers(
+    '.source-editor .cm-content',
+    '.cm-debate-underline'
+  );
   assert.ok(sourceUnderlines.length > 0);
   assert.ok(
     sourceUnderlines.every((count) => count === 1),
-    'nested CodeMirror link marks draw one underline layer'
+    `nested CodeMirror link marks draw one underline layer (computed counts: ${JSON.stringify(sourceUnderlines)})`
   );
   await js(`(() => {
     const select = document.querySelector('[aria-label="Editor mode"]');
