@@ -9,7 +9,7 @@ import './styles/integrations.css';
 import './styles/layout.css';
 import './styles/widgets.css';
 
-registerPlatformTranslations(platformTranslations.en);
+registerPlatformTranslations(platformTranslations);
 
 createRoot(document.getElementById('root')).render(
   <ConfirmProvider>

@@ -10,5 +10,17 @@
     "manualUninstall": "",
     "manualUninstallRemove": "",
     "manualUninstallKeep": ""
+  },
+  "es": {
+    "flowAssociation": "La versión instalada registra Tagline para archivos .flow. Usa Abrir con en el Explorador de archivos para establecerla como predeterminada.",
+    "updates": "Si está activado, Tagline busca en GitHub Releases y descarga actualizaciones al iniciar. Instálalas para reiniciar en la misma carpeta.",
+    "installInstructions": "Las descargas se verifican con las sumas de comprobación. Los cambios pendientes se guardan antes de instalar.",
+    "installButton": "Instalar actualización y reiniciar",
+    "installing": "Guardando cambios e iniciando el instalador. Tagline se cerrará, actualizará y volverá a abrir en la misma carpeta.",
+    "manualUpdate": "El instalador está abierto. Completa la instalación para actualizar Tagline.",
+    "applyCssShortcut": "Ctrl+Intro aplica",
+    "manualUninstall": "",
+    "manualUninstallRemove": "",
+    "manualUninstallKeep": ""
   }
 }

@@ -871,7 +871,7 @@ export default function Timer({
               disabled={!timer.running && timer.remaining === Math.round(fmt.prep * 60)}
               onClick={() => timer.reset(Math.round(fmt.prep * 60))}
             >
-              {t('reset')}
+              {t('Reset')}
             </button>
           </div>
         ))}

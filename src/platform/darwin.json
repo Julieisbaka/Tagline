@@ -10,5 +10,17 @@
     "manualUninstall": "Remove Tagline manually after its location opens.",
     "manualUninstallRemove": "The app location is open. Remove Tagline there; profile data will be removed after you quit.",
     "manualUninstallKeep": "The app location is open. Remove Tagline there. Your profile data will be kept."
+  },
+  "es": {
+    "flowAssociation": "La versión instalada registra Tagline para archivos .flow. En Obtener información, selecciona Tagline en Abrir con y elige Cambiar todo.",
+    "updates": "Si está activado, Tagline busca en GitHub Releases y descarga actualizaciones al iniciar. Abre el instalador para terminar.",
+    "installInstructions": "Las descargas se verifican con las sumas de comprobación. Abre el DMG y reemplaza Tagline en Aplicaciones.",
+    "installButton": "Abrir instalador",
+    "installing": "Abriendo el instalador…",
+    "manualUpdate": "La imagen de disco está abierta. Cierra Tagline, arrastra la nueva aplicación a Aplicaciones y elige Reemplazar, luego vuelve a abrir Tagline. Tus ajustes y bóvedas se conservan.",
+    "applyCssShortcut": "Cmd+Intro aplica",
+    "manualUninstall": "Elimina Tagline manualmente cuando se abra su ubicación.",
+    "manualUninstallRemove": "Se abrió la ubicación de la aplicación. Elimina Tagline allí; los datos del perfil se eliminarán cuando cierres la aplicación.",
+    "manualUninstallKeep": "Se abrió la ubicación de la aplicación. Elimina Tagline allí. Se conservarán los datos del perfil."
   }
 }

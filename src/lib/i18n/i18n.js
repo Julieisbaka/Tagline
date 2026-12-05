@@ -3,7 +3,7 @@ import { LANGUAGES, registerLanguages, systemLanguage } from './localization.js'
 
 export { LANGUAGES };
 const catalogs = { en: {} };
-let platformCatalog = {};
+let platformCatalogs = { en: {} };
 let language = systemLanguage(globalThis.window?.api?.systemLanguages);
 const listeners = new Set();
 const extensionCatalogs = new Map();
@@ -14,8 +14,23 @@ const notify = () => {
 };
 
 export function registerPlatformTranslations(translations) {
-  platformCatalog = translations;
+  const entries = Object.entries(translations || {});
+  const isLocaleMap = entries.every(
+    ([, catalog]) => catalog && typeof catalog === 'object' && !Array.isArray(catalog)
+  );
+  platformCatalogs =
+    isLocaleMap && entries.length ? Object.fromEntries(entries) : { en: translations || {} };
   notify();
+}
+
+function platformText(key) {
+  for (const locale of [language, 'en']) {
+    const catalog = platformCatalogs[locale];
+    if (catalog && Object.hasOwn(catalog, key)) {
+      return catalog[key];
+    }
+  }
+  return undefined;
 }
 
 function interpolate(text, values) {
@@ -121,9 +136,7 @@ export function translate(message, values = {}) {
     : ((catalogs[language]?.[message] ||
         (platformKey ? catalogs[language]?.[`${platform}.${platformKey}`] : undefined) ||
         catalogs[language]?.[platformKey]) ??
-      (platformKey && Object.hasOwn(platformCatalog, platformKey)
-        ? platformCatalog[platformKey]
-        : undefined) ??
+      (platformKey ? platformText(platformKey) : undefined) ??
       message);
   return interpolate(text, values);
 }
