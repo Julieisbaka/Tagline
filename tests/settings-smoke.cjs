@@ -859,7 +859,19 @@ app.getAppPath = () => path.resolve(__dirname, '..');
         await wait(`document.querySelector('.sidebar-footer')?.title === ${JSON.stringify(vault)}`);
         await wait("document.querySelectorAll('.tab').length === 0");
 
-        await settings('appearance');
+        await settings('advanced');
+        assert.equal(
+          await js(
+            "!!document.querySelector('[data-settings-panel=appearance] .custom-css-settings')"
+          ),
+          false
+        );
+        assert.equal(
+          await js(
+            "!!document.querySelector('[data-settings-panel=advanced] .custom-css-settings')"
+          ),
+          true
+        );
         const css =
           '@media (min-width: 1px) { .sidebar { outline: 7px solid rgb(1, 2, 3) !important; } }';
         await setCss(css);
@@ -918,7 +930,7 @@ app.getAppPath = () => path.resolve(__dirname, '..');
           await js("document.querySelector('.tab.active').getAttribute('title')"),
           'Gamma.md'
         );
-        await settings('appearance');
+        await settings('advanced');
         await js(`(() => {
           const data = new DataTransfer();
           data.items.add(new File(['.sidebar { outline: 9px solid blue !important; }'], 'custom.css', {type: 'text/css'}));

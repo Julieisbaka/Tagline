@@ -14,7 +14,7 @@
   "Resource and search limits": "Límites de recursos y búsqueda",
   "Services, document tools, and local models": "Servicios, herramientas de documentos y modelos locales",
   "Extension commands and themes": "Comandos y temas de extensiones",
-  "Customization limits and internal flags": "Límites de personalización e indicadores internos",
+  "Custom CSS, customization limits, and internal flags": "CSS personalizado, límites de personalización e indicadores internos",
   "Version, updates, and uninstall": "Versión, actualizaciones y desinstalación",
   "Speech documents use speech: true in YAML frontmatter. Right-click a Markdown file and choose Set as speech doc to make it active.": "Los documentos de discurso usan speech: true en el encabezado YAML. Haz clic derecho en un archivo Markdown y elige Establecer como documento de discurso para activarlo.",
   "Use a thicker outline for the focused note editor. Basic keyboard focus remains visible.": "Usa un contorno más grueso en el editor de notas enfocado. El indicador básico de enfoque con teclado sigue visible.",

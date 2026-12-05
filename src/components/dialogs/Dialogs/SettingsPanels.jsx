@@ -217,7 +217,6 @@ export default function SettingsPanels({
           <ThemeSettings settings={settings} update={update} />
         </SettingsGroup>
         <AdvancedSettings settings={settings} update={update} section='fonts' />
-        <CustomCssSettings settings={settings} update={update} />
       </section>
       <section
         data-settings-panel='performance'
@@ -346,6 +345,7 @@ export default function SettingsPanels({
             update={update}
           />
         </SettingsGroup>
+        <CustomCssSettings settings={settings} update={update} />
         <CustomizationLimits settings={settings} />
         <SettingsGroup title={t('Internal flags')}>
           <section className='internal-flags'>
@@ -386,7 +386,7 @@ export default function SettingsPanels({
         </SettingsGroup>
         <SettingsGroup title={t('All settings')}>
           {Object.entries(DEFAULTS).map(([key, defaultValue]) =>
-            key === 'internalFlags' ? null : (
+            key === 'internalFlags' || key === 'customCss' || key === 'customCssEnabled' ? null : (
               <AutoSetting
                 key={key}
                 def={settingDefinition(key, defaultValue)}

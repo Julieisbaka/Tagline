@@ -68,7 +68,7 @@ export function SettingsDialog({
     ['integrations', 'Integrations', 'Services, document tools, and local models'],
     ['extensions', 'Extensions', 'Extension commands and themes'],
     ['core-plugins', 'Core Plugins', 'Bundled optional extensions'],
-    ['advanced', 'Advanced', 'Customization limits and internal flags'],
+    ['advanced', 'Advanced', 'Custom CSS, customization limits, and internal flags'],
     ['installation', 'Installation', 'Version, updates, and uninstall'],
   ];
   const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);

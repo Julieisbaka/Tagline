@@ -344,7 +344,7 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
         await click('.citation-dialog button', 'Cancel');
 
         await settings();
-        await js("document.querySelector('[data-section=appearance]').click()");
+        await js("document.querySelector('[data-section=advanced]').click()");
         await js("document.querySelector('[data-setting=customCssEnabled]').click()");
         await wait("!!document.querySelector('.confirm-dialog')");
         assert.ok(

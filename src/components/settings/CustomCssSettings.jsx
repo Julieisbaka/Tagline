@@ -1,4 +1,3 @@
-import { css } from '@codemirror/lang-css';
 import { Prec } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import CodeMirror from '@uiw/react-codemirror';
@@ -23,7 +22,6 @@ export default function CustomCssSettings({ settings, update }) {
   const label = t('CSS source');
   const extensions = useMemo(
     () => [
-      css(),
       settingsCodeMirrorTheme,
       EditorView.lineWrapping,
       EditorView.contentAttributes.of({

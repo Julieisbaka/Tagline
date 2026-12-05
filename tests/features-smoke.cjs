@@ -556,12 +556,13 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         await click('.export-dialog button', 'Close');
         // Real themes all apply through the same token API, and locale changes update live.
         await settings();
-        await js("document.querySelector('[data-section=appearance]').click()");
+        await js("document.querySelector('[data-section=advanced]').click()");
         const cssEditorColors =
           await js(`(() => { const style = getComputedStyle(document.querySelector('.custom-css-editor .cm-content'));
           return { text: style.color, caret: style.caretColor }; })()`);
         assert.notEqual(cssEditorColors.text, 'rgb(0, 0, 0)');
         assert.notEqual(cssEditorColors.caret, 'rgb(0, 0, 0)');
+        await js("document.querySelector('[data-section=appearance]').click()");
         for (const id of ['light', 'high-contrast-dark', 'high-contrast-light', 'dark']) {
           await select('[data-setting="theme"]', id);
           assert.equal(await js('document.documentElement.dataset.theme'), id);
