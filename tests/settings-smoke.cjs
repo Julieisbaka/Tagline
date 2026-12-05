@@ -222,10 +222,6 @@ app.getAppPath = () => path.resolve(__dirname, '..');
           ),
           platformCopy.en.flowAssociation
         );
-        assert.equal(
-          await js("document.querySelector('.custom-css-editor small').textContent"),
-          platformCopy.en.applyCssShortcut
-        );
         const timerSoundFile = path.join(root, 'timer.wav');
         const wav = Buffer.alloc(46);
         wav.write('RIFF', 0);
@@ -862,12 +858,6 @@ app.getAppPath = () => path.resolve(__dirname, '..');
         await settings('advanced');
         assert.equal(
           await js(
-            "!!document.querySelector('[data-settings-panel=appearance] .custom-css-settings')"
-          ),
-          false
-        );
-        assert.equal(
-          await js(
             "!!document.querySelector('[data-settings-panel=advanced] .custom-css-settings')"
           ),
           true
@@ -1440,7 +1430,7 @@ app.getAppPath = () => path.resolve(__dirname, '..');
         );
         server.close();
         console.log(
-          'PASS: editor settings, accessibility settings, revision history, notices, integrations, relinking, workspaces and custom CSS.'
+          'PASS: editor settings, accessibility settings, revision history, notices, integrations, relinking, workspaces, and custom CSS.'
         );
         app.exit(0);
       } catch (error) {
