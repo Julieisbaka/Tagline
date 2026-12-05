@@ -262,6 +262,21 @@ function createVault({ app, path, fs, fssync, randomUUID, process, dialog }, sta
     return current;
   }
 
+  // True when `target` lies outside `root`. path.relative() uses the platform
+  // separator, so a literal '../' check misses Windows '..\\' traversal.
+  // Normalize both separator styles and reject absolute results (another drive
+  // or UNC share). Dotfiles such as '.notes.md' and '..notes.md' stay inside.
+  function escapesRoot(root, target) {
+    const rel = path.relative(root, target);
+    const normalized = rel.split('\\').join('/');
+    return (
+      normalized === '..' ||
+      normalized.startsWith('../') ||
+      path.isAbsolute(rel) ||
+      path.win32.isAbsolute(rel)
+    );
+  }
+
   // Resolve a vault-relative path and refuse anything that escapes the vault,
   // including through symlinks or junctions inside it.
   function resolveInVault(rel = '', vaultRoot = state.vaultRoot) {
@@ -272,19 +287,19 @@ function createVault({ app, path, fs, fssync, randomUUID, process, dialog }, sta
       throw new Error('No vault open');
     }
     const root = path.resolve(vaultRoot);
-    const full = path.resolve(root, rel);
-    const relCheck = path.relative(root, full);
-    // TODO(security): On Windows path.relative() returns backslashes, so the '../'
-    // checks below miss '..\...' traversal and junction escapes. Reject absolute
-    // paths before path.resolve() and compare with path.sep; see
-    // tests/vault-migrations.test.cjs for the failing containment case.
-    // Allow filenames starting with . or .. (e.g., .notes.md) but reject path traversal (../)
-    if (relCheck.startsWith('../') || relCheck === '..' || path.isAbsolute(relCheck)) {
+    // Reject absolute, drive-relative (C:foo) and UNC input before path.resolve()
+    // can turn it into something that looks vault-relative.
+    const driveRelative = path.sep === '\\' && /^[a-zA-Z]:/.test(rel);
+    if (path.isAbsolute(rel) || path.win32.isAbsolute(rel) || driveRelative) {
       throw new Error('Path escapes vault: ' + rel);
     }
-    const realCheck = path.relative(nearestRealpath(root), nearestRealpath(full));
-    // Allow filenames starting with . or .. (e.g., .notes.md) but reject path traversal (../)
-    if (realCheck.startsWith('../') || realCheck === '..' || path.isAbsolute(realCheck)) {
+    const full = path.resolve(root, rel);
+    if (escapesRoot(root, full)) {
+      throw new Error('Path escapes vault: ' + rel);
+    }
+    const realRoot = nearestRealpath(root);
+    const realFull = nearestRealpath(full);
+    if (escapesRoot(realRoot, realFull)) {
       throw new Error('Path escapes vault: ' + rel);
     }
     return full;

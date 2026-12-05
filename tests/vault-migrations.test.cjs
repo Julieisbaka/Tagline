@@ -470,6 +470,29 @@ test('vault paths reject symlinks that escape the root', async (t) => {
   assert.throws(() => vault.resolveInVault('linked/secret'), /Path escapes vault/);
 });
 
+test('vault paths reject traversal and absolute paths', async (t) => {
+  const { root, parent } = await fixture(t);
+  const profile = path.join(parent, 'Profile');
+  await fs.mkdir(profile);
+  const vault = createVault(
+    { app: { getPath: () => profile }, path, fs, fssync, randomUUID, process },
+    { vaultRoot: root }
+  );
+  const traversal = [
+    '../Outside/secret',
+    '..\\Outside\\secret',
+    '..\\..\\Windows\\win.ini',
+    path.join(parent, 'Outside', 'secret'),
+    'C:\\Windows\\win.ini',
+    '/etc/passwd',
+  ];
+  for (const rel of traversal) {
+    assert.throws(() => vault.resolveInVault(rel), /Path escapes vault/, rel);
+  }
+  assert.equal(vault.resolveInVault('.notes.md'), path.join(root, '.notes.md'));
+  assert.equal(vault.resolveInVault('..notes.md'), path.join(root, '..notes.md'));
+});
+
 test('vault paths reject dangling symlinks that point outside the root', async (t) => {
   if (process.platform === 'win32') {
     t.skip('creating a dangling file symlink needs elevated Windows privileges');
