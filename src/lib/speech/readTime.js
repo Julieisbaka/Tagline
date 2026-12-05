@@ -39,6 +39,7 @@ const INITIALISMS = new Set([
   'CIA',
   'AI',
   'API',
+  'NSA',
 ]);
 
 /**

@@ -15,11 +15,11 @@ export default [
     },
     plugins: { react, 'react-hooks': reactHooks },
     rules: {
-      // Existing codebase uses single-statement blocks without braces.
+      // I personally prefer warn over error since to me error is for stuff that doesn't work where as linting rules show stuff that does work but should be done diffrentely.
       curly: 'warn',
       eqeqeq: ['warn', 'always', { null: 'ignore' }],
       'no-unused-vars': ['warn', { argsIgnorePattern: '^_', ignoreRestSiblings: true }],
-      'react/jsx-uses-vars': 'error',
+      'react/jsx-uses-vars': 'warn', // Was error for ref, might change back later.
       'react-hooks/exhaustive-deps': 'warn',
     },
   },
