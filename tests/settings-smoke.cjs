@@ -363,7 +363,7 @@ app.getAppPath = () => path.resolve(__dirname, '..');
           await js(
             "document.querySelector('[data-settings-panel=files] > p.settings-help').textContent"
           ),
-          require('../extensions/tagline-spanish/es.json')[`${process.platform}.flowAssociation`]
+          platformCopy.es.flowAssociation
         );
         await click('[data-section=editors]');
         assert.equal(
