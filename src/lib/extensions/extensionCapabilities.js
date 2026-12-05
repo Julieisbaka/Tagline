@@ -1,5 +1,3 @@
-// TODO: Rewrite in typescript for a better developer experience.
-
 export {
   MAX_HELPER_TEXT,
   extensionHelper,

@@ -1,5 +1,3 @@
-// TODO: Rewrite in typescript for a better developer experience.
-
 import { getRuntimeLimits, validateLimits } from '../../../electron/customization.mjs';
 import { parseFlow, serializeFlow } from '../../../electron/flow.mjs';
 import { parseCanvas, serializeCanvas } from '../canvas/canvas.js';
