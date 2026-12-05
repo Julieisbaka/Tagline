@@ -68,7 +68,7 @@ function summaryWorker({ config = {}, summary = '  Local summary.  ', failure } 
     require(name) {
       if (name === 'node:worker_threads') {
         return {
-          workerData: { storage: '.' },
+          workerData: { storage: '.', model: 'Xenova/long-t5-tglobal-base-16384-book-summary' },
           parentPort: {
             on(event, listener) {
               assert.equal(event, 'message');

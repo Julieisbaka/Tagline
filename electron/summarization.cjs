@@ -18,7 +18,7 @@ function registerSummarization({ app, ipcMain, readConfig, assertMainFrameSender
       return;
     }
     worker = new Worker(path.join(__dirname, 'summarizationWorker.cjs'), {
-      workerData: { storage },
+      workerData: { storage, model: MODEL },
     });
     const instance = worker;
     const fail = (error) => {
