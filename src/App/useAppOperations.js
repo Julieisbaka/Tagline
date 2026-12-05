@@ -6,7 +6,6 @@ import { defaultEditorMode } from '../lib/editor/editorModes.js';
 import { markSpeechDocument } from '../lib/markdown/frontmatter.js';
 import { makeJump } from '../lib/search/jump.js';
 import { slugify } from '../lib/markdown/markdown.js';
-import { playUiSound } from '../lib/ui/uiSounds.js';
 import { useAppExtensions } from '../lib/extensions/useAppExtensions.js';
 import { flushPendingEdits } from '../lib/vault/pendingEdits.js';
 import {
@@ -54,7 +53,6 @@ export function useAppOperations({
       }
       setWebsite(null);
       tabs.openPath(path, newTab);
-      playUiSound('open');
       if (line != null) {
         // Flow cells are focused in the visual grid; markdown jumps land in
         // source mode so the line number can scroll to the right place.

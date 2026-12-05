@@ -11,7 +11,6 @@ import { markSpeechDocument, speechDocumentPaths } from './lib/markdown/frontmat
 import { useI18n } from './lib/i18n/i18n.js';
 import { templateFolderName, templatePaths } from './lib/markdown/template.js';
 import { KeybindingsContext } from './lib/commands/keybindingContext.js';
-import { setUiSoundSettings, playUiSound } from './lib/ui/uiSounds.js';
 import { useSettings } from './lib/settings/settings.js';
 import { useFavorites } from './lib/vault/useFavorites.js';
 import { useTabs } from './lib/vault/useTabs.js';
@@ -167,11 +166,7 @@ export default function App() {
     setWebsite(null);
   }, [v.vault?.root, tabs.activeId, activePath, settings.embedWebsites]);
   useEffect(() => {
-    setUiSoundSettings(settings.interactionSounds);
-  }, [settings.interactionSounds]);
-  useEffect(() => {
     const onError = (e) => {
-      playUiSound('error');
       notify(e.detail);
     };
     window.addEventListener('app-error', onError);

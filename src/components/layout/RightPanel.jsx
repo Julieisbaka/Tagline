@@ -241,7 +241,6 @@ export default function RightPanel(props) {
             timerState={props.settings.timerState}
             onTimerStateChange={(timerState) => props.updateSettings({ timerState })}
             recognitionLanguage={props.settings.language}
-            interactionSounds={props.settings.interactionSounds}
             onArmedChange={setTimerArmed}
           />
         </div>

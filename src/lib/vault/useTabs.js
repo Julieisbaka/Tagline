@@ -1,5 +1,4 @@
 ﻿import { useCallback, useEffect, useRef, useState } from 'react';
-import { playUiSound } from '../ui/uiSounds.js';
 import { flushPendingEdits } from './pendingEdits.js';
 
 let nextId = 1;
@@ -294,7 +293,6 @@ export function useTabs(vaultRoot, persist = true, onCloseFile = null) {
       }
       const next = tabsRef.current.filter((t) => t.id !== id);
       setTabs((prev) => prev.filter((t) => t.id !== id));
-      playUiSound('close');
       if (id === activeId) {
         setActiveId(next[Math.min(i, next.length - 1)]?.id || null);
       }
@@ -374,7 +372,6 @@ export function useTabs(vaultRoot, persist = true, onCloseFile = null) {
       }
       const next = tabsRef.current.filter((tab) => !closing.has(tab.id));
       setTabs((previous) => previous.filter((tab) => !closing.has(tab.id)));
-      playUiSound('close');
       if (closing.has(activeId)) {
         setActiveId(next[0]?.id || null);
       }

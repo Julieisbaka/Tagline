@@ -11,7 +11,6 @@ import {
 } from './vault.js';
 import { parseCanvas, serializeCanvas } from '../canvas/canvas.js';
 import { flushPendingEdits } from './pendingEdits.js';
-import { playUiSound } from '../ui/uiSounds.js';
 
 const api = window.api;
 const SAVE_DELAY = 400;
@@ -263,7 +262,6 @@ export function useVault(autoRelink = true, historyRetention = 50, canvasHistory
       return completed.every((result) => result.status === 'fulfilled');
     }
     if (saved.every(Boolean) && completed.every((result) => result.status === 'fulfilled')) {
-      playUiSound('save');
       return true;
     }
     return false;

@@ -4,7 +4,6 @@ import { remainingAt } from '../lib/speech/countdown.js';
 import { useI18n } from '../lib/i18n/i18n.js';
 import { normalizeTimerState } from '../lib/speech/timerState.js';
 import { speechLike } from '../lib/speech/voiceActivity.js';
-import { playUiSound } from '../lib/ui/uiSounds.js';
 import TimerPresetDialog from './dialogs/TimerPresetDialog.jsx';
 
 const ARM_GRACE_MS = 400;
@@ -149,7 +148,6 @@ export default function Timer({
   onThresholdChange,
   timerFloatingWindow = false,
   recognitionLanguage = 'en',
-  interactionSounds = false,
   onArmedChange,
   timerState,
   onTimerStateChange,
@@ -488,9 +486,6 @@ export default function Timer({
           return;
         }
         setMicStatus('listening');
-        if (interactionSounds) {
-          playUiSound('open');
-        }
         return;
       }
 
@@ -575,9 +570,6 @@ export default function Timer({
         }
       });
       session.interval = setInterval(sample, 50);
-      if (interactionSounds) {
-        playUiSound('open');
-      }
     } catch (error) {
       if (microphone.current === session) {
         disarm();
