@@ -1,7 +1,6 @@
 const { parentPort, workerData } = require('node:worker_threads');
 const path = require('node:path');
 
-
 // FIX: MODEL is duplicate here and in summarization.cjs
 const MODEL = 'Xenova/long-t5-tglobal-base-16384-book-summary';
 const MAX_INPUT_TOKENS = 16384;

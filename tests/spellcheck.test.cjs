@@ -32,7 +32,10 @@ test('spellcheck reports missing Hunspell dictionaries and preserves macOS behav
   assert.deepEqual(calls, [['enabled', true]]);
 
   configureSpellcheck({ session, platform: 'darwin' });
-  assert.deepEqual(calls, [['enabled', true], ['enabled', true]]);
+  assert.deepEqual(calls, [
+    ['enabled', true],
+    ['enabled', true],
+  ]);
 });
 
 test('spellcheck IPC routes main-frame actions to Electron spellchecker APIs', async () => {
