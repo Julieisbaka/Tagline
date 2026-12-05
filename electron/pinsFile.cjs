@@ -1,5 +1,5 @@
 const { MAX_PINS, MAX_PATH_LENGTH } = require('./pinsLimits.mjs');
-const VERSION = 1; // I feel as if the version is needed
+const VERSION = 1;
 const CORRUPT_PREFIX = 'pins.json.corrupt-';
 const KEEP_CORRUPT_BACKUPS = 3;
 
