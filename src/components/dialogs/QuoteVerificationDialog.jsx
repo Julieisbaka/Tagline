@@ -86,7 +86,7 @@ export default function QuoteVerificationDialog({ contents, onClose }) {
         <h3 id='quote-title'>{t('Quote verification')}</h3>
         <p className='hint'>
           {t(
-            'Select a card or paste its evidence, then review the quote and URL before fetching. The quote stays local; the source site receives a normal web request.'
+            'Select a card or paste its evidence, then review the quote and URL before fetching.'
           )}
         </p>
         <fieldset disabled={busy} className='analysis-fields'>
@@ -157,7 +157,7 @@ export default function QuoteVerificationDialog({ contents, onClose }) {
             </p>
             {result.limited && (
               <p>
-                {t('Comparison stopped at the work limit; review the remaining text manually.')}
+                {t('Comparison stopped at the work limit.')}
               </p>
             )}
             <p className='hint'>{t('Fetched source: {url}', { url: result.url })}</p>
