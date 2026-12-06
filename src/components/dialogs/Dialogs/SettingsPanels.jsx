@@ -57,12 +57,7 @@ export default function SettingsPanels({
               value={speechDoc}
               onChange={(event) => onSelectSpeechDoc(event.target.value)}
             >
-              {[
-                ...new Set([
-                  speechDoc,
-                  ...Object.keys(contents).filter(isMarkdown).sort(),
-                ]),
-              ]
+              {[...new Set([speechDoc, ...Object.keys(contents).filter(isMarkdown).sort()])]
                 .filter(Boolean)
                 .map((path) => (
                   <option key={path} value={path}>
@@ -132,7 +127,7 @@ export default function SettingsPanels({
         />
         <p className='settings-help'>
           {t(
-            'Speech documents are selected by path. Right-click a Markdown file and choose Set as speech doc, or pick one under Active speech document.'
+            'Right-click a Markdown file and choose Set as speech doc, or pick one under Active speech document.'
           )}
         </p>
       </section>
@@ -161,7 +156,7 @@ export default function SettingsPanels({
           </label>
           <p className='settings-help'>
             {t(
-              'Use a thicker outline for the focused note editor. Basic keyboard focus remains visible.'
+              'Use a thicker outline for the focused note editor.'
             )}
           </p>
           {[
@@ -199,7 +194,7 @@ export default function SettingsPanels({
         </SettingsGroup>
         <p className='settings-help'>
           {t(
-            'Reduce motion also follows your system preference. Larger targets are at least 48 pixels. Stronger focus includes note editors.'
+            'Reduce motion also follows your system preference. Larger targets are at least 48 pixels.'
           )}
         </p>
       </section>
@@ -252,7 +247,7 @@ export default function SettingsPanels({
           <div className='settings-integration-entry'>
             <p>
               {t(
-                'View tournament data by ID or URL and save its JSON backup. Optional sign-in uses your Tabroom permissions.'
+                'View tournament data by ID or URL and save its JSON backup.'
               )}
             </p>
             <div className='integration-buttons'>

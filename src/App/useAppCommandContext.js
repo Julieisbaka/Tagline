@@ -277,10 +277,7 @@ export function useAppCommandContext({
     },
     newSpeechDoc: async () => {
       const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', '-');
-      const p = await createAndOpen(
-        `Speech Docs/Speech ${stamp}.md`,
-        `# Speech – ${stamp}\n\n`
-      );
+      const p = await createAndOpen(`Speech Docs/Speech ${stamp}.md`, `# Speech – ${stamp}\n\n`);
       if (p) {
         updateSettings({ speechDoc: p });
       }

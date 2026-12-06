@@ -219,7 +219,7 @@ export default function OpenCaselistDialog({ hasVault, onDownload, onClose }) {
         </header>
         <p>
           {t(
-            'Sign in on the official website. Your password and session cookies are never exposed to extensions.'
+            'Sign in on the website. Your password and session cookies are never exposed to extensions.'
           )}
         </p>
         <div className='opencaselist-actions'>
@@ -520,7 +520,7 @@ export default function OpenCaselistDialog({ hasVault, onDownload, onClose }) {
                           {form.kind === 'upload' && (
                             <p>
                               {t(
-                                'Choose a DOCX file up to 50 MB. The file is published only after confirmation.'
+                                'Choose a DOCX file up to 50 MB.'
                               )}
                             </p>
                           )}

@@ -102,24 +102,24 @@ export default function ExportDialog({ title, content, resolve, onClose }) {
     try {
       const result = googleDocs
         ? await window.api.googleDocs.sendNote({
-            title,
-            html: standaloneHtml(title, content, resolve, locale),
-            connectionId,
-          })
+          title,
+          html: standaloneHtml(title, content, resolve, locale),
+          connectionId,
+        })
         : format === 'html'
           ? await window.api.exportHtml({
-              title,
-              html: standaloneHtml(title, content, resolve, locale),
-            })
+            title,
+            html: standaloneHtml(title, content, resolve, locale),
+          })
           : await window.api.exportDocument({
-              title,
-              format,
-              html: exportHtml(content, resolve),
-              author,
-              date,
-              toc,
-              referenceDoc: referenceFormat ? referenceDoc : undefined,
-            });
+            title,
+            format,
+            html: exportHtml(content, resolve),
+            author,
+            date,
+            toc,
+            referenceDoc: referenceFormat ? referenceDoc : undefined,
+          });
       if (!result.canceled) {
         setResult(result);
       }
@@ -143,10 +143,10 @@ export default function ExportDialog({ title, content, resolve, onClose }) {
         <p>
           {googleDocs
             ? t(
-                'Creates a new Google Doc using the selected Google sign-in or Apps Script connection. Set it up in Settings > Integrations. Pandoc is not required.'
-              )
+              'Creates a new Google Doc using the selected Google sign-in or Apps Script connection. Set it up in Settings > Integrations.'
+            )
             : format === 'html'
-              ? t('Built-in HTML export. Pandoc is not required.')
+              ? t('Built-in HTML export.')
               : pandoc?.available
                 ? pandoc.version
                 : t('Pandoc is required for this format. Locate it in Settings.')}
@@ -262,7 +262,7 @@ export default function ExportDialog({ title, content, resolve, onClose }) {
         )}
         <p>
           {t(
-            'Exports the entire note, including unsaved edits. Wiki links become labels; images are omitted. Formatting support varies by format.'
+            'Exports the entire note, including unsaved edits. Wiki links become labels; images are omitted. Support varies by format.'
           )}
         </p>
         {format === 'pdf' && <p>{t('PDF also needs a Pandoc-compatible LaTeX engine on PATH.')}</p>}

@@ -1,5 +1,3 @@
-// This is an ordinary Tagline extension: all network, UI and vault access goes
-// through the same sandbox APIs available to independently installed extensions.
 const surface = 'search';
 let excerpt = '';
 

@@ -236,10 +236,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         );
         const legacy = await fs.readFile(path.join(vault, 'Legacy.md'), 'utf8');
         assert.equal(legacy, '---\n# Keep me\nowner: "Original"\n---\n# Existing speech\n');
-        assert.ok(
-          legacy.endsWith('# Existing speech\n'),
-          'selection preserves the existing body'
-        );
+        assert.ok(legacy.endsWith('# Existing speech\n'), 'selection preserves the existing body');
         await open('Legacy.md');
         await change('.note-property-add select', 'boolean');
         await js(`(() => { const input = document.querySelector('.note-property-add input');

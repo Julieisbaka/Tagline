@@ -74,7 +74,7 @@ export default function HypothesisDialog({ sources, onClose }) {
       window.api
         .nliStatus()
         .then(setStatus)
-        .catch(() => {});
+        .catch(() => { });
     }
   };
   const working = busy || status?.busy;
@@ -94,7 +94,7 @@ export default function HypothesisDialog({ sources, onClose }) {
         <h3 id='hypothesis-title'>{t('Test a hypothesis (Political DEBATE)')}</h3>
         <p className='hint'>
           {t(
-            'The model reads the text as a premise and estimates whether each hypothesis follows from it. It runs only when you click Analyze, entirely on this computer.'
+            'The model reads the text as a premise and estimates whether each hypothesis follows from it.'
           )}
         </p>
         <div className='hypothesis-model'>

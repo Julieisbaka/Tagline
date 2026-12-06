@@ -35,16 +35,16 @@ export function SettingsDialog({
       }));
       setSearchIndex((previous) =>
         previous.length === next.length &&
-        next.every(
-          (panel, i) =>
-            panel.id === previous[i].id &&
-            panel.entries.length === previous[i].entries.length &&
-            panel.entries.every(
-              (entry, j) =>
-                entry.element === previous[i].entries[j].element &&
-                entry.text === previous[i].entries[j].text
-            )
-        )
+          next.every(
+            (panel, i) =>
+              panel.id === previous[i].id &&
+              panel.entries.length === previous[i].entries.length &&
+              panel.entries.every(
+                (entry, j) =>
+                  entry.element === previous[i].entries[j].element &&
+                  entry.text === previous[i].entries[j].text
+              )
+          )
           ? previous
           : next
       );
@@ -73,15 +73,15 @@ export function SettingsDialog({
   const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const results = terms.length
     ? sections.flatMap(([id, label, description]) => {
-        const entries = searchIndex.find((panel) => panel.id === id)?.entries || [];
-        const matches = (text) => terms.every((term) => text.toLocaleLowerCase().includes(term));
-        const entry =
-          entries.find((item) => item.text.toLocaleLowerCase().includes(terms.join(' '))) ||
-          entries.find((item) => matches(item.text));
-        return entry || matches(`${t(label)} ${t(description)}`)
-          ? [{ id, label: t(label), entry }]
-          : [];
-      })
+      const entries = searchIndex.find((panel) => panel.id === id)?.entries || [];
+      const matches = (text) => terms.every((term) => text.toLocaleLowerCase().includes(term));
+      const entry =
+        entries.find((item) => item.text.toLocaleLowerCase().includes(terms.join(' '))) ||
+        entries.find((item) => matches(item.text));
+      return entry || matches(`${t(label)} ${t(description)}`)
+        ? [{ id, label: t(label), entry }]
+        : [];
+    })
     : [];
   const openResult = ({ id, entry }) => {
     setSection(id);
@@ -183,7 +183,6 @@ export function SettingsDialog({
               </button>
             ))}
           </nav>
-          <p>{t('Changes save automatically')}</p>
         </aside>
         <div className='settings-main'>
           <header className='settings-header'>

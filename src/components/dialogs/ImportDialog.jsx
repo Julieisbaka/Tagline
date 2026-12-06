@@ -56,7 +56,7 @@ export default function ImportDialog({ onImport, onClose }) {
         <h3>{t('Import document with Pandoc')}</h3>
         <p>
           {t(
-            'Choose a DOCX, ODT, RTF, HTML, or EPUB document. Review the Markdown before adding it to this vault. The original is never changed.'
+            'Choose a DOCX, ODT, RTF, HTML, or EPUB document. Review the Markdown before adding it to this vault.'
           )}
         </p>
         <p>

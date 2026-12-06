@@ -74,8 +74,14 @@ test('extension worker accepts host messages only through its private port', asy
   assert.equal(context.storageValue, 'trusted');
 });
 
-test('extension capabilities validate selection, command, helper, event and UI contracts', async () => {
+test('extension capabilities validate selection, command, helper, event and UI contracts', async (t) => {
   const { ExtensionHost } = await import('../src/lib/extensions/extensions.js');
+  const { registerLanguages } = await import('../src/lib/i18n/localization.js');
+  const spanishManifest = JSON.parse(
+    fs.readFileSync(path.join(__dirname, '../extensions/tagline-spanish/manifest.json'), 'utf8')
+  );
+  registerLanguages(spanishManifest.contributes.languages);
+  t.after(() => registerLanguages([]));
   const {
     applicationEvents,
     createEventBus,

@@ -1,4 +1,4 @@
-export const LANGUAGES = { en: 'English', es: 'Español' };
+export const LANGUAGES = { en: 'English' };
 
 export function registerLanguages(languages = []) {
   for (const id of Object.keys(LANGUAGES)) {

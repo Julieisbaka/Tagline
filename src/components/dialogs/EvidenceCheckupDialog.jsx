@@ -385,7 +385,7 @@ export default function EvidenceCheckupDialog({
             </label>
             <p className='hint'>
               {t(
-                'Runs locally on the combined highlighted reading. Fragments are OK; warnings suggest wording that may interrupt delivery and need review.'
+                'Runs on the combined highlighted reading.'
               )}
             </p>
           </div>
