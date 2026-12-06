@@ -37,7 +37,18 @@ fs.writeFileSync(
   JSON.stringify({ version: require('../electron/vaultMigrations.cjs').migrations.length })
 );
 fs.mkdirSync(sampleParent, { recursive: true });
-dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [sampleParent] });
+let dialogMode = 'sample';
+let dialogCalls = 0;
+dialog.showOpenDialog = async () => {
+  dialogCalls++;
+  if (dialogMode === 'cancel') {
+    return { canceled: true, filePaths: [] };
+  }
+  if (dialogMode === 'error') {
+    throw new Error('Vault picker failed');
+  }
+  return { canceled: false, filePaths: [sampleParent] };
+};
 fs.mkdirSync(path.join(legacy, 'semantic-search'), { recursive: true });
 const config = JSON.stringify({ lastVault: vault, modelAutoload: false });
 fs.writeFileSync(path.join(legacy, 'config.json'), config);
@@ -59,16 +70,19 @@ app.on('browser-window-created', (_event, win) => {
         'old-profile-only'
       );
       await js(
-        "localStorage.removeItem('tagline-settings'); localStorage.setItem('debate-vault-settings', JSON.stringify({ wpm: 499, fontFamily: 'Legacy Font' }))"
+        "localStorage.setItem('tagline-settings', JSON.stringify({ developerMode: true })); localStorage.setItem('debate-vault-settings', JSON.stringify({ wpm: 499, fontFamily: 'Legacy Font' }))"
       );
       await new Promise((resolve) => {
         win.webContents.once('did-finish-load', resolve);
         win.webContents.reload();
       });
-      await wait("!!localStorage.getItem('tagline-settings')");
+      await wait(
+        "!!localStorage.getItem('tagline-settings') && !Object.hasOwn(JSON.parse(localStorage.getItem('tagline-settings')), 'developerMode')"
+      );
       const settings = await js("JSON.parse(localStorage.getItem('tagline-settings'))");
       assert.equal(settings.syllablesPerMinute, 375);
       assert.equal(settings.fontFamily, '');
+      assert.equal(Object.hasOwn(settings, 'developerMode'), false);
       assert.equal(await js("JSON.parse(localStorage.getItem('debate-vault-settings')).wpm"), 499);
       await wait(
         "!!document.querySelector('.welcome') && !!document.querySelector('.onboarding-dialog')"
@@ -115,17 +129,44 @@ app.on('browser-window-created', (_event, win) => {
       });
       await wait("!!document.querySelector('.onboarding-dialog')");
       await js("document.querySelector('.onboarding-dialog .primary').click()");
-      await wait(
-        "document.querySelector('.onboarding-progress').textContent.includes('Step 2 of 3')"
-      );
       await js("document.querySelector('.onboarding-dialog .primary').click()");
       await wait(
-        "document.querySelector('.onboarding-progress').textContent.includes('Step 3 of 3')"
+        "document.querySelector('.onboarding-progress')?.textContent.includes('Step 3 of 3')"
       );
-      await wait("!!document.querySelector('.onboarding-start-actions')");
-      await js(`[...document.querySelectorAll('.onboarding-start-actions button')]
+      assert.equal(await js("!!document.querySelector('.onboarding-actions')"), false);
+      await js("document.querySelector('.onboarding-return').click()");
+      await wait("!!document.querySelector('.onboarding-option-primary')");
+      dialogMode = 'cancel';
+      await js("document.querySelector('.onboarding-option-primary').click()");
+      await wait("!document.querySelector('.onboarding-option-primary').disabled");
+      assert.equal(dialogCalls, 1);
+      assert.equal(
+        await js(
+          "JSON.parse(localStorage.getItem('tagline-settings')).internalFlags.hasSeenOnboarding"
+        ),
+        false,
+        'cancelling the vault picker does not dismiss onboarding'
+      );
+      assert.equal(await js("!!document.querySelector('.onboarding-option-primary')"), true);
+      dialogMode = 'error';
+      await js("document.querySelector('.onboarding-option-primary').click()");
+      await wait(
+        "document.querySelector('.onboarding-dialog [role=alert]')?.textContent.includes('Vault picker failed')"
+      );
+      assert.equal(
+        await js(
+          "JSON.parse(localStorage.getItem('tagline-settings')).internalFlags.hasSeenOnboarding"
+        ),
+        false,
+        'a picker failure remains visible without dismissing onboarding'
+      );
+      dialogMode = 'sample';
+      await js(`[...document.querySelectorAll('.onboarding-vault-options button')]
         .find(button => button.textContent.includes('Create sample vault')).click()`);
       await wait('!!document.querySelector(\'.tree-item[title="Welcome.md"]\')');
+      await wait(
+        "document.querySelector('.onboarding-progress')?.textContent.includes('Step 2 of 3')"
+      );
       assert.equal(
         fs.existsSync(path.join(sampleParent, 'Tagline Sample Vault', 'Welcome.md')),
         true,
@@ -135,7 +176,59 @@ app.on('browser-window-created', (_event, win) => {
         await js(
           "JSON.parse(localStorage.getItem('tagline-settings')).internalFlags.hasSeenOnboarding"
         ),
+        false,
+        'opening the sample continues onboarding'
+      );
+      await js("document.querySelector('.onboarding-dialog .primary').click()");
+      await wait(
+        "document.querySelector('.onboarding-progress')?.textContent.includes('Step 3 of 3')"
+      );
+      await js(
+        "[...document.querySelectorAll('.onboarding-actions button')].find(button => button.textContent.includes('Create a note')).click()"
+      );
+      await wait("!document.querySelector('.onboarding-dialog')");
+      await wait('!!document.querySelector(\'.tree-item[title="Untitled.md"]\')');
+      assert.equal(
+        await js(
+          "JSON.parse(localStorage.getItem('tagline-settings')).internalFlags.hasSeenOnboarding"
+        ),
         true
+      );
+      assert.equal(
+        fs.existsSync(path.join(sampleParent, 'Tagline Sample Vault', 'Untitled.md')),
+        true,
+        'the onboarding shortcut creates a real note'
+      );
+      const replayToLastStep = async () => {
+        win.webContents.send('menu:command', 'openSettings');
+        await wait("!!document.querySelector('[data-section=advanced]')");
+        await js("document.querySelector('[data-section=advanced]').click()");
+        await js(
+          "[...document.querySelectorAll('.internal-flags button')].find(button => button.textContent.includes('Show onboarding again')).click()"
+        );
+        await wait("!!document.querySelector('.onboarding-step-list button:last-child')");
+        await js("document.querySelector('.onboarding-step-list button:last-child').click()");
+        await wait("!!document.querySelector('.onboarding-actions')");
+      };
+      await replayToLastStep();
+      await js(
+        "[...document.querySelectorAll('.onboarding-actions button')].find(button => button.textContent.includes('Create a flow')).click()"
+      );
+      await wait('!!document.querySelector(\'.tree-item[title="Untitled Flow.flow"]\')');
+      await replayToLastStep();
+      await js(
+        "[...document.querySelectorAll('.onboarding-actions button')].find(button => button.textContent.includes('Create a canvas')).click()"
+      );
+      await wait('!!document.querySelector(\'.tree-item[title="Untitled.canvas"]\')');
+      assert.equal(
+        fs.existsSync(path.join(sampleParent, 'Tagline Sample Vault', 'Untitled Flow.flow')),
+        true,
+        'the onboarding shortcut creates a real flow'
+      );
+      assert.equal(
+        fs.existsSync(path.join(sampleParent, 'Tagline Sample Vault', 'Untitled.canvas')),
+        true,
+        'the onboarding shortcut creates a real canvas'
       );
       console.log(
         'PASS: legacy profiles stay untouched; first-run onboarding dismissal persists and sample-vault action works.'

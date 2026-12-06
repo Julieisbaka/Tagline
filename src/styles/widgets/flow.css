@@ -231,20 +231,6 @@
   outline: none;
 }
 
-.flow-cell-preview:is(:hover, :focus-visible)::after {
-  content: attr(data-edit-hint);
-  position: absolute;
-  right: 4px;
-  top: 2px;
-  padding: 0 3px;
-  background: var(--bg-secondary);
-  border-radius: 3px;
-  color: var(--text-muted);
-  font-size: 10px;
-  line-height: 1.4;
-  pointer-events: none;
-}
-
 .flow-cell-preview p {
   margin: 0;
 }

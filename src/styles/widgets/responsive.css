@@ -100,17 +100,13 @@
     margin-top: 22px;
   }
 
-  .onboarding-workspace-grid,
   .onboarding-ready-grid {
     grid-template-columns: 1fr;
     margin-top: 22px;
   }
 
-  .onboarding-workspace {
-    min-height: 92px;
-  }
-
-  .onboarding-ready-grid > div {
+  .onboarding-ready-grid > div,
+  .onboarding-ready-grid > button {
     min-height: 88px;
   }
 

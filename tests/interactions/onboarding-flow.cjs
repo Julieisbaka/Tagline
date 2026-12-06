@@ -1,5 +1,6 @@
 module.exports = async function runScenario({
   win,
+  wc,
   assert,
   delay,
   js,
@@ -13,7 +14,6 @@ module.exports = async function runScenario({
   saved,
 }) {
   win.show({ focus: false });
-  // The dialog is briefly unmounted (resetting its step) while the vault initializes.
   await wait(
     "!!document.querySelector('.onboarding-dialog') && document.querySelectorAll('.tree-item').length === 8"
   );
@@ -27,6 +27,43 @@ module.exports = async function runScenario({
     ),
     false
   );
+  wc.enableDeviceEmulation({
+    screenPosition: 'desktop',
+    viewSize: { width: 640, height: 360 },
+    deviceScaleFactor: 1,
+  });
+  await wait('window.innerWidth === 640 && window.innerHeight === 360');
+  await js(
+    "document.querySelector('.onboarding-footer .primary').scrollIntoView({ block: 'center' })"
+  );
+  assert.equal(
+    await js(`(() => {
+      const rect = document.querySelector('.onboarding-footer .primary').getBoundingClientRect();
+      return rect.top >= 0 && rect.bottom <= innerHeight;
+    })()`),
+    true,
+    'onboarding controls are reachable in a short window'
+  );
+  wc.enableDeviceEmulation({
+    screenPosition: 'desktop',
+    viewSize: { width: 380, height: 600 },
+    deviceScaleFactor: 1,
+  });
+  await wait('window.innerWidth === 380 && window.innerHeight === 600');
+  await js(
+    "document.querySelector('.onboarding-footer .primary').scrollIntoView({ block: 'center' })"
+  );
+  assert.equal(
+    await js(`(() => {
+      const dialog = document.querySelector('.onboarding-dialog').getBoundingClientRect();
+      const button = document.querySelector('.onboarding-footer .primary').getBoundingClientRect();
+      return dialog.left >= 0 && dialog.right <= innerWidth &&
+        button.top >= 0 && button.bottom <= innerHeight;
+    })()`),
+    true,
+    'onboarding controls are reachable on a narrow window'
+  );
+  wc.disableDeviceEmulation();
   for (let step = 1; step <= 3; step++) {
     await wait(
       `document.querySelector('.onboarding-progress')?.textContent.includes('Step ${step} of')`
@@ -109,6 +146,17 @@ module.exports = async function runScenario({
   await delay(200);
   await js("document.querySelector('.flow-grid textarea')?.blur()");
   await wait("!document.querySelector('.flow-grid textarea')");
+  assert.equal(
+    await js(`(() => {
+      const cell = document.querySelector('.flow-cell-preview');
+      cell.focus();
+      return !cell.hasAttribute('title') && !cell.hasAttribute('data-edit-hint') &&
+        ['none', 'normal'].includes(getComputedStyle(cell, '::after').content) &&
+        cell.getAttribute('aria-keyshortcuts') === 'Enter F2';
+    })()`),
+    true,
+    'cell previews have no hover hint and retain keyboard shortcut metadata'
+  );
   await js("document.querySelector('.flow-add-row').scrollIntoView({ block: 'center' })");
   await wait(`(() => {
     const r = document.querySelector('.flow-add-row').getBoundingClientRect();

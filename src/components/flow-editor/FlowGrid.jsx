@@ -533,8 +533,6 @@ export default function FlowGrid({
                         column: sheet.columns[c],
                       })}
                       aria-keyshortcuts='Enter F2'
-                      title={t('Press Enter to edit this cell')}
-                      data-edit-hint={t('Enter to edit')}
                       onFocus={() => {
                         setTabStop({ row: r, column: c });
                         if (keepSelection.current) {

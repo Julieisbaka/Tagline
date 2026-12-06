@@ -61,6 +61,32 @@ const SettingsDialog = deferred(
 );
 
 export default function AppLayout({ app }) {
+  const { settings, updateSettings, v, modal, ctx } = app;
+  return (
+    <>
+      <AppLayoutContent app={app} />
+      {v.initialized && !settings.internalFlags?.hasSeenOnboarding && !modal && (
+        <Onboarding
+          onFinish={() =>
+            updateSettings({
+              internalFlags: { ...settings.internalFlags, hasSeenOnboarding: true },
+            })
+          }
+          onOpenVault={v.chooseVault}
+          onCreateSample={v.createSample}
+          onCreateNote={ctx.newNote}
+          onCreateFlow={ctx.newFlow}
+          onCreateCanvas={ctx.newCanvas}
+          hasVault={!!v.vault}
+          error={v.error}
+          clearError={v.clearError}
+        />
+      )}
+    </>
+  );
+}
+
+function AppLayoutContent({ app }) {
   const {
     t,
     settings,
@@ -199,18 +225,6 @@ export default function AppLayout({ app }) {
         </div>
       </ModalBackdrop>
     ));
-  const onboarding = (v.initialized || !v.vault) &&
-    !settings.internalFlags?.hasSeenOnboarding &&
-    !modal && (
-      <Onboarding
-        onFinish={() =>
-          updateSettings({ internalFlags: { ...settings.internalFlags, hasSeenOnboarding: true } })
-        }
-        onOpenVault={v.chooseVault}
-        onCreateSample={v.createSample}
-        showStartActions={!v.vault}
-      />
-    );
   const closePendingStatus = v.closePending && (
     <div className='toast' role='status' aria-live='polite'>
       {t('Saving changes')}
@@ -249,7 +263,6 @@ export default function AppLayout({ app }) {
         {modal?.type === 'citation' && <CitationDialog onClose={() => setModal(null)} />}
         {websiteView && <div className='welcome-website'>{websiteView}</div>}
         {extensionWebviews}
-        {onboarding}
         {toast && (
           <div className='toast' aria-hidden='true'>
             {toast}
@@ -668,7 +681,6 @@ export default function AppLayout({ app }) {
         </div>
       )}
       {extensionWebviews}
-      {onboarding}
       {closePendingStatus}
     </div>
   );

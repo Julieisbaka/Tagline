@@ -253,6 +253,11 @@ module.exports = async function runScenario({
   await click('.ribbon-settings-button');
   await wait("!!document.querySelector('.settings')");
   await click('[data-section=advanced]');
+  assert.equal(
+    await js("!!document.querySelector('[data-setting=developerMode]')"),
+    false,
+    'the inactive developer mode setting is not shown'
+  );
   await button('.internal-flags button', 'Show onboarding again');
   await wait("!!document.querySelector('.onboarding-dialog')");
   await button('.onboarding-dialog button', 'Skip tour');

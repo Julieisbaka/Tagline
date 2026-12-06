@@ -328,13 +328,6 @@ export default function SettingsPanels({
         hidden={section !== 'advanced'}
         className='settings-panel'
       >
-        <SettingsGroup title={t('Developer mode')}>
-          <AutoSetting
-            def={settingDefinition('developerMode', false)}
-            settings={settings}
-            update={update}
-          />
-        </SettingsGroup>
         <CustomCssSettings settings={settings} update={update} />
         <CustomizationLimits settings={settings} />
         <SettingsGroup title={t('Internal flags')}>

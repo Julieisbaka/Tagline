@@ -18,6 +18,9 @@ function load() {
   try {
     const saved = localStorage.getItem(KEY);
     const parsed = JSON.parse(saved || '{}');
+    if (parsed && typeof parsed === 'object') {
+      delete parsed.developerMode;
+    }
     return {
       ...DEFAULTS,
       ...parsed,

@@ -8,11 +8,7 @@ export default function Welcome({ onOpen, onSample, onManage, error }) {
       <div className='welcome-card'>
         <img src={logo} alt='' width={72} height={72} />
         <h1>Tagline</h1>
-        <p>
-          {t(
-            'Build a private, local-first workspace for every part of the debate.'
-          )}
-        </p>
+        <p>{t('Build a private, local-first workspace for every part of the debate.')}</p>
         <div className='welcome-actions'>
           {onManage && <button onClick={onManage}>{t('Recent vaults')}</button>}
           <button className='primary' onClick={onOpen}>
