@@ -305,222 +305,266 @@
 }
 
 .onboarding-dialog {
-  width: min(720px, 92vw);
+  width: min(820px, 92vw);
+  min-height: 520px;
+  max-height: min(620px, calc(100vh - 48px));
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
   padding: 0;
   overflow: hidden;
 }
 
-.onboarding-header {
+.onboarding-rail {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 64px;
-  padding: 12px 18px;
-  border-bottom: 1px solid var(--border);
+  flex-direction: column;
+  padding: 22px 16px 18px;
+  border-right: 1px solid var(--border);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 8%, transparent), transparent 38%),
+    var(--bg-secondary);
 }
 
 .onboarding-brand {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: 36px;
+  margin: 0 6px 28px;
   color: var(--text-strong);
   font-size: 16px;
   font-weight: 700;
 }
 
-.onboarding-header .onboarding-progress {
-  margin: 0;
+.onboarding-step-list {
+  display: grid;
+  gap: 4px;
+}
+
+.onboarding-step-list button {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 8px;
+  border: 0;
+  background: transparent;
   color: var(--text-muted);
+  text-align: start;
   font-size: 12px;
 }
 
-.onboarding-layout {
+.onboarding-step-list button.active {
+  background: var(--accent-dim);
+  color: var(--text-strong);
+}
+
+.onboarding-step-list button.complete {
+  color: var(--text-muted);
+}
+
+.onboarding-step-number {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(220px, 0.85fr);
-  min-height: 330px;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg-elevated);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.onboarding-step-list button.active .onboarding-step-number {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.onboarding-step-list button.complete .onboarding-step-number {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  color: var(--accent);
+}
+
+.onboarding-rail .onboarding-progress {
+  margin: auto 6px 0;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.onboarding-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 520px;
+  padding: 44px 42px 24px;
 }
 
 .onboarding-copy {
-  padding: 36px 38px 28px;
+  max-width: 560px;
 }
 
 .onboarding-copy .onboarding-eyebrow {
   margin: 0 0 8px;
   color: var(--accent);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
 .onboarding-copy h2 {
-  margin: 0 0 14px;
+  margin: 0 0 12px;
   color: var(--text-strong);
-  font-size: 30px;
+  font-size: 32px;
   line-height: 1.12;
   outline: none;
 }
 
 .onboarding-copy > p:not(.onboarding-eyebrow) {
   margin: 0;
-  max-width: 460px;
   color: var(--text-muted);
   line-height: 1.6;
 }
 
-.onboarding-vault-note,
-.onboarding-feature-list {
+.onboarding-vault-options {
   display: grid;
   gap: 10px;
-  margin-top: 22px;
-  color: var(--text-muted);
+  max-width: 520px;
+  margin-top: 30px;
 }
 
-.onboarding-vault-note,
-.onboarding-feature-list div {
+.onboarding-option,
+.onboarding-vault-current {
+  width: 100%;
   display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  line-height: 1.45;
+  align-items: center;
+  gap: 12px;
+  min-height: 74px;
+  padding: 12px 14px;
+  text-align: start;
 }
 
-.onboarding-vault-note .icon,
-.onboarding-feature-list .icon {
+.onboarding-option-primary {
+  border-color: color-mix(in srgb, var(--accent) 65%, var(--border));
+}
+
+.onboarding-option > span:nth-child(2),
+.onboarding-vault-current > div {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+}
+
+.onboarding-option small,
+.onboarding-vault-current small,
+.onboarding-workspace-grid small,
+.onboarding-ready-grid small {
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.onboarding-option-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
   flex: 0 0 auto;
-  margin-top: 2px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-secondary);
   color: var(--accent);
 }
 
-.onboarding-feature-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 22px;
-}
-
-.onboarding-feature-grid div {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  padding: 12px 10px;
+.onboarding-vault-current {
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--bg-secondary);
-  color: var(--text-strong);
-  font-size: 12px;
-  text-align: center;
-}
-
-.onboarding-feature-grid .icon {
-  margin: 0 auto;
   color: var(--accent);
 }
 
-.onboarding-preview {
+.onboarding-vault-current strong,
+.onboarding-vault-current small {
+  color: var(--text-strong);
+}
+
+.onboarding-workspace-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 560px;
+  margin-top: 30px;
+}
+
+.onboarding-workspace {
   position: relative;
   display: flex;
   flex-direction: column;
-  margin: 24px 24px 24px 0;
+  align-items: flex-start;
+  gap: 7px;
+  min-height: 174px;
+  padding: 14px;
+  text-align: start;
+}
+
+.onboarding-workspace.active {
   border: 1px solid var(--border);
-  border-radius: 12px;
-  overflow: hidden;
-  background:
-    linear-gradient(145deg, color-mix(in srgb, var(--accent) 10%, transparent), transparent 55%),
-    var(--bg-secondary);
+  border-color: var(--accent);
+  background: var(--accent-dim);
+  color: var(--text-strong);
 }
 
-.onboarding-preview-top {
-  display: flex;
-  gap: 5px;
-  height: 34px;
-  padding: 12px;
-  border-bottom: 1px solid var(--border);
-}
-
-.onboarding-preview-top span {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--border);
-}
-
-.onboarding-preview-body {
+.onboarding-workspace-check {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
   display: grid;
   place-items: center;
-  align-content: center;
-  flex: 1;
-  gap: 18px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
   color: var(--accent);
 }
 
-.onboarding-preview-lines {
+.onboarding-workspace.active .onboarding-workspace-check {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.onboarding-ready-grid {
   display: grid;
-  gap: 8px;
-  width: 58%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 560px;
+  margin-top: 30px;
 }
 
-.onboarding-preview-lines span {
-  height: 6px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--text-muted) 28%, transparent);
+.onboarding-ready-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 128px;
+  padding: 16px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-secondary);
 }
 
-.onboarding-preview-lines span:nth-child(2) {
-  width: 82%;
-}
-
-.onboarding-preview-lines span:nth-child(3) {
-  width: 64%;
+.onboarding-ready-grid .icon {
+  color: var(--accent);
 }
 
 .onboarding-footer {
-  display: grid;
-  grid-template-columns: 1fr auto;
+  display: flex;
   align-items: center;
-  min-height: 64px;
-  padding: 10px 18px;
-  border-top: 1px solid var(--border);
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: 28px;
 }
 
 .onboarding-footer .dialog-buttons {
   margin: 0;
-}
-
-.onboarding-dots {
-  display: flex;
-  gap: 7px;
-  padding-left: 2px;
-}
-
-.onboarding-dots button {
-  width: 8px;
-  height: 8px;
-  min-width: 8px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: var(--border);
-}
-
-.onboarding-dots button.active {
-  width: 24px;
-  background: var(--accent);
-}
-
-.onboarding-start-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  padding: 0 18px 16px;
-}
-
-.onboarding-start-actions button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-width: 0;
 }
 
 .confirm-dialog p {

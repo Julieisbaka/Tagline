@@ -36,40 +36,89 @@
   }
 
   .onboarding-dialog {
-    max-height: calc(100vh - 24px);
-  }
-
-  .onboarding-layout {
-    grid-template-columns: 1fr;
+    width: 100%;
     min-height: 0;
+    max-height: calc(100vh - 24px);
+    grid-template-columns: 1fr;
+    overflow-y: auto;
   }
 
-  .onboarding-copy {
-    padding: 24px 22px 20px;
+  .onboarding-rail {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    min-height: 62px;
+    padding: 12px 14px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .onboarding-brand {
+    margin: 0;
+  }
+
+  .onboarding-brand img {
+    width: 32px;
+    height: 32px;
+  }
+
+  .onboarding-step-list {
+    display: flex;
+  }
+
+  .onboarding-step-list button {
+    display: grid;
+    grid-template-columns: 1fr;
+    width: 32px;
+    min-height: 32px;
+    padding: 3px;
+  }
+
+  .onboarding-step-list button > span:last-child {
+    display: none;
+  }
+
+  .onboarding-step-number {
+    width: 24px;
+    height: 24px;
+  }
+
+  .onboarding-rail .onboarding-progress {
+    display: none;
+  }
+
+  .onboarding-main {
+    min-height: 420px;
+    padding: 28px 22px 18px;
   }
 
   .onboarding-copy h2 {
     font-size: 24px;
   }
 
-  .onboarding-preview {
-    display: none;
+  .onboarding-vault-options {
+    margin-top: 22px;
+  }
+
+  .onboarding-workspace-grid,
+  .onboarding-ready-grid {
+    grid-template-columns: 1fr;
+    margin-top: 22px;
+  }
+
+  .onboarding-workspace {
+    min-height: 92px;
+  }
+
+  .onboarding-ready-grid > div {
+    min-height: 88px;
   }
 
   .onboarding-footer {
-    grid-template-columns: 1fr;
-    gap: 10px;
-  }
-
-  .onboarding-dots {
-    display: none;
+    gap: 8px;
   }
 
   .onboarding-footer .dialog-buttons {
-    width: 100%;
-  }
-
-  .onboarding-start-actions {
-    grid-template-columns: 1fr;
+    flex-wrap: nowrap;
   }
 }
