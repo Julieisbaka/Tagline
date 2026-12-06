@@ -120,7 +120,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         await delay(200);
         await js('document.querySelector(\'.note-actions [title^="Send card"]\').click()');
         const initialSpeech = await waitFile((c) => c && c.includes('Warrant text'));
-        assert.match(initialSpeech, /^---\nspeech: true\n---\n/);
+        assert.match(initialSpeech, /^# Speech Document\n/);
         await wait(
           "document.querySelector('.sr-only[role=status]')?.textContent.includes('Sent to Speech')"
         );
@@ -130,12 +130,6 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         );
         await wait(
           "document.querySelector('.note-title')?.value === 'Speech' && !!document.querySelector('.visual-document')"
-        );
-        assert.equal(
-          await js(
-            "document.querySelector('.visual-document').textContent.includes('speech: true')"
-          ),
-          false
         );
         await fs.rm(speech);
         await wait(
@@ -196,7 +190,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
         await fs.writeFile(
           path.join(vault, 'Imported.md'),
-          '---\nspeech: true\nowner: Imported\n---\n# Imported speech\n'
+          '---\nowner: Imported\n---\n# Imported speech\n'
         );
         await fs.writeFile(
           path.join(vault, 'Legacy.md'),
@@ -212,9 +206,9 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         );
         assert.ok(
           choices.includes('Imported.md'),
-          'copied documents are discovered by their marker'
+          'every Markdown file is available for selection'
         );
-        assert.equal(choices.includes('Legacy.md'), false, 'unmarked files are not discovered');
+        assert.ok(choices.includes('Legacy.md'), 'files without metadata are selectable');
         await change('[data-setting=speechDoc]', 'Imported.md');
         await wait(
           "JSON.parse(localStorage.getItem('tagline-settings')).speechDoc === 'Imported.md'"
@@ -234,19 +228,17 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           }
           await delay(50);
         }
-        assert.ok(imported.includes('Warrant text'), 'send-card uses the selected marked document');
-        assert.equal(await exists(), sent, 'other marked documents do not receive the card');
+        assert.ok(imported.includes('Warrant text'), 'send-card uses the selected document');
+        assert.equal(await exists(), sent, 'other documents do not receive the card');
         await mark('Legacy.md');
         await wait(
           "JSON.parse(localStorage.getItem('tagline-settings')).speechDoc === 'Legacy.md'"
         );
         const legacy = await fs.readFile(path.join(vault, 'Legacy.md'), 'utf8');
-        assert.match(legacy, /speech: true/);
-        assert.match(legacy, /# Keep me/);
-        assert.match(legacy, /owner: "Original"/);
+        assert.equal(legacy, '---\n# Keep me\nowner: "Original"\n---\n# Existing speech\n');
         assert.ok(
           legacy.endsWith('# Existing speech\n'),
-          'designation preserves the existing body'
+          'selection preserves the existing body'
         );
         await open('Legacy.md');
         await change('.note-property-add select', 'boolean');
@@ -270,13 +262,13 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         await wait("window.api.read('Legacy.md').then(text => text.includes('verified: true'))");
         await mark('Broken.md');
         await wait(
-          "document.querySelector('.toast')?.textContent.includes('Invalid YAML frontmatter')"
-        );
-        assert.equal(
-          await js("JSON.parse(localStorage.getItem('tagline-settings')).speechDoc"),
-          'Legacy.md'
+          "JSON.parse(localStorage.getItem('tagline-settings')).speechDoc === 'Broken.md'"
         );
         assert.equal(await fs.readFile(path.join(vault, 'Broken.md'), 'utf8'), broken);
+        await mark('Legacy.md');
+        await wait(
+          "JSON.parse(localStorage.getItem('tagline-settings')).speechDoc === 'Legacy.md'"
+        );
         await open('Broken.md');
         await wait(
           "!!document.querySelector('.source-fallback') && !!document.querySelector('.cm-content')"
@@ -496,7 +488,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         );
         assert.deepEqual(errors, []);
         console.log(
-          'PASS: YAML survives visual edits, speech files are discovered/selected/marked, invalid metadata is preserved, and source/visual send-card saves persist.'
+          'PASS: YAML survives visual edits, speech files are selected without marking, invalid metadata is preserved, and source/visual send-card saves persist.'
         );
         app.exit(0);
       } catch (e) {

@@ -450,7 +450,7 @@ const templateText = await tagline.helpers.templates.read(templatePaths[0]);
 - **Markdown:** `toText`, `toHtml` (sanitized), `frontmatter`, `slugify`, `outline`, `extractLinks`, and `resolveLink(target, paths)`. Frontmatter returns `{ data, body, prefix }`; invalid YAML rejects. Outline line numbers are zero-based and include frontmatter lines.
 - **Cards and speech:** `cards.getAt`, `cards.stats`, `cards.spokenEvidence`, `cards.formatDuration`, `speech.analyze`, and `speech.estimate(text, wordsPerMinute = 250)`.
 - **Other helpers:** `templates.fill`, `citations.create`, `search.fuzzyScore`, `countdown.remainingAt`, `language.system`/`initial`, `keybindings.valid`/`display`, and layout normalization/movement helpers.
-- **Structured data:** canvas and flow parse/serialize/create helpers; folder path normalization; frontmatter and speech-path helpers; calendar date/grid helpers; vault path/index/link helpers; and NLI premise, hypothesis, and label helpers.
+- **Structured data:** canvas and flow parse/serialize/create helpers; folder path normalization; frontmatter helpers; calendar date/grid helpers; vault path/index/link helpers; and NLI premise, hypothesis, and label helpers.
 
 | Namespace | Pure helper methods |
 | --- | --- |
@@ -460,7 +460,7 @@ const templateText = await tagline.helpers.templates.read(templatePaths[0]);
 | `templates`, `citations`, `search` | Template filling, citation Markdown creation, and fuzzy relevance scoring. |
 | `calendar` | `dateValue`, `parseDate`, `moveMonth`, `monthDays`. Date strings must be strict `YYYY-MM-DD`; month grids start on Sunday. |
 | `flowCells` | `bounds`, `copy`, `parse`, `paste`. Cell positions are zero-based, bounds inclusive, and paste returns a copy. |
-| `folders`, `frontmatter` | `folders.paths`, `folders.normalize`, `frontmatter.split`, `frontmatter.markSpeech`, `frontmatter.speechPaths`. |
+| `folders`, `frontmatter` | `folders.paths`, `folders.normalize`, `frontmatter.split`, `frontmatter.read`. |
 | `canvas`, `flow` | Canvas parse/serialize, node and edge creation, group membership, ID creation, link resolution, file suggestions, and movement; flow parse/serialize/create and `setCell`. They return new values. Canvas relations are `supports`, `answers`, and `contradicts`. |
 | `countdown`, `language`, `keybindings`, `layout` | Deadline countdown; built-in and extension-contributed language selection; shortcut validation/display; ribbon and workspace item normalization/movement. |
 | `nli` | `premise`, `hypotheses`, `label` for preparing text and mapping probabilities to Tagline entailment labels. |

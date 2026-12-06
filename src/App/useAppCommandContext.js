@@ -5,11 +5,7 @@ import { templateBody, extractCursor } from '../lib/markdown/template.js';
 import { folderPaths } from '../lib/vault/folderPaths.js';
 import { getSectionAt } from '../lib/evidence/card.js';
 import { defaultEditorMode } from '../lib/editor/editorModes.js';
-import {
-  markSpeechDocument,
-  mergeFrontmatter,
-  splitFrontmatter,
-} from '../lib/markdown/frontmatter.js';
+import { mergeFrontmatter, splitFrontmatter } from '../lib/markdown/frontmatter.js';
 import {
   binding,
   displayBinding,
@@ -48,7 +44,6 @@ export function useAppCommandContext({
   ensureSpeechDoc,
   open,
   speechDoc,
-  speechDocuments,
   setJump,
   setShowLeft,
   setShowRight,
@@ -272,9 +267,6 @@ export function useAppCommandContext({
     toggleRight: () => setShowRight((s) => !s),
     openSpeechDoc: async () => {
       try {
-        if (v.contents[speechDoc] !== undefined && !speechDocuments.includes(speechDoc)) {
-          throw new Error(t('Select a marked speech document before sending cards.'));
-        }
         const path = await ensureSpeechDoc(speechDoc);
         if (path) {
           open(path, true);
@@ -287,7 +279,7 @@ export function useAppCommandContext({
       const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', '-');
       const p = await createAndOpen(
         `Speech Docs/Speech ${stamp}.md`,
-        markSpeechDocument(`# Speech – ${stamp}\n\n`)
+        `# Speech – ${stamp}\n\n`
       );
       if (p) {
         updateSettings({ speechDoc: p });

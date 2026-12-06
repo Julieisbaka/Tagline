@@ -1,3 +1,4 @@
+import { isMarkdown } from '../../../lib/vault/vault.js';
 import AdvancedSettings from '../../settings/AdvancedSettings.jsx';
 import AutoSetting from '../../settings/AutoSetting.jsx';
 import DEFAULTS from '../../../lib/settings/defaultSettings.json';
@@ -29,7 +30,6 @@ export default function SettingsPanels({
   update,
   field,
   speechDoc,
-  speechDocuments,
   onSelectSpeechDoc,
   contents,
   extensions,
@@ -57,11 +57,18 @@ export default function SettingsPanels({
               value={speechDoc}
               onChange={(event) => onSelectSpeechDoc(event.target.value)}
             >
-              {[...new Set([speechDoc, ...speechDocuments])].filter(Boolean).map((path) => (
-                <option key={path} value={path}>
-                  {path}
-                </option>
-              ))}
+              {[
+                ...new Set([
+                  speechDoc,
+                  ...Object.keys(contents).filter(isMarkdown).sort(),
+                ]),
+              ]
+                .filter(Boolean)
+                .map((path) => (
+                  <option key={path} value={path}>
+                    {path}
+                  </option>
+                ))}
             </select>
           </label>
         </SettingsGroup>
@@ -125,7 +132,7 @@ export default function SettingsPanels({
         />
         <p className='settings-help'>
           {t(
-            'Speech documents use speech: true in YAML frontmatter. Right-click a Markdown file and choose Set as speech doc to make it active.'
+            'Speech documents are selected by path. Right-click a Markdown file and choose Set as speech doc, or pick one under Active speech document.'
           )}
         </p>
       </section>

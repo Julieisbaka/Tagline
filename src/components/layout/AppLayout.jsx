@@ -106,7 +106,6 @@ export default function AppLayout({ app }) {
     insertCitation,
     setVisualEditor,
     speechDoc,
-    speechDocuments,
     favorites,
   } = app;
   const switcherScorer = useMemo(() => {
@@ -150,7 +149,6 @@ export default function AppLayout({ app }) {
       extensions={ext}
       initialSection={modal?.section}
       speechDoc={speechDoc}
-      speechDocuments={speechDocuments}
       onSelectSpeechDoc={actions.setSpeechDoc}
       onOpenCaselist={ctx.openCaselist}
       onOpenTabroom={ctx.openTabroom}

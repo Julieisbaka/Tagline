@@ -5,19 +5,11 @@ description: "Prepare a Tagline speech with evidence, practice analytics, a floa
 
 ## Choose a speech document {#choose-document}
 
-Tagline sends evidence to a Markdown file designated as a speech document. To mark an existing note:
+Tagline sends evidence to whichever Markdown file you select as the speech document.
 
 1. **Right-click the Markdown file** in the file explorer.
-2. Choose **Set as speech doc**. Tagline adds `speech: true` to its YAML frontmatter without discarding other metadata.
-3. Choose the active destination under **Settings &gt; Speech and reading &gt; Active speech document**.
-
-```yaml
----
-speech: true
----
-```
-
-New speech documents include this marker automatically. You can mark multiple files, but only the selected destination receives cards. The configured path is a local preference; if it is unavailable, Tagline uses the first marked file in path order.
+2. Choose **Set as speech doc**.
+3. You can also pick the active destination under **Settings &gt; Speech and reading &gt; Active speech document**. The picker lists every Markdown file in your vault.
 
 ## Send selected evidence {#send-evidence}
 
@@ -27,7 +19,7 @@ New speech documents include this marker automatically. You can mark multiple fi
 
 The same workflow can send highlighted evidence. Keep source details in the original card so the speech document can be traced back to the research.
 
-If evidence appears in an unexpected file, check the active speech document in Settings. If the configured path is unavailable, Tagline falls back to the first marked file in path order. Review the destination after sending and rearrange cards for the speech you intend to give.
+If evidence appears in an unexpected file, check the active speech document in Settings and select the file for the current round. Review the destination after sending and rearrange cards for the speech you intend to give.
 
 Need to create the source citation first? Follow [Create a citation](/search-and-citations#create-citation).
 

@@ -64,7 +64,7 @@ tagline.commands.register('capabilities', async () => {
     date: await tagline.helpers.calendar.dateValue('2024-01-02'),
     flowCells: await tagline.helpers.flowCells.parse('a\\tb'),
     folders: await tagline.helpers.folders.paths([{ type: 'folder', path: 'Evidence', children: [] }]),
-    frontmatter: (await tagline.helpers.frontmatter.split('---\\nspeech: true\\n---\\n# Speech')).body,
+    frontmatter: (await tagline.helpers.frontmatter.split('---\\ntitle: Speech\\n---\\n# Speech')).body,
     vaultLinks: await tagline.helpers.vault.extractLinks('[[Card]]'),
     vaultOutline: await tagline.helpers.vault.outline('# Case'),
     premise: await tagline.helpers.nli.premise('**Evidence**'),

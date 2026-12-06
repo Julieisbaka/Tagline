@@ -34,12 +34,7 @@ import {
 import { remainingAt } from '../speech/countdown.js';
 import { cellBounds, copyFlowCells, parseFlowCells, pasteFlowCells } from '../flow/flowCells.js';
 import { folderPaths, normalizeFolders } from '../vault/folderPaths.js';
-import {
-  markSpeechDocument,
-  readFrontmatter,
-  speechDocumentPaths,
-  splitFrontmatter,
-} from '../markdown/frontmatter.js';
+import { readFrontmatter, splitFrontmatter } from '../markdown/frontmatter.js';
 import { displayBinding, validBinding } from '../commands/keybindings.js';
 import { initialLanguage, systemLanguage } from '../i18n/localization.js';
 import { renderMarkdown, slugify } from '../markdown/markdown.js';
@@ -232,15 +227,6 @@ export function extensionHelper(method, args) {
       );
     case 'helpers.frontmatter.split':
       return splitFrontmatter(requireHelperText(args[0], 'Markdown'));
-    case 'helpers.frontmatter.markSpeech':
-      return requireHelperText(
-        markSpeechDocument(requireHelperText(args[0], 'Markdown')),
-        'Markdown'
-      );
-    case 'helpers.frontmatter.speechPaths': {
-      const documents = requireDocuments(args[0]);
-      return speechDocumentPaths(documents);
-    }
     case 'helpers.vault.isFlow':
       return isFlow(requireHelperText(args[0], 'Path'));
     case 'helpers.vault.isMarkdown':

@@ -11,7 +11,6 @@ export function SettingsDialog({
   onOpenCaselist,
   onOpenTabroom,
   speechDoc,
-  speechDocuments = [],
   onSelectSpeechDoc,
   initialSection = 'workspace',
   contents = {},
@@ -218,7 +217,6 @@ export function SettingsDialog({
             update={update}
             field={field}
             speechDoc={speechDoc}
-            speechDocuments={speechDocuments}
             onSelectSpeechDoc={onSelectSpeechDoc}
             contents={contents}
             extensions={extensions}

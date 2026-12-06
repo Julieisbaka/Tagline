@@ -3,7 +3,6 @@ import { createFlow } from '../../electron/flow.mjs';
 import { renameTarget, sanitizeName } from '../components/layout/Sidebar.jsx';
 import { EMPTY_CANVAS } from '../lib/canvas/canvas.js';
 import { defaultEditorMode } from '../lib/editor/editorModes.js';
-import { markSpeechDocument } from '../lib/markdown/frontmatter.js';
 import { makeJump } from '../lib/search/jump.js';
 import { slugify } from '../lib/markdown/markdown.js';
 import { useAppExtensions } from '../lib/extensions/useAppExtensions.js';
@@ -96,16 +95,8 @@ export function useAppOperations({
         throw new Error(t('Speech documents must be Markdown files.'));
       }
       let result = path;
-      if (v.contents[path] !== undefined) {
-        const content = markSpeechDocument(v.contents[path]);
-        if (content !== v.contents[path]) {
-          v.updateContent(path, content);
-          if (!(await v.flush())) {
-            return null;
-          }
-        }
-      } else {
-        result = await v.createFile(path, markSpeechDocument('# Speech Document\n\n'));
+      if (v.contents[path] === undefined) {
+        result = await v.createFile(path, '# Speech Document\n\n');
         if (!result) {
           return null;
         }

@@ -377,10 +377,6 @@
           frontmatter: Object.freeze({
             /** Split YAML frontmatter without parsing or changing its original text. @returns {Promise<object>} */
             split: (markdown) => call('helpers.frontmatter.split', markdown),
-            /** Return Markdown with speech: true set in YAML frontmatter. @returns {Promise<string>} */
-            markSpeech: (markdown) => call('helpers.frontmatter.markSpeech', markdown),
-            /** List Markdown paths marked speech: true, sorted by path. @returns {Promise<string[]>} */
-            speechPaths: (documents) => call('helpers.frontmatter.speechPaths', documents),
             /** Read YAML frontmatter, returning data, body, prefix, and any parse error. @returns {Promise<object>} */
             read: (markdown) => call('helpers.frontmatter.read', markdown),
           }),

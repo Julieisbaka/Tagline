@@ -353,44 +353,12 @@ test('visual property edits preserve note body and support adding, updating, and
   assert.equal(readFrontmatter(removed).body, body);
 });
 
-test('speech markers preserve other properties and discover only boolean-marked Markdown files', async () => {
-  const { markSpeechDocument, readFrontmatter, speechDocumentPaths } =
-    await import('../src/lib/markdown/frontmatter.js');
-  const body = '\r\n# Speech\r\n\r\nEvidence.\r\n';
-  const source =
-    '---\r\n# My properties\r\ntitle: "Final"\r\nspeech: false\r\nnested:\r\n  value: 5\r\n---\r\n' +
-    body;
-  const marked = markSpeechDocument(source);
-  assert.ok(marked.includes('# My properties'));
-  assert.ok(marked.includes('title: "Final"'));
-  assert.equal(readFrontmatter(marked).body, body);
-  assert.deepEqual(readFrontmatter(marked).data, {
-    title: 'Final',
-    speech: true,
-    nested: { value: 5 },
-  });
-  assert.equal(markSpeechDocument(marked), marked, 'existing markers preserve every byte');
-  assert.equal(readFrontmatter(markSpeechDocument('# Existing\n')).body, '\n# Existing\n');
-  assert.deepEqual(
-    speechDocumentPaths({
-      'B.md': marked,
-      'A.MD': '---\nspeech: true\n---\n# A',
-      'String.md': '---\nspeech: "true"\n---',
-      'False.md': source,
-      'Invalid.md': '---\nspeech: [\n---',
-      'Other.canvas': marked,
-    }),
-    ['A.MD', 'B.md']
-  );
-  assert.throws(() => markSpeechDocument('---\na: [\n---'), /Invalid YAML/);
-});
-
 test('duplicate evidence detection ignores whitespace and frontmatter', async () => {
   const { containsEvidence } = await import('../src/lib/evidence/card.js');
-  const doc = '---\nspeech: true\n---\n# Speech\n\n#### Tag\nSome   evidence\ntext.\n';
+  const doc = '---\ntitle: "Speech"\n---\n# Speech\n\n#### Tag\nSome   evidence\ntext.\n';
   assert.equal(containsEvidence(doc, '#### Tag\nSome evidence text.'), true);
   assert.equal(containsEvidence(doc, 'Other card'), false);
-  assert.equal(containsEvidence(doc, 'speech: true'), false);
+  assert.equal(containsEvidence(doc, 'title: "Speech"'), false);
   assert.equal(containsEvidence(doc, '  '), false);
 });
 

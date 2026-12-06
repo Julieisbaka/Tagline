@@ -152,12 +152,12 @@ test('extension capabilities validate selection, command, helper, event and UI c
   assert.deepEqual(extensionHelper('helpers.markdown.extractLinks', ['[[Evidence]]']), [
     'Evidence',
   ]);
-  const metadata = '---\nspeech: true\n---\n# Speech';
+  const metadata = '---\ntitle: Speech\n---\n# Speech';
   assert.deepEqual(
     await new ExtensionHost({ permissions: [] }, '', {}).handle('helpers.markdown.frontmatter', [
       metadata,
     ]),
-    { data: { speech: true }, body: '# Speech', prefix: '---\nspeech: true\n---\n' }
+    { data: { title: 'Speech' }, body: '# Speech', prefix: '---\ntitle: Speech\n---\n' }
   );
   assert.equal(markdownToText(metadata), 'Speech');
   assert.throws(
@@ -222,9 +222,9 @@ test('extension capabilities validate selection, command, helper, event and UI c
     extensionHelper('helpers.templates.fill', [
       '{{path}}\n{{properties}}\n{{content}}',
       'Case',
-      { path: 'Cards/Case.md', content: '---\nspeech: true\n---\n# Case' },
+      { path: 'Cards/Case.md', content: '---\ntitle: Case\n---\n# Case' },
     ]),
-    'Cards/Case.md\nspeech: true\n\n# Case'
+    'Cards/Case.md\ntitle: Case\n\n# Case'
   );
   for (const context of [null, [], 'bad', { path: 42 }, { content: false }]) {
     assert.throws(

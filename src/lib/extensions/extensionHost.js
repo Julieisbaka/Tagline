@@ -436,8 +436,6 @@ export class ExtensionHost {
       case 'helpers.folders.paths':
       case 'helpers.folders.normalize':
       case 'helpers.frontmatter.split':
-      case 'helpers.frontmatter.markSpeech':
-      case 'helpers.frontmatter.speechPaths':
       case 'helpers.vault.isFlow':
       case 'helpers.vault.isMarkdown':
       case 'helpers.vault.isCanvas':
