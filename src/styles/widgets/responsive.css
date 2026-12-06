@@ -34,4 +34,42 @@
   .citation-dialog .setting-row input:not([type='checkbox']) {
     width: 100%;
   }
+
+  .onboarding-dialog {
+    max-height: calc(100vh - 24px);
+  }
+
+  .onboarding-layout {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+
+  .onboarding-copy {
+    padding: 24px 22px 20px;
+  }
+
+  .onboarding-copy h2 {
+    font-size: 24px;
+  }
+
+  .onboarding-preview {
+    display: none;
+  }
+
+  .onboarding-footer {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .onboarding-dots {
+    display: none;
+  }
+
+  .onboarding-footer .dialog-buttons {
+    width: 100%;
+  }
+
+  .onboarding-start-actions {
+    grid-template-columns: 1fr;
+  }
 }

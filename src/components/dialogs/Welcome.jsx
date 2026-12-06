@@ -10,7 +10,7 @@ export default function Welcome({ onOpen, onSample, onManage, error }) {
         <h1>Tagline</h1>
         <p>
           {t(
-            'A linked-notes workspace for policy debate: cards, blocks, flows and speech docs, stored as markdown and json.'
+            'A local-first workspace for debate notes, evidence, flows, and visual argument maps.'
           )}
         </p>
         <div className='welcome-actions'>

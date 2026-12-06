@@ -1,35 +1,48 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import logo from '../../../build/icon.svg';
 import { useI18n } from '../../lib/i18n/i18n.js';
+import Icon from '../Icon.jsx';
 import ModalBackdrop from './ModalBackdrop.jsx';
 
-// TODO: Overhaul onboarding
 const STEPS = [
-  [
-    'Welcome to Tagline',
-    'Keep your debate workspace on your computer.',
-    'A vault is a folder you choose. Notes, flows, canvases, and revision history stay there; settings and extensions stay in your app profile.',
-  ],
-  [
-    'Build your workspace',
-    'Write evidence, follow a round, and connect ideas.',
-    'Use notes for cards and speech documents, flows for speech-by-speech arguments, and canvases for visual maps. Files autosave, and History lets you restore earlier versions.',
-  ],
-  [
-    'Make Tagline yours',
-    'Your tools, your layout.',
-    'Right-click sidebar actions and status items to customize them. Settings contains themes, keyboard shortcuts, integrations, and extensions. Use the command palette to find actions.',
-  ],
+  {
+    title: 'Welcome to Tagline',
+    eyebrow: 'Your local-first debate workspace',
+    description:
+      'Bring notes, evidence, speeches, flows, and canvases together in one private workspace.',
+    icon: 'vault',
+  },
+  {
+    title: 'Build around the round',
+    eyebrow: 'Everything has a place',
+    description:
+      'Keep sources in notes, map arguments in flows, and connect ideas visually on canvases.',
+    icon: 'flow',
+  },
+  {
+    title: 'Make it work your way',
+    eyebrow: 'Fast to search, easy to shape',
+    description:
+      'Use the command palette, customize sidebars and status items, and tune shortcuts and themes.',
+    icon: 'settings',
+  },
 ];
 
 export default function Onboarding({ onFinish, onOpenVault, onCreateSample, showStartActions }) {
   const { t } = useI18n();
   const [step, setStep] = useState(0);
-  const [title, subtitle, text] = STEPS[step];
+  const titleRef = useRef(null);
+  const current = STEPS[step];
+
+  useEffect(() => {
+    titleRef.current?.focus();
+  }, [step]);
+
   const start = (action) => {
     onFinish();
     action();
   };
+
   return (
     <ModalBackdrop onMouseDown={onFinish}>
       <div
@@ -40,40 +53,120 @@ export default function Onboarding({ onFinish, onOpenVault, onCreateSample, show
         aria-describedby='onboarding-description'
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <img src={logo} alt='' width={56} height={56} />
-        <p className='onboarding-progress' role='status'>
-          {t('Step {step} of {count}', { step: step + 1, count: STEPS.length })}
-        </p>
-        <h2 id='onboarding-title'>{t(title)}</h2>
-        <p>
-          <strong>{t(subtitle)}</strong>
-        </p>
-        <p id='onboarding-description'>{t(text)}</p>
-        {step === 0 && (
-          <p>
-            {t(
-              'After this tour, open an existing folder as a vault or create a sample vault to try Tagline. No account is required.'
-            )}
+        <header className='onboarding-header'>
+          <div className='onboarding-brand'>
+            <img src={logo} alt='' width={40} height={40} />
+            <span>Tagline</span>
+          </div>
+          <p className='onboarding-progress' role='status' aria-live='polite'>
+            {t('Step {step} of {count}', { step: step + 1, count: STEPS.length })}
           </p>
-        )}
+        </header>
+
+        <div className='onboarding-layout'>
+          <section className='onboarding-copy'>
+            <p className='onboarding-eyebrow'>{t(current.eyebrow)}</p>
+            <h2 id='onboarding-title' ref={titleRef} tabIndex='-1'>
+              {t(current.title)}
+            </h2>
+            <p id='onboarding-description'>{t(current.description)}</p>
+
+            {step === 0 && (
+              <div className='onboarding-vault-note'>
+                <Icon name='folder' size={18} />
+                <span>
+                  {t('A vault is a folder on your device. No account or cloud upload is required.')}
+                </span>
+              </div>
+            )}
+
+            {step === 1 && (
+              <div className='onboarding-feature-grid' aria-label={t('Tagline document types')}>
+                <div>
+                  <Icon name='file' size={18} />
+                  <span>{t('Notes')}</span>
+                </div>
+                <div>
+                  <Icon name='flow' size={18} />
+                  <span>{t('Flows')}</span>
+                </div>
+                <div>
+                  <Icon name='canvas' size={18} />
+                  <span>{t('Canvases')}</span>
+                </div>
+              </div>
+            )}
+
+            {step === 2 && (
+              <div className='onboarding-feature-list'>
+                <div>
+                  <Icon name='command' size={18} />
+                  <span>{t('Find actions with the command palette')}</span>
+                </div>
+                <div>
+                  <Icon name='sidebar' size={18} />
+                  <span>{t('Right-click to customize toolbars and sidebars')}</span>
+                </div>
+              </div>
+            )}
+          </section>
+
+          <aside className='onboarding-preview' aria-hidden='true'>
+            <div className='onboarding-preview-top'>
+              <span />
+              <span />
+              <span />
+            </div>
+            <div className='onboarding-preview-body'>
+              <Icon name={current.icon} size={34} />
+              <div className='onboarding-preview-lines'>
+                <span />
+                <span />
+                <span />
+              </div>
+            </div>
+          </aside>
+        </div>
+
         {step === STEPS.length - 1 && showStartActions && (
           <div className='onboarding-start-actions'>
-            <button onClick={() => start(onOpenVault)}>{t('Open folder as vault')}</button>
-            <button onClick={() => start(onCreateSample)}>{t('Create sample vault')}</button>
+            <button onClick={() => start(onOpenVault)}>
+              <Icon name='folder-plus' size={18} />
+              {t('Open folder as vault')}
+            </button>
+            <button onClick={() => start(onCreateSample)}>
+              <Icon name='file-plus' size={18} />
+              {t('Create sample vault')}
+            </button>
           </div>
         )}
-        <div className='dialog-buttons'>
-          <button className='onboarding-skip' onClick={onFinish}>
-            {t('Skip tour')}
-          </button>
-          {step > 0 && <button onClick={() => setStep(step - 1)}>{t('Back')}</button>}
-          <button
-            className='primary'
-            onClick={() => (step === STEPS.length - 1 ? onFinish() : setStep(step + 1))}
-          >
-            {t(step === STEPS.length - 1 ? 'Get started' : 'Next')}
-          </button>
-        </div>
+
+        <footer className='onboarding-footer'>
+          <div className='onboarding-dots' aria-label={t('Onboarding steps')}>
+            {STEPS.map((item, index) => (
+              <button
+                key={item.title}
+                type='button'
+                className={index === step ? 'active' : ''}
+                aria-label={t('Go to step {step}', { step: index + 1 })}
+                aria-current={index === step ? 'step' : undefined}
+                onClick={() => setStep(index)}
+              />
+            ))}
+          </div>
+          <div className='dialog-buttons'>
+            <button className='onboarding-skip' onClick={onFinish}>
+              {t('Skip tour')}
+            </button>
+            {step > 0 && <button onClick={() => setStep(step - 1)}>{t('Back')}</button>}
+            <button
+              className='primary'
+              onClick={() => (step === STEPS.length - 1 ? onFinish() : setStep(step + 1))}
+            >
+              {t(step === STEPS.length - 1 ? 'Get started' : 'Next')}
+            </button>
+          </div>
+        </footer>
       </div>
     </ModalBackdrop>
   );
