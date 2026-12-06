@@ -181,7 +181,7 @@ function validateThemePairings(value = [], limits = getRuntimeLimits()) {
       Object.keys(pairing).some((key) => !['id', 'fg', 'bg', 'minRatio'].includes(key))
     ) {
       throw new Error(
-        'Theme pairings need unique ids, declared color tokens, and an optional 1-21 minRatio.'
+        'Theme pairings need unique ids and declared color tokens.'
       );
     }
     ids.add(pairing.id);

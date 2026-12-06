@@ -87,12 +87,20 @@
             <li>
               Expanded the set of initialisms used for speech time calculation to improve accuracy.
             </li>
+            <li>
+              Speech documents are now chosen in Settings or from the file explorer. Each round can
+              use a different document without changing the contents of any note.
+            </li>
           </ul>
           <h3>Removed</h3>
           <ul>
             <li>
               The <strong>Interaction sounds</strong> setting has been removed. Tagline no longer
               plays sounds when opening notes or tabs, saving, or reporting errors.
+            </li>
+            <li>
+              The <code>speech: true</code> YAML marker and the extension helpers that read or add it.
+              Tagline no longer inspects note contents to find the active speech document.
             </li>
           </ul>
         </section>
