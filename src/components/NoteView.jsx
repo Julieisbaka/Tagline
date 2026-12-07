@@ -148,7 +148,6 @@ export default function NoteView({
   const [renameError, setRenameError] = useState('');
   useEffect(() => setTitle(baseName(path)), [path]);
 
-  // Status-bar stats: whole document plus the card under the cursor.
   const docStats = useMemo(() => (isFlow(path) ? null : cardStats(content)), [content, path]);
   const section = useMemo(
     () =>
@@ -235,7 +234,6 @@ export default function NoteView({
         }
       });
     } else if (t || !t) {
-      // When field is empty or matches current name, just reset to base name
       setTitle(baseName(path));
     }
   };

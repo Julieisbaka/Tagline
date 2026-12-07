@@ -30,7 +30,7 @@ export default function Preview({
       index < 0
         ? 0
         : headings.slice(0, index).filter((heading) => slugify(heading.text, content) === slug)
-            .length;
+          .length;
     const el = ref.current.querySelectorAll(
       `:is(h1.debate-h1,h2.debate-h2,h3.debate-h3,h4.debate-h4,h5.debate-h5,h6.debate-h6)#${CSS.escape(slug)}`
     )[occurrence];
@@ -49,7 +49,6 @@ export default function Preview({
       e.preventDefault();
       onTagClick(link.dataset.tag);
     }
-    // External http(s) links are handled by the main process (opened in browser).
   };
 
   const onCopy = (event) => {

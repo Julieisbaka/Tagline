@@ -42,7 +42,7 @@ export default function TabroomJsonView({ path, content, settings }) {
   const getRecords = useCallback(
     (kind, page, query) => {
       if (!token.current) {
-        return Promise.reject(new Error(t('Tournament JSON data is not ready.')));
+        return Promise.reject(new Error(t('Tournament data is not ready.')));
       }
       return window.api.tabroom.snapshotRecordsForJson(token.current, kind, page, query);
     },
