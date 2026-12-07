@@ -124,7 +124,7 @@ function TagList({ value, onSave, t }) {
     const next = raw.map((tag) => tag.replace(/^#+/, '').toLowerCase());
     if (!next.length || next.some((tag) => !/^[a-z][\w/-]*$/.test(tag))) {
       setError(
-        t('Use tags that start with a letter and contain only letters, numbers, /, _ or -.')
+        t('Use tags that start with a letter and contain only letters, numbers, /, _, or -.')
       );
       return;
     }
