@@ -154,11 +154,7 @@ export default function SettingsPanels({
               onChange={(event) => update({ editorFocusOutline: event.target.checked })}
             />
           </label>
-          <p className='settings-help'>
-            {t(
-              'Use a thicker outline for the focused note editor.'
-            )}
-          </p>
+          <p className='settings-help'>{t('Use a thicker outline for the focused note editor.')}</p>
           {[
             ['Reduce motion', 'reduceMotion', 'Minimize interface animations and transitions.'],
             [
@@ -245,11 +241,7 @@ export default function SettingsPanels({
       >
         <SettingsGroup title={t('Tabroom')}>
           <div className='settings-integration-entry'>
-            <p>
-              {t(
-                'View tournament data by ID or URL and save its JSON backup.'
-              )}
-            </p>
+            <p>{t('View tournament data by ID or URL and save its JSON backup.')}</p>
             <div className='integration-buttons'>
               <button onClick={onOpenTabroom}>{t('Open Tabroom')}</button>
             </div>

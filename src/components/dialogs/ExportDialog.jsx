@@ -102,24 +102,24 @@ export default function ExportDialog({ title, content, resolve, onClose }) {
     try {
       const result = googleDocs
         ? await window.api.googleDocs.sendNote({
-          title,
-          html: standaloneHtml(title, content, resolve, locale),
-          connectionId,
-        })
-        : format === 'html'
-          ? await window.api.exportHtml({
             title,
             html: standaloneHtml(title, content, resolve, locale),
+            connectionId,
           })
+        : format === 'html'
+          ? await window.api.exportHtml({
+              title,
+              html: standaloneHtml(title, content, resolve, locale),
+            })
           : await window.api.exportDocument({
-            title,
-            format,
-            html: exportHtml(content, resolve),
-            author,
-            date,
-            toc,
-            referenceDoc: referenceFormat ? referenceDoc : undefined,
-          });
+              title,
+              format,
+              html: exportHtml(content, resolve),
+              author,
+              date,
+              toc,
+              referenceDoc: referenceFormat ? referenceDoc : undefined,
+            });
       if (!result.canceled) {
         setResult(result);
       }
@@ -143,8 +143,8 @@ export default function ExportDialog({ title, content, resolve, onClose }) {
         <p>
           {googleDocs
             ? t(
-              'Creates a new Google Doc using the selected Google sign-in or Apps Script connection. Set it up in Settings > Integrations.'
-            )
+                'Creates a new Google Doc using the selected Google sign-in or Apps Script connection. Set it up in Settings > Integrations.'
+              )
             : format === 'html'
               ? t('Built-in HTML export.')
               : pandoc?.available

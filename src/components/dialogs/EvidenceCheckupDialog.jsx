@@ -383,11 +383,7 @@ export default function EvidenceCheckupDialog({
               />
               <span>{t('Flag possible recuts in highlighted English text')}</span>
             </label>
-            <p className='hint'>
-              {t(
-                'Runs on the combined highlighted reading.'
-              )}
-            </p>
+            <p className='hint'>{t('Runs on the combined highlighted reading.')}</p>
           </div>
           <div className='evidence-check'>
             <label className='evidence-toggle'>

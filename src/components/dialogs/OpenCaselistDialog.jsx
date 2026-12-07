@@ -517,13 +517,7 @@ export default function OpenCaselistDialog({ hasVault, onDownload, onClose }) {
                           {field('opponent', 'Opponent')}
                           {field('judge', 'Judge')}
                           {field('report', 'Report', true)}
-                          {form.kind === 'upload' && (
-                            <p>
-                              {t(
-                                'Choose a DOCX file up to 50 MB.'
-                              )}
-                            </p>
-                          )}
+                          {form.kind === 'upload' && <p>{t('Choose a DOCX file up to 50 MB.')}</p>}
                           {form.kind === 'round' && (
                             <p>
                               {t(

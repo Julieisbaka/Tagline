@@ -155,22 +155,22 @@ export default function Timer({
   const { t } = useI18n();
   const customPresets = Array.isArray(presets)
     ? presets.filter(
-      (preset) =>
-        preset &&
-        typeof preset.id === 'string' &&
-        typeof preset.label === 'string' &&
-        Number.isFinite(preset.prep) &&
-        preset.prep >= 0 &&
-        Array.isArray(preset.speeches) &&
-        preset.speeches.length > 0 &&
-        preset.speeches.every(
-          (speech) =>
-            Array.isArray(speech) &&
-            typeof speech[0] === 'string' &&
-            Number.isFinite(speech[1]) &&
-            speech[1] > 0
-        )
-    )
+        (preset) =>
+          preset &&
+          typeof preset.id === 'string' &&
+          typeof preset.label === 'string' &&
+          Number.isFinite(preset.prep) &&
+          preset.prep >= 0 &&
+          Array.isArray(preset.speeches) &&
+          preset.speeches.length > 0 &&
+          preset.speeches.every(
+            (speech) =>
+              Array.isArray(speech) &&
+              typeof speech[0] === 'string' &&
+              Number.isFinite(speech[1]) &&
+              speech[1] > 0
+          )
+      )
     : [];
   const fmt = Object.hasOwn(FORMATS, format)
     ? FORMATS[format]
@@ -233,10 +233,10 @@ export default function Timer({
       session.recognition.onend = null;
       try {
         session.recognition.abort();
-      } catch { }
+      } catch {}
     }
     session.stream?.getTracks().forEach((track) => track.stop());
-    session.context?.close().catch(() => { });
+    session.context?.close().catch(() => {});
   };
   const disarm = () => {
     releaseMicrophone();
@@ -346,9 +346,9 @@ export default function Timer({
       ? t('Prep')
       : fmt
         ? t('Speech {current}/{total}', {
-          current: String(speech + 1),
-          total: String(fmt.speeches.length),
-        })
+            current: String(speech + 1),
+            total: String(fmt.speeches.length),
+          })
         : '';
     const nextSpeech = fmt ? fmt.speeches[(speech + 1) % fmt.speeches.length]?.[0] : '';
     const nextLabel = isPrep ? fmt?.speeches[speech]?.[0] : nextSpeech;
@@ -362,10 +362,10 @@ export default function Timer({
     window.api.setFloatingTimer?.(
       timerFloatingWindow && active && fmt
         ? {
-          label: label || '',
-          time: formatDuration(remaining),
-          status,
-        }
+            label: label || '',
+            time: formatDuration(remaining),
+            status,
+          }
         : null
     );
   }, [

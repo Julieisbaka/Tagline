@@ -74,7 +74,7 @@ export default function HypothesisDialog({ sources, onClose }) {
       window.api
         .nliStatus()
         .then(setStatus)
-        .catch(() => { });
+        .catch(() => {});
     }
   };
   const working = busy || status?.busy;
