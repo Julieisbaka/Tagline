@@ -13,7 +13,6 @@ import InstallationSettings from '../../settings/InstallationSettings.jsx';
 import IntegrationSettings from '../../settings/IntegrationSettings.jsx';
 import KeybindingSettings from '../../settings/KeybindingSettings.jsx';
 import OpenCaselistSettings from '../../settings/OpenCaselistSettings.jsx';
-import TournamentLinks from '../../settings/TournamentLinks.jsx';
 import ReadingSettings from '../../settings/ReadingSettings.jsx';
 import RibbonSettings from '../../settings/RibbonSettings.jsx';
 import SettingRow from '../../settings/SettingRow.jsx';
@@ -259,7 +258,6 @@ export default function SettingsPanels({
             </div>
           </div>
         </SettingsGroup>
-        <TournamentLinks />
         <SettingsGroup title={t('OpenCaselist settings')}>
           <OpenCaselistSettings />
         </SettingsGroup>

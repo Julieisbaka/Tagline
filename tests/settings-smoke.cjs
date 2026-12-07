@@ -557,7 +557,7 @@ app.getAppPath = () => path.resolve(__dirname, '..');
         await button('.integration-settings button', 'Install Pandoc');
         assert.equal(externalUrls.pop(), 'https://pandoc.org/installing.html');
         assert.equal(
-          await js("!!document.querySelector('[data-tournament-provider=NSDA]')"),
+          await js("!!document.querySelector('[data-tournament-provider]')"),
           false
         );
         assert.equal(
@@ -566,22 +566,6 @@ app.getAppPath = () => path.resolve(__dirname, '..');
           ),
           true
         );
-        for (const [provider, label, url] of [
-          ['SpeechWire', 'Tournament calendar', 'https://postings.speechwire.com/p-calendar.php'],
-          [
-            'SpeechWire',
-            'Tournament results',
-            'https://postings.speechwire.com/r-tournamentlist.php',
-          ],
-          ['SpeechWire', 'Account login', 'https://www.speechwire.com/c-login.php'],
-          ['SpeechWire', 'SpeechWire LIVE! (students and judges)', 'https://live.speechwire.com/'],
-        ]) {
-          await button(`[data-tournament-provider="${provider}"] button`, label);
-          for (let i = 0; i < 50 && !externalUrls.length; i++) {
-            await delay(20);
-          }
-          assert.equal(externalUrls.pop(), url);
-        }
         assert.equal(await js("!!document.querySelector('.website-view')"), false);
         assert.equal(
           await js("document.querySelector('[data-setting=embedWebsites]').checked"),
