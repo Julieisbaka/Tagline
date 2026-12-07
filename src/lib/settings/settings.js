@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { setRuntimeLimits } from '../../../electron/customization.mjs';
 import DEFAULTS from './defaultSettings.json' with { type: 'json' };
-import { setLanguage } from '../i18n/i18n.js';
+import { setLanguage, subscribeLanguages } from '../i18n/i18n.js';
 import { initialLanguage } from '../i18n/localization.js';
 import { resourceLimits } from './resourceLimits.js';
 import { applyTheme, getTheme } from '../ui/themes.js';
@@ -14,13 +14,14 @@ const KEY = 'tagline-settings';
  * If the stored JSON is invalid or missing, fall back safely to the defaults.
  * @returns {object} - The resulting settings object with applied defaults and saved values.
  */
-function load() {
+function load(onSavedLanguage) {
   try {
     const saved = localStorage.getItem(KEY);
     const parsed = JSON.parse(saved || '{}');
     if (parsed && typeof parsed === 'object') {
       delete parsed.developerMode;
     }
+    onSavedLanguage?.(parsed?.language);
     return {
       ...DEFAULTS,
       ...parsed,
@@ -28,6 +29,7 @@ function load() {
       internalFlags: { ...DEFAULTS.internalFlags, ...parsed?.internalFlags },
     };
   } catch {
+    onSavedLanguage?.(undefined);
     return { ...DEFAULTS, language: initialLanguage(undefined, window.api.systemLanguages) };
   }
 }
@@ -37,7 +39,12 @@ function load() {
  * @returns {[object,function]} - An array containing the current settings object and a function to update the settings.
  */
 export function useSettings() {
-  const [settings, setSettings] = useState(load);
+  const savedLanguage = useRef(undefined);
+  const [settings, setSettings] = useState(() =>
+    load((language) => {
+      savedLanguage.current = language;
+    })
+  );
   const [themeRevision, setThemeRevision] = useState(0);
   const lowResourceUpdated = useRef(false);
   useEffect(() => {
@@ -51,6 +58,16 @@ export function useSettings() {
       .catch((error) =>
         window.dispatchEvent(new CustomEvent('app-error', { detail: error.message }))
       );
+  }, []);
+  useEffect(() => {
+    // Extension languages are registered after the first render. Re-evaluate the
+    // system preference at that point unless the user picked a language explicitly.
+    return subscribeLanguages(() => {
+      setSettings((current) => {
+        const resolved = initialLanguage(savedLanguage.current, window.api.systemLanguages);
+        return current.language === resolved ? current : { ...current, language: resolved };
+      });
+    });
   }, []);
   useEffect(() => {
     /**
@@ -215,6 +232,9 @@ export function useSettings() {
   const update = useCallback((patch) => {
     if ('lowResourceMode' in patch) {
       lowResourceUpdated.current = true;
+    }
+    if ('language' in patch) {
+      savedLanguage.current = patch.language;
     }
     setSettings((s) => ({ ...s, ...patch }));
   }, []);

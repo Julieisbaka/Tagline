@@ -120,6 +120,7 @@ function VisualDocument({
         role: 'textbox',
         'aria-multiline': 'true',
         'aria-label': t('Visual note editor'),
+        spellcheck: String(spellcheck),
       },
       transformPasted(slice) {
         const nodes = [];
@@ -273,18 +274,6 @@ function VisualDocument({
           ]
         : [],
   });
-
-  useEffect(() => {
-    if (!editor) {
-      return;
-    }
-    editor.setOptions({
-      editorProps: {
-        ...editor.options.editorProps,
-        attributes: { ...editor.options.editorProps.attributes, spellcheck: String(spellcheck) },
-      },
-    });
-  }, [editor, spellcheck]);
 
   useEffect(() => {
     const update = (event) => {

@@ -6,11 +6,15 @@ const catalogs = { en: {} };
 let platformCatalogs = { en: {} };
 let language = systemLanguage(globalThis.window?.api?.systemLanguages);
 const listeners = new Set();
+const languageListeners = new Set();
 const extensionCatalogs = new Map();
 let revision = 0;
 const notify = () => {
   revision += 1;
   listeners.forEach((fn) => fn());
+};
+const notifyLanguages = () => {
+  languageListeners.forEach((fn) => fn());
 };
 
 export function registerPlatformTranslations(translations) {
@@ -86,6 +90,7 @@ export function registerExtensionLanguages(languages = [], localeCatalogs = {}) 
     }
   }
   notify();
+  notifyLanguages();
 }
 
 /** Translate one extension-owned key, falling back to English and then the key itself. */
@@ -101,6 +106,15 @@ const subscribe = (fn) => {
   listeners.add(fn);
   return () => listeners.delete(fn);
 };
+/**
+ * Subscribe to changes in the languages contributed by extensions.
+ * @param {function} fn
+ * @returns {function}
+ */
+export function subscribeLanguages(fn) {
+  languageListeners.add(fn);
+  return () => languageListeners.delete(fn);
+}
 /**
  * Change the active language and notify subscribers.
  * @param {string} next
