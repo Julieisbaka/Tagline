@@ -1,4 +1,3 @@
-// ESLint 10 tracks JSX references natively, so react/jsx-uses-vars is obsolete.
 import globals from 'globals';
 import reactHooks from 'eslint-plugin-react-hooks';
 
@@ -15,7 +14,6 @@ export default [
     },
     plugins: { 'react-hooks': reactHooks },
     rules: {
-      // I personally prefer warn over error since to me error is for stuff that doesn't work where as linting rules show stuff that does work but should be done diffrentely.
       curly: 'warn',
       eqeqeq: ['warn', 'always', { null: 'ignore' }],
       'no-unused-vars': ['warn', { argsIgnorePattern: '^_', ignoreRestSiblings: true }],
