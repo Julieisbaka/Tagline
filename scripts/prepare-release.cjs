@@ -20,10 +20,16 @@ function prepareRelease(rootDir, { check = false } = {}) {
   const packagePath = path.join(rootDir, 'package.json');
   const lockPath = path.join(rootDir, 'package-lock.json');
   const changelogPath = path.join(rootDir, 'website', 'changelog.html');
+  const migratorpath = path.join('extensions', 'migrator', 'manifest.json');
+  const spanishpath = path.join('extensions', 'tagline-spanish', 'manifest.json');
+  const searchpath = path.join('extensions', 'scholarly-search', 'manifest.json');
 
   const packageText = fs.readFileSync(packagePath, 'utf8');
   const lockText = fs.readFileSync(lockPath, 'utf8');
   const changelogText = fs.readFileSync(changelogPath, 'utf8');
+  const migratorText = fs.readFileSync(migratorpath, 'utf8');
+  const spanishText = fs.readFileSync(spanishpath, 'utf8');
+  const searchText = fs.readFileSync(searchpath, 'utf8');
 
   const pkg = JSON.parse(packageText);
   const lock = JSON.parse(lockText);
@@ -88,6 +94,9 @@ function prepareRelease(rootDir, { check = false } = {}) {
   const updatedChangelogText = changelogText
     .replace(section, () => updatedSection)
     .replace(sidebarPattern, `$1${version}$2`);
+  const updatedMigratorText = migratorText.replace(versionFieldPattern, `$1${version}$2`);
+  const updatedSpanishText = spanishText.replace(versionFieldPattern, `$1${version}$2`);
+  const updatedSearchText = searchText.replace(versionFieldPattern, `$1${version}$2`);
 
   const updatedPkg = JSON.parse(updatedPackageText);
   const updatedLock = JSON.parse(updatedLockText);
@@ -103,6 +112,9 @@ function prepareRelease(rootDir, { check = false } = {}) {
   }
 
   if (!check) {
+    fs.writeFileSync(migratorpath, updatedMigratorText, 'utf8');
+    fs.writeFileSync(spanishpath, updatedSpanishText, 'utf8');
+    fs.writeFileSync(searchpath, updatedSearchText, 'utf8');
     fs.writeFileSync(packagePath, updatedPackageText, 'utf8');
     fs.writeFileSync(lockPath, updatedLockText, 'utf8');
     fs.writeFileSync(changelogPath, updatedChangelogText, 'utf8');
