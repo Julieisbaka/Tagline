@@ -84,7 +84,7 @@ export default function TimerSoundSettings({ settings, update }) {
       <SettingsGroup title={t('Timer sound')}>
         <p>
           {t(
-            'Choose a sound for speech and prep timers. Otherwise, Tagline uses its built-in beep.'
+            'Choose a sound for speech and prep timers.'
           )}
         </p>
         <p>{t('Supported formats: MP3, WAV, OGG, M4A, and FLAC. Maximum file size: 10 MB.')}</p>
@@ -94,7 +94,7 @@ export default function TimerSoundSettings({ settings, update }) {
             <SettingRow
               label={t('Use custom timer sound')}
               description={t(
-                'Play your selected audio file instead of the built-in beep when a timer ends.'
+                'Play your selected audio file when a timer ends.'
               )}
             >
               <input
