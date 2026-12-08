@@ -474,6 +474,7 @@ function createGoogleDocs({ app, safeStorage, dialog, shell, getWindow, fetchImp
           return { canceled: true };
         }
         const document = await oauth.upload(tokens.accessToken, title, mimeType, bytes);
+        console.info('[google-docs] document created', { code: 201 });
         return {
           canceled: false,
           code: 201,
@@ -515,6 +516,7 @@ function createGoogleDocs({ app, safeStorage, dialog, shell, getWindow, fetchImp
           'The webhook returned a different Google account. Check Drive before retrying; reverify the connection.'
         );
       }
+      console.info('[google-docs] document created', { code: result.code });
       return result;
     } finally {
       sending = false;

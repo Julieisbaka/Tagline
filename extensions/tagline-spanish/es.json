@@ -694,7 +694,7 @@
   "Google Docs connection removed. Existing Drive documents are unchanged.": "Conexión eliminada. Los documentos existentes de Drive no se modifican.",
   "Upload DOCX or HTML...": "Subir DOCX o HTML...",
   "For the current note, choose Export > Google Docs. Each upload asks for confirmation. Conversion can change formatting; vault files stay unchanged.": "Para la nota actual, elige Exportar > Google Docs. Cada envío pide confirmación. La conversión puede cambiar el formato; los archivos de la bóveda no se modifican.",
-  "Google Doc created (code 201): {title}": "Documento de Google creado (código 201): {title}",
+  "Google Doc created: {title}": "Documento de Google creado: {title}",
   "Open Google Doc": "Abrir documento de Google",
   "Save or copy the script below. Open Google Apps Script, create a new project, and replace Code.gs with this script.": "Guarda o copia el script de abajo. Abre Google Apps Script, crea un proyecto nuevo y sustituye Code.gs por este script.",
   "In Services, click + and add Drive API (v3). If using a standard Cloud project, also enable Google Drive API in its Cloud console.": "En Servicios, pulsa + y añade Drive API (v3). Si usas un proyecto estándar de Cloud, activa también Google Drive API en su consola.",

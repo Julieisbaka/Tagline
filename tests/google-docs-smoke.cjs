@@ -224,7 +224,7 @@ const nativeFetch = global.fetch;
 
         await button('.google-docs-settings button', 'Upload DOCX or HTML...');
         await wait(
-          "document.querySelector('.google-docs-settings').textContent.includes('code 201')"
+          "document.querySelector('.google-docs-settings').textContent.includes('Google Doc created')"
         );
         assert.equal(sent[0].mimeType, 'text/html');
         assert.equal(
@@ -281,7 +281,7 @@ const nativeFetch = global.fetch;
         assert.equal(sent.length, 1, 'Cancel must not send');
         confirm = 1;
         await button('.export-dialog button', 'Send to Google Docs');
-        await wait("document.querySelector('.export-dialog').textContent.includes('code 201')");
+        await wait("document.querySelector('.export-dialog').textContent.includes('Google Doc created')");
         const html = Buffer.from(sent[1].contentBase64, 'base64').toString('utf8');
         assert.match(html, /<strong>Bold text<\/strong>/);
         assert.match(html, /highlighted evidence/);
@@ -341,7 +341,7 @@ const nativeFetch = global.fetch;
         assert.ok(!persisted.includes('smoke-access-token'));
         await button('.google-docs-settings button', 'Upload DOCX or HTML...');
         await wait(
-          "document.querySelector('.google-docs-settings').textContent.includes('code 201')"
+          "document.querySelector('.google-docs-settings').textContent.includes('Google Doc created')"
         );
         assert.equal(directUploads.length, 1);
         assert.ok(directUploads[0].includes(Buffer.from('<h1>Uploaded evidence</h1>')));
@@ -364,7 +364,7 @@ const nativeFetch = global.fetch;
         );
         await select('[data-setting=googleDocsDestination]', oauth.id);
         await button('.export-dialog button', 'Send to Google Docs');
-        await wait("document.querySelector('.export-dialog').textContent.includes('code 201')");
+        await wait("document.querySelector('.export-dialog').textContent.includes('Google Doc created')");
         assert.equal(directUploads.length, 2);
         assert.match(directUploads[1].toString(), /<strong>Bold text<\/strong>/);
         await button('.export-dialog button', 'Open Google Doc');

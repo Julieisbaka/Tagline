@@ -275,9 +275,7 @@ export default function ExportDialog({ title, content, resolve, onClose }) {
           <div role='status'>
             {result.document ? (
               <>
-                <p>
-                  {t('Google Doc created (code 201): {title}', { title: result.document.title })}
-                </p>
+                <p>{t('Google Doc created: {title}', { title: result.document.title })}</p>
                 <p>{t('Destination account: {email}', { email: result.document.accountEmail })}</p>
                 <button
                   onClick={async () => {

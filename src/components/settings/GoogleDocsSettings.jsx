@@ -320,7 +320,7 @@ export default function GoogleDocsSettings() {
         </p>
         {createdDocument && (
           <div role='status'>
-            <p>{t('Google Doc created (code 201): {title}', { title: createdDocument.title })}</p>
+            <p>{t('Google Doc created: {title}', { title: createdDocument.title })}</p>
             <p>{t('Destination account: {email}', { email: createdDocument.accountEmail })}</p>
             <button
               disabled={busy}
