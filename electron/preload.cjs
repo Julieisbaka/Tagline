@@ -48,6 +48,7 @@ contextBridge.exposeInMainWorld('api', {
     save: (endpoint, secret, connectionId) =>
       ipcRenderer.invoke('googleDocs:save', endpoint, secret, connectionId),
     disconnect: (connectionId) => ipcRenderer.invoke('googleDocs:disconnect', connectionId),
+    reset: () => ipcRenderer.invoke('googleDocs:reset'),
     sendNote: (document) => ipcRenderer.invoke('googleDocs:sendNote', document),
     uploadFile: (connectionId) => ipcRenderer.invoke('googleDocs:uploadFile', connectionId),
     saveScript: () => ipcRenderer.invoke('googleDocs:saveScript'),

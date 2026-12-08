@@ -60,6 +60,17 @@ export default function GoogleDocsSettings() {
         setMessage(t('Script saved to {path}', { path: result.path }));
       }
     });
+  const resetConnections = () =>
+    run(async () => {
+      const next = await window.api.googleDocs.reset();
+      setStatus(next);
+      setConnectionId('');
+      setEndpoint('');
+      setSecret('');
+      setCreatedDocument(null);
+      setError('');
+      setMessage(t('Google Docs connections reset. Reconnect your accounts.'));
+    });
   const connection = status?.connections.find((item) => item.id === connectionId);
 
   return (
@@ -70,6 +81,18 @@ export default function GoogleDocsSettings() {
             'Create a new Google Doc using direct Google sign-in or your existing Apps Script connection. Nothing is uploaded automatically.'
           )}
         </p>
+        {status?.recovery && (
+          <div className='error-text' role='alert'>
+            <p>
+              {t(
+                'The saved Google Docs configuration could not be read and was backed up. Reconnect your accounts, or reset all connections to start fresh.'
+              )}
+            </p>
+            <button disabled={busy} onClick={resetConnections}>
+              {t('Reset connections')}
+            </button>
+          </div>
+        )}
         <div className='integration-buttons'>
           <button
             disabled={busy || !status?.encryptionAvailable}
@@ -297,6 +320,9 @@ export default function GoogleDocsSettings() {
             }
           >
             {t('Disconnect Google Docs')}
+          </button>
+          <button disabled={busy || !status?.connections?.length} onClick={resetConnections}>
+            {t('Reset all connections')}
           </button>
           <button
             disabled={busy || !connection?.account}

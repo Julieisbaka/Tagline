@@ -153,6 +153,29 @@ function createGoogleDocs({ app, safeStorage, dialog, shell, getWindow, fetchImp
   const configFile = path.join(app.getPath('userData'), 'google-docs.json');
   let sending = false;
   let configuring = false;
+  let configRecovery = null;
+  // Move an unreadable config aside instead of letting every IPC action throw.
+  // Mirrors the quarantine pattern used by the main config in main/vault.cjs.
+  const quarantineConfig = async (reason) => {
+    let backupPath = null;
+    try {
+      backupPath = `${configFile}.corrupt.${Date.now()}`;
+      await fs.rename(configFile, backupPath);
+    } catch (error) {
+      backupPath = null;
+      if (error.code !== 'ENOENT') {
+        console.warn('[googleDocs] failed to back up corrupt config', error.message);
+      }
+    }
+    configRecovery = {
+      at: Date.now(),
+      source: 'parse',
+      backupPath,
+      error: String(reason?.message || reason),
+    };
+    console.warn('[googleDocs] recovered from corrupt config', configRecovery);
+    return configRecovery;
+  };
   const readConfig = async () => {
     let contents;
     try {
@@ -163,40 +186,49 @@ function createGoogleDocs({ app, safeStorage, dialog, shell, getWindow, fetchImp
       }
       throw error;
     }
-    const config = JSON.parse(contents);
-    if (
-      !config ||
-      config.version !== 2 ||
-      !Array.isArray(config.connections) ||
-      config.connections.some(
-        (connection) =>
-          !connection ||
-          typeof connection.id !== 'string' ||
-          !/^[A-Za-z0-9_-]+$/.test(connection.id) ||
-          (connection.type === 'oauth'
-            ? typeof connection.encryptedTokens !== 'string' ||
-              !connection.encryptedTokens ||
-              typeof connection.subject !== 'string' ||
-              !connection.subject ||
-              connection.subject.length > 255
-            : (connection.type !== undefined && connection.type !== 'script') ||
-              typeof connection.encryptedSecret !== 'string' ||
-              !connection.encryptedSecret)
-      ) ||
-      new Set(config.connections.map((connection) => connection.id)).size !==
-        config.connections.length
-    ) {
-      throw new Error(
-        'The saved Google Docs configuration is invalid. Disconnect and configure it again.'
-      );
+    let config;
+    try {
+      config = JSON.parse(contents);
+    } catch (error) {
+      await quarantineConfig(error);
+      return { version: 2, connections: [] };
     }
-    for (const connection of config.connections) {
-      if (connection.type !== 'oauth') {
-        connection.endpoint = validateEndpoint(connection.endpoint);
+    try {
+      if (
+        !config ||
+        config.version !== 2 ||
+        !Array.isArray(config.connections) ||
+        config.connections.some(
+          (connection) =>
+            !connection ||
+            typeof connection.id !== 'string' ||
+            !/^[A-Za-z0-9_-]+$/.test(connection.id) ||
+            (connection.type === 'oauth'
+              ? typeof connection.encryptedTokens !== 'string' ||
+                !connection.encryptedTokens ||
+                typeof connection.subject !== 'string' ||
+                !connection.subject ||
+                connection.subject.length > 255
+              : (connection.type !== undefined && connection.type !== 'script') ||
+                typeof connection.encryptedSecret !== 'string' ||
+                !connection.encryptedSecret)
+        ) ||
+        new Set(config.connections.map((connection) => connection.id)).size !==
+          config.connections.length
+      ) {
+        throw new Error('The saved Google Docs configuration is invalid.');
       }
-      connection.account = validateAccount(connection.account);
+      for (const connection of config.connections) {
+        if (connection.type !== 'oauth') {
+          connection.endpoint = validateEndpoint(connection.endpoint);
+        }
+        connection.account = validateAccount(connection.account);
+      }
+      return config;
+    } catch (error) {
+      await quarantineConfig(error);
+      return { version: 2, connections: [] };
     }
-    return config;
   };
   const writeConfig = async (config) => {
     await fs.mkdir(path.dirname(configFile), { recursive: true });
@@ -204,6 +236,7 @@ function createGoogleDocs({ app, safeStorage, dialog, shell, getWindow, fetchImp
     try {
       await fs.writeFile(temporary, JSON.stringify(config), { mode: 0o600 });
       await fs.rename(temporary, configFile);
+      configRecovery = null;
     } finally {
       await fs.rm(temporary, { force: true });
     }
@@ -223,6 +256,7 @@ function createGoogleDocs({ app, safeStorage, dialog, shell, getWindow, fetchImp
       ),
       configured: config.connections.some((connection) => !!connection.account),
       encryptionAvailable: await safeStorage.isAsyncEncryptionAvailable(),
+      recovery: configRecovery,
     };
   };
   const request = async (endpoint, payload, expectedCode) => {
@@ -433,6 +467,21 @@ function createGoogleDocs({ app, safeStorage, dialog, shell, getWindow, fetchImp
       configuring = false;
     }
   };
+  // In-app repair: move any saved config (valid or not) aside so a corrupt or
+  // unusable configuration cannot permanently brick every Google Docs action.
+  const reset = async () => {
+    if (configuring || sending) {
+      throw new Error('A Google Docs connection change or upload is already in progress.');
+    }
+    configuring = true;
+    try {
+      await quarantineConfig(new Error('Connections reset in Settings.'));
+      configRecovery = null;
+      return status();
+    } finally {
+      configuring = false;
+    }
+  };
   const upload = async (title, mimeType, bytes, connectionId) => {
     title = validateTitle(title);
     if (!bytes.length || bytes.length > MAX_BYTES) {
@@ -588,6 +637,7 @@ function createGoogleDocs({ app, safeStorage, dialog, shell, getWindow, fetchImp
     connect,
     cancelConnect: oauth.cancel,
     disconnect,
+    reset,
     sendNote,
     uploadFile,
     saveScript,
@@ -611,6 +661,7 @@ function registerGoogleDocs(options) {
     'connect',
     'cancelConnect',
     'disconnect',
+    'reset',
     'sendNote',
     'uploadFile',
     'saveScript',

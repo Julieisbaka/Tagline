@@ -94,11 +94,32 @@ export function useVault(autoRelink = true, historyRetention = 50, canvasHistory
       const previous = writes.current.get(path)?.task || Promise.resolve();
       const task = previous
         .catch(() => {})
-        .then(() => {
+        .then(async () => {
           if (saveEpoch.current !== epoch) {
             return;
           }
-          return api.write(path, text, historyRetentionRef.current, canvasHistoryModeRef.current);
+          const written = await api.write(
+            path,
+            text,
+            historyRetentionRef.current,
+            canvasHistoryModeRef.current
+          );
+          if (written?.conflict) {
+            if (written.decision !== 'disk') {
+              throw new Error(written.message || 'External file change canceled the save.');
+            }
+            // The user chose the version on disk: adopt it so the editor stops
+            // showing stale text and no further autosave tries to overwrite it.
+            if (saveEpoch.current === epoch) {
+              contentsRef.current = { ...contentsRef.current, [path]: written.content };
+              setContents(contentsRef.current);
+              delete pending.current[path];
+              clearTimeout(timers.current[path]);
+              delete timers.current[path];
+              setSaveStatus(path, null);
+            }
+          }
+          return written;
         });
       writes.current.set(path, { task, text });
       /**
@@ -125,7 +146,7 @@ export function useVault(autoRelink = true, historyRetention = 50, canvasHistory
       );
       return task;
     },
-    [setSaveStatus]
+    [setContents, setSaveStatus]
   );
 
   useEffect(() => {

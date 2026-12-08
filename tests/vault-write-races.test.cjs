@@ -10,6 +10,66 @@ const { createVault } = require('../electron/main/vault.cjs');
 const { createRevisionHistory } = require('../electron/revisionHistory.cjs');
 const { createMcpService } = require('../electron/mcp.cjs');
 
+async function conflictHarness(t, response) {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-write-conflict-'));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const note = path.join(root, 'Note.md');
+  await fs.writeFile(note, 'opened text');
+  const handlers = {};
+  const questions = [];
+  const state = { vaultRoot: root };
+  registerVaultIpc(
+    {
+      app: {},
+      ipcMain: { handle: (name, handler) => (handlers[name] = handler) },
+      path,
+      fs,
+      randomUUID,
+      resolveInVault: (rel, vaultRoot = state.vaultRoot) => path.join(vaultRoot, rel),
+      readVaultSnapshot: async () => ({ tree: [], contents: { 'Note.md': 'opened text' } }),
+      registerMcp: () => ({}),
+      assertMainFrameSender() {},
+      dialog: {
+        showMessageBox: async (_win, settings) => {
+          questions.push(settings);
+          return { response };
+        },
+      },
+    },
+    state,
+    { snapshot: async () => {} }
+  );
+  await handlers['fs:snapshot']({});
+  await fs.writeFile(note, 'external edit');
+  return { handlers, note, questions };
+}
+
+test('autosave cancels instead of overwriting a file changed outside Tagline', async (t) => {
+  const { handlers, note, questions } = await conflictHarness(t, 0);
+  const result = await handlers['fs:write']({}, 'Note.md', 'local edit');
+  assert.equal(result.conflict, true);
+  assert.equal(result.decision, 'canceled');
+  assert.match(result.message, /changed outside Tagline/);
+  assert.equal(questions.length, 1);
+  assert.match(questions[0].message, /changed outside Tagline/);
+  assert.equal(await fs.readFile(note, 'utf8'), 'external edit');
+});
+
+test('autosave can keep the external version or overwrite it on request', async (t) => {
+  const kept = await conflictHarness(t, 1);
+  const keptResult = await kept.handlers['fs:write']({}, 'Note.md', 'local edit');
+  assert.equal(keptResult.decision, 'disk');
+  assert.equal(keptResult.content, 'external edit');
+  assert.equal(await fs.readFile(kept.note, 'utf8'), 'external edit');
+  // A subsequent autosave is not blocked again by the same stale fingerprint.
+  assert.equal(await kept.handlers['fs:write']({}, 'Note.md', 'reconciled'), true);
+  assert.equal(await fs.readFile(kept.note, 'utf8'), 'reconciled');
+
+  const overwritten = await conflictHarness(t, 2);
+  assert.equal(await overwritten.handlers['fs:write']({}, 'Note.md', 'local edit'), true);
+  assert.equal(await fs.readFile(overwritten.note, 'utf8'), 'local edit');
+});
+
 test('vault file writes serialize so later content always wins', async (t) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-write-race-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));

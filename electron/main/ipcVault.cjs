@@ -1,3 +1,4 @@
+const { createHash } = require('node:crypto');
 const { cleanupMigrationArtifacts } = require('../vaultMigrations.cjs');
 const { parsePins, serializePins, staleCorruptBackups } = require('../pinsFile.cjs');
 
@@ -34,10 +35,41 @@ function registerVaultIpc(
   state,
   history
 ) {
+  // Last on-disk state the renderer actually saw for each file. Autosave uses
+  // this to detect edits made by another editor or cloud sync before writing.
+  const fileFingerprints = new Map();
+  const hashText = (text) => createHash('sha256').update(text).digest('hex');
+  const clearFingerprints = () => fileFingerprints.clear();
+  async function recordFingerprint(rel, text, vaultRoot = state.vaultRoot) {
+    const full = resolveInVault(rel, vaultRoot);
+    try {
+      const stat = await fs.stat(full);
+      fileFingerprints.set(full, {
+        mtimeMs: stat.mtimeMs,
+        size: stat.size,
+        hash: hashText(text),
+      });
+    } catch {
+      // The file may have disappeared between the read and the stat.
+    }
+  }
+  async function currentFingerprint(full) {
+    try {
+      const [stat, text] = await Promise.all([fs.stat(full), fs.readFile(full, 'utf8')]);
+      return { mtimeMs: stat.mtimeMs, size: stat.size, hash: hashText(text), text };
+    } catch (error) {
+      if (error.code === 'ENOENT') {
+        return null;
+      }
+      throw error;
+    }
+  }
+
   ipcMain.handle('vault:getLast', async (event) => {
     assertMainFrameSender(event, 'Vault access');
     const { lastVault } = readConfig();
     if (lastVault && (await validateRecentVault(lastVault))) {
+      clearFingerprints();
       return openVault(lastVault);
     }
     return null;
@@ -157,6 +189,7 @@ function registerVaultIpc(
     if (!(await validateRecentVault(resolvedRoot))) {
       throw new Error('That saved vault is unavailable. Choose its folder to add it again.');
     }
+    clearFingerprints();
     return openVault(resolvedRoot);
   });
   ipcMain.handle('vault:forgetRecent', async (event, root) => {
@@ -204,9 +237,9 @@ function registerVaultIpc(
     return cleanupMigrationArtifacts(resolvedRoot);
   });
 
-  // TODO: Coordinate with external programs editing vault files to prevent races and
-  // lost updates. writeVaultFile only checks the vault root, not the target file's
-  // mtime/hash, so autosave can silently overwrite edits made in another editor.
+  // Serializing vault mutations prevents in-app races. External edits are caught
+  // separately in writeVaultFile by comparing the file's mtime/hash to the state
+  // the renderer last read, then asking the user before overwriting.
   let vaultMutationQueue = Promise.resolve();
   function serializeVaultMutation(task) {
     const run = vaultMutationQueue.catch(() => {}).then(task);
@@ -223,6 +256,7 @@ function registerVaultIpc(
     if (res.canceled || !res.filePaths[0]) {
       return null;
     }
+    clearFingerprints();
     return openVault(res.filePaths[0]);
   });
 
@@ -236,6 +270,7 @@ function registerVaultIpc(
       return null;
     }
     return serializeVaultMutation(async () => {
+      clearFingerprints();
       const info = await openVault(path.join(res.filePaths[0], 'Tagline Sample Vault'));
       if (!info) {
         return null;
@@ -264,16 +299,26 @@ function registerVaultIpc(
   });
   ipcMain.handle('fs:snapshot', async (event) => {
     assertMainFrameSender(event, 'Vault file access');
-    return readVaultSnapshot(resolveInVault(''));
+    const snapshot = await readVaultSnapshot(resolveInVault(''));
+    await Promise.all(
+      Object.entries(snapshot.contents).map(([rel, text]) => recordFingerprint(rel, text))
+    );
+    return snapshot;
   });
   ipcMain.handle('fs:readAll', async (event) => {
     assertMainFrameSender(event, 'Vault file access');
-    return (await readVaultSnapshot(resolveInVault(''))).contents;
+    const snapshot = await readVaultSnapshot(resolveInVault(''));
+    await Promise.all(
+      Object.entries(snapshot.contents).map(([rel, text]) => recordFingerprint(rel, text))
+    );
+    return snapshot.contents;
   });
 
   ipcMain.handle('fs:read', async (event, rel) => {
     assertMainFrameSender(event, 'Vault file access');
-    return fs.readFile(resolveInVault(rel), 'utf8');
+    const text = await fs.readFile(resolveInVault(rel), 'utf8');
+    await recordFingerprint(rel, text);
+    return text;
   });
 
   function writeVaultFile(
@@ -281,7 +326,8 @@ function registerVaultIpc(
     content,
     retention = DEFAULT_RETENTION,
     canvasMode = 'complete',
-    vaultRoot = state.vaultRoot
+    vaultRoot = state.vaultRoot,
+    interactive = true
   ) {
     const full = resolveInVault(rel, vaultRoot);
     return serializeVaultMutation(async () => {
@@ -296,6 +342,50 @@ function registerVaultIpc(
         }
         content = prepared.content;
         result = prepared.result;
+      }
+      // Never silently overwrite edits made in another editor or by cloud sync.
+      const expected = fileFingerprints.get(full);
+      if (expected) {
+        const current = await currentFingerprint(full);
+        if (current && (current.mtimeMs !== expected.mtimeMs || current.hash !== expected.hash)) {
+          const choice =
+            interactive && dialog
+              ? await dialog.showMessageBox(state.win, {
+                  type: 'warning',
+                  message: `"${rel}" changed outside Tagline`,
+                  detail:
+                    'Another editor or a cloud sync changed this file since Tagline opened it. ' +
+                    'Use the version on disk to discard your unsaved edits, or overwrite it with ' +
+                    'your version to replace the external changes.',
+                  buttons: ['Cancel', 'Use version on disk', 'Overwrite with my version'],
+                  defaultId: 0,
+                  cancelId: 0,
+                  noLink: true,
+                })
+              : { response: 0 };
+          if (choice.response === 1) {
+            fileFingerprints.set(full, {
+              mtimeMs: current.mtimeMs,
+              size: current.size,
+              hash: current.hash,
+            });
+            return {
+              conflict: true,
+              decision: 'disk',
+              content: current.text,
+              message: `Kept the version of "${rel}" on disk.`,
+            };
+          }
+          if (choice.response !== 2) {
+            const message =
+              `Save canceled: "${rel}" changed outside Tagline. ` +
+              'Reload the vault to see the external changes before editing again.';
+            if (interactive) {
+              return { conflict: true, decision: 'canceled', message };
+            }
+            throw new Error(message);
+          }
+        }
       }
       await history.snapshot(rel, content, retention, canvasMode, vaultRoot);
       await fs.mkdir(path.dirname(full), { recursive: true });
@@ -334,6 +424,13 @@ function registerVaultIpc(
           throw error;
         }
       }
+      // The stored fingerprint now describes the bytes Tagline just wrote.
+      const stat = await fs.stat(full);
+      fileFingerprints.set(full, {
+        mtimeMs: stat.mtimeMs,
+        size: stat.size,
+        hash: hashText(content),
+      });
       return result;
     });
   }
@@ -527,7 +624,7 @@ function registerVaultIpc(
     readConfig,
     writeConfig,
     writeNote: (rel, content, vaultRoot) =>
-      writeVaultFile(rel, content, DEFAULT_RETENTION, 'complete', vaultRoot),
+      writeVaultFile(rel, content, DEFAULT_RETENTION, 'complete', vaultRoot, false),
     renamePath: renameVaultPath,
     trashItem: (full, vaultRoot) =>
       serializeVaultMutation(async () => {

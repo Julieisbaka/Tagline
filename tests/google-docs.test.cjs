@@ -557,23 +557,54 @@ test('platform: server-side account binding rejects changes between verification
   assert.equal(mock.requests.length, 3, 'No retry after account mismatch');
 });
 
-test('platform: versionless Google Docs configurations are rejected without migration or upload', async (t) => {
+test('platform: unreadable Google Docs configurations self-repair and can be reset in-app', async (t) => {
   const mock = await client(t);
   const encryptedSecret = Buffer.from(`encrypted:${SECRET}`).toString('base64');
-  await fs.writeFile(
-    path.join(mock.root, 'google-docs.json'),
-    JSON.stringify({ endpoint: ENDPOINT, encryptedSecret })
-  );
-  await assert.rejects(mock.service.status(), /configuration is invalid/);
+  const config = path.join(mock.root, 'google-docs.json');
+  const original = { endpoint: ENDPOINT, encryptedSecret };
+  await fs.writeFile(config, JSON.stringify(original));
+  const recovered = await mock.service.status();
+  assert.equal(recovered.configured, false);
+  assert.deepEqual(recovered.connections, []);
+  assert.match(recovered.recovery.error, /configuration is invalid/);
   await assert.rejects(
     mock.service.sendNote({ title: 'Private', html: 'text' }),
-    /configuration is invalid/
+    /Select a saved Google account/
   );
-  assert.equal(mock.requests.length, 0);
+  assert.equal(mock.requests.length, 0, 'No upload after recovering from a corrupt config');
+  await assert.rejects(fs.stat(config), { code: 'ENOENT' });
+  const backups = (await fs.readdir(mock.root)).filter((name) =>
+    name.startsWith('google-docs.json.corrupt.')
+  );
+  assert.equal(backups.length, 1);
   assert.deepEqual(
-    JSON.parse(await fs.readFile(path.join(mock.root, 'google-docs.json'), 'utf8')),
-    { endpoint: ENDPOINT, encryptedSecret }
+    JSON.parse(await fs.readFile(path.join(mock.root, backups[0]), 'utf8')),
+    original
   );
+  await mock.service.save(ENDPOINT, SECRET);
+  assert.equal((await mock.service.status()).connections.length, 1);
+  const reset = await mock.service.reset();
+  assert.deepEqual(reset.connections, []);
+  assert.equal(reset.recovery, null);
+  await assert.rejects(fs.stat(config), { code: 'ENOENT' });
+});
+
+test('platform: a truncated config leaves status and every action usable', async (t) => {
+  const mock = await client(t);
+  const config = path.join(mock.root, 'google-docs.json');
+  await fs.writeFile(config, '{"version":2,"connections":[');
+  const status = await mock.service.status();
+  assert.deepEqual(status.connections, []);
+  assert.ok(status.recovery);
+  assert.ok(status.recovery.backupPath);
+  await assert.rejects(
+    mock.service.sendNote({ title: 'Evidence', html: 'text' }),
+    /Select a saved Google account/
+  );
+  await assert.rejects(mock.service.disconnect('missing'), /Select a saved Google account/);
+  const saved = await mock.service.save(ENDPOINT, SECRET);
+  assert.equal(saved.connections.length, 1);
+  assert.equal((await mock.service.status()).recovery, null);
 });
 
 test('platform: even a single Google Docs connection requires an explicit destination', async (t) => {

@@ -68,11 +68,28 @@
         <section id="v0-3-3">
           <p class="article-kicker">In development</p>
           <h2>0.3.3 <span class="feature-status">In development</span></h2>
+          <h3>Added</h3>
+          <ul>
+            <li>
+              Integrations settings now include a <strong>Reset connections</strong> action for
+              Google Docs, so a broken setup can be cleared without leaving the app.
+            </li>
+          </ul>
           <h3>Fixed</h3>
           <ul>
             <li>
               Google Docs upload confirmations no longer show the internal HTTP status code. The
               code is recorded in diagnostic logs instead.
+            </li>
+            <li>
+              A corrupt Google Docs configuration no longer breaks the integration. Tagline backs
+              up the unreadable file, restores empty defaults, and shows a recovery notice with a
+              one-click reset.
+            </li>
+            <li>
+              Autosave no longer overwrites changes made to a note in another editor or app. When a
+              file changes outside Tagline, you can cancel the save, keep the version on disk, or
+              overwrite it with your edits.
             </li>
           </ul>
         </section>
