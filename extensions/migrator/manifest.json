@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "migrator",
   "name": "Migrator",
-  "version": "0.3.2",
+  "version": "0.3.3-dev",
   "description": "Tools for migrating data from older Tagline versions.",
   "authors": [
     "Tagline contributors"
