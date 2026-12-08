@@ -67,6 +67,20 @@
         <section id="v0-3-2">
           <p class="article-kicker">In development</p>
           <h2>0.3.2 <span class="feature-status">In development</span></h2>
+          <h3>Added</h3>
+          <ul>
+            <li>
+              The Migrator extension can now migrate legacy inline <code>#tags</code> from note text
+              into the structured frontmatter <code>tags</code> property. Open Migrator from the
+              ribbon and choose <strong>Migrate inline tags</strong>; the usual migration wizard
+              backs up the vault before changing any documents.
+            </li>
+            <li>
+              Extensions with <code>vault:write</code> can contribute vault migration steps in a
+              <code>migrations.js</code> file and let users trigger them with
+              <code>tagline.vault.migrate()</code>.
+            </li>
+          </ul>
           <h3>Improved</h3>
           <ul>
             <li>Reworded some descriptions.</li>

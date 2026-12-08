@@ -591,6 +591,8 @@
           rename: (from, to) => call('vault.rename', from, to),
           /** Persist queued edits; rejects on failure. Requires vault:write. @returns {Promise<boolean>} */
           flush: () => call('vault.flush'),
+          /** Run the open vault's extension-provided migrations after a user confirmation. Requires vault:write. @returns {Promise<boolean>} True when the vault is ready to use. */
+          migrate: () => call('vault.migrate'),
           /** Replace text only if it still equals expected; requires vault:read and vault:write. @returns {Promise<boolean>} */
           compareAndSwap: (path, expected, content) => call('vault.compareAndSwap', path, expected, content),
           /** Open a vault file/folder picker and return a vault-relative path, or null. Requires vault:read. @returns {Promise<string|null>} */

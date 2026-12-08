@@ -1,6 +1,7 @@
 const fs = require('node:fs/promises');
 const { constants: fsConstants } = require('node:fs');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 const { validateSettingValue } = require('./extensionSettings.mjs');
 const { createHash, randomUUID } = require('node:crypto');
 const { validateLimits } = require('./customization.mjs');
@@ -18,6 +19,7 @@ const { containedFile, containedFileAny } = require('./extensions/files.cjs');
 const { registerStorageHandlers } = require('./extensions/storage.cjs');
 const { registerInstallHandlers } = require('./extensions/install.cjs');
 const coreRegistry = require('../extensions/core-registry.json');
+const { migrations, migrationPlan, prepareVault } = require('./vaultMigrations.cjs');
 
 const MAX_TRANSLATION_BYTES = 262144;
 const MAX_TEMPLATE_BYTES = 1048576;
@@ -812,6 +814,60 @@ function registerExtensions({
       throw new Error('Selected path must be inside the open vault.');
     }
     return relative.split(path.sep).join('/');
+  });
+  handleExtension('extensions:migrateVault', async (id) => {
+    const item = (await scan()).find((extension) => extension.id === id && !extension.error);
+    if (!item || !item.enabled) {
+      throw new Error('Extension is no longer enabled.');
+    }
+    if (!item.allowedPermissions.includes('vault:write')) {
+      throw new Error('Extension does not have vault:write permission.');
+    }
+    const file = await containedFile(item.root, 'migrations.js', '.js');
+    if ((await fs.stat(file)).size > limits().extensionSourceBytes) {
+      throw new Error(`Extension migration script exceeds ${limits().extensionSourceBytes} bytes.`);
+    }
+    const extensionModule = await import(`${pathToFileURL(file).href}?v=${Date.now()}`);
+    const provided =
+      typeof extensionModule.migrationSteps === 'function'
+        ? await extensionModule.migrationSteps()
+        : extensionModule.migrationSteps;
+    if (!Array.isArray(provided) || !provided.length) {
+      throw new Error('The extension did not provide any migration steps.');
+    }
+    for (const step of provided) {
+      if (
+        !step ||
+        !Number.isInteger(step.version) ||
+        typeof step.title !== 'string' ||
+        typeof step.description !== 'string' ||
+        typeof step.up !== 'function' ||
+        typeof step.validate !== 'function'
+      ) {
+        throw new Error('Invalid migration step contributed by the extension.');
+      }
+    }
+    const steps = [...migrations, ...provided];
+    migrationPlan(0, steps);
+    const root = getVaultRoot?.();
+    if (!root) {
+      throw new Error('No vault is open.');
+    }
+    const accepted = await prepareVault(root, {
+      steps,
+      showMessageBox: (options) =>
+        getWindow() && !getWindow().isDestroyed()
+          ? dialog.showMessageBox(getWindow(), options)
+          : dialog.showMessageBox(options),
+    });
+    if (accepted) {
+      // The vault was replaced on disk; drop in-memory state before it writes stale content.
+      const window = getWindow();
+      if (window && !window.isDestroyed()) {
+        setTimeout(() => window.reload(), 100);
+      }
+    }
+    return accepted;
   });
   registerInstallHandlers(context);
 }

@@ -6,5 +6,33 @@
   "description": "Tools for migrating data from older Tagline versions.",
   "authors": [
     "Tagline contributors"
-  ]
+  ],
+  "main": "main.js",
+  "permissions": [
+    "ui",
+    "vault:write"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "id": "open-migrator",
+        "title": "Open Migrator"
+      }
+    ],
+    "ribbonItems": [
+      {
+        "id": "migrator-ribbon",
+        "title": "Migrator",
+        "icon": "archive",
+        "command": "open-migrator"
+      }
+    ],
+    "panels": [
+      {
+        "id": "migrator-panel",
+        "title": "Migrator",
+        "placement": "right-panel"
+      }
+    ]
+  }
 }

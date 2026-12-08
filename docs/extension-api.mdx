@@ -548,6 +548,7 @@ await tagline.vault.append(path, text);
 const renamed = await tagline.vault.rename(path, newPath);
 await tagline.vault.delete(path); // moves the note to the OS trash
 await tagline.vault.flush();
+const accepted = await tagline.vault.migrate(); // user confirms in a wizard
 const changed = await tagline.vault.compareAndSwap(path, expected, replacement);
 const stop = await tagline.vault.watch((event) => {});
 await stop();
@@ -560,6 +561,7 @@ await stop();
 - `write` accepts `.md`, `.flow`, and `.canvas`. It replaces loaded content or creates a note through the normal workflow. Folder normalization/collision handling can change a new path; use the returned path. Writes are debounced, so resolving does not mean disk persistence is complete. Content is limited to 5,000,000 characters.
 - `append` adds literal text to an existing note and preserves unsaved edits. `compareAndSwap` compares the entire loaded text, including unsaved edits, and replaces only on an exact match; mismatch returns `false`. Concurrent extension mutations are serialized.
 - `flush` waits for queued autosaves and in-flight writes for the current vault, including user edits. It rejects on save failure; edits made after it starts may require another flush.
+- `migrate` loads migration steps from the extension's `migrations.js` in the main process, shows the standard migration wizard for the current vault, and resolves `true` when the user confirms the upgrade or `false` when they cancel. Steps are validation-checked before any file is changed. Requires `vault:write`; a vault with no pending steps resolves without a prompt.
 - `rename` and `delete` act on existing notes (not folders), flush first, and reject on save failure. Rename uses the app's normal relinking and tab updates; delete moves the note to the OS trash and closes its tabs.
 - `watch` reports path-only create/change/delete events or `{ type: 'reset' }` when switching vaults. Events may be coalesced; renames appear as delete/create. Read a current snapshot separately when needed.
 

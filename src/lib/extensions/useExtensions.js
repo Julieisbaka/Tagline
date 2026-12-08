@@ -242,6 +242,7 @@ export function useExtensions({ bridgeRef, notify }) {
       delete: (path) => bridgeRef.current.delete(path),
       rename: (from, to) => bridgeRef.current.rename(from, to),
       flush: () => bridgeRef.current.flush(),
+      migrateVault: (id) => window.api.extensionMigrateVault(id),
       compareAndSwap: (path, expected, content) =>
         bridgeRef.current.compareAndSwap(path, expected, content),
       watch: (listener) => bridgeRef.current.watch(listener),

@@ -1130,11 +1130,16 @@ test('extension vault mutation and watch APIs enforce permissions and clean up s
   const { ExtensionHost } = await import('../src/lib/extensions/extensions.js');
   const manifest = { id: 'test', name: 'Test', permissions: [], contributes: { commands: [] } };
   let subscriptions = 0;
+  let migrationsRun = 0;
   const bridge = {
     append: async () => 'Card.md',
     delete: async () => true,
     rename: async () => 'Renamed.md',
     flush: async () => true,
+    migrateVault: async () => {
+      migrationsRun++;
+      return true;
+    },
     compareAndSwap: async () => false,
     watch: () => {
       subscriptions++;
@@ -1149,6 +1154,7 @@ test('extension vault mutation and watch APIs enforce permissions and clean up s
     ['vault.delete', ['Card.md']],
     ['vault.rename', ['Card.md', 'Renamed.md']],
     ['vault.flush', []],
+    ['vault.migrate', []],
     ['vault.compareAndSwap', ['Card.md', 'old', 'new']],
     ['vault.watch', []],
   ];
@@ -1165,6 +1171,7 @@ test('extension vault mutation and watch APIs enforce permissions and clean up s
   for (const [method, args] of calls.slice(0, -1)) {
     await host.handle(method, args);
   }
+  assert.equal(migrationsRun, 1);
   await assert.rejects(
     host.handle('vault.compareAndSwap', ['Card.md', null, 'new']),
     /Expected content/
@@ -1186,4 +1193,113 @@ test('extension vault mutation and watch APIs enforce permissions and clean up s
     global.window = original;
   }
   assert.equal(subscriptions, 0);
+});
+
+test('an extension can contribute and trigger a vault migration through the bridge handler', async (t) => {
+  const fsAsync = require('node:fs/promises');
+  const os = require('node:os');
+  const path = require('node:path');
+  const { registerExtensions } = require('../electron/extensions.cjs');
+  const { validateManifest, reviewSignature } = require('../electron/extensions/manifest.cjs');
+  const root = await fsAsync.mkdtemp(path.join(os.tmpdir(), 'tagline-ext-migrations-'));
+  t.after(() => fsAsync.rm(root, { recursive: true, force: true }));
+  const appPath = path.join(root, 'app');
+  const folder = path.join(appPath, 'extensions', 'migrate-test');
+  await fsAsync.mkdir(folder, { recursive: true });
+  const manifest = {
+    manifestVersion: 1,
+    id: 'migrate-test',
+    name: 'Migrate Test',
+    version: '1.0.0',
+    main: 'main.js',
+    permissions: ['vault:write'],
+  };
+  await fsAsync.writeFile(path.join(folder, 'manifest.json'), JSON.stringify(manifest));
+  await fsAsync.writeFile(path.join(folder, 'main.js'), '');
+  const writeSteps = (body) =>
+    fsAsync.writeFile(path.join(folder, 'migrations.js'), body, 'utf8');
+  await writeSteps(`
+export function migrationSteps() {
+  return [{
+    version: 2,
+    title: 'Convert notes',
+    description: 'Adds a converted note.',
+    async up(stagingRoot) {
+      const { writeFile } = await import('node:fs/promises');
+      const { join } = await import('node:path');
+      await writeFile(join(stagingRoot, 'Converted.md'), '# Converted\\n');
+    },
+    async validate() {},
+  }];
+}
+`);
+  const vault = path.join(root, 'Vault');
+  await fsAsync.mkdir(path.join(vault, '.tagline'), { recursive: true });
+  await fsAsync.writeFile(
+    path.join(vault, '.tagline', 'vault.json'),
+    JSON.stringify({ version: 1 })
+  );
+  let config = {
+    enabledExtensions: ['migrate-test'],
+    extensionReviews: {
+      'migrate-test': reviewSignature(validateManifest(manifest, folder)),
+    },
+  };
+  const handlers = {};
+  let dialogs = 0;
+  registerExtensions({
+    assertMainFrameSender: () => {},
+    app: { getPath: () => appPath, getAppPath: () => appPath },
+    ipcMain: { handle: (name, fn) => (handlers[name] = fn) },
+    readConfig: () => config,
+    writeConfig: (patch) => (config = { ...config, ...patch }),
+    dialog: {
+      showMessageBox: async () => {
+        dialogs++;
+        return { response: 0 };
+      },
+    },
+    getVaultRoot: () => vault,
+    getWindow: () => null,
+  });
+
+  config.enabledExtensions = [];
+  await assert.rejects(
+    handlers['extensions:migrateVault'](null, 'migrate-test'),
+    /no longer enabled/
+  );
+  config.enabledExtensions = ['migrate-test'];
+  await writeSteps('export function migrationSteps() { return [{ version: 2 }]; }');
+  await assert.rejects(
+    handlers['extensions:migrateVault'](null, 'migrate-test'),
+    /Invalid migration step/
+  );
+  config.extensionPermissions = { 'migrate-test': [] };
+  await assert.rejects(
+    handlers['extensions:migrateVault'](null, 'migrate-test'),
+    /vault:write permission/
+  );
+  delete config.extensionPermissions;
+  await writeSteps(`
+export function migrationSteps() {
+  return [{
+    version: 2,
+    title: 'Convert notes',
+    description: 'Adds a converted note.',
+    async up(stagingRoot) {
+      const { writeFile } = await import('node:fs/promises');
+      const { join } = await import('node:path');
+      await writeFile(join(stagingRoot, 'Converted.md'), '# Converted\\n');
+    },
+    async validate() {},
+  }];
+}
+`);
+  assert.equal(await handlers['extensions:migrateVault'](null, 'migrate-test'), true);
+  assert.equal(dialogs, 2);
+  assert.equal(await fsAsync.readFile(path.join(vault, 'Converted.md'), 'utf8'), '# Converted\n');
+  assert.deepEqual(
+    JSON.parse(await fsAsync.readFile(path.join(vault, '.tagline', 'vault.json'), 'utf8')),
+    { version: 2 }
+  );
 });

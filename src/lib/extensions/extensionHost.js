@@ -708,6 +708,10 @@ export class ExtensionHost {
       case 'vault.flush':
         this.require('vault:write');
         return b.flush();
+      case 'vault.migrate': {
+        this.require('vault:write');
+        return b.migrateVault(this.manifest.id);
+      }
       case 'vault.compareAndSwap':
         this.require('vault:read');
         this.require('vault:write');
