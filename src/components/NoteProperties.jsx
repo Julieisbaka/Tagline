@@ -159,7 +159,6 @@ function TagList({ value, onSave, t }) {
           {t('Add')}
         </button>
       </form>
-      <small>{t('Tags are note metadata. Existing inline #tags remain searchable.')}</small>
       {error && (
         <span className='error-text' role='alert'>
           {error}

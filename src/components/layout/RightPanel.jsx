@@ -154,7 +154,7 @@ function Tags({ index, onTagClick }) {
   if (!tags.length) {
     return (
       <div className='empty-hint'>
-        {tr('Add tags in note Properties. Existing #tags in note text remain searchable.')}
+        {tr('Add tags in note Properties.')}
       </div>
     );
   }

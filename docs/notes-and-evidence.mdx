@@ -6,11 +6,11 @@ description: "A practical guide to Markdown notes, debate evidence cards, wiki l
 ## Create a note in your vault {#create-note}
 
 1. **Open a vault** Choose a folder on the welcome screen or run **Open another vault** from the command palette. A vault is an ordinary folder on your device.
-2. **Create or open a Markdown note** Open the command palette with <kbd>{/* TAGLINE:KEY:commands */}Mod+P{/* /TAGLINE */}</kbd> and run **Create new note**. The new untitled note opens for editing; right-click it in the explorer and choose **Rename…** to name it. Notes are plain `.md` files, readable outside Tagline.
+2. **Create or open a Markdown note** Open the command palette with <kbd>Mod\+P</kbd> and run **Create new note**. The new untitled note opens for editing; right-click it in the explorer and choose **Rename…** to name it. Notes are plain `.md` files, readable outside Tagline.
 3. **Keep source details nearby** Use headings to organize claims and include the author, publication, date, and a link or page reference with each piece of evidence.
 
 <Note>
-**Files stay portable.** Notes are stored in the vault; settings and downloaded local models live in Tagline’s application profile instead.
+  **Files stay portable.** Notes are stored in the vault; settings and downloaded local models live in Tagline’s application profile instead.
 </Note>
 
 ## Choose an editing mode {#edit-modes}
@@ -27,20 +27,18 @@ Work directly with literal Markdown and YAML frontmatter.
 
 Review the rendered note without editing its text.
 
-Switch modes from the note header. In Visual mode, use the Properties section to add, edit, and remove YAML frontmatter properties and tags without editing raw YAML. In Read mode, properties are read-only; choose **Edit properties in Source** to switch to Source mode. Tagline reads tags only from the note's `tags` frontmatter property. Inline `#tag` text in the note body is not recognized as a tag.
+Switch modes from the note header. In Visual mode, use the Properties section to add, edit, and remove YAML frontmatter properties and tags without editing raw YAML. In Read mode, properties are read-only; choose **Edit properties in Source** to switch to Source mode. Tagline reads tags only from the note's `tags` frontmatter property. Choose **Split view** in Visual or Source mode to see a live preview beside the editor.
 
-Choose **Split view** in Visual or Source mode to see a live preview beside the editor.
-
-Spellcheck is optional and configured separately for Visual, Source, and Flow editors in **Settings &gt; Editors**. Electron's Hunspell dictionaries are used on Windows and Linux; Electron uses the macOS system spellchecker on macOS. Right-click an underlined word to choose a suggestion or add it to the dictionary. Manage custom words in the **Custom dictionary** section of Editors settings.
+Spellcheck is optional and configured separately for Visual, Source, and Flow editors in **Settings \> Editors**. Electron's Hunspell dictionaries are used on Windows and Linux; Electron uses the macOS system spellchecker on macOS. Right-click an underlined word to choose a suggestion or add it to the dictionary. Manage custom words in the **Custom dictionary** section of Editors settings.
 
 ## Format a debate card {#evidence-card}
 
-In Visual mode, select text and use the formatting toolbar or keyboard shortcuts. The default debate-card shortcuts are configurable in **Settings &gt; Keyboard shortcuts**:
+In Visual mode, select text and use the formatting toolbar or keyboard shortcuts. The default debate-card shortcuts are configurable in **Settings \> Keyboard shortcuts**:
 
-- <kbd>{/* TAGLINE:KEY:pocket */}F4{/* /TAGLINE */}</kbd> – <kbd>{/* TAGLINE:KEY:tag */}F7{/* /TAGLINE */}</kbd> Apply debate-card headings
-- <kbd>{/* TAGLINE:KEY:cite */}F8{/* /TAGLINE */}</kbd> Format citation / bold
-- <kbd>{/* TAGLINE:KEY:underline */}F9{/* /TAGLINE */}</kbd>  ·  <kbd>{/* TAGLINE:KEY:emphasis */}F10{/* /TAGLINE */}</kbd> Underline · emphasis
-- <kbd>{/* TAGLINE:KEY:highlight */}F11{/* /TAGLINE */}</kbd>  ·  <kbd>{/* TAGLINE:KEY:clear-format */}F12{/* /TAGLINE */}</kbd> Highlight · clear formatting
+- <kbd>F4</kbd> – <kbd>F7</kbd> Apply debate-card headings
+- <kbd>F8</kbd> Format citation / bold
+- <kbd>F9</kbd>  ·  <kbd>F10</kbd> Underline · emphasis
+- <kbd>F11</kbd>  ·  <kbd>F12</kbd> Highlight · clear formatting
 
 Mac keyboards may require <kbd>Fn</kbd> with function keys. You can change the bindings in Settings rather than relying on the defaults.
 
@@ -56,7 +54,7 @@ Author, title, publication, date, and URL or page reference
 
 When a card has a DOI, arXiv ID, or ISBN but is missing its title or year, choose **Fix with metadata** next to the card to fill in the missing source details. Review the metadata before relying on it.
 
-For a complete citation workflow, see [Search &amp; citations](/search-and-citations). To send highlighted evidence to a speech document, see [Speech workflows](/speech-workflows).
+For a complete citation workflow, see [Search & citations](/search-and-citations). To send highlighted evidence to a speech document, see [Speech workflows](/speech-workflows).
 
 ## Build a traceable research note {#research-workflow}
 
@@ -75,13 +73,13 @@ Wiki links connect notes in the same vault. Use `[[Note]]` for a note, `[[Note#H
 2. Use the arrow keys to choose a suggestion, then press Enter.
 3. Confirm with **Insert link**. Existing heading and label suffixes are preserved when changing the target.
 
-Use backlinks, mentions, tags, an outline, and graph view to find connected material. Press <kbd>Ctrl+F</kbd> on Windows/Linux or <kbd>Cmd+F</kbd> on macOS to find and replace text in the current note; replacements can be undone.
+Use backlinks, mentions, tags, an outline, and graph view to find connected material. Press <kbd>Ctrl\+F</kbd> on Windows/Linux or <kbd>Cmd\+F</kbd> on macOS to find and replace text in the current note; replacements can be undone.
 
 To link to a note from outside Tagline, right-click its file in the explorer and choose **Copy Tagline link**. A link such as `tagline://note/Cases/Round%201.md#Plan%20A` opens the note and jumps to its “Plan A” heading. Links only open notes in the vault already open; they never switch vaults or create files. See the [Tagline URI format and rules](/integrations#tagline-links).
 
 ## Use templates and revision history {#templates-history}
 
-Put reusable Markdown files in your template folder (<code>{/* TAGLINE:SETTING:templateFolder */}Templates{/* /TAGLINE */}/</code> by default; change it under **Settings &gt; General &gt; Templates**). Tagline can replace these placeholders:
+Put reusable Markdown files in your template folder (<code>{/* TAGLINE:SETTING:templateFolder */}Templates{/* /TAGLINE */}/</code> by default; change it under **Settings \> General \> Templates**). Tagline can replace these placeholders:
 
 - `{{date}}` and `{{time}}` — current local date and time. Add a format such as `{{date:dddd, MMMM D}}` or `{{time:hh:mm A}}`; wrap literal text in `[brackets]`
 - `{{title}}` and `{{path}}` — target note title and vault-relative filename
@@ -94,5 +92,4 @@ The path includes the `.md` filename. Content excludes frontmatter; properties a
 
 Revision history is available from the note header. See [file recovery and independent backups](/vaults-and-backups#history) for restoring a version and protecting your work.
 
-Keyboard bindings can be customized in **Settings &gt; Keyboard shortcuts**. See also [the workspace overview](/features#notes).
-
+Keyboard bindings can be customized in **Settings \> Keyboard shortcuts**. See also [the workspace overview](/features#notes).
