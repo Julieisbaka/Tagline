@@ -26,12 +26,12 @@ export default function ConfigurableBar({
           ? []
           : [
               {
-                label: 'Move left',
+                label: t('Move left'),
                 disabled: index === 0,
                 run: () => onChange(moveWorkspaceItem(items, id, items[index - 1])),
               },
               {
-                label: 'Move right',
+                label: t('Move right'),
                 disabled: index === items.length - 1,
                 run: () => onChange(moveWorkspaceItem(items, id, items[index + 1])),
               },
@@ -46,7 +46,7 @@ export default function ConfigurableBar({
             label: t('Show {name}', { name: t(item.title) }),
             run: () => onChange([...items, item.id]),
           })),
-        { label: 'Restore default items', run: () => onChange(catalog.map((item) => item.id)) },
+        { label: t('Restore default items'), run: () => onChange(catalog.map((item) => item.id)) },
       ],
     });
   };

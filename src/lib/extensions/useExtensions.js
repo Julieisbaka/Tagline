@@ -313,6 +313,7 @@ export function useExtensions({ bridgeRef, notify }) {
               firstInstall,
               item.allowedPermissions
             );
+            host.catalogs = translations;
             extensionHost = host;
             hosts.current.set(item.id, host);
             await host.start();

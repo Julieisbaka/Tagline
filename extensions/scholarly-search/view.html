@@ -60,33 +60,14 @@
 <script>
   const el = (id) => document.getElementById(id);
   const send = (payload) => taglineWebview.postMessage(payload);
-  const translations = {
-    es: {
-      'Search sends your query to Crossref. Results are scholarly metadata, not a direct JSTOR search. Full text may require access.': 'La búsqueda envía tu consulta a Crossref. Los resultados son metadatos académicos, no una búsqueda directa en JSTOR. El texto completo puede requerir acceso.',
-      'Search scholarly works': 'Buscar trabajos académicos', 'Search scholarly works…': 'Buscar trabajos académicos…', 'Search Crossref': 'Buscar en Crossref',
-      'Cut evidence card': 'Cortar tarjeta de evidencia', 'Review the citation and paste an excerpt from the source you have permission to use.': 'Revisa la cita y pega un extracto de la fuente que tengas permiso para usar.',
-      'Author': 'Autor', 'Year': 'Año', 'Title': 'Título', 'Publication': 'Publicación', 'Article URL': 'URL del artículo', 'Card tag': 'Etiqueta de tarjeta', 'Source excerpt': 'Extracto de la fuente',
-      'Back to results': 'Volver a los resultados', 'Save card to vault': 'Guardar tarjeta en el repositorio', 'Searching…': 'Buscando…', 'Saving…': 'Guardando…',
-      'Enter a card tag and source excerpt.': 'Introduce una etiqueta de tarjeta y un extracto de la fuente.', 'No scholarly results found.': 'No se encontraron resultados académicos.',
-      'Open source': 'Abrir fuente', 'Cut card': 'Cortar tarjeta', 'Saved card: ': 'Tarjeta guardada: ',
-      'Enter a search of at most 300 characters.': 'Introduce una búsqueda de hasta 300 caracteres.', 'Crossref returned invalid search results.': 'Crossref devolvió resultados de búsqueda no válidos.', 'Source excerpt is too long.': 'El extracto de la fuente es demasiado largo.'
-    },
-    fr: {
-      'Search sends your query to Crossref. Results are scholarly metadata, not a direct JSTOR search. Full text may require access.': 'La recherche envoie votre requête à Crossref. Les résultats sont des métadonnées scientifiques, et non une recherche directe dans JSTOR. Le texte intégral peut nécessiter un accès.',
-      'Search scholarly works': 'Rechercher des travaux scientifiques', 'Search scholarly works…': 'Rechercher des travaux scientifiques…', 'Search Crossref': 'Rechercher dans Crossref',
-      'Cut evidence card': 'Découper une fiche de preuve', 'Review the citation and paste an excerpt from the source you have permission to use.': 'Vérifiez la citation et collez un extrait de la source que vous êtes autorisé à utiliser.',
-      'Author': 'Auteur', 'Year': 'Année', 'Title': 'Titre', 'Publication': 'Publication', 'Article URL': 'URL de l’article', 'Card tag': 'Titre de la fiche', 'Source excerpt': 'Extrait de la source',
-      'Back to results': 'Retour aux résultats', 'Save card to vault': 'Enregistrer la fiche dans le coffre', 'Searching…': 'Recherche…', 'Saving…': 'Enregistrement…',
-      'Enter a card tag and source excerpt.': 'Saisissez un titre de fiche et un extrait de la source.', 'No scholarly results found.': 'Aucun résultat scientifique trouvé.',
-      'Open source': 'Ouvrir la source', 'Cut card': 'Découper la fiche', 'Saved card: ': 'Fiche enregistrée : ',
-      'Enter a search of at most 300 characters.': 'Saisissez une recherche de 300 caractères maximum.', 'Crossref returned invalid search results.': 'Crossref a renvoyé des résultats de recherche invalides.', 'Source excerpt is too long.': 'L’extrait de la source est trop long.'
-    }
-  };
-  const catalog = translations[document.documentElement.lang.split('-')[0]] || {};
+  const catalog = window.taglineLocaleCatalog || {};
   const t = (text) => catalog[text] || text;
-  document.querySelectorAll('p, label span, button, h4').forEach((node) => { node.textContent = t(node.textContent); });
-  el('query').placeholder = t(el('query').placeholder);
-  el('query').setAttribute('aria-label', t(el('query').getAttribute('aria-label')));
+  const localize = () => {
+    document.querySelectorAll('p, label span, button, h4').forEach((node) => { node.textContent = t(node.textContent); });
+    el('query').placeholder = t(el('query').placeholder);
+    el('query').setAttribute('aria-label', t(el('query').getAttribute('aria-label')));
+  };
+  localize();
   let busy = false;
   function searching() {
     if (busy || !el('query').value.trim()) return;

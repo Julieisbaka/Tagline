@@ -52,24 +52,24 @@ export default function Ribbon({
       y: event.clientY,
       items: [
         {
-          label: 'Move up',
+          label: t('Move up'),
           disabled: index === 0,
           run: () => moveItem(id, availableItems[index - 1]),
         },
         {
-          label: 'Move down',
+          label: t('Move down'),
           disabled: index === availableItems.length - 1,
           run: () => moveItem(id, availableItems[index + 1]),
         },
         {
-          label: 'Remove from sidebar',
+          label: t('Remove from sidebar'),
           run: () =>
             updateSettings({
               ribbonItems: items.filter((item) => item !== id),
               hiddenRibbonItems: [...new Set([...(settings.hiddenRibbonItems || []), id])],
             }),
         },
-        { label: 'Settings', run: ctx.openWorkspaceSettings },
+        { label: t('Settings'), run: ctx.openWorkspaceSettings },
       ],
     });
   };

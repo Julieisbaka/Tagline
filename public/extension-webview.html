@@ -150,6 +150,7 @@
         started = true;
         applyTheme(event.data.theme);
         document.documentElement.lang = event.data.language;
+        window.taglineLocaleCatalog = event.data.translations || {};
         const baseStyle = document.createElement('style');
         baseStyle.textContent = event.data.css + '\n*{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:14px var(--font-ui);line-height:1.5}';
         document.head.append(baseStyle);

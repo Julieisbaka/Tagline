@@ -24,6 +24,10 @@
         "title": "Scholarly (Crossref)",
         "placement": "search"
       }
-    ]
+    ],
+    "translations": {
+      "en": "locales/en.json",
+      "es": "locales/es.json"
+    }
   }
 }

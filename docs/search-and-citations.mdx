@@ -40,6 +40,10 @@ Scholarly Search is a bundled core plugin, enabled by default. Manage it under *
 **Crossref, not JSTOR.** Search sends your query to Crossref and returns scholarly metadata; it does not search JSTOR directly or provide access to paywalled full text. Some results may be missing citation details, so check the source and fill them in before saving.
 </Note>
 
+<Note>
+**Translated interface.** Scholarly Search ships its own translation catalogs through the extension translation system, and its webview resolves strings from the active interface catalog instead of bundled inline strings. Spanish is currently provided; other languages fall back to English.
+</Note>
+
 ## Create a citation {#create-citation}
 
 Start from a note, the command palette, or the File menu. The command palette includes a citation preview before you choose a citation action:

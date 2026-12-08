@@ -86,6 +86,7 @@ export default function ExtensionSurface({ surface, onClose, initialMessage }) {
             css: uiStyles,
             theme: themeSnapshot(),
             language: document.documentElement.lang || 'en',
+            translations: host.catalogs?.[document.documentElement.lang || 'en'] ?? {},
           },
           '*'
         );
