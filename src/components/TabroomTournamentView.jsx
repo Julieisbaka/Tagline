@@ -57,8 +57,8 @@ export default function TabroomTournamentView({
     <>
       {tournament.warnings.length > 0 && (
         <p role='status' className='error-text'>
-          {t('Some snapshot fields could not be read. Use Raw JSON to inspect the data.')}{' '}
-          ({tournament.warnings.join(', ')})
+          {t('Some snapshot fields could not be read. Use Raw JSON to inspect the data.')} (
+          {tournament.warnings.join(', ')})
         </p>
       )}
       <nav className='tabroom-views' aria-label={t('Tournament views')}>
@@ -182,11 +182,7 @@ function CaselistSeason({ value, onChange, disabled }) {
   };
   return (
     <div className='tabroom-caselist'>
-      <p>
-        {t(
-          'Choose an OpenCaselist season and circuit, then look up a team.'
-        )}
-      </p>
+      <p>{t('Choose an OpenCaselist season and circuit, then look up a team.')}</p>
       <div className='integration-buttons'>
         <button disabled={disabled || loading} onClick={() => load()}>
           {t('Load supported seasons')}

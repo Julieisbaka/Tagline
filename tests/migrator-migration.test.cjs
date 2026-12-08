@@ -5,9 +5,8 @@ const os = require('node:os');
 const path = require('node:path');
 
 test('migrator detects inline tags outside code and headings', async () => {
-  const { migrationInlineTags, migrationReadTags } = await import(
-    '../extensions/migrator/migrations.js'
-  );
+  const { migrationInlineTags, migrationReadTags } =
+    await import('../extensions/migrator/migrations.js');
   const content = `# Note
 Some #alpha and #Beta text.
 
@@ -21,24 +20,20 @@ Some #alpha and #Beta text.
 
 (another #gamma)`;
   assert.deepEqual(migrationInlineTags(content), ['alpha', 'beta', 'gamma']);
-  assert.deepEqual(
-    migrationReadTags('---\ntags:\n  - alpha\n  - "#Existing"\n---\n# Note\n'),
-    ['alpha', 'existing']
-  );
+  assert.deepEqual(migrationReadTags('---\ntags:\n  - alpha\n  - "#Existing"\n---\n# Note\n'), [
+    'alpha',
+    'existing',
+  ]);
 });
 
 test('migrator moves inline tags into frontmatter and validates the result', async (t) => {
-  const { migrateInlineTags, validateInlineTags, migrationSteps } = await import(
-    '../extensions/migrator/migrations.js'
-  );
+  const { migrateInlineTags, validateInlineTags, migrationSteps } =
+    await import('../extensions/migrator/migrations.js');
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-migrator-tags-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   const nested = path.join(root, 'Nested');
   await fs.mkdir(nested);
-  await fs.writeFile(
-    path.join(nested, 'Card.md'),
-    '# Card\nA #topic and #Another.\n'
-  );
+  await fs.writeFile(path.join(nested, 'Card.md'), '# Card\nA #topic and #Another.\n');
   await fs.writeFile(
     path.join(root, 'WithFrontmatter.md'),
     '---\ntitle: Existing\ntags:\n  - kept\n---\n# Note\nA #newtag.\n'
@@ -57,10 +52,7 @@ test('migrator moves inline tags into frontmatter and validates the result', asy
   assert.match(migrated, /^---\ntags:/);
   assert.match(migrated, /- topic/);
   assert.match(migrated, /- another/);
-  const withFrontmatter = await fs.readFile(
-    path.join(root, 'WithFrontmatter.md'),
-    'utf8'
-  );
+  const withFrontmatter = await fs.readFile(path.join(root, 'WithFrontmatter.md'), 'utf8');
   assert.match(withFrontmatter, /title: Existing/);
   assert.match(withFrontmatter, /- kept/);
   assert.match(withFrontmatter, /- newtag/);

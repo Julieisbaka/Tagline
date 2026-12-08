@@ -556,10 +556,7 @@ app.getAppPath = () => path.resolve(__dirname, '..');
         await settings('integrations');
         await button('.integration-settings button', 'Install Pandoc');
         assert.equal(externalUrls.pop(), 'https://pandoc.org/installing.html');
-        assert.equal(
-          await js("!!document.querySelector('[data-tournament-provider]')"),
-          false
-        );
+        assert.equal(await js("!!document.querySelector('[data-tournament-provider]')"), false);
         assert.equal(
           await js(
             "[...document.querySelectorAll('[data-settings-panel=integrations] button')].some(el => el.textContent.trim() === 'Open Tabroom')"

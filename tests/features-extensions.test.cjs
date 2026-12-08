@@ -1216,8 +1216,7 @@ test('an extension can contribute and trigger a vault migration through the brid
   };
   await fsAsync.writeFile(path.join(folder, 'manifest.json'), JSON.stringify(manifest));
   await fsAsync.writeFile(path.join(folder, 'main.js'), '');
-  const writeSteps = (body) =>
-    fsAsync.writeFile(path.join(folder, 'migrations.js'), body, 'utf8');
+  const writeSteps = (body) => fsAsync.writeFile(path.join(folder, 'migrations.js'), body, 'utf8');
   await writeSteps(`
 export function migrationSteps() {
   return [{
