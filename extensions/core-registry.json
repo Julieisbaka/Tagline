@@ -4,17 +4,17 @@
     {
       "id": "scholarly-search",
       "folder": "scholarly-search",
-      "reviewToken": "50cf5e717fadc11fa6214768b3af3f7c48894289f8395cf73a9b08b743ef5d3a"
+      "reviewToken": "048bc9a2c5e69fbab07af8e84f584f5718ff8e92fb277e97262b5dd2c648faf1"
     },
     {
       "id": "tagline-spanish",
       "folder": "tagline-spanish",
-      "reviewToken": "e53e0f34bc55d5ba7db2fc12bfca9c8596ccb63c965f69712ff0a0b777fe29ab"
+      "reviewToken": "97636af0c35efa84b5e147b43c57724654cb5b408a995d1fe43c394a2a282236"
     },
     {
       "id": "migrator",
       "folder": "migrator",
-      "reviewToken": "c3d9a8564751775b15fa68ed335ecf38e80e42730d7375b61fd8cc8433b855ad"
+      "reviewToken": "632babd00fba6a863bdd5a85744d492635ef8f44c5acbeaf05e0ea5fa1f9aaba"
     }
   ]
 }

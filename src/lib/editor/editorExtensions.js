@@ -169,7 +169,13 @@ const highlightStyle = HighlightStyle.define([
   { tag: t.quote, color: 'var(--text-muted)', fontStyle: 'italic' },
   { tag: [t.processingInstruction, t.meta, t.contentSeparator], color: 'var(--text-faint)' },
   { tag: t.list, color: 'var(--accent)' },
+  { tag: t.propertyName, color: 'var(--accent)' },
+  { tag: t.string, color: 'var(--text-strong)' },
+  { tag: [t.number, t.bool, t.null], color: 'var(--code)' },
+  { tag: t.punctuation, color: 'var(--text-muted)' },
 ]);
+
+export const editorHighlighting = syntaxHighlighting(highlightStyle);
 
 export const settingsCodeMirrorTheme = EditorView.theme(
   {
@@ -253,6 +259,6 @@ export const editorTheme = [
     },
     { dark: true }
   ),
-  syntaxHighlighting(highlightStyle),
+  editorHighlighting,
   settingsCodeMirrorTheme,
 ];

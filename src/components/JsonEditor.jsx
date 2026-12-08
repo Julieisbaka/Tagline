@@ -1,25 +1,12 @@
 import { json } from '@codemirror/lang-json';
-import { codeFolding, HighlightStyle, indentUnit, syntaxHighlighting } from '@codemirror/language';
+import { codeFolding, indentUnit } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { tags } from '@lezer/highlight';
 import CodeMirror from '@uiw/react-codemirror';
 import { useMemo } from 'react';
-import { settingsCodeMirrorTheme } from '../lib/editor/editorExtensions.js';
+import { editorHighlighting, settingsCodeMirrorTheme } from '../lib/editor/editorExtensions.js';
 
-const extensions = [
-  json(),
-  syntaxHighlighting(
-    HighlightStyle.define([
-      { tag: tags.propertyName, color: 'var(--accent)' },
-      { tag: tags.string, color: 'var(--text-strong)' },
-      { tag: [tags.number, tags.bool, tags.null], color: 'var(--code)' },
-      { tag: tags.punctuation, color: 'var(--text-muted)' },
-    ])
-  ),
-  settingsCodeMirrorTheme,
-  EditorView.lineWrapping,
-];
+const extensions = [json(), editorHighlighting, settingsCodeMirrorTheme, EditorView.lineWrapping];
 
 export default function JsonEditor({ label, settings, ...props }) {
   const labeled = useMemo(
