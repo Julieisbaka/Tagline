@@ -13,7 +13,7 @@
     "build": "vite build",
     "build:website": "node scripts/build-website.cjs",
     "sync:docs": "node scripts/sync-doc-values.cjs",
-    "prepare": "node scripts/prepare-release.cjs",
+    "release:prepare": "node scripts/prepare-release.cjs",
     "package": "vite build && electron-builder",
     "start": "vite build && electron .",
     "test": "node --test --test-reporter=tap tests/*.test.cjs",
