@@ -190,7 +190,7 @@
     "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "17.15.0",
-    "js-yaml": "4.3.2",
+    "js-yaml": "5.5.1",
     "prettier": "^3.10.2",
     "vite": "^8.4.2",
     "wait-on": "^9.5.1"
