@@ -318,13 +318,8 @@ export function useExtensions({ bridgeRef, notify }) {
             extensionHost = host;
             hosts.current.set(item.id, host);
             await host.start();
-            if (current !== generation.current) {
-              host.dispose();
-              if (hosts.current.get(item.id) === host) {
-                hosts.current.delete(item.id);
-              }
-              return item;
-            }
+            // Record a successful first install even if a reload has since superseded this
+            // host; otherwise the next load would run the install handler a second time.
             if (installToken) {
               try {
                 await window.api.completeExtensionInstall(item.id, installToken);

@@ -183,7 +183,7 @@ test('release workflow runs only manually, packages all architectures and publis
   assert.equal(workflow.concurrency['cancel-in-progress'], false);
   assert.deepEqual(
     workflow.jobs.build.strategy.matrix.include.map(({ platform, arch }) => `${platform}-${arch}`),
-    ['win-x64', 'mac-x64', 'mac-arm64']
+    ['win-x64', 'mac-x64', 'mac-arm64', 'linux-x64']
   );
   assert.deepEqual(
     workflow.jobs.build.strategy.matrix.include
@@ -220,8 +220,9 @@ test('release tests shared logic once and gates every platform build on it', () 
   assert.equal(workflow.jobs.test['runs-on'], 'ubuntu-latest');
   assert.deepEqual(workflow.jobs.build.needs, ['version', 'test']);
   assert.equal(workflow.jobs.build.env.TAGLINE_TARGET_PLATFORM, '${{ matrix.renderer_platform }}');
+  const rendererPlatforms = { win: 'win32', mac: 'darwin', linux: 'linux' };
   for (const target of workflow.jobs.build.strategy.matrix.include) {
-    assert.equal(target.renderer_platform, target.platform === 'win' ? 'win32' : 'darwin');
+    assert.equal(target.renderer_platform, rendererPlatforms[target.platform]);
   }
   for (const [job, command] of [
     [workflow.jobs.test, 'npm run test:shared'],
@@ -375,7 +376,7 @@ async function publish({
 } = {}) {
   const script = workflow.jobs.publish.steps.find((step) => step.with?.script).with.script;
   const files = Object.fromEntries(
-    ['win-x64.exe', 'mac-x64.dmg', 'mac-arm64.dmg'].map((suffix) => [
+    ['win-x64.exe', 'mac-x64.dmg', 'mac-arm64.dmg', 'linux-x64.AppImage'].map((suffix) => [
       `Tagline-1.2.3-${suffix}`,
       Buffer.from(suffix),
     ])
@@ -496,7 +497,7 @@ async function publish({
   return { execute, files, calls };
 }
 
-test('release uploads exactly three installers and correct checksums before publishing', async () => {
+test('release uploads exactly four installers and correct checksums before publishing', async () => {
   const { execute, files, calls } = await publish();
   await execute();
   const created = calls.find(([name]) => name === 'create')[1];
@@ -511,7 +512,7 @@ test('release uploads exactly three installers and correct checksums before publ
   assert.ok(
     calls.find(([name]) => name === 'log')[1].includes('refs/tags/v1.2.2..selected-commit')
   );
-  assert.equal(calls.filter(([name]) => name === 'upload').length, 4);
+  assert.equal(calls.filter(([name]) => name === 'upload').length, 5);
   const checksums = files['SHA256SUMS.txt'].toString();
   for (const [file, data] of Object.entries(files)) {
     if (file !== 'SHA256SUMS.txt') {

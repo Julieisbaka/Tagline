@@ -84,6 +84,10 @@ jobs:
             renderer_platform: darwin
             arch: arm64
             app_path: release/mac-arm64
+          - os: ubuntu-latest
+            platform: linux
+            renderer_platform: linux
+            arch: x64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
@@ -114,6 +118,7 @@ jobs:
           path: |
             release/*.exe
             release/*.dmg
+            release/*.AppImage
           if-no-files-found: error
 
   publish:
@@ -146,6 +151,7 @@ jobs:
               `Tagline-${version}-win-x64.exe`,
               `Tagline-${version}-mac-x64.dmg`,
               `Tagline-${version}-mac-arm64.dmg`,
+              `Tagline-${version}-linux-x64.AppImage`,
             ];
             const actual = fs.readdirSync('artifacts').sort();
             if (JSON.stringify(actual) !== JSON.stringify([...files].sort()))
@@ -246,8 +252,9 @@ jobs:
             const withoutContributors = text => text.replace(
               /^## New Contributors[^\n]*\n[\s\S]*?(?=^## |^\*\*Full Changelog\*\*|(?![\s\S]))/gim, '').trimEnd();
             const introduction = 'Unsigned builds: Windows and macOS may show security warnings.\n\n' +
-              'To update, open Settings > Installation in Tagline, check for updates, and download the matching installer. ' +
+              'To update on Windows or macOS, open Settings > Installation in Tagline, check for updates, and download the matching installer. ' +
               'On Windows, choose Install update and restart; on macOS, open the downloaded DMG and replace Tagline in Applications. ' +
+              'On Linux, download the AppImage below and replace your existing copy (keep it executable); in-app updates are not available for AppImage builds. ' +
               'Settings, vaults, and revision history are retained. Checks and downloads are user-initiated.\n\n' +
               withoutContributors(notes.body);
             const existingNotes = release?.body || introduction;
