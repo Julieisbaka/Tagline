@@ -69,7 +69,21 @@
         <section id="v0-3-4">
           <p class="article-kicker">In development</p>
           <h2>0.3.4 <span class="feature-status">In development</span></h2>
-          <p>Work on 0.3.4 is in progress. Release notes will be added here as changes land.</p>
+          <h3>Added</h3>
+          <ul>
+            <li>
+              Linux releases now include an AppImage build alongside the Windows and macOS
+              installers. AppImage builds are updated by replacing the executable; in-app updates
+              are not available on Linux.
+            </li>
+          </ul>
+          <h3>Fixed</h3>
+          <ul>
+            <li>
+              Reloading extensions while an extension is still completing its first installation no
+              longer runs that extension's install handler twice.
+            </li>
+          </ul>
         </section>
         <section id="v0-3-3">
           <p class="article-kicker">Released</p>
