@@ -317,7 +317,9 @@ export function useExtensions({ bridgeRef, notify }) {
             host.catalogs = translations;
             extensionHost = host;
             hosts.current.set(item.id, host);
-            await host.start();
+            // A first install also runs the extension's install handler in the sandbox,
+            // so give it more time than an ordinary start on slower machines.
+            await host.start(firstInstall ? 30000 : undefined);
             // Record a successful first install even if a reload has since superseded this
             // host; otherwise the next load would run the install handler a second time.
             if (installToken) {

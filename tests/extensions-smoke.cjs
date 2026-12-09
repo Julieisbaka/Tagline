@@ -20,6 +20,7 @@ tagline.onInstall(async () => {
   await tagline.storage.set('installRuns', ((await tagline.storage.get('installRuns')) || 0) + 1);
   await tagline.webviews.setHtml('details', '<h2>Extension setup complete</h2>');
   await tagline.webviews.show('details');
+  await tagline.storage.set('installComplete', true);
 });
 try { tagline.onInstall(() => {}); } catch (error) { duplicateInstallRejected = error.message.includes('Only one'); }
 tagline.commands.register('capabilities', async () => {
@@ -498,16 +499,11 @@ tagline.commands.register('save-checks', async () => {
           'failed setup does not mark installation complete'
         );
         assert.ok(installed.enabledExtensions.includes('nosy'), 'failed setup remains retryable');
-        // Do not reload while demo's first install is still in flight: overlapping
-        // loads would both run its onInstall hook and increment installRuns twice.
-        for (let i = 0; i < 100 && !installed.initializedExtensions?.includes('demo'); i++) {
-          await delay(100);
-          installed = JSON.parse(await fs.readFile(path.join(profile, 'config.json'), 'utf8'));
-        }
-        assert.ok(
-          installed.initializedExtensions?.includes('demo'),
-          'demo first install completed before reload'
-        );
+        // Do not reload while demo's first install handler is still in flight: overlapping
+        // loads would both run its onInstall hook and increment installRuns twice. The
+        // storage flag is written by the handler itself, so it is a deterministic signal
+        // that does not depend on when the main process finishes writing config.json.
+        await wait(extensionStorageWait('demo', 'data?.installComplete === true'));
         await js(
           "[...document.querySelectorAll('.settings button')].find(el => el.textContent === 'Reload extensions').click()"
         );
