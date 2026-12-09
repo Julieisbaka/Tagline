@@ -281,7 +281,9 @@ const nativeFetch = global.fetch;
         assert.equal(sent.length, 1, 'Cancel must not send');
         confirm = 1;
         await button('.export-dialog button', 'Send to Google Docs');
-        await wait("document.querySelector('.export-dialog').textContent.includes('Google Doc created')");
+        await wait(
+          "document.querySelector('.export-dialog').textContent.includes('Google Doc created')"
+        );
         const html = Buffer.from(sent[1].contentBase64, 'base64').toString('utf8');
         assert.match(html, /<strong>Bold text<\/strong>/);
         assert.match(html, /highlighted evidence/);
@@ -364,7 +366,9 @@ const nativeFetch = global.fetch;
         );
         await select('[data-setting=googleDocsDestination]', oauth.id);
         await button('.export-dialog button', 'Send to Google Docs');
-        await wait("document.querySelector('.export-dialog').textContent.includes('Google Doc created')");
+        await wait(
+          "document.querySelector('.export-dialog').textContent.includes('Google Doc created')"
+        );
         assert.equal(directUploads.length, 2);
         assert.match(directUploads[1].toString(), /<strong>Bold text<\/strong>/);
         await button('.export-dialog button', 'Open Google Doc');
