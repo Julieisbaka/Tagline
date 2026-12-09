@@ -114,8 +114,13 @@ app.getAppPath = () => path.resolve(__dirname, '..');
           .some(el => el.textContent.trim() === 'Apply CSS' && !el.disabled)`);
       };
       const open = async (file) => {
+        const selector = `.tree-item[title=${JSON.stringify(file)}]`;
+        // The file tree is populated asynchronously via a vault snapshot IPC
+        // round-trip after a reload. Wait for the node before dispatching the
+        // click, otherwise the querySelector below is still null.
+        await wait(`!!document.querySelector(${JSON.stringify(selector)})`);
         await js(
-          `document.querySelector('.tree-item[title=${JSON.stringify(file)}]').dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }))`
+          `document.querySelector(${JSON.stringify(selector)}).dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }))`
         );
         await wait(
           `document.querySelector('.tab.active')?.getAttribute('title') === ${JSON.stringify(file)}`
