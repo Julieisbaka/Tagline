@@ -13,6 +13,7 @@
     "build": "vite build",
     "build:website": "node scripts/build-website.cjs",
     "sync:docs": "node scripts/sync-doc-values.cjs",
+    "release:start": "node scripts/bump-dev-version.cjs",
     "release:prepare": "node scripts/prepare-release.cjs",
     "package": "vite build && electron-builder",
     "start": "vite build && electron .",

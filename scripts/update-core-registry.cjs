@@ -9,9 +9,14 @@ const { validateManifest, reviewSignature } = require('../electron/extensions/ma
 const root = path.join(__dirname, '..');
 const registryFile = path.join(root, 'extensions', 'core-registry.json');
 
-function reviewTokenFor(folder) {
-  const dir = path.join(root, 'extensions', folder);
-  const raw = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+// rootDir and manifestValue are optional so callers can compute the token for a
+// different checkout or for a manifest that has not been written to disk yet.
+function reviewTokenFor(folder, rootDir = root, manifestValue) {
+  const dir = path.join(rootDir, 'extensions', folder);
+  const raw =
+    manifestValue === undefined
+      ? JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'))
+      : manifestValue;
   const manifest = validateManifest(raw, dir);
   return createHash('sha256').update(reviewSignature(manifest)).digest('hex');
 }
