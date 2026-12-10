@@ -135,7 +135,7 @@ test('release downloads select the exact platform and architecture without trust
   for (const [platform, arch, suffix] of [
     ['win32', 'x64', 'win-x64.exe'],
     ['darwin', 'arm64', 'mac-arm64.dmg'],
-    ['darwin', 'x64', 'mac-x64.dmg'],
+    ['darwin', 'x64', null],
     ['win32', 'arm64', null],
     ['linux', 'x64', null],
   ]) {

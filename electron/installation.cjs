@@ -88,8 +88,8 @@ async function checkForUpdates(
   const target =
     platform === 'win32' && arch === 'x64'
       ? 'win-x64.exe'
-      : platform === 'darwin' && ['x64', 'arm64'].includes(arch)
-        ? `mac-${arch}.dmg`
+      : platform === 'darwin' && arch === 'arm64'
+        ? 'mac-arm64.dmg'
         : null;
   if (result.updateAvailable && target) {
     const name = `Tagline-${release.tag_name.replace(/^v/i, '')}-${target}`;

@@ -74,11 +74,6 @@ jobs:
             platform: win
             renderer_platform: win32
             arch: x64
-          - os: macos-15-intel
-            platform: mac
-            renderer_platform: darwin
-            arch: x64
-            app_path: release/mac
           - os: macos-15
             platform: mac
             renderer_platform: darwin
@@ -162,7 +157,6 @@ jobs:
             const { VERSION: version, TAG: tag } = process.env;
             const files = [
               `Tagline-${version}-win-x64.exe`,
-              `Tagline-${version}-mac-x64.dmg`,
               `Tagline-${version}-mac-arm64.dmg`,
               `Tagline-${version}-linux-x64.AppImage`,
             ];

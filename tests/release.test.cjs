@@ -183,16 +183,13 @@ test('release workflow runs only manually, packages all architectures and publis
   assert.equal(workflow.concurrency['cancel-in-progress'], false);
   assert.deepEqual(
     workflow.jobs.build.strategy.matrix.include.map(({ platform, arch }) => `${platform}-${arch}`),
-    ['win-x64', 'mac-x64', 'mac-arm64', 'linux-x64']
+    ['win-x64', 'mac-arm64', 'linux-x64']
   );
   assert.deepEqual(
     workflow.jobs.build.strategy.matrix.include
       .filter(({ platform }) => platform === 'mac')
       .map(({ arch, app_path }) => [arch, app_path]),
-    [
-      ['x64', 'release/mac'],
-      ['arm64', 'release/mac-arm64'],
-    ]
+    [['arm64', 'release/mac-arm64']]
   );
   assert.ok(workflow.jobs.build.steps.some((step) => step.run?.includes('--publish never')));
   assert.ok(
@@ -397,7 +394,7 @@ async function publish({
 } = {}) {
   const script = workflow.jobs.publish.steps.find((step) => step.with?.script).with.script;
   const files = Object.fromEntries(
-    ['win-x64.exe', 'mac-x64.dmg', 'mac-arm64.dmg', 'linux-x64.AppImage'].map((suffix) => [
+    ['win-x64.exe', 'mac-arm64.dmg', 'linux-x64.AppImage'].map((suffix) => [
       `Tagline-1.2.3-${suffix}`,
       Buffer.from(suffix),
     ])
@@ -518,7 +515,7 @@ async function publish({
   return { execute, files, calls };
 }
 
-test('release uploads exactly four installers and correct checksums before publishing', async () => {
+test('release uploads exactly three installers and correct checksums before publishing', async () => {
   const { execute, files, calls } = await publish();
   await execute();
   const created = calls.find(([name]) => name === 'create')[1];
@@ -533,7 +530,7 @@ test('release uploads exactly four installers and correct checksums before publi
   assert.ok(
     calls.find(([name]) => name === 'log')[1].includes('refs/tags/v1.2.2..selected-commit')
   );
-  assert.equal(calls.filter(([name]) => name === 'upload').length, 5);
+  assert.equal(calls.filter(([name]) => name === 'upload').length, 4);
   const checksums = files['SHA256SUMS.txt'].toString();
   for (const [file, data] of Object.entries(files)) {
     if (file !== 'SHA256SUMS.txt') {

@@ -48,7 +48,7 @@ shell.openExternal = async (url) => {
 };
 let releaseCalls = 0;
 const installerBytes = Buffer.from('Verified test installer, never executable.');
-const installerName = `Tagline-9.0.0-${process.platform === 'darwin' ? `mac-${process.arch}.dmg` : 'win-x64.exe'}`;
+const installerName = `Tagline-9.0.0-${process.platform === 'darwin' ? 'mac-arm64.dmg' : 'win-x64.exe'}`;
 const installerHash = require('node:crypto')
   .createHash('sha256')
   .update(installerBytes)
