@@ -22,6 +22,7 @@ function registerVaultIpc(
     registerMcp,
     readConfig,
     writeConfig,
+    updateConfig,
     consumeConfigRecovery,
     resolveInVault,
     openVault,
@@ -37,31 +38,94 @@ function registerVaultIpc(
 ) {
   // Last on-disk state the renderer actually saw for each file. Autosave uses
   // this to detect edits made by another editor or cloud sync before writing.
+  // Fingerprints are only ever written from inside the vault mutation queue and
+  // only when the vault generation is still the one that produced them, so a
+  // read or a vault switch can never resurrect a stale fingerprint over a save.
   const fileFingerprints = new Map();
+  let vaultGeneration = 0;
   const hashText = (text) => createHash('sha256').update(text).digest('hex');
-  const clearFingerprints = () => fileFingerprints.clear();
-  async function recordFingerprint(rel, text, vaultRoot = state.vaultRoot) {
+  const clearFingerprints = () => {
+    vaultGeneration += 1;
+    fileFingerprints.clear();
+  };
+  const fingerprintMatches = (expected, current) =>
+    !!current &&
+    !current.unstable &&
+    current.mtimeMs === expected.mtimeMs &&
+    current.hash === expected.hash;
+  const assertVaultUnchanged = (vaultRoot, generation, action) => {
+    if (generation !== vaultGeneration || state.vaultRoot !== vaultRoot) {
+      throw new Error(`The vault changed before ${action}.`);
+    }
+  };
+  // The real implementation performs read/modify/write inside the config write
+  // queue. The fallback keeps older direct callers (and unit harnesses) safe by
+  // serializing their updates locally.
+  let configUpdateQueue = Promise.resolve();
+  const applyConfigUpdate =
+    typeof updateConfig === 'function'
+      ? updateConfig
+      : (mutator) => {
+          const task = configUpdateQueue
+            .catch(() => {})
+            .then(async () => {
+              const patch = mutator({ ...readConfig() });
+              return writeConfig(patch);
+            });
+          configUpdateQueue = task;
+          return task;
+        };
+  // Read and stat through one handle so the hash and mtime describe the same
+  // bytes. If the file changes mid-read the result is marked unstable and is
+  // never stored as a fingerprint or used to accept an external edit.
+  async function currentFingerprint(full) {
+    let last = null;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      let handle;
+      try {
+        handle = await fs.open(full, 'r');
+      } catch (error) {
+        if (error.code === 'ENOENT') {
+          return null;
+        }
+        throw error;
+      }
+      try {
+        const before = await handle.stat();
+        const text = await handle.readFile('utf8');
+        const after = await handle.stat();
+        last = {
+          mtimeMs: after.mtimeMs,
+          size: after.size,
+          hash: hashText(text),
+          text,
+          unstable: before.mtimeMs !== after.mtimeMs || before.size !== after.size,
+        };
+        if (!last.unstable) {
+          return last;
+        }
+      } finally {
+        await handle.close();
+      }
+    }
+    return last;
+  }
+  async function refreshFingerprint(rel, vaultRoot, generation) {
     const full = resolveInVault(rel, vaultRoot);
     try {
-      const stat = await fs.stat(full);
+      const current = await currentFingerprint(full);
+      if (!current || current.unstable) {
+        return;
+      }
+      assertVaultUnchanged(vaultRoot, generation, 'the file could be tracked');
       fileFingerprints.set(full, {
-        mtimeMs: stat.mtimeMs,
-        size: stat.size,
-        hash: hashText(text),
+        mtimeMs: current.mtimeMs,
+        size: current.size,
+        hash: current.hash,
       });
     } catch {
-      // The file may have disappeared between the read and the stat.
-    }
-  }
-  async function currentFingerprint(full) {
-    try {
-      const [stat, text] = await Promise.all([fs.stat(full), fs.readFile(full, 'utf8')]);
-      return { mtimeMs: stat.mtimeMs, size: stat.size, hash: hashText(text), text };
-    } catch (error) {
-      if (error.code === 'ENOENT') {
-        return null;
-      }
-      throw error;
+      // The file may have disappeared or become unreadable between the read
+      // and the stat. Fingerprints are best-effort; never break the read.
     }
   }
 
@@ -84,7 +148,6 @@ function registerVaultIpc(
     return consumeConfigRecovery();
   });
 
-  let pinsQueue = Promise.resolve();
   async function readPinsFile(full) {
     let raw;
     try {
@@ -115,61 +178,66 @@ function registerVaultIpc(
     return { favorites: [], pinnedTabs: [], corrupted: true };
   }
 
+  // Pins live inside the vault, so they share the mutation queue (a rename or
+  // delete of .tagline must not interleave with a pins write) and they reject
+  // queued work after a vault switch, just like every other vault mutation.
   function readPins() {
-    const full = resolveInVault(PINS_PATH);
-    const task = pinsQueue.catch(() => {}).then(() => readPinsFile(full));
-    pinsQueue = task;
-    return task;
+    const vaultRoot = state.vaultRoot;
+    const generation = vaultGeneration;
+    const full = resolveInVault(PINS_PATH, vaultRoot);
+    return serializeVaultMutation(() => {
+      assertVaultUnchanged(vaultRoot, generation, 'pins could be read');
+      return readPinsFile(full);
+    });
   }
 
   function writePinsAtomic(value) {
     const serialized = serializePins(value);
-    const full = resolveInVault(PINS_PATH);
-    const task = pinsQueue
-      .catch(() => {})
-      .then(async () => {
-        const directory = path.dirname(full);
-        const temporary = path.join(directory, `.tagline-pins-${randomUUID()}.tmp`);
-        const retryable = (error) => error && (error.code === 'EBUSY' || error.code === 'EPERM');
-        await fs.mkdir(directory, { recursive: true });
+    const vaultRoot = state.vaultRoot;
+    const generation = vaultGeneration;
+    const full = resolveInVault(PINS_PATH, vaultRoot);
+    return serializeVaultMutation(async () => {
+      assertVaultUnchanged(vaultRoot, generation, 'pins could be saved');
+      const directory = path.dirname(full);
+      const temporary = path.join(directory, `.tagline-pins-${randomUUID()}.tmp`);
+      const retryable = (error) => error && (error.code === 'EBUSY' || error.code === 'EPERM');
+      await fs.mkdir(directory, { recursive: true });
+      try {
+        await fs.writeFile(temporary, serialized, { encoding: 'utf8', flag: 'wx' });
+        const handle = await fs.open(temporary, 'r+');
         try {
-          await fs.writeFile(temporary, serialized, { encoding: 'utf8', flag: 'wx' });
-          const handle = await fs.open(temporary, 'r+');
-          try {
-            await handle.sync();
-          } finally {
-            await handle.close();
-          }
-          // Retry rename on EBUSY/EPERM (Windows file-lock hazard), up to 5 attempts
-          for (let attempt = 0; attempt < 5; attempt++) {
-            try {
-              await fs.rename(temporary, full);
-              break;
-            } catch (error) {
-              if (!retryable(error) || attempt === 4) {
-                throw error;
-              }
-              await new Promise((resolve) => setTimeout(resolve, 25 * (attempt + 1)));
-            }
-          }
-        } catch (error) {
-          try {
-            await fs.rm(temporary, { force: true });
-          } catch {}
-          throw error;
+          await handle.sync();
+        } finally {
+          await handle.close();
         }
-        try {
-          const directoryHandle = await fs.open(directory, 'r');
+        // Retry rename on EBUSY/EPERM (Windows file-lock hazard), up to 5 attempts
+        for (let attempt = 0; attempt < 5; attempt++) {
           try {
-            await directoryHandle.sync();
-          } finally {
-            await directoryHandle.close();
+            await fs.rename(temporary, full);
+            break;
+          } catch (error) {
+            if (!retryable(error) || attempt === 4) {
+              throw error;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 25 * (attempt + 1)));
           }
+        }
+      } catch (error) {
+        try {
+          await fs.rm(temporary, { force: true });
         } catch {}
-        return true;
-      });
-    pinsQueue = task;
-    return task;
+        throw error;
+      }
+      try {
+        const directoryHandle = await fs.open(directory, 'r');
+        try {
+          await directoryHandle.sync();
+        } finally {
+          await directoryHandle.close();
+        }
+      } catch {}
+      return true;
+    });
   }
 
   ipcMain.handle('vault:readPins', (event) => {
@@ -198,17 +266,18 @@ function registerVaultIpc(
       throw new Error('Invalid saved vault path.');
     }
     const key = (value) => (process.platform === 'win32' ? value.toLowerCase() : value);
-    const config = readConfig();
-    const recent = config.recentVaults;
-    const recentVaults = (Array.isArray(recent) ? recent : []).filter(
-      (item) => typeof item === 'string' && key(path.resolve(item)) !== key(path.resolve(root))
-    );
-    const lastVault =
-      typeof config.lastVault === 'string' &&
-      key(path.resolve(config.lastVault)) === key(path.resolve(root))
-        ? null
-        : config.lastVault;
-    await writeConfig({ recentVaults, lastVault });
+    await applyConfigUpdate((config) => {
+      const recent = config.recentVaults;
+      const recentVaults = (Array.isArray(recent) ? recent : []).filter(
+        (item) => typeof item === 'string' && key(path.resolve(item)) !== key(path.resolve(root))
+      );
+      const lastVault =
+        typeof config.lastVault === 'string' &&
+        key(path.resolve(config.lastVault)) === key(path.resolve(root))
+          ? null
+          : config.lastVault;
+      return { recentVaults, lastVault };
+    });
     return true;
   });
   ipcMain.handle('vault:revealRecent', async (event, root) => {
@@ -246,6 +315,16 @@ function registerVaultIpc(
     vaultMutationQueue = run;
     return run;
   }
+  // Fingerprints are refreshed inside the queue so a save cannot land between
+  // reading the files and storing what the renderer saw for them.
+  function recordFingerprints(rels, vaultRoot, generation) {
+    return serializeVaultMutation(() => {
+      if (generation !== vaultGeneration || state.vaultRoot !== vaultRoot) {
+        return undefined;
+      }
+      return Promise.all(rels.map((rel) => refreshFingerprint(rel, vaultRoot, generation)));
+    });
+  }
 
   ipcMain.handle('vault:choose', async (event) => {
     assertMainFrameSender(event, 'Vault access');
@@ -271,13 +350,12 @@ function registerVaultIpc(
     }
     return serializeVaultMutation(async () => {
       clearFingerprints();
+      const generation = vaultGeneration;
       const info = await openVault(path.join(res.filePaths[0], 'Tagline Sample Vault'));
       if (!info) {
         return null;
       }
-      if (state.vaultRoot !== info.root) {
-        throw new Error('The vault changed before the sample could be created.');
-      }
+      assertVaultUnchanged(info.root, generation, 'the sample could be created');
       for (const [rel, content] of Object.entries(SAMPLE_VAULT)) {
         const full = resolveInVault(rel, info.root);
         await fs.mkdir(path.dirname(full), { recursive: true });
@@ -288,6 +366,9 @@ function registerVaultIpc(
             throw error;
           }
         }
+        // Sample files are on disk now; track them so the first save gets the
+        // same external-edit protection as any other file in the vault.
+        await refreshFingerprint(rel, info.root, generation);
       }
       return info;
     });
@@ -299,26 +380,39 @@ function registerVaultIpc(
   });
   ipcMain.handle('fs:snapshot', async (event) => {
     assertMainFrameSender(event, 'Vault file access');
-    const snapshot = await readVaultSnapshot(resolveInVault(''));
-    await Promise.all(
-      Object.entries(snapshot.contents).map(([rel, text]) => recordFingerprint(rel, text))
-    );
+    const vaultRoot = state.vaultRoot;
+    const generation = vaultGeneration;
+    const snapshot = await readVaultSnapshot(resolveInVault('', vaultRoot));
+    await recordFingerprints(Object.keys(snapshot.contents), vaultRoot, generation);
     return snapshot;
   });
   ipcMain.handle('fs:readAll', async (event) => {
     assertMainFrameSender(event, 'Vault file access');
-    const snapshot = await readVaultSnapshot(resolveInVault(''));
-    await Promise.all(
-      Object.entries(snapshot.contents).map(([rel, text]) => recordFingerprint(rel, text))
-    );
+    const vaultRoot = state.vaultRoot;
+    const generation = vaultGeneration;
+    const snapshot = await readVaultSnapshot(resolveInVault('', vaultRoot));
+    await recordFingerprints(Object.keys(snapshot.contents), vaultRoot, generation);
     return snapshot.contents;
   });
 
   ipcMain.handle('fs:read', async (event, rel) => {
     assertMainFrameSender(event, 'Vault file access');
-    const text = await fs.readFile(resolveInVault(rel), 'utf8');
-    await recordFingerprint(rel, text);
-    return text;
+    const vaultRoot = state.vaultRoot;
+    const generation = vaultGeneration;
+    const full = resolveInVault(rel, vaultRoot);
+    return serializeVaultMutation(async () => {
+      const current = await currentFingerprint(full);
+      if (current && !current.unstable) {
+        if (generation === vaultGeneration && state.vaultRoot === vaultRoot) {
+          fileFingerprints.set(full, {
+            mtimeMs: current.mtimeMs,
+            size: current.size,
+            hash: current.hash,
+          });
+        }
+      }
+      return current ? current.text : fs.readFile(full, 'utf8');
+    });
   });
 
   function writeVaultFile(
@@ -330,16 +424,13 @@ function registerVaultIpc(
     interactive = true
   ) {
     const full = resolveInVault(rel, vaultRoot);
+    const generation = vaultGeneration;
     return serializeVaultMutation(async () => {
-      if (state.vaultRoot !== vaultRoot) {
-        throw new Error('The vault changed before the file could be saved.');
-      }
+      assertVaultUnchanged(vaultRoot, generation, 'the file could be saved');
       let result = true;
       if (typeof content === 'function') {
         const prepared = await content(full);
-        if (state.vaultRoot !== vaultRoot) {
-          throw new Error('The vault changed before the file could be saved.');
-        }
+        assertVaultUnchanged(vaultRoot, generation, 'the file could be saved');
         content = prepared.content;
         result = prepared.result;
       }
@@ -347,7 +438,7 @@ function registerVaultIpc(
       const expected = fileFingerprints.get(full);
       if (expected) {
         const current = await currentFingerprint(full);
-        if (current && (current.mtimeMs !== expected.mtimeMs || current.hash !== expected.hash)) {
+        if (current && !fingerprintMatches(expected, current)) {
           const choice =
             interactive && dialog
               ? await dialog.showMessageBox(state.win, {
@@ -363,16 +454,24 @@ function registerVaultIpc(
                   noLink: true,
                 })
               : { response: 0 };
+          // The dialog can stay open long enough for the file or the vault to
+          // change again. Re-read before honoring the decision so it cannot
+          // restore a stale fingerprint or overwrite edits made meanwhile.
+          assertVaultUnchanged(vaultRoot, generation, 'the file could be saved');
           if (choice.response === 1) {
+            const latest = await currentFingerprint(full);
+            if (!latest) {
+              throw new Error(`"${rel}" disappeared while you were deciding.`);
+            }
             fileFingerprints.set(full, {
-              mtimeMs: current.mtimeMs,
-              size: current.size,
-              hash: current.hash,
+              mtimeMs: latest.mtimeMs,
+              size: latest.size,
+              hash: latest.hash,
             });
             return {
               conflict: true,
               decision: 'disk',
-              content: current.text,
+              content: latest.text,
               message: `Kept the version of "${rel}" on disk.`,
             };
           }
@@ -380,6 +479,19 @@ function registerVaultIpc(
             const message =
               `Save canceled: "${rel}" changed outside Tagline. ` +
               'Reload the vault to see the external changes before editing again.';
+            if (interactive) {
+              return { conflict: true, decision: 'canceled', message };
+            }
+            throw new Error(message);
+          }
+          const latest = await currentFingerprint(full);
+          if (
+            !latest ||
+            latest.unstable ||
+            latest.hash !== current.hash ||
+            latest.mtimeMs !== current.mtimeMs
+          ) {
+            const message = `Save canceled: "${rel}" changed again while you were deciding.`;
             if (interactive) {
               return { conflict: true, decision: 'canceled', message };
             }
@@ -424,13 +536,17 @@ function registerVaultIpc(
           throw error;
         }
       }
-      // The stored fingerprint now describes the bytes Tagline just wrote.
-      const stat = await fs.stat(full);
-      fileFingerprints.set(full, {
-        mtimeMs: stat.mtimeMs,
-        size: stat.size,
-        hash: hashText(content),
-      });
+      // The stored fingerprint describes the bytes Tagline just wrote. Read
+      // them back through one handle so an external edit in this tiny window
+      // cannot give us another file's mtime with our content's hash.
+      const written = await currentFingerprint(full);
+      if (written) {
+        fileFingerprints.set(full, {
+          mtimeMs: written.mtimeMs,
+          size: written.size,
+          hash: hashText(content),
+        });
+      }
       return result;
     });
   }
@@ -448,10 +564,9 @@ function registerVaultIpc(
       throw new Error('Invalid file content.');
     }
     const vaultRoot = state.vaultRoot;
+    const generation = vaultGeneration;
     return serializeVaultMutation(async () => {
-      if (state.vaultRoot !== vaultRoot) {
-        throw new Error('The vault changed before the file could be created.');
-      }
+      assertVaultUnchanged(vaultRoot, generation, 'the file could be created');
       await fs.mkdir(path.dirname(resolveInVault(rel, vaultRoot)), { recursive: true });
       for (let attempt = 0; attempt < 10; attempt++) {
         const finalRel = uniquePath(rel, false, vaultRoot);
@@ -477,10 +592,9 @@ function registerVaultIpc(
   ipcMain.handle('fs:mkdir', async (event, rel) => {
     assertMainFrameSender(event, 'Vault file access');
     const vaultRoot = state.vaultRoot;
+    const generation = vaultGeneration;
     return serializeVaultMutation(async () => {
-      if (state.vaultRoot !== vaultRoot) {
-        throw new Error('The vault changed before the folder could be created.');
-      }
+      assertVaultUnchanged(vaultRoot, generation, 'the folder could be created');
       await fs.mkdir(path.dirname(resolveInVault(rel, vaultRoot)), { recursive: true });
       for (let attempt = 0; attempt < 10; attempt++) {
         const finalRel = uniquePath(rel, true, vaultRoot);
@@ -579,15 +693,38 @@ function registerVaultIpc(
         await history.rename(oldPath, newPath, vaultRoot);
         migrated.push([oldPath, newPath]);
       }
+      // Recheck immediately before the move: an external writer could have
+      // created the destination while the history entries were being prepared.
+      // On platforms where rename overwrites, that would silently lose a file.
+      if (!caseOnly && fssync.existsSync(dest)) {
+        await rollbackHistory();
+        return { ok: false, code: 'destination-exists' };
+      }
       if (caseOnly) {
         const temp = path.join(path.dirname(source), `.tagline-rename-${randomUUID()}`);
         await fs.rename(source, temp);
         try {
           await movePath(temp, dest);
         } catch (error) {
-          try {
-            await fs.rename(temp, source);
-          } catch {}
+          let restored = false;
+          for (let attempt = 0; attempt < 5 && !restored; attempt += 1) {
+            try {
+              await fs.rename(temp, source);
+              restored = true;
+            } catch (restoreError) {
+              if (restoreError.code !== 'EBUSY' && restoreError.code !== 'EPERM') {
+                break;
+              }
+              await new Promise((resolve) => setTimeout(resolve, 25 * (attempt + 1)));
+            }
+          }
+          if (!restored) {
+            const stranded = new Error(
+              `Could not finish renaming "${from}": the item was left at a temporary location.`
+            );
+            stranded.cause = error;
+            throw stranded;
+          }
           throw error;
         }
       } else {
@@ -602,10 +739,9 @@ function registerVaultIpc(
   function renameVaultPath(from, to, vaultRoot = state.vaultRoot) {
     resolveInVault(from, vaultRoot);
     resolveInVault(to, vaultRoot);
+    const generation = vaultGeneration;
     return serializeVaultMutation(() => {
-      if (state.vaultRoot !== vaultRoot) {
-        throw new Error('The vault changed before the item could be renamed.');
-      }
+      assertVaultUnchanged(vaultRoot, generation, 'the item could be renamed');
       return renameVaultPathUnchecked(from, to, vaultRoot);
     });
   }
@@ -626,26 +762,25 @@ function registerVaultIpc(
     writeNote: (rel, content, vaultRoot) =>
       writeVaultFile(rel, content, DEFAULT_RETENTION, 'complete', vaultRoot, false),
     renamePath: renameVaultPath,
-    trashItem: (full, vaultRoot) =>
-      serializeVaultMutation(async () => {
-        if (state.vaultRoot !== vaultRoot) {
-          throw new Error('The vault changed before the item could be deleted.');
-        }
+    trashItem: (full, vaultRoot) => {
+      const generation = vaultGeneration;
+      return serializeVaultMutation(async () => {
+        assertVaultUnchanged(vaultRoot, generation, 'the item could be deleted');
         await shell.trashItem(full);
-      }),
+      });
+    },
   });
 
   ipcMain.handle('fs:delete', async (event, rel) => {
     assertMainFrameSender(event, 'Vault file access');
     const full = resolveInVault(rel);
     const vaultRoot = state.vaultRoot;
+    const generation = vaultGeneration;
     if (full === state.vaultRoot) {
       throw new Error('Refusing to delete vault root');
     }
     return serializeVaultMutation(async () => {
-      if (state.vaultRoot !== vaultRoot) {
-        throw new Error('The vault changed before the item could be deleted.');
-      }
+      assertVaultUnchanged(vaultRoot, generation, 'the item could be deleted');
       try {
         await shell.trashItem(full);
       } catch (error) {

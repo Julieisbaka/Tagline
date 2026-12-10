@@ -709,3 +709,242 @@ test('sample initialization remains in its original vault after population start
   assert.equal(await fs.readFile(path.join(first, 'Other.md'), 'utf8'), 'other');
   await assert.rejects(fs.stat(path.join(second, 'Other.md')), { code: 'ENOENT' });
 });
+
+test('snapshot fingerprints belong to the vault that was read, not one opened meanwhile', async (t) => {
+  const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-snapshot-race-'));
+  t.after(() => fs.rm(parent, { recursive: true, force: true }));
+  const first = path.join(parent, 'first');
+  const second = path.join(parent, 'second');
+  await Promise.all([fs.mkdir(first), fs.mkdir(second)]);
+  await Promise.all([
+    fs.writeFile(path.join(first, 'Note.md'), 'first'),
+    fs.writeFile(path.join(second, 'Note.md'), 'second'),
+  ]);
+  const state = { vaultRoot: first };
+  const handlers = {};
+  let started;
+  const waiting = new Promise((resolve) => (started = resolve));
+  let release;
+  const blocked = new Promise((resolve) => (release = resolve));
+  registerVaultIpc(
+    {
+      app: {},
+      ipcMain: { handle: (name, handler) => (handlers[name] = handler) },
+      path,
+      fs,
+      randomUUID,
+      resolveInVault: (rel, root = state.vaultRoot) => path.join(root, rel),
+      readVaultSnapshot: async () => {
+        started();
+        await blocked;
+        return { tree: [], contents: { 'Note.md': 'first' } };
+      },
+      registerMcp: () => ({}),
+      assertMainFrameSender() {},
+    },
+    state,
+    { snapshot: async () => {} }
+  );
+
+  const snapshot = handlers['fs:snapshot']({});
+  await waiting;
+  state.vaultRoot = second;
+  release();
+  await snapshot;
+  // The next save must not report a conflict against a fingerprint that was
+  // never taken from this vault.
+  assert.equal(await handlers['fs:write']({}, 'Note.md', 'updated'), true);
+  assert.equal(await fs.readFile(path.join(second, 'Note.md'), 'utf8'), 'updated');
+});
+
+test('concurrent forgetRecent calls remove both vaults', async (t) => {
+  const configDir = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-forget-race-'));
+  t.after(() => fs.rm(configDir, { recursive: true, force: true }));
+  const first = path.join(configDir, 'first');
+  const second = path.join(configDir, 'second');
+  const third = path.join(configDir, 'third');
+  await Promise.all([first, second, third].map((dir) => fs.mkdir(dir)));
+  const state = { vaultRoot: first };
+  const vault = createVault(
+    { app: { getPath: () => configDir }, path, fs, fssync, randomUUID, process },
+    state
+  );
+  await vault.writeConfig({ recentVaults: [first, second, third], lastVault: first });
+  const handlers = {};
+  registerVaultIpc(
+    {
+      app: {},
+      ipcMain: { handle: (name, handler) => (handlers[name] = handler) },
+      path,
+      fs,
+      fssync,
+      randomUUID,
+      process,
+      resolveInVault: (rel, root = state.vaultRoot) => path.join(root, rel),
+      readConfig: vault.readConfig,
+      writeConfig: vault.writeConfig,
+      updateConfig: vault.updateConfig,
+      registerMcp: () => ({}),
+      assertMainFrameSender() {},
+    },
+    state,
+    {}
+  );
+
+  await Promise.all([
+    handlers['vault:forgetRecent']({}, second),
+    handlers['vault:forgetRecent']({}, third),
+  ]);
+  assert.deepEqual(vault.readConfig().recentVaults, [first]);
+});
+
+test('pins writes queued before a vault switch reject instead of targeting the old vault', async (t) => {
+  const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-pins-switch-'));
+  t.after(() => fs.rm(parent, { recursive: true, force: true }));
+  const first = path.join(parent, 'first');
+  const second = path.join(parent, 'second');
+  await Promise.all([fs.mkdir(first), fs.mkdir(second)]);
+  await fs.writeFile(path.join(first, 'Note.md'), 'initial');
+  const state = { vaultRoot: first };
+  const handlers = {};
+  let started;
+  const waiting = new Promise((resolve) => (started = resolve));
+  let release;
+  const blocked = new Promise((resolve) => (release = resolve));
+  registerVaultIpc(
+    {
+      app: {},
+      ipcMain: { handle: (name, handler) => (handlers[name] = handler) },
+      path,
+      fs: {
+        ...fs,
+        writeFile: async (...args) => {
+          started();
+          await blocked;
+          return fs.writeFile(...args);
+        },
+      },
+      randomUUID,
+      resolveInVault: (rel, root = state.vaultRoot) => path.join(root, rel),
+      registerMcp: () => ({}),
+      assertMainFrameSender() {},
+    },
+    state,
+    { snapshot: async () => {} }
+  );
+
+  const writing = handlers['fs:write']({}, 'Note.md', 'changed');
+  await waiting;
+  const pins = handlers['vault:writePins']({}, { favorites: [], pinnedTabs: [] });
+  state.vaultRoot = second;
+  release();
+  await writing;
+  await assert.rejects(pins, /vault changed/i);
+  await assert.rejects(fs.stat(path.join(first, '.tagline', 'pins.json')), { code: 'ENOENT' });
+  await assert.rejects(fs.stat(path.join(second, '.tagline', 'pins.json')), { code: 'ENOENT' });
+});
+
+test('a read resumed after a save cannot overwrite that save fingerprint', async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-read-save-race-'));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const note = path.join(root, 'Note.md');
+  await fs.writeFile(note, 'opened text');
+  const state = { vaultRoot: root };
+  const handlers = {};
+  let started;
+  const waiting = new Promise((resolve) => (started = resolve));
+  let release;
+  const blocked = new Promise((resolve) => (release = resolve));
+  let blockNextOpen = false;
+  registerVaultIpc(
+    {
+      app: {},
+      ipcMain: { handle: (name, handler) => (handlers[name] = handler) },
+      path,
+      fs: {
+        ...fs,
+        open: async (...args) => {
+          const handle = await fs.open(...args);
+          if (blockNextOpen) {
+            blockNextOpen = false;
+            started();
+            await blocked;
+          }
+          return handle;
+        },
+      },
+      randomUUID,
+      resolveInVault: (rel, vaultRoot = state.vaultRoot) => path.join(vaultRoot, rel),
+      readVaultSnapshot: async () => ({ tree: [], contents: { 'Note.md': 'opened text' } }),
+      registerMcp: () => ({}),
+      assertMainFrameSender() {},
+    },
+    state,
+    { snapshot: async () => {} }
+  );
+
+  await handlers['fs:snapshot']({});
+  blockNextOpen = true;
+  const reading = handlers['fs:read']({}, 'Note.md');
+  // Fail clearly if a regression takes reads back out of the mutation queue.
+  const stalled = new Promise((_, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error('file read did not use the mutation queue')),
+      2000
+    );
+    timer.unref();
+  });
+  await Promise.race([waiting, stalled]);
+  const writing = handlers['fs:write']({}, 'Note.md', 'local edit');
+  release();
+  await Promise.all([reading, writing]);
+  assert.equal(await fs.readFile(note, 'utf8'), 'local edit');
+  // With no outside edit, the next save must proceed normally.
+  assert.equal(await handlers['fs:write']({}, 'Note.md', 'next edit'), true);
+});
+
+test('a conflict decision is rechecked after the dialog closes', async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-dialog-race-'));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const note = path.join(root, 'Note.md');
+  await fs.writeFile(note, 'original');
+  const state = { vaultRoot: root };
+  const handlers = {};
+  let started;
+  const waiting = new Promise((resolve) => (started = resolve));
+  let release;
+  const blocked = new Promise((resolve) => (release = resolve));
+  registerVaultIpc(
+    {
+      app: {},
+      ipcMain: { handle: (name, handler) => (handlers[name] = handler) },
+      path,
+      fs,
+      randomUUID,
+      resolveInVault: (rel, vaultRoot = state.vaultRoot) => path.join(vaultRoot, rel),
+      readVaultSnapshot: async () => ({ tree: [], contents: { 'Note.md': 'original' } }),
+      registerMcp: () => ({}),
+      assertMainFrameSender() {},
+      dialog: {
+        showMessageBox: async () => {
+          started();
+          await blocked;
+          return { response: 2 };
+        },
+      },
+    },
+    state,
+    { snapshot: async () => {} }
+  );
+
+  await handlers['fs:snapshot']({});
+  await fs.writeFile(note, 'external one');
+  const writing = handlers['fs:write']({}, 'Note.md', 'local edit');
+  await waiting;
+  await fs.writeFile(note, 'external two');
+  release();
+  const result = await writing;
+  assert.equal(result.conflict, true);
+  assert.equal(result.decision, 'canceled');
+  assert.equal(await fs.readFile(note, 'utf8'), 'external two');
+});

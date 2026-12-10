@@ -83,6 +83,19 @@
               Reloading extensions while an extension is still completing its first installation no
               longer runs that extension's install handler twice.
             </li>
+            <li>
+              Switching vaults no longer leaves stale note metadata behind, which could make the next
+              save report a false external-edit conflict. A read that finishes after a save also no
+              longer marks that save as an outside change.
+            </li>
+            <li>
+              Saving no longer overwrites a note that changes while the external-edit dialog is
+              open, and pin changes can no longer be applied to a vault that was open earlier.
+            </li>
+            <li>
+              Removing several vaults from the recent vaults list at once no longer restores entries
+              that were just removed.
+            </li>
           </ul>
         </section>
         <section id="v0-3-3">

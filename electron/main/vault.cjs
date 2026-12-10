@@ -145,11 +145,15 @@ function createVault({ app, path, fs, fssync, randomUUID, process, dialog }, sta
     return recovery;
   }
 
-  function writeConfig(patch) {
+  // Read, mutate and persist entirely inside the write queue. Callers that
+  // compute a patch from a config read outside this queue can clobber each
+  // other's changes; passing a mutator keeps concurrent updates serialized.
+  function updateConfig(mutator) {
     const task = configWriteQueue
       .catch(() => {})
       .then(async () => {
-        const next = { ...readConfig(), ...patch };
+        const current = readConfig();
+        const next = { ...current, ...mutator({ ...current }) };
         const configPathFn = configPath();
         await fs.mkdir(path.dirname(configPathFn), { recursive: true });
         const temporary = path.join(
@@ -198,6 +202,10 @@ function createVault({ app, path, fs, fssync, randomUUID, process, dialog }, sta
       });
     configWriteQueue = task;
     return task;
+  }
+
+  function writeConfig(patch) {
+    return updateConfig(() => patch);
   }
 
   function cleanupConfigTemps() {
@@ -332,17 +340,21 @@ function createVault({ app, path, fs, fssync, randomUUID, process, dialog }, sta
     }
     const vaultRoot = path.resolve(dir);
     state.vaultRoot = vaultRoot;
-    const saved = readConfig().recentVaults;
     const key = (value) => (process.platform === 'win32' ? value.toLowerCase() : value);
-    const recentVaults = [
-      vaultRoot,
-      ...(Array.isArray(saved)
-        ? saved.filter(
-            (item) => typeof item === 'string' && key(path.resolve(item)) !== key(vaultRoot)
-          )
-        : []),
-    ].slice(0, 20);
-    await writeConfig({ lastVault: vaultRoot, recentVaults });
+    await updateConfig((current) => {
+      const saved = current.recentVaults;
+      return {
+        lastVault: vaultRoot,
+        recentVaults: [
+          vaultRoot,
+          ...(Array.isArray(saved)
+            ? saved.filter(
+                (item) => typeof item === 'string' && key(path.resolve(item)) !== key(vaultRoot)
+              )
+            : []),
+        ].slice(0, 20),
+      };
+    });
     return { root: vaultRoot, name: path.basename(vaultRoot) };
   }
 
@@ -391,6 +403,7 @@ function createVault({ app, path, fs, fssync, randomUUID, process, dialog }, sta
   return {
     readConfig,
     writeConfig,
+    updateConfig,
     cleanupConfigTemps,
     getConfigRecovery,
     consumeConfigRecovery,
