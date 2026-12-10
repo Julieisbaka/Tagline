@@ -394,7 +394,7 @@ async function publish({
 } = {}) {
   const script = workflow.jobs.publish.steps.find((step) => step.with?.script).with.script;
   const files = Object.fromEntries(
-    ['win-x64.exe', 'mac-arm64.dmg', 'linux-x64.AppImage'].map((suffix) => [
+    ['win-x64.exe', 'mac-arm64.dmg', 'linux-x86_64.AppImage'].map((suffix) => [
       `Tagline-1.2.3-${suffix}`,
       Buffer.from(suffix),
     ])
