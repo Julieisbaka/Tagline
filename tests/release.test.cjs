@@ -195,7 +195,22 @@ test('release workflow runs only manually, packages all architectures and publis
     ]
   );
   assert.ok(workflow.jobs.build.steps.some((step) => step.run?.includes('--publish never')));
-  assert.ok(workflow.jobs.build.steps.some((step) => step.run === 'npm run test:installation'));
+  assert.ok(
+    workflow.jobs.build.steps.some(
+      (step) => step.run?.includes('npm run test:installation')
+    )
+  );
+  const linuxSandbox = workflow.jobs.build.steps.find(
+    (step) => step.name === 'Configure Electron sandbox'
+  );
+  assert.ok(linuxSandbox);
+  assert.equal(linuxSandbox.if, "matrix.platform == 'linux'");
+  assert.match(linuxSandbox.run, /node_modules\/electron\/dist\/chrome-sandbox/);
+  const linuxInstallation = workflow.jobs.build.steps.find(
+    (step) => step.name === 'Test installation on Linux'
+  );
+  assert.equal(linuxInstallation.if, "matrix.platform == 'linux'");
+  assert.match(linuxInstallation.run, /^xvfb-run\b.*npm run test:installation$/);
   const packagedPandocTest = workflow.jobs.build.steps.find(
     (step) => step.name === 'Test packaged Pandoc filter'
   );

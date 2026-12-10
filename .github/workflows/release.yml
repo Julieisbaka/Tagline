@@ -104,7 +104,17 @@ jobs:
         run: npm run test:platform
       - name: Build platform renderer
         run: npm run build
-      - run: npm run test:installation
+      - name: Configure Electron sandbox
+        if: matrix.platform == 'linux'
+        run: |
+          sudo chown root:root node_modules/electron/dist/chrome-sandbox
+          sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+      - name: Test installation
+        run: npm run test:installation
+        if: matrix.platform != 'linux'
+      - name: Test installation on Linux
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" npm run test:installation
+        if: matrix.platform == 'linux'
       - name: Package without publishing or signing
         run: npx --no-install electron-builder --${{ matrix.platform }} --${{ matrix.arch }} --publish never
       - name: Test packaged Pandoc filter
