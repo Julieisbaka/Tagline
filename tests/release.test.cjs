@@ -200,6 +200,12 @@ test('release workflow runs only manually, packages all architectures and publis
       (step) => step.run?.includes('npm run test:installation')
     )
   );
+  const electronInstall = workflow.jobs.build.steps.find(
+    (step) => step.name === 'Install Electron binary'
+  );
+  assert.ok(electronInstall);
+  assert.equal(electronInstall.if, "matrix.platform == 'linux'");
+  assert.equal(electronInstall.run, 'npx --no install-electron');
   const linuxSandbox = workflow.jobs.build.steps.find(
     (step) => step.name === 'Configure Electron sandbox'
   );

@@ -104,6 +104,9 @@ jobs:
         run: npm run test:platform
       - name: Build platform renderer
         run: npm run build
+      - name: Install Electron binary
+        if: matrix.platform == 'linux'
+        run: npx --no install-electron
       - name: Configure Electron sandbox
         if: matrix.platform == 'linux'
         run: |
