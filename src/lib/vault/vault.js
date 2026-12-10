@@ -194,8 +194,7 @@ export function backlinkSnippets(content, sourcePath, targetPath, paths) {
     .map((i) => (lines[i] || '').trim().slice(0, 160));
 }
 
-export function extractMetadataTags(content) {
-  const value = readFrontmatter(content).data?.tags;
+export function normalizeMetadataTags(value) {
   const values = Array.isArray(value)
     ? value
     : typeof value === 'string'
@@ -209,6 +208,10 @@ export function extractMetadataTags(content) {
         .filter((tag) => /^[a-z][\w/-]*$/.test(tag))
     ),
   ];
+}
+
+export function extractMetadataTags(content) {
+  return normalizeMetadataTags(readFrontmatter(content).data?.tags);
 }
 
 /**

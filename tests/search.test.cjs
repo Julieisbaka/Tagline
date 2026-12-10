@@ -1,6 +1,55 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
+test('search reads JSON document text rather than serialized markup and reports invalid documents', async () => {
+  const { searchVault, filterSearchDocuments } = await import('../src/lib/search/search.js');
+  const { createTagDocument, serializeTagDocument } =
+    await import('../src/lib/editor/tagDocument.js');
+  const document = createTagDocument({
+    type: 'doc',
+    content: [
+      {
+        type: 'card',
+        content: [
+          {
+            type: 'citation',
+            content: [{ type: 'text', text: 'Smith 2024' }],
+          },
+          {
+            type: 'paragraph',
+            content: [{ type: 'text', text: 'Grid resilience improves.' }],
+          },
+        ],
+      },
+    ],
+  });
+  document.metadata.tags = ['#Policy', 'climate/action'];
+  const json = serializeTagDocument(document);
+  const contents = { 'Energy.tagdoc': json, 'Other.md': 'Other evidence.' };
+  const index = { tags: {} };
+  assert.equal(searchVault(contents, index, '"grid resilience"')[0].path, 'Energy.tagdoc');
+  assert.equal(searchVault(contents, index, 'smith')[0].matches[0].line, undefined);
+  assert.equal(searchVault(contents, index, 'tag:policy grid')[0].path, 'Energy.tagdoc');
+  assert.deepEqual(searchVault(contents, index, '-tag:policy grid'), []);
+  assert.deepEqual(filterSearchDocuments(contents, index, '"grid resilience"'), {
+    'Energy.tagdoc': 'Smith 2024\nGrid resilience improves.',
+  });
+  assert.deepEqual(Object.keys(filterSearchDocuments(contents, index, 'tag:climate/action')), [
+    'Energy.tagdoc',
+  ]);
+  assert.deepEqual(searchVault(contents, index, 'paragraph'), []);
+
+  const warn = console.warn;
+  const warnings = [];
+  console.warn = (message) => warnings.push(message);
+  try {
+    assert.equal(searchVault({ ...contents, 'Broken.tagdoc': '{' }, index, 'grid').length, 1);
+    assert.match(warnings[0], /Broken\.tagdoc.*Invalid document JSON/);
+  } finally {
+    console.warn = warn;
+  }
+});
+
 test('search finds and displays normalized heading titles without changing source documents', async () => {
   const { searchVault, filterSearchDocuments } = await import('../src/lib/search/search.js');
   const source = '# **Clean** [[Target|energy]] &amp; <em>grid</em>\n\nEvidence.';
@@ -214,6 +263,23 @@ test('fusion avoids duplicated files, sources and snippets and bounds excerpt co
   assert.equal(result.rank, 2 / 61);
   assert.equal(result.matches.length, 4);
   assert.equal(new Set(result.matches.map((item) => item.line)).size, 4);
+});
+
+test('hybrid JSON document snippets do not invent source lines or discard distinct passages', async () => {
+  const { mergeHybridResults } = await import('../src/lib/search/search.js');
+  const keyword = {
+    path: 'Evidence.tagdoc',
+    matches: [
+      { line: undefined, text: 'First passage' },
+      { line: undefined, text: 'Second passage' },
+    ],
+  };
+  const semantic = { path: 'Evidence.tagdoc', score: 0.8, line: 42, text: 'Third passage' };
+  assert.deepEqual(mergeHybridResults([keyword], [semantic])[0].matches, [
+    { line: undefined, text: 'First passage' },
+    { line: undefined, text: 'Second passage' },
+    { line: undefined, text: 'Third passage' },
+  ]);
 });
 
 test('keyword-only and semantic-only fusion preserve rankings and deterministic ties', async () => {

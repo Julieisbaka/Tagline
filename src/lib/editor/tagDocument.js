@@ -1,0 +1,184 @@
+import { getSchema } from '@tiptap/core';
+import { Card, Citation } from './debateNodes.js';
+import { visualExtensions } from './visualExtensions.js';
+
+const schema = getSchema([...visualExtensions(), Card, Citation]);
+const envelopeKeys = new Set(['type', 'version', 'metadata', 'content']);
+const nodeKeys = new Set(['type', 'attrs', 'content', 'marks', 'text']);
+const markKeys = new Set(['type', 'attrs']);
+
+function object(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function checkJsonValue(value, ancestors = new Set()) {
+  if (
+    value === null ||
+    typeof value === 'string' ||
+    typeof value === 'boolean' ||
+    (typeof value === 'number' && Number.isFinite(value) && !Object.is(value, -0))
+  ) {
+    return;
+  }
+  if (!object(value) && !Array.isArray(value)) {
+    throw new Error('Document contains a value that JSON cannot preserve.');
+  }
+  if (ancestors.has(value)) {
+    throw new Error('Document contains a circular reference.');
+  }
+  if (!Array.isArray(value) && Object.getPrototypeOf(value) !== Object.prototype) {
+    throw new Error('Document contains a value that JSON cannot preserve.');
+  }
+  if (Object.getOwnPropertySymbols(value).length) {
+    throw new Error('Document contains a value that JSON cannot preserve.');
+  }
+  for (const [key, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(value))) {
+    if (Array.isArray(value) && key === 'length') {
+      continue;
+    }
+    if (
+      !descriptor.enumerable ||
+      !Object.hasOwn(descriptor, 'value') ||
+      (Array.isArray(value) && (!/^(0|[1-9]\d*)$/.test(key) || Number(key) >= value.length))
+    ) {
+      throw new Error('Document contains a value that JSON cannot preserve.');
+    }
+  }
+  ancestors.add(value);
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i++) {
+      if (!Object.hasOwn(value, i)) {
+        throw new Error('Document contains a sparse array.');
+      }
+      checkJsonValue(value[i], ancestors);
+    }
+  } else {
+    for (const child of Object.values(value)) {
+      checkJsonValue(child, ancestors);
+    }
+  }
+  ancestors.delete(value);
+}
+
+function checkKeys(value, allowed, label) {
+  if (!object(value)) {
+    throw new Error(`${label} must be an object.`);
+  }
+  for (const key of Object.keys(value)) {
+    if (!allowed.has(key)) {
+      throw new Error(`Unknown ${label} field: ${key}.`);
+    }
+  }
+}
+
+function checkAttributes(value, spec, label) {
+  if (value === undefined) {
+    return;
+  }
+  checkKeys(value, new Set(Object.keys(spec.attrs || {})), `${label} attributes`);
+}
+
+function checkNode(node) {
+  checkKeys(node, nodeKeys, 'node');
+  if (typeof node.type !== 'string' || !Object.hasOwn(schema.nodes, node.type)) {
+    throw new Error(`Unknown document node: ${String(node.type)}.`);
+  }
+  checkAttributes(node.attrs, schema.nodes[node.type].spec, node.type);
+  if (node.type === 'text') {
+    if (typeof node.text !== 'string' || !node.text || node.content !== undefined) {
+      throw new Error('Text nodes must contain nonempty text and no child content.');
+    }
+  } else if (node.text !== undefined) {
+    throw new Error(`Node ${node.type} cannot contain a text field.`);
+  }
+  if (node.marks !== undefined) {
+    if (!Array.isArray(node.marks)) {
+      throw new Error('Node marks must be an array.');
+    }
+    for (const mark of node.marks) {
+      checkKeys(mark, markKeys, 'mark');
+      if (typeof mark.type !== 'string' || !Object.hasOwn(schema.marks, mark.type)) {
+        throw new Error(`Unknown document mark: ${String(mark.type)}.`);
+      }
+      checkAttributes(mark.attrs, schema.marks[mark.type].spec, mark.type);
+    }
+  }
+  if (node.content !== undefined) {
+    if (!Array.isArray(node.content)) {
+      throw new Error('Node content must be an array.');
+    }
+    node.content.forEach(checkNode);
+  }
+}
+
+export function parseTagDocument(source) {
+  if (typeof source !== 'string') {
+    throw new Error('Document source must be a JSON string.');
+  }
+  let document;
+  try {
+    document = JSON.parse(source);
+  } catch (error) {
+    throw new Error(`Invalid document JSON: ${error.message}`, { cause: error });
+  }
+  checkJsonValue(document);
+  checkKeys(document, envelopeKeys, 'document');
+  if (document.type !== 'tagline-document') {
+    throw new Error('Invalid document type.');
+  }
+  if (document.version !== 1) {
+    throw new Error(`Unsupported document version: ${String(document.version)}.`);
+  }
+  if (!object(document.metadata)) {
+    throw new Error('Document metadata must be an object.');
+  }
+  checkNode(document.content);
+  if (document.content.type !== 'doc') {
+    throw new Error('Document content must be a Tiptap doc.');
+  }
+  try {
+    schema.nodeFromJSON(document.content).check();
+  } catch (error) {
+    throw new Error(`Invalid document content: ${error.message}`, { cause: error });
+  }
+  return document;
+}
+
+export function serializeTagDocument(document) {
+  checkJsonValue(document);
+  const source = JSON.stringify(document, null, 2);
+  parseTagDocument(source);
+  return `${source}\n`;
+}
+
+export function createTagDocument(content = { type: 'doc', content: [{ type: 'paragraph' }] }) {
+  return { type: 'tagline-document', version: 1, metadata: {}, content };
+}
+
+export function tagDocumentSearchData(source) {
+  const document = parseTagDocument(source);
+  const content = schema.nodeFromJSON(document.content);
+  const text = content.textBetween(0, content.content.size, '\n', (node) => {
+    if (node.type.name === 'hardBreak') {
+      return '\n';
+    }
+    if (node.type.name === 'wikiLink') {
+      return (
+        node.attrs.alias ||
+        node.attrs.target + (node.attrs.heading ? ` > ${node.attrs.heading}` : '')
+      );
+    }
+    if (node.type.name === 'evidenceCheckupComment') {
+      return `Evidence checkup: ${node.attrs.text}`;
+    }
+    if (node.type.name === 'cardMarker') {
+      return `Card ${node.attrs.kind}`;
+    }
+    return '';
+  });
+  return { text, tags: document.metadata.tags };
+}
+
+export function tagDocumentText(source) {
+  return tagDocumentSearchData(source).text;
+}

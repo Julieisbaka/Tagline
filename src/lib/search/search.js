@@ -1,8 +1,16 @@
 import defaults from '../settings/defaultSettings.json' with { type: 'json' };
-import { baseName, isCanvas, isFlow, isMarkdown, outline } from '../vault/vault.js';
+import {
+  baseName,
+  isCanvas,
+  isFlow,
+  isMarkdown,
+  normalizeMetadataTags,
+  outline,
+} from '../vault/vault.js';
 import { flowDocument } from '../flow/flowText.js';
 import { parseCanvas } from '../canvas/canvas.js';
 import { headingText } from '../markdown/markdown.js';
+import { tagDocumentSearchData } from '../editor/tagDocument.js';
 
 /**
  * Fold accents and case for locale-independent search matching.
@@ -123,7 +131,9 @@ function canvasText(content) {
   }
 }
 
-const isSearchable = (path) => isMarkdown(path) || isFlow(path) || isCanvas(path);
+const isTagDocument = (path) => path.toLowerCase().endsWith('.tagdoc');
+const isSearchable = (path) =>
+  isMarkdown(path) || isFlow(path) || isCanvas(path) || isTagDocument(path);
 const searchText = (path, content) => {
   if (isFlow(path)) {
     return flowDocument(content).text;
@@ -133,6 +143,31 @@ const searchText = (path, content) => {
   }
   return content;
 };
+const searchTitle = (path) =>
+  isTagDocument(path)
+    ? path
+        .split('/')
+        .pop()
+        .replace(/\.tagdoc$/i, '')
+    : baseName(path);
+
+function searchDocuments(contents) {
+  return Object.entries(contents).flatMap(([path, raw]) => {
+    if (!isSearchable(path)) {
+      return [];
+    }
+    if (!isTagDocument(path)) {
+      return [[path, searchText(path, raw)]];
+    }
+    try {
+      const { text, tags } = tagDocumentSearchData(raw);
+      return [[path, text, normalizeMetadataTags(tags)]];
+    } catch (error) {
+      console.warn(`Could not index ${path}: ${error.message}`);
+      return [];
+    }
+  });
+}
 const headingLabels = (path, content) =>
   isMarkdown(path)
     ? new Map(
@@ -143,18 +178,16 @@ const headingLabels = (path, content) =>
 export function filterSearchDocuments(contents, index, query) {
   const parsed = parseQuery(query);
   return Object.fromEntries(
-    Object.entries(contents)
-      .filter(([path]) => isSearchable(path))
-      .map(([path, raw]) => [path, searchText(path, raw)])
-      .filter(([path, content]) =>
-        matchesConstraints(
-          path,
-          fold(baseName(path)),
-          fold(`${content}\n${[...headingLabels(path, content).values()].join('\n')}`),
-          index,
-          parsed
-        )
+    searchDocuments(contents).filter(([path, content, tags]) =>
+      matchesConstraints(
+        path,
+        fold(searchTitle(path)),
+        fold(`${content}\n${[...headingLabels(path, content).values()].join('\n')}`),
+        index,
+        parsed,
+        tags
       )
+    )
   );
 }
 
@@ -163,13 +196,16 @@ function matchesConstraints(
   title,
   body,
   index,
-  { tags = [], phrases = [], excludeTags = [], excludePhrases = [], excludes = [] }
+  { tags = [], phrases = [], excludeTags = [], excludePhrases = [], excludes = [] },
+  documentTags
 ) {
   const haystack = `${title} ${body}`;
+  const hasTag = (tag) =>
+    documentTags ? documentTags.includes(tag) : (index.tags[tag] || []).includes(path);
   return (
-    tags.every((tag) => (index.tags[tag] || []).includes(path)) &&
+    tags.every(hasTag) &&
     phrases.every((phrase) => haystack.includes(phrase)) &&
-    excludeTags.every((tag) => !(index.tags[tag] || []).includes(path)) &&
+    excludeTags.every((tag) => !hasTag(tag)) &&
     excludePhrases.every((phrase) => !haystack.includes(phrase)) &&
     excludes.every((term) => !haystack.includes(term))
   );
@@ -178,29 +214,26 @@ function matchesConstraints(
 /** Prepare a snapshot once per vault-content change, not once per keystroke. */
 export function createSearchEngine(contents, index) {
   const prepared = new Map(
-    Object.entries(contents)
-      .filter(([path]) => isSearchable(path))
-      .map(([path, raw]) => {
-        const content = searchText(path, raw);
-        const labels = headingLabels(path, content);
-        const searchable = `${content}\n${[...labels.values()].join('\n')}`;
-        const tokens = words(searchable);
-        const counts = new Map();
-        for (const token of tokens) {
-          counts.set(token, (counts.get(token) || 0) + 1);
-        }
-        const title = fold(baseName(path));
-        const lines = content.split('\n').map((text, line) => ({
-          text: labels.get(line) ?? text,
-          line,
-          heading: labels.has(line) || /^#{1,6}\s/.test(text),
-          normalized: fold(`${text} ${labels.get(line) ?? ''}`),
-        }));
-        return [
-          path,
-          { path, title, body: fold(searchable), counts, length: tokens.length, lines },
-        ];
-      })
+    searchDocuments(contents).map(([path, content, tags]) => {
+      const labels = headingLabels(path, content);
+      const searchable = `${content}\n${[...labels.values()].join('\n')}`;
+      const tokens = words(searchable);
+      const counts = new Map();
+      for (const token of tokens) {
+        counts.set(token, (counts.get(token) || 0) + 1);
+      }
+      const title = fold(searchTitle(path));
+      const lines = content.split('\n').map((text, line) => ({
+        text: labels.get(line) ?? text,
+        line,
+        heading: labels.has(line) || /^#{1,6}\s/.test(text),
+        normalized: fold(`${text} ${labels.get(line) ?? ''}`),
+      }));
+      return [
+        path,
+        { path, title, body: fold(searchable), counts, length: tokens.length, lines, tags },
+      ];
+    })
   );
 
   return (query, maxResults = defaults.searchMaxResults, { matchAll = true } = {}) => {
@@ -211,7 +244,7 @@ export function createSearchEngine(contents, index) {
     const parsed = parseQuery(query);
     const { terms, phrases } = parsed;
     const documents = [...prepared.values()].filter((doc) =>
-      matchesConstraints(doc.path, doc.title, doc.body, index, parsed)
+      matchesConstraints(doc.path, doc.title, doc.body, index, parsed, doc.tags)
     );
     const exact = rankDocuments(
       documents,
@@ -330,7 +363,10 @@ function rankDocuments(documents, alternatives, maxResults, matchAll) {
         .filter((m) => m.weight >= 1)
         .sort((a, b) => b.weight - a.weight || a.line - b.line);
       rank += (passages[0]?.proximity || 0) * 2;
-      const matches = passages.slice(0, 4).map(({ line, text }) => ({ line, text }));
+      const matches = passages.slice(0, 4).map(({ line, text }) => ({
+        line: isTagDocument(path) ? undefined : line,
+        text,
+      }));
       rank += headingTerms.size * 2;
       return [{ path, matches, rank, matchedTerms }];
     })
@@ -453,11 +489,17 @@ export function mergeHybridResults(
         item.approximate = true;
       }
       const matches =
-        source === 'keyword' ? result.matches : [{ line: result.line, text: result.text }];
+        source === 'keyword'
+          ? result.matches
+          : [{ line: isTagDocument(result.path) ? undefined : result.line, text: result.text }];
       for (const match of matches) {
         if (
           item.matches.length < 4 &&
-          !item.matches.some((existing) => existing.line === match.line)
+          !item.matches.some(
+            (existing) =>
+              existing.line === match.line &&
+              (match.line !== undefined || existing.text === match.text)
+          )
         ) {
           item.matches.push(match);
         }
