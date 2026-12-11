@@ -1,5 +1,21 @@
 import { spokenCitations } from '../evidence/citation.js';
-import { parseTagDocument } from '../editor/tagDocument.js';
+import { parseTagDocument, serializeTagDocument } from '../editor/tagDocument.js';
+
+export function appendSpeechCard(source, card, sourcePath) {
+  if (!sourcePath || typeof sourcePath !== 'string' || card?.type !== 'card') {
+    throw new Error('Choose a structured card and its source document.');
+  }
+  const document = parseTagDocument(source);
+  document.content.content ||= [];
+  document.content.content.push(
+    {
+      type: 'paragraph',
+      content: [{ type: 'wikiLink', attrs: { target: sourcePath, alias: sourcePath } }],
+    },
+    card
+  );
+  return serializeTagDocument(document);
+}
 
 export function tagDocumentSpeechText(source, scope) {
   if (scope !== 'full' && scope !== 'evidence') {

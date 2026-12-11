@@ -30,10 +30,35 @@ const assert = require('node:assert/strict');
       metadata: {},
       content: {
         type: 'doc',
-        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Evidence' }] }],
+        content: [
+          {
+            type: 'card',
+            content: [
+              {
+                type: 'citation',
+                attrs: { author: 'Jones', year: '2021' },
+                content: [{ type: 'text', text: 'Jones 2021' }],
+              },
+              {
+                type: 'paragraph',
+                content: [{ type: 'text', text: 'Evidence', marks: [{ type: 'highlight' }] }],
+              },
+            ],
+          },
+        ],
       },
     })
   );
+  await fs.writeFile(
+    path.join(vault, 'Speech.tagdoc'),
+    JSON.stringify({
+      type: 'tagline-document',
+      version: 1,
+      metadata: { tags: ['speech'] },
+      content: { type: 'doc', content: [{ type: 'paragraph' }] },
+    })
+  );
+  await fs.writeFile(path.join(vault, 'Invalid.tagdoc'), '{ invalid JSON');
   await fs.writeFile(path.join(vault, 'Legacy.md'), '# Legacy\n');
   await fs.writeFile(path.join(profile, 'config.json'), JSON.stringify({ lastVault: vault }));
   app.setPath('userData', profile);
@@ -52,10 +77,55 @@ const assert = require('node:assert/strict');
         await wait('!!document.querySelector(\'.tree-item[title="Evidence.tagdoc"]\')');
         await js('document.querySelector(\'.tree-item[title="Evidence.tagdoc"]\').click()');
         await wait("!!document.querySelector('.visual-document')");
-        assert.equal(
-          await js('!!document.querySelector(\'[data-editor-action="send-card"]\')'),
-          false
+        await js(`(() => {
+          const text = document.querySelector('.visual-document [data-tagline-card] p:last-child').firstChild;
+          const range = document.createRange();
+          range.setStart(text, 0);
+          range.collapse(true);
+          const selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+          document.querySelector('.visual-document').focus();
+        })()`);
+        await js(`([...document.querySelectorAll('.note-actions button')].find(
+          el => el.textContent.trim() === 'Send card to speech document'
+        )).click()`);
+        await wait('!!document.querySelector(\'[aria-label="Destination document"]\')');
+        await js(`(() => {
+          const select = document.querySelector('[aria-label="Destination document"]');
+          select.value = 'Invalid.tagdoc';
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+        })()`);
+        await js(
+          'document.querySelector(\'[aria-label="Send card to speech document"] button[type=submit]\').click()'
         );
+        await wait(
+          '!!document.querySelector(\'[aria-label="Send card to speech document"] [role=alert]\')'
+        );
+        assert.equal(
+          await fs.readFile(path.join(vault, 'Invalid.tagdoc'), 'utf8'),
+          '{ invalid JSON'
+        );
+        await js(`(() => {
+          const select = document.querySelector('[aria-label="Destination document"]');
+          select.value = 'Speech.tagdoc';
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+        })()`);
+        await js(
+          'document.querySelector(\'[aria-label="Send card to speech document"] button[type=submit]\').click()'
+        );
+        await wait('!document.querySelector(\'[aria-label="Send card to speech document"]\')');
+        await wait(
+          "[...document.querySelectorAll('[role=status]')].some(el => el.textContent.includes('saving'))"
+        );
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+        const speech = JSON.parse(await fs.readFile(path.join(vault, 'Speech.tagdoc'), 'utf8'));
+        assert.deepEqual(speech.metadata.tags, ['speech']);
+        assert.equal(speech.content.content.at(-2).content[0].attrs.target, 'Evidence.tagdoc');
+        const card = speech.content.content.at(-1);
+        assert.equal(card.type, 'card');
+        assert.equal(card.content[0].attrs.author, 'Jones');
+        assert.equal(card.content[1].content[0].marks[0].type, 'highlight');
 
         await js("document.querySelector('.ribbon-settings-button').click()");
         await wait("!!document.querySelector('.settings')");
@@ -86,7 +156,7 @@ const assert = require('node:assert/strict');
         await js("document.querySelector('.timer-controls .primary').click()");
         await wait("document.querySelector('.timer-controls .primary').textContent === 'Start'");
         console.log(
-          'PASS: speech timer works; Markdown is read-only and speech-document controls are retired.'
+          'PASS: structured speech-card transfer and timer work; Markdown remains read-only.'
         );
         app.exit(0);
       } catch (error) {

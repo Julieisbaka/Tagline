@@ -4,7 +4,7 @@ import { binding, KEYBINDINGS, matchesBinding } from '../lib/commands/keybinding
 import { Card, Citation, citationLabel } from '../lib/editor/debateNodes.js';
 import { parseTagDocument, serializeTagDocument } from '../lib/editor/tagDocument.js';
 import { visualExtensions } from '../lib/editor/visualExtensions.js';
-import { baseName } from '../lib/vault/vault.js';
+import { baseName, isTagDocument } from '../lib/vault/vault.js';
 import { useI18n } from '../lib/i18n/i18n.js';
 import { deferred } from './Deferred.jsx';
 import EditorLinkForm from './EditorLinkForm.jsx';
@@ -12,6 +12,7 @@ import EditorToolbar from './EditorToolbar.jsx';
 import JsonEditor from './JsonEditor.jsx';
 import NoteProperties from './NoteProperties.jsx';
 import VisualFindReplace from './VisualFindReplace.jsx';
+import ModalBackdrop from './dialogs/ModalBackdrop.jsx';
 
 const CitationDialog = deferred(() => import('./dialogs/CitationDialog.jsx'), true);
 
@@ -42,6 +43,8 @@ export default function TagDocumentView({
   notify,
   settings,
   visualRef,
+  paths,
+  onSendCard,
 }) {
   const { t } = useI18n();
   const [title, setTitle] = useState(() => baseName(path));
@@ -51,6 +54,9 @@ export default function TagDocumentView({
   const [linkOpen, setLinkOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const [citationFields, setCitationFields] = useState(null);
+  const [speechCard, setSpeechCard] = useState(null);
+  const [speechTarget, setSpeechTarget] = useState('');
+  const [speechError, setSpeechError] = useState('');
   const lastSaved = useRef(content);
   const contentRef = useRef(content);
   contentRef.current = content;
@@ -196,6 +202,22 @@ export default function TagDocumentView({
     }
     return inserted;
   };
+  const prepareSpeechCard = () => {
+    const selection = editor.state.selection;
+    let card = selection.node?.type.name === 'card' ? selection.node : null;
+    for (let depth = selection.$from.depth; !card && depth > 0; depth--) {
+      if (selection.$from.node(depth).type.name === 'card') {
+        card = selection.$from.node(depth);
+      }
+    }
+    if (!card) {
+      notify(t('Place the cursor inside a card first.'));
+      return;
+    }
+    setSpeechTarget('');
+    setSpeechError('');
+    setSpeechCard(card.toJSON());
+  };
   const insertLink = (target) => {
     const match = /^([^\]|#]+)(?:#([^\]|]*))?(?:\|([^\]]*))?$/.exec(target);
     if (!match) {
@@ -262,6 +284,7 @@ export default function TagDocumentView({
               <button onClick={() => insertNode({ type: 'citation' })}>
                 {t('Insert citation')}
               </button>
+              <button onClick={prepareSpeechCard}>{t('Send card to speech document')}</button>
               <button
                 disabled={!editorState?.at(-1)}
                 onClick={() => setCitationFields(editor.getAttributes('citation'))}
@@ -289,6 +312,61 @@ export default function TagDocumentView({
               }
             }}
           />
+        )}
+        {speechCard && (
+          <ModalBackdrop onMouseDown={() => setSpeechCard(null)}>
+            <form
+              className='modal dialog'
+              role='dialog'
+              aria-modal='true'
+              aria-label={t('Send card to speech document')}
+              onMouseDown={(event) => event.stopPropagation()}
+              onSubmit={(event) => {
+                event.preventDefault();
+                try {
+                  onSendCard(speechTarget, speechCard);
+                  setSpeechCard(null);
+                } catch (error) {
+                  setSpeechError(error.message);
+                }
+              }}
+            >
+              <h3>{t('Send card to speech document')}</h3>
+              <label className='setting-row'>
+                <span>{t('Destination document')}</span>
+                <select
+                  aria-label={t('Destination document')}
+                  value={speechTarget}
+                  onChange={(event) => setSpeechTarget(event.target.value)}
+                >
+                  <option value=''>{t('Choose a document')}</option>
+                  {paths
+                    .filter((item) => item !== path && isTagDocument(item))
+                    .map((item) => (
+                      <option key={item} value={item}>
+                        {item}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              {!paths.some((item) => item !== path && isTagDocument(item)) && (
+                <p>{t('Create another JSON document to use as a speech document.')}</p>
+              )}
+              {speechError && (
+                <p className='error-text' role='alert'>
+                  {speechError}
+                </p>
+              )}
+              <div className='dialog-buttons'>
+                <button type='button' onClick={() => setSpeechCard(null)}>
+                  {t('Cancel')}
+                </button>
+                <button className='primary' type='submit' disabled={!speechTarget}>
+                  {t('Send card')}
+                </button>
+              </div>
+            </form>
+          </ModalBackdrop>
         )}
       </div>
       <div className='note-body'>

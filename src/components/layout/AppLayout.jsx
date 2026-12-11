@@ -12,6 +12,8 @@ import {
   isTagDocument,
 } from '../../lib/vault/vault.js';
 import { useLinkRotMonitor } from '../../lib/evidence/useLinkRotMonitor.js';
+import { appendSpeechCard } from '../../lib/speech/tagDocumentSpeech.js';
+import { flushPendingEdits } from '../../lib/vault/pendingEdits.js';
 import { STATUS_ITEMS } from '../../lib/settings/workspaceItems.js';
 import { deferred } from '../Deferred.jsx';
 import ModalBackdrop from '../dialogs/ModalBackdrop.jsx';
@@ -366,6 +368,22 @@ function AppLayoutContent({ app }) {
           notify={notify}
           onChange={(text) => v.updateContent(tab.path, text)}
           visualRef={visualRef}
+          paths={paths}
+          onSendCard={(target, card) => {
+            if (!target || target === tab.path || !isTagDocument(target)) {
+              throw new Error(t('Choose a different JSON document.'));
+            }
+            if (!flushPendingEdits()) {
+              throw new Error(t('Resolve pending editor errors before sending a card.'));
+            }
+            const source = v.getContent(target);
+            if (typeof source !== 'string') {
+              throw new Error(t('The destination document is no longer available.'));
+            }
+            const next = appendSpeechCard(source, card, tab.path);
+            v.updateContent(target, next);
+            notify(t('Card added to “{name}”; saving…', { name: target }));
+          }}
           onOpenLink={openLink}
           onOpenHistory={() => openHistory(tab.path)}
           onRename={(path, title, callback) =>

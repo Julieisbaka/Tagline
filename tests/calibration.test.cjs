@@ -204,6 +204,42 @@ test('JSON calibration reads document text or highlighted evidence and citation 
   assert.throws(() => tagDocumentSpeechText(source, 'unknown'), /Unknown reading scope/);
 });
 
+test('speech card transfer preserves structured content and links to the source', async () => {
+  const { appendSpeechCard } = await import('../src/lib/speech/tagDocumentSpeech.js');
+  const { createTagDocument, serializeTagDocument, parseTagDocument } =
+    await import('../src/lib/editor/tagDocument.js');
+  const destination = serializeTagDocument({
+    ...createTagDocument(),
+    metadata: { tags: ['speech'] },
+  });
+  const card = {
+    type: 'card',
+    content: [
+      { type: 'citation', attrs: { author: 'Smith', year: '2024', url: 'https://example.com' } },
+      {
+        type: 'paragraph',
+        content: [
+          {
+            type: 'text',
+            text: 'Quoted evidence',
+            marks: [{ type: 'highlight' }, { type: 'bold' }],
+          },
+          { type: 'wikiLink', attrs: { target: 'Other.tagdoc', alias: 'Other' } },
+        ],
+      },
+    ],
+  };
+  const result = parseTagDocument(appendSpeechCard(destination, card, 'Research/Source.tagdoc'));
+  assert.deepEqual(result.metadata, { tags: ['speech'] });
+  assert.deepEqual(result.content.content.at(-1), card);
+  assert.equal(result.content.content.at(-2).content[0].attrs.target, 'Research/Source.tagdoc');
+  assert.throws(() => appendSpeechCard('{', card, 'Source.tagdoc'), /Invalid document JSON/);
+  assert.throws(
+    () => appendSpeechCard(destination, { type: 'paragraph' }, 'Source.tagdoc'),
+    /structured card/
+  );
+});
+
 test('calibration rejects invalid samples, empty spoken evidence and duplicate identities', async () => {
   const { speechStats, calibrateReading } = await import('../src/lib/speech/readTime.js');
   const { spokenEvidence, cardStats } = await import('../src/lib/evidence/card.js');
