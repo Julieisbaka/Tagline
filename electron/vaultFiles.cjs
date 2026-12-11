@@ -3,7 +3,7 @@ const fssync = require('node:fs');
 const path = require('node:path');
 const ignore = require('ignore');
 
-const NOTE_EXTS = ['.md', '.flow', '.canvas', '.json'];
+const NOTE_EXTS = ['.md', '.flow', '.canvas', '.json', '.tagdoc'];
 const MAX_SNAPSHOT_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_SNAPSHOT_TOTAL_BYTES = 128 * 1024 * 1024;
 const contentsCache = new Map();

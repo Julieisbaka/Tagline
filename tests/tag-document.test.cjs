@@ -123,3 +123,55 @@ test('JSON document search text preserves inline formatting boundaries and visib
   );
   assert.throws(() => tagDocumentText('{'), /Invalid document JSON/);
 });
+
+test('Tagline documents participate in vault indexing and preserve structured links on rename', async () => {
+  const { createTagDocument, parseTagDocument, serializeTagDocument } =
+    await import('../src/lib/editor/tagDocument.js');
+  const {
+    buildIndex,
+    displayName,
+    isDocument,
+    resolveLink,
+    rewriteLinks,
+    rewriteTagDocumentLinks,
+  } = await import('../src/lib/vault/vault.js');
+  const source = serializeTagDocument(
+    Object.assign(
+      createTagDocument({
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [{ type: 'wikiLink', attrs: { target: 'Other', alias: 'another file' } }],
+          },
+        ],
+      }),
+      { metadata: { tags: ['policy'] } }
+    )
+  );
+  const paths = ['Folder/Source.tagdoc', 'Folder/Other.tagdoc'];
+  const index = buildIndex({
+    'Folder/Source.tagdoc': source,
+    'Folder/Other.tagdoc': serializeTagDocument(createTagDocument()),
+  });
+  assert.equal(isDocument(paths[0]), true);
+  assert.equal(displayName(paths[0]), 'Source');
+  assert.equal(resolveLink('Other', paths), 'Folder/Other.tagdoc');
+  assert.deepEqual(index.links['Folder/Source.tagdoc'], ['Folder/Other.tagdoc']);
+  assert.deepEqual(index.tags.policy, ['Folder/Source.tagdoc']);
+
+  const rewritten = rewriteTagDocumentLinks(
+    source,
+    'Folder/Other.tagdoc',
+    'Folder/Renamed.tagdoc',
+    paths
+  );
+  assert.equal(
+    parseTagDocument(rewritten).content.content[0].content[0].attrs.target,
+    'Folder/Renamed'
+  );
+  assert.equal(
+    rewriteLinks('[[Other.tagdoc]]', 'Folder/Other.tagdoc', 'Folder/Renamed.tagdoc', paths),
+    '[[Folder/Renamed]]'
+  );
+});

@@ -9,6 +9,7 @@ import {
   isCanvas,
   isJson,
   isMarkdown,
+  isTagDocument,
 } from '../../lib/vault/vault.js';
 import { useLinkRotMonitor } from '../../lib/evidence/useLinkRotMonitor.js';
 import { STATUS_ITEMS } from '../../lib/settings/workspaceItems.js';
@@ -20,6 +21,7 @@ import Welcome from '../dialogs/Welcome.jsx';
 import ExtensionSurface from '../ExtensionSurface.jsx';
 import Icon from '../Icon.jsx';
 import NoteView from '../NoteView.jsx';
+import TagDocumentView from '../TagDocumentView.jsx';
 import ConfigurableBar from './ConfigurableBar.jsx';
 import Ribbon from './Ribbon.jsx';
 import RightPanel from './RightPanel.jsx';
@@ -352,6 +354,24 @@ function AppLayoutContent({ app }) {
             window.api.websiteAction('external', url).catch((error) => notify(error.message))
           }
           extensions={ext}
+        />
+      );
+    }
+    if (isTagDocument(activePath)) {
+      return (
+        <TagDocumentView
+          key={tab.path}
+          path={tab.path}
+          content={activeContent}
+          mode={mode}
+          setMode={setMode}
+          onChange={(text) => v.updateContent(tab.path, text)}
+          onOpenLink={openLink}
+          onOpenHistory={() => openHistory(tab.path)}
+          onRename={(path, title, callback) =>
+            doRename(path, renameTarget({ type: 'file', path }, title), callback)
+          }
+          settings={settings}
         />
       );
     }

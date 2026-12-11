@@ -1,11 +1,11 @@
 ---
-title: "Vaults and backups"
-description: "Manage Tagline vaults, make backups, restore file history, and recover from a vault upgrade."
+title: 'Vaults and backups'
+description: 'Manage Tagline vaults, make backups, restore file history, and recover from a vault upgrade.'
 ---
 
 ## Know where your work lives {#where}
 
-A vault is a folder on your computer. Notes are Markdown files; flows and canvases are `.flow` and `.canvas` files. The vault also contains a hidden `.tagline` folder with information such as revision history. Include hidden files when copying it.
+A vault is a folder on your computer. Notes can be Markdown `.md` files or structured Tagline JSON `.tagdoc` files; flows and canvases are `.flow` and `.canvas` files. Tagline JSON documents support visual and JSON-source editing. Markdown-to-JSON conversion is not yet available in the app, so existing notes remain unchanged. The vault also contains a hidden `.tagline` folder with information such as revision history. Include hidden files when copying it.
 
 Symbolic links (including junctions) are not followed when Tagline reads a vault. A link with a document extension inside the vault is skipped by the file tree, snapshots, and search, so files outside the vault cannot be read through it. Paths using `..`, absolute paths, or links that resolve outside the vault are rejected for reads, writes, renames, and deletes.
 
@@ -28,12 +28,13 @@ Vault files are ordinary files on disk. If another editor or a cloud sync change
 3. Back up important profile data separately. Check that you can locate and read your copies before relying on them.
 
 <Warning>
-**History is not a backup.** Revision history lives inside the vault and may be subject to retention limits. A lost or damaged vault can take its history with it.
+  **History is not a backup.** Revision history lives inside the vault and may be subject to
+  retention limits. A lost or damaged vault can take its history with it.
 </Warning>
 
 ## Restore an earlier file version {#history}
 
-1. Open the note, flow, or canvas and choose **History**, or run **Open revision history** from the command palette.
+1. Open the note, Tagline JSON document, flow, or canvas and choose **History**, or run **Open revision history** from the command palette.
 2. Select an entry under **Saved versions** and inspect its read-only preview.
 3. Choose **Restore this version** and confirm. Tagline keeps the current document in history before restoring.
 
@@ -54,4 +55,3 @@ Check the upgraded vault before resuming sync. To restore the original, close Ta
 Tagline refuses a newer unsupported vault format rather than rewriting it; open it with a compatible version. **Manage vaults &gt; Clean up migration backups** removes old migration backups or stages: review them and retain anything you still need first.
 
 Next: [move documents in and out of a vault](/importing-and-exporting) or return to [getting started](/getting-started).
-

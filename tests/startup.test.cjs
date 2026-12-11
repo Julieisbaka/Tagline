@@ -38,6 +38,8 @@ test('platform: vault snapshots preserve document types, sorting, paths, timesta
   const documents = {
     'b.md': '# Beta',
     'A.CANVAS': '{"nodes":[],"edges":[]}',
+    'B.tagdoc':
+      '{"type":"tagline-document","version":1,"metadata":{},"content":{"type":"doc","content":[{"type":"paragraph"}]}}',
     'Z folder/Flow.flow': '{"sheets":[]}',
     'Z folder/a.md': 'Nested',
   };
@@ -54,7 +56,7 @@ test('platform: vault snapshots preserve document types, sorting, paths, timesta
   assert.deepEqual(snapshot.tree, await listVault(dir));
   assert.deepEqual(
     snapshot.tree.map((node) => node.name),
-    ['Empty', 'Z folder', 'A.CANVAS', 'b.md']
+    ['Empty', 'Z folder', 'A.CANVAS', 'b.md', 'B.tagdoc']
   );
   assert.deepEqual(
     snapshot.tree[1].children.map((node) => node.path),
@@ -65,6 +67,7 @@ test('platform: vault snapshots preserve document types, sorting, paths, timesta
     'Z folder/Flow.flow',
     'A.CANVAS',
     'b.md',
+    'B.tagdoc',
   ]);
   assert.equal(snapshot.tree[2].mtime, (await fs.stat(path.join(dir, 'A.CANVAS'))).mtimeMs);
   assert.equal((await listVault(path.join(dir, 'Z folder'), 'Moved'))[0].path, 'Moved/a.md');

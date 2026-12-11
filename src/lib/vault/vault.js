@@ -30,11 +30,17 @@ export const isCanvas = (p) => p.toLowerCase().endsWith('.canvas');
  */
 export const isJson = (p) => p.toLowerCase().endsWith('.json');
 /**
+ * Test a case-insensitive Tagline JSON-document extension.
+ * @param {string} p - The vault-relative path to test.
+ * @returns {boolean} - True if the path has a '.tagdoc' extension.
+ */
+export const isTagDocument = (p) => p.toLowerCase().endsWith('.tagdoc');
+/**
  * Test whether a path is a supported Tagline document type.
  * @param {string} p - The vault-relative path of the file to test.
- * @returns {boolean} - True for Markdown, Flow, and Canvas documents.
+ * @returns {boolean} - True for supported note, flow, canvas, and Tagline documents.
  */
-export const isDocument = (p) => isMarkdown(p) || isFlow(p) || isCanvas(p);
+export const isDocument = (p) => isMarkdown(p) || isFlow(p) || isCanvas(p) || isTagDocument(p);
 
 /**
  * Return the filename without a supported document extension.
@@ -43,7 +49,7 @@ export const isDocument = (p) => isMarkdown(p) || isFlow(p) || isCanvas(p);
  */
 export function baseName(p) {
   const file = p.split('/').pop();
-  return file.replace(/\.(md|flow|canvas)$/i, '');
+  return file.replace(/\.(md|flow|canvas|tagdoc)$/i, '');
 }
 
 /**
@@ -59,6 +65,9 @@ export function displayName(p, hideFlowExtension = true, showMarkdownExtension =
     return showMarkdownExtension ? file : baseName(p);
   }
   if (isCanvas(p)) {
+    return baseName(p);
+  }
+  if (isTagDocument(p)) {
     return baseName(p);
   }
   return hideFlowExtension ? baseName(p) : file;
@@ -228,13 +237,13 @@ export function resolveLink(target, paths) {
   const t = target
     .trim()
     .toLowerCase()
-    .replace(/\.(md|flow|canvas)$/i, '');
+    .replace(/\.(md|flow|canvas|tagdoc)$/i, '');
   if (!t) {
     return null;
   }
   let best = null;
   for (const p of paths) {
-    const lower = p.toLowerCase().replace(/\.(md|flow|canvas)$/i, '');
+    const lower = p.toLowerCase().replace(/\.(md|flow|canvas|tagdoc)$/i, '');
     if (lower === t) {
       return p;
     }
@@ -257,6 +266,29 @@ function parsedFile(content) {
   hit = { targets, tags };
   fileCache.set(content, hit);
   return hit;
+}
+
+function tagDocumentIndexData(source) {
+  const document = JSON.parse(source);
+  if (
+    document?.type !== 'tagline-document' ||
+    document.version !== 1 ||
+    document.content?.type !== 'doc'
+  ) {
+    throw new Error('Unsupported Tagline document structure.');
+  }
+  const links = [];
+  const visit = (node) => {
+    if (!node || typeof node !== 'object') {
+      return;
+    }
+    if (node.type === 'wikiLink' && typeof node.attrs?.target === 'string') {
+      links.push(node.attrs.target);
+    }
+    node.content?.forEach(visit);
+  };
+  visit(document.content);
+  return { links, tags: document.metadata?.tags };
 }
 
 function extractCanvasTargets(content) {
@@ -330,6 +362,14 @@ export function buildIndex(contents) {
       const parsed = extractCanvasTargets(raw);
       targets = parsed.targets;
       docTags = parsed.tags;
+    } else if (isTagDocument(p)) {
+      try {
+        const parsed = tagDocumentIndexData(raw);
+        targets = parsed.links;
+        docTags = normalizeMetadataTags(parsed.tags);
+      } catch (error) {
+        console.warn(`Could not index ${p}: ${error.message}`);
+      }
     } else {
       // Flow cells hold wiki links just like note paragraphs; index the
       // cell text rather than the surrounding JSON so only real content is parsed.
@@ -350,7 +390,7 @@ export function buildIndex(contents) {
         (unresolved[target] ||= new Set()).add(p);
       }
     }
-    if (!isCanvas(p)) {
+    if (!isCanvas(p) && !isTagDocument(p)) {
       const content = isFlow(p) ? flowDocument(raw).cells : raw;
       for (const href of extractMarkdownLinks(content)) {
         const resolved = resolveDocumentTarget(href, p, paths);
@@ -387,7 +427,7 @@ export function buildIndex(contents) {
  * @returns {string} - The content with updated wiki links.
  */
 export function rewriteLinks(content, oldPath, newPath, allPaths, keepExtension = false) {
-  const newName = keepExtension ? newPath : newPath.replace(/\.(md|flow)$/i, '');
+  const newName = keepExtension ? newPath : newPath.replace(/\.(md|flow|canvas|tagdoc)$/i, '');
   return content.replace(WIKILINK_RE, (full, bang, target, heading = '', alias = '') => {
     const resolved = resolveLink(target, allPaths);
     if (resolved !== oldPath) {
@@ -395,6 +435,45 @@ export function rewriteLinks(content, oldPath, newPath, allPaths, keepExtension 
     }
     return `${bang}[[${newName}${heading}${alias}]]`;
   });
+}
+
+export function rewriteTagDocumentLinks(
+  content,
+  oldPath,
+  newPath,
+  allPaths,
+  keepExtension = false
+) {
+  let document;
+  try {
+    document = JSON.parse(content);
+  } catch {
+    return content;
+  }
+  if (
+    document?.type !== 'tagline-document' ||
+    document.version !== 1 ||
+    document.content?.type !== 'doc'
+  ) {
+    return content;
+  }
+  const newTarget = keepExtension ? newPath : newPath.replace(/\.(md|flow|canvas|tagdoc)$/i, '');
+  let changed = false;
+  const rewrite = (node) => {
+    if (
+      node?.type === 'wikiLink' &&
+      typeof node.attrs?.target === 'string' &&
+      resolveLink(node.attrs.target, allPaths) === oldPath
+    ) {
+      node.attrs.target = newTarget;
+      changed = true;
+    }
+    if (Array.isArray(node?.content)) {
+      node.content.forEach(rewrite);
+    }
+  };
+  rewrite(document.content);
+  return changed ? `${JSON.stringify(document, null, 2)}\n` : content;
 }
 
 /** Rewrite links in valid flow cells without modifying unrelated JSON fields. */

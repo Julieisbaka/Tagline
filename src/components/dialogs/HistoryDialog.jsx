@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useI18n } from '../../lib/i18n/i18n.js';
-import { baseName, isCanvas, isFlow } from '../../lib/vault/vault.js';
+import { baseName, isCanvas, isFlow, isTagDocument } from '../../lib/vault/vault.js';
 import JsonEditor from '../JsonEditor.jsx';
 import { useConfirm } from './ConfirmProvider.jsx';
 
@@ -105,7 +105,7 @@ export default function HistoryDialog({ path, onRestore, onClose, settings }) {
                 ))}
               </select>
             </label>
-            {isFlow(path) || isCanvas(path) ? (
+            {isFlow(path) || isCanvas(path) || isTagDocument(path) ? (
               <JsonEditor
                 className='history-json-preview'
                 label={t('Revision preview')}

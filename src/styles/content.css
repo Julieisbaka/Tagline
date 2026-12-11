@@ -175,6 +175,19 @@
   max-width: 100%;
 }
 
+.markdown-body [data-tagline-card] {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin: 1rem 0;
+  padding: 0.25rem 1rem;
+}
+
+.markdown-body [data-tagline-citation] {
+  border-left: 3px solid var(--accent);
+  margin: 0.5rem 0;
+  padding-left: 0.75rem;
+}
+
 /*
  * Highlighted-only mode: in paragraphs that contain highlights, collapse all
  * non-highlighted text (font-size 0) so only what you would read aloud remains.

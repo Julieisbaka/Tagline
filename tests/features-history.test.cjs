@@ -21,6 +21,23 @@ test('platform: case-only revision history rename preserves revisions', async (t
   assert.equal(await history.read('note.md', revisions[1].id), 'one');
 });
 
+test('Tagline document revision history stores and restores source JSON verbatim', async (t) => {
+  const { createRevisionHistory } = require('../electron/revisionHistory.cjs');
+  const root = await fsAsync.mkdtemp(path.join(os.tmpdir(), 'tagline-tagdoc-history-'));
+  t.after(() => fsAsync.rm(root, { recursive: true, force: true }));
+  const history = createRevisionHistory({
+    getVaultRoot: () => root,
+    resolveInVault: (rel) => path.join(root, rel),
+  });
+  const original = '{"type":"tagline-document","version":1,"incomplete":';
+  await fsAsync.writeFile(path.join(root, 'Draft.tagdoc'), original);
+  const next = '{"type":"tagline-document","version":1,"metadata":{},"content":{}}';
+  await history.snapshot('Draft.tagdoc', next, 10);
+  const revisions = await history.list('Draft.tagdoc');
+  assert.equal(revisions.length, 1);
+  assert.equal(await history.read('Draft.tagdoc', revisions[0].id), original);
+});
+
 test('platform: revision history rejects symlinks in document directories and Canvas temporary files', async (t) => {
   const { createRevisionHistory } = require('../electron/revisionHistory.cjs');
   const root = await fsAsync.mkdtemp(path.join(os.tmpdir(), 'tagline-history-links-'));

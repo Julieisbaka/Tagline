@@ -5,9 +5,11 @@ import {
   isCanvas,
   isFlow,
   isMarkdown,
+  isTagDocument,
   resolveLink,
   rewriteFlowLinks,
   rewriteLinks,
+  rewriteTagDocumentLinks,
 } from './vault.js';
 import { parseCanvas, serializeCanvas } from '../canvas/canvas.js';
 import { flushPendingEdits } from './pendingEdits.js';
@@ -418,14 +420,20 @@ export function useVault(autoRelink = true, historyRetention = 50, canvasHistory
         }
         to = result.path;
         const moved = paths.filter((p) => p === from || p.startsWith(from + '/'));
-        for (const p of autoRelink ? paths.filter((p) => isMarkdown(p) || isFlow(p)) : []) {
+        for (const p of autoRelink
+          ? paths.filter((p) => isMarkdown(p) || isFlow(p) || isTagDocument(p))
+          : []) {
           let updated = all[p];
-          for (const oldPath of moved.filter((m) => isMarkdown(m) || isFlow(m))) {
+          for (const oldPath of moved.filter(
+            (m) => isMarkdown(m) || isFlow(m) || isTagDocument(m)
+          )) {
             const newPath = to + oldPath.slice(from.length);
             // Links to a flow keep their extension so they still resolve once renamed.
             updated = isFlow(p)
               ? rewriteFlowLinks(updated, oldPath, newPath, paths)
-              : rewriteLinks(updated, oldPath, newPath, paths, isFlow(oldPath));
+              : isTagDocument(p)
+                ? rewriteTagDocumentLinks(updated, oldPath, newPath, paths, isFlow(oldPath))
+                : rewriteLinks(updated, oldPath, newPath, paths, isFlow(oldPath));
           }
           const destination = moved.includes(p) ? to + p.slice(from.length) : p;
           if (updated !== all[p]) {

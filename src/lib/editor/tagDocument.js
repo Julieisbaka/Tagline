@@ -158,6 +158,12 @@ export function createTagDocument(content = { type: 'doc', content: [{ type: 'pa
 export function tagDocumentSearchData(source) {
   const document = parseTagDocument(source);
   const content = schema.nodeFromJSON(document.content);
+  const links = [];
+  content.descendants((node) => {
+    if (node.type.name === 'wikiLink' && node.attrs.target) {
+      links.push(node.attrs.target);
+    }
+  });
   const text = content.textBetween(0, content.content.size, '\n', (node) => {
     if (node.type.name === 'hardBreak') {
       return '\n';
@@ -176,7 +182,7 @@ export function tagDocumentSearchData(source) {
     }
     return '';
   });
-  return { text, tags: document.metadata.tags };
+  return { text, tags: document.metadata.tags, links };
 }
 
 export function tagDocumentText(source) {
