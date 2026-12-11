@@ -29,6 +29,8 @@ Review the rendered note without editing its text.
 
 Switch modes from the note header. In Visual mode, use the Properties section to add, edit, and remove YAML frontmatter properties and tags without editing raw YAML. In Read mode, properties are read-only; choose **Edit properties in Source** to switch to Source mode. Tagline reads tags only from the note's `tags` frontmatter property. Choose **Split view** in Visual or Source mode to see a live preview beside the editor.
 
+For an existing `.tagdoc` document, Visual mode provides headings, text formatting, wiki links, find and replace, and buttons to insert structured cards and citations. JSON source mode edits the document directly; invalid source stays available for correction instead of being rendered. Some Markdown-note workflows, including the Properties panel, speech documents and export, are not yet available for `.tagdoc` files.
+
 Spellcheck is optional and configured separately for Visual, Source, and Flow editors in **Settings \> Editors**. Electron's Hunspell dictionaries are used on Windows and Linux; Electron uses the macOS system spellchecker on macOS. Right-click an underlined word to choose a suggestion or add it to the dictionary. Manage custom words in the **Custom dictionary** section of Editors settings.
 
 ## Format a debate card {#evidence-card}

@@ -26,7 +26,11 @@ function checkJsonValue(value, ancestors = new Set()) {
   if (ancestors.has(value)) {
     throw new Error('Document contains a circular reference.');
   }
-  if (!Array.isArray(value) && Object.getPrototypeOf(value) !== Object.prototype) {
+  if (
+    !Array.isArray(value) &&
+    Object.getPrototypeOf(value) !== Object.prototype &&
+    Object.getPrototypeOf(value) !== null
+  ) {
     throw new Error('Document contains a value that JSON cannot preserve.');
   }
   if (Object.getOwnPropertySymbols(value).length) {

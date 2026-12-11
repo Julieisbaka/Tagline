@@ -7,6 +7,7 @@
   "electron": { "runtime": "electron", "file": "tests/electron-smoke.cjs" },
   "semantic": { "runtime": "node", "file": "tests/semantic-smoke.cjs", "build": false },
   "search": { "runtime": "node", "file": "tests/search-smoke.cjs" },
+  "tag-document": { "runtime": "node", "file": "tests/tag-document-smoke.cjs" },
   "features": { "runtime": "electron", "file": "tests/features-smoke.cjs" },
   "canvas": { "runtime": "node", "file": "tests/canvas-smoke.cjs" },
   "speech": { "runtime": "node", "file": "tests/speech-smoke.cjs" },

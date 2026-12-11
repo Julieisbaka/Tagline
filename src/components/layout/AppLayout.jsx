@@ -365,6 +365,8 @@ function AppLayoutContent({ app }) {
           content={activeContent}
           mode={mode}
           setMode={setMode}
+          noteNames={noteNames}
+          notify={notify}
           onChange={(text) => v.updateContent(tab.path, text)}
           onOpenLink={openLink}
           onOpenHistory={() => openHistory(tab.path)}

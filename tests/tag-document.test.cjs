@@ -26,6 +26,29 @@ test('JSON document preserves metadata and structured evidence on a round trip',
   assert.deepEqual(parseTagDocument(serializeTagDocument(doc)), doc);
 });
 
+test('JSON document serializes Tiptap attribute objects without losing structured links', async () => {
+  const { getSchema } = await import('@tiptap/core');
+  const { visualExtensions } = await import('../src/lib/editor/visualExtensions.js');
+  const { Card, Citation } = await import('../src/lib/editor/debateNodes.js');
+  const { createTagDocument, parseTagDocument, serializeTagDocument } =
+    await import('../src/lib/editor/tagDocument.js');
+  const schema = getSchema([...visualExtensions(), Card, Citation]);
+  const tiptap = schema
+    .nodeFromJSON({
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'wikiLink', attrs: { target: 'Other', alias: 'Source' } }],
+        },
+      ],
+    })
+    .toJSON();
+  const parsed = parseTagDocument(serializeTagDocument(createTagDocument(tiptap)));
+  assert.equal(parsed.content.content[0].content[0].attrs.target, 'Other');
+  assert.equal(parsed.content.content[0].content[0].attrs.alias, 'Source');
+});
+
 test('JSON document rejects malformed, newer, or unrepresentable content without dropping it', async () => {
   const { createTagDocument, parseTagDocument, serializeTagDocument } =
     await import('../src/lib/editor/tagDocument.js');

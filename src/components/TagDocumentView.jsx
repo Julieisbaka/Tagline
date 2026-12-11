@@ -1,21 +1,41 @@
-import { EditorContent, useEditor } from '@tiptap/react';
+import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { binding, KEYBINDINGS, matchesBinding } from '../lib/commands/keybindings.js';
 import { Card, Citation } from '../lib/editor/debateNodes.js';
 import { parseTagDocument, serializeTagDocument } from '../lib/editor/tagDocument.js';
 import { visualExtensions } from '../lib/editor/visualExtensions.js';
 import { baseName } from '../lib/vault/vault.js';
 import { useI18n } from '../lib/i18n/i18n.js';
+import EditorLinkForm from './EditorLinkForm.jsx';
+import EditorToolbar from './EditorToolbar.jsx';
 import JsonEditor from './JsonEditor.jsx';
+import VisualFindReplace from './VisualFindReplace.jsx';
+
+const toolbarItems = [
+  'pocket',
+  'hat',
+  'block',
+  'tag',
+  'cite',
+  'underline',
+  'emphasis',
+  'highlight',
+  'clear-format',
+  'link',
+  'find',
+];
 
 export default function TagDocumentView({
   path,
   content,
   mode,
   setMode,
+  noteNames,
   onChange,
   onOpenLink,
   onOpenHistory,
   onRename,
+  notify,
   settings,
 }) {
   const { t } = useI18n();
@@ -23,6 +43,8 @@ export default function TagDocumentView({
   const [renameError, setRenameError] = useState('');
   const [renameSubmitting, setRenameSubmitting] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [findOpen, setFindOpen] = useState(false);
   const lastSaved = useRef(content);
   const parsed = useMemo(() => {
     try {
@@ -63,10 +85,60 @@ export default function TagDocumentView({
           }
           return false;
         },
+        handleKeyDown(_view, event) {
+          if (event.isComposing || mode !== 'visual') {
+            return false;
+          }
+          const command = KEYBINDINGS.find(
+            (item) =>
+              item.scope === 'editor' &&
+              matchesBinding(event, binding(item.id, settings.keybindings))
+          );
+          const current = editorRef.current;
+          if (!command || !current) {
+            return false;
+          }
+          const level = ['pocket', 'hat', 'block', 'tag'].indexOf(command.id);
+          if (level >= 0) {
+            current.commands.toggleHeading({ level: level + 1 });
+          } else if (['bold', 'cite'].includes(command.id)) {
+            current.commands.toggleBold();
+          } else if (command.id === 'italic') {
+            current.commands.toggleItalic();
+          } else if (['underline', 'underline-alt'].includes(command.id)) {
+            current.commands.toggleUnderline();
+          } else if (command.id === 'emphasis') {
+            current.chain().toggleBold().toggleUnderline().run();
+          } else if (command.id === 'highlight') {
+            current.commands.toggleHighlight();
+          } else if (command.id === 'clear-format') {
+            current.commands.unsetAllMarks();
+          } else if (command.id === 'find') {
+            setFindOpen(true);
+          } else {
+            return false;
+          }
+          event.preventDefault();
+          return true;
+        },
       },
     },
     [path, mode]
   );
+  const editorRef = useRef(null);
+  editorRef.current = editor;
+  useEditorState({
+    editor,
+    selector: ({ editor: current }) =>
+      current
+        ? [
+            ...[1, 2, 3, 4].map((level) => current.isActive('heading', { level })),
+            current.isActive('bold'),
+            current.isActive('underline'),
+            current.isActive('highlight'),
+          ]
+        : [],
+  });
   useEffect(() => {
     if (!editor || !parsed.document || content === lastSaved.current) {
       return;
@@ -92,7 +164,27 @@ export default function TagDocumentView({
       }
     });
   };
-  const insertNode = (node) => editor?.chain().focus().insertContent(node).run();
+  const insertNode = (node) => {
+    const inserted = editor?.chain().focus().insertContent(node).run();
+    if (!inserted) {
+      notify(t('Could not insert content at the current position.'));
+    }
+    return inserted;
+  };
+  const insertLink = (target) => {
+    const match = /^([^\]|#]+)(?:#([^\]|]*))?(?:\|([^\]]*))?$/.exec(target);
+    if (!match) {
+      return;
+    }
+    if (
+      insertNode({
+        type: 'wikiLink',
+        attrs: { target: match[1], heading: match[2] || '', alias: match[3] || '', embed: false },
+      })
+    ) {
+      setLinkOpen(false);
+    }
+  };
 
   return (
     <div className='note-view'>
@@ -133,7 +225,7 @@ export default function TagDocumentView({
                       {
                         type: 'heading',
                         attrs: { level: 4 },
-                        content: [{ type: 'text', text: 'Claim' }],
+                        content: [{ type: 'text', text: t('Claim') }],
                       },
                       { type: 'paragraph' },
                     ],
@@ -176,7 +268,61 @@ export default function TagDocumentView({
                 {t('Could not save document edits: {error}', { error: saveError })}
               </div>
             )}
-            <EditorContent editor={editor} />
+            <div className='visual-editor'>
+              {mode === 'visual' && editor && settings.visualToolbar && (
+                <EditorToolbar
+                  items={toolbarItems}
+                  keybindings={settings.keybindings}
+                  active={{
+                    ...Object.fromEntries(
+                      ['pocket', 'hat', 'block', 'tag'].map((id, index) => [
+                        id,
+                        editor.isActive('heading', { level: index + 1 }),
+                      ])
+                    ),
+                    cite: editor.isActive('bold'),
+                    underline: editor.isActive('underline'),
+                    highlight: editor.isActive('highlight'),
+                    link: linkOpen,
+                    find: findOpen,
+                  }}
+                  actions={{
+                    ...Object.fromEntries(
+                      ['pocket', 'hat', 'block', 'tag'].map((id, index) => [
+                        id,
+                        () =>
+                          editor
+                            .chain()
+                            .focus()
+                            .toggleHeading({ level: index + 1 })
+                            .run(),
+                      ])
+                    ),
+                    cite: () => editor.chain().focus().toggleBold().run(),
+                    underline: () => editor.chain().focus().toggleUnderline().run(),
+                    emphasis: () => editor.chain().focus().toggleBold().toggleUnderline().run(),
+                    highlight: () => editor.chain().focus().toggleHighlight().run(),
+                    'clear-format': () => editor.chain().focus().unsetAllMarks().run(),
+                    link: () => setLinkOpen((open) => !open),
+                    find: () => setFindOpen((open) => !open),
+                  }}
+                />
+              )}
+              {mode === 'visual' && editor && findOpen && (
+                <VisualFindReplace editor={editor} onClose={() => setFindOpen(false)} />
+              )}
+              {mode === 'visual' && editor && linkOpen && (
+                <EditorLinkForm
+                  noteNames={noteNames}
+                  onInsert={insertLink}
+                  onClose={() => {
+                    setLinkOpen(false);
+                    editor.view.focus();
+                  }}
+                />
+              )}
+              <EditorContent editor={editor} />
+            </div>
           </>
         )}
       </div>

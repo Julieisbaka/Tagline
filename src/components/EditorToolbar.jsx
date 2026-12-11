@@ -18,7 +18,7 @@ const ACTIONS = [
   ['send-card', 'Send card'],
 ];
 
-export default function EditorToolbar({ actions, active = {}, keybindings }) {
+export default function EditorToolbar({ actions, active = {}, keybindings, items }) {
   const { t } = useI18n();
   const [focused, setFocused] = useState(0);
   return (
@@ -42,7 +42,7 @@ export default function EditorToolbar({ actions, active = {}, keybindings }) {
         buttons[next]?.focus();
       }}
     >
-      {ACTIONS.map(([id, label], index) => (
+      {ACTIONS.filter(([id]) => !items || items.includes(id)).map(([id, label], index) => (
         <button
           key={id}
           type='button'
