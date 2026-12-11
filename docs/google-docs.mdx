@@ -25,6 +25,8 @@ Tagline uses PKCE, a random state value, and a temporary callback listener bound
 
 **Disconnecting:** Disconnect Google Docs removes the selected local connection and encrypted credentials, but does not revoke Google's authorization grant. To revoke it, remove Tagline from your [Google Account connections](https://myaccount.google.com/connections). If authorization expires or is revoked, Tagline displays a reconnect error. Uploads are not retried automatically because a network failure may leave document creation uncertain.
 
+**Reset or repair connections:** **Reset all connections** in Settings removes every saved local connection and its encrypted credentials; it does not revoke Google grants, delete scripts or deployments, or change documents. If the saved connection file cannot be read, Tagline backs up the unreadable file in the app profile, starts with no connections, and shows a recovery notice. Choose **Reset connections** there to clear the broken configuration, then connect again. Saving a working connection clears the notice.
+
 ## Set up an Apps Script webhook {#webhook}
 
 Use the webhook when you need to run transfers through a Google account and folder you control. A direct connection and webhook connections can coexist.
@@ -56,7 +58,7 @@ Tagline shows the verified email for each saved connection. Select a connection 
 
 - From a note, choose **Export &gt; Google Docs &gt; Send to Google Docs**. Tagline sends the entire note, including unsaved edits, as HTML. Pandoc is not required. As with HTML export, wiki links become labels and images are omitted.
 - For an existing file, open **Settings &gt; Integrations &gt; Google Docs / Drive** and choose **Upload DOCX or HTML...**. Supported extensions are `.docx`, `.html`, and `.htm`; the unencoded file-size limit is 5 MiB.
-- Review the document name and destination in the native confirmation dialog. A successful creation returns code `201` and offers an **Open Google Doc** button.
+- Review the document name and destination in the native confirmation dialog. A successful creation shows the new document title and destination account, with an **Open Google Doc** button. The internal HTTP status code is recorded in diagnostic logs instead of being shown in the confirmation.
 
 Both connection methods create a new Google Doc. They do not overwrite existing documents or change their sharing permissions. With a webhook destination folder, its existing permissions may be inherited.
 

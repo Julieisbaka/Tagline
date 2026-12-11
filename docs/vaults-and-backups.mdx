@@ -7,7 +7,7 @@ description: "Manage Tagline vaults, make backups, restore file history, and rec
 
 A vault is a folder on your computer. Notes are Markdown files; flows and canvases are `.flow` and `.canvas` files. The vault also contains a hidden `.tagline` folder with information such as revision history. Include hidden files when copying it.
 
-Symbolic links (including junctions) are not followed when Tagline reads a vault. A link with a document extension inside the vault is skipped by the file tree, snapshots, and search, so files outside the vault cannot be read through it.
+Symbolic links (including junctions) are not followed when Tagline reads a vault. A link with a document extension inside the vault is skipped by the file tree, snapshots, and search, so files outside the vault cannot be read through it. Paths using `..`, absolute paths, or links that resolve outside the vault are rejected for reads, writes, renames, and deletes.
 
 Application settings and downloaded models live in the app profile, not in the vault. Find its location in **Settings &gt; Installation**. A vault copy alone does not preserve those profile items.
 
@@ -16,6 +16,10 @@ Application settings and downloaded models live in the app profile, not in the v
 On the welcome screen choose **Recent vaults**, or with a vault open run **Open another vault** from the command palette. The **Manage vaults** dialog shows saved vault names and paths. Open a listed vault, choose **Add existing or create vault…**, create a sample vault, or show a folder in your file explorer. If a folder is reported missing, check its path and whether the drive is connected.
 
 **Remove from list** forgets the entry; it does not delete the folder. If you move a vault yourself, add it again at its new location.
+
+## Edit alongside other apps {#external-edits}
+
+Vault files are ordinary files on disk. If another editor or a cloud sync changes a note after Tagline read it, autosave does not overwrite it silently: Tagline warns that the file changed outside the app. Choose **Use version on disk** to discard your unsaved edits and load the external version, **Overwrite with my version** to replace the external changes, or **Cancel** to leave the file unchanged and keep your in-app edits. Reload the vault before editing again after a cancel. Pause sync while making important edits and keep independent backups.
 
 ## Make a separate backup {#backup}
 
@@ -40,6 +44,8 @@ If a flow or canvas becomes invalid, Tagline may offer to restore the most recen
 ## Upgrade or restore a vault {#migration}
 
 Some older vaults need only metadata adoption and can open without a wizard. When a data-transforming upgrade is required, Tagline shows a migration wizard before opening the vault. Pause sync, close other editors, review the steps, and choose **Back up and upgrade**. Tagline upgrades a separate copy and keeps the original beside the vault as `.tagline-backup-<id>` (with a suffix if needed). **Cancel** leaves the vault unchanged.
+
+The bundled Migrator extension moves legacy inline `#tags` from note text into each note's frontmatter `tags` property. Open Migrator from the ribbon and choose **Migrate inline tags**; its steps run through the same wizard, which backs up the vault before changing documents.
 
 The parent folder must be writable and have room for a full copy. Migrations refuse linked files or directories and special files. Keep an independent backup; a migration backup is not a guarantee against filesystem corruption or power loss.
 
