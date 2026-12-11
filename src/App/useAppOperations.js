@@ -21,7 +21,6 @@ import {
 
 export function useAppOperations({
   settings,
-  updateSettings,
   v,
   tabs,
   favorites,
@@ -95,10 +94,6 @@ export function useAppOperations({
   const prompt = (title, initial, onSubmit) =>
     setModal({ type: 'prompt', title, initial, onSubmit });
 
-  const ensureSpeechDoc = useCallback(async () => {
-    throw new Error(t('This Markdown workflow is retired. Use JSON documents.'));
-  }, [t]);
-
   const doRename = async (from, to, onError) => {
     // Prevent duplicate submissions while a rename is in flight
     // Caller is responsible for checking/submitting state
@@ -109,9 +104,6 @@ export function useAppOperations({
     }
     tabs.renamePath(from, result);
     favorites.rename(from, result);
-    if (settings.speechDoc === from || settings.speechDoc.startsWith(from + '/')) {
-      updateSettings({ speechDoc: result + settings.speechDoc.slice(from.length) });
-    }
     if (onError) {
       onError(null, result);
     }
@@ -231,16 +223,6 @@ export function useAppOperations({
         notify(t('Moved “{name}” to trash', { name: node.name }));
       }
     },
-    setSpeechDoc: async (path) => {
-      try {
-        const selected = await ensureSpeechDoc(path);
-        if (selected) {
-          notify(t('Speech doc set to “{name}”', { name: baseName(selected) }));
-        }
-      } catch (error) {
-        notify(error.message);
-      }
-    },
   };
 
   return {
@@ -248,7 +230,6 @@ export function useAppOperations({
     open,
     openLink,
     prompt,
-    ensureSpeechDoc,
     doRename,
     insertCitation,
     ext,

@@ -15,7 +15,6 @@ const ACTIONS = [
   ['clear-format', 'Clear formatting'],
   ['link', 'Link'],
   ['find', 'Find and replace'],
-  ['send-card', 'Send card'],
 ];
 
 export default function EditorToolbar({ actions, active = {}, keybindings, items }) {

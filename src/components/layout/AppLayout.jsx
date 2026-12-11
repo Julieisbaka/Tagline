@@ -124,7 +124,6 @@ function AppLayoutContent({ app }) {
     actions,
     open,
     openLink,
-    sendCard,
     setMode,
     editorRef,
     visualRef,
@@ -134,7 +133,6 @@ function AppLayoutContent({ app }) {
     notify,
     insertCitation,
     setVisualEditor,
-    speechDoc,
     favorites,
   } = app;
   const switcherScorer = useMemo(() => {
@@ -177,8 +175,6 @@ function AppLayoutContent({ app }) {
       update={updateSettings}
       extensions={ext}
       initialSection={modal?.section}
-      speechDoc={speechDoc}
-      onSelectSpeechDoc={actions.setSpeechDoc}
       onOpenCaselist={ctx.openCaselist}
       onOpenTabroom={ctx.openTabroom}
       onClose={() => setModal(null)}
@@ -415,7 +411,6 @@ function AppLayoutContent({ app }) {
         onChange={(text) => v.updateContent(tab.path, text)}
         onOpenLink={openLink}
         onTagClick={(tag) => setModal({ type: 'search', query: `tag:${tag} ` })}
-        onSendCard={sendCard}
         onCursor={(pos) => (cursorRef.current = pos)}
         onCursorStats={setStats}
         onRename={(path, title) => doRename(path, renameTarget({ type: 'file', path }, title))}
@@ -534,9 +529,6 @@ function AppLayoutContent({ app }) {
           value={settings.statusBarItems}
           onChange={(statusBarItems) => updateSettings({ statusBarItems })}
           renderItem={(id) => {
-            if (id === 'speechDoc') {
-              return null;
-            }
             if (!activePath) {
               return null;
             }

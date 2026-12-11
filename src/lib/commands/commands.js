@@ -127,10 +127,8 @@ export function buildCommands(ctx, overrides = {}) {
         ctx.testHypothesis
       ),
       c('highlight-only', 'Toggle highlighted-only reading', ctx.toggleHighlightOnly),
-      c('send-card', 'Send card under cursor to speech doc', ctx.sendCard),
       c('insert-template', 'Insert template at cursor', ctx.insertTemplate),
       c('apply-template', 'Apply template to current note', ctx.applyTemplate),
-      c('set-speech', 'Speech doc: use current file as speech doc', ctx.setCurrentAsSpeechDoc),
       c('rename', 'Rename current file', ctx.renameCurrent),
       c('delete', 'Delete current file', ctx.deleteCurrent),
       c('reveal', 'Reveal current file in file explorer', ctx.revealCurrent),
@@ -142,10 +140,8 @@ export function buildCommands(ctx, overrides = {}) {
     'export-note',
     'test-hypothesis',
     'highlight-only',
-    'send-card',
     'insert-template',
     'apply-template',
-    'set-speech',
   ];
   const available = list.filter(
     (item) =>

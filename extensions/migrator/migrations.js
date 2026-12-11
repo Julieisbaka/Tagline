@@ -142,7 +142,7 @@ export function migrationSteps() {
 
 export function tagMigrationStep() {
   return {
-    version: 2,
+    version: 4,
     title: 'Migrate inline tags to structured tags',
     description: 'Move inline #tags from note text into the frontmatter tags property.',
     async up(stagingRoot) {

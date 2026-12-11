@@ -13,7 +13,6 @@ export const STATUS_ITEMS = [
   { id: 'highlighted', title: 'Highlighted words and reading time' },
   { id: 'estimate', title: 'Speech estimate type' },
   { id: 'readability', title: 'Readability' },
-  { id: 'speechDoc', title: 'Speech document' },
   { id: 'mode', title: 'Editing mode' },
 ];
 

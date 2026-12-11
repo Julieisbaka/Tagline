@@ -152,17 +152,6 @@ export default function ReadingSettings({ settings, update, contents = {} }) {
   };
   return (
     <section className='reading-settings'>
-      <SettingsGroup title={t('Sending evidence')}>
-        <label className='setting-row'>
-          <span>{t('Warn before sending evidence already in the speech document')}</span>
-          <input
-            type='checkbox'
-            data-setting='warnDuplicateSend'
-            checked={settings.warnDuplicateSend}
-            onChange={(event) => update({ warnDuplicateSend: event.target.checked })}
-          />
-        </label>
-      </SettingsGroup>
       <SettingsGroup title={t('Personal speech calibration')}>
         <p>
           {t(

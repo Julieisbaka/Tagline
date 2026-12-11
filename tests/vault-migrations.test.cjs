@@ -423,6 +423,14 @@ test('JSON wizard preserves originals, reports skipped content, and rewrites doc
   const original = '# Original\n\n[[Other.md]]\n\n[Other](Other.md#heading)\n';
   await fs.writeFile(path.join(root, 'Note.md'), original);
   await fs.writeFile(path.join(root, 'Other.md'), '# Other\n');
+  await fs.mkdir(path.join(root, 'Research'));
+  await fs.writeFile(path.join(root, 'Research', 'Target.md'), '# Nested target\n');
+  await fs.mkdir(path.join(root, 'Another'));
+  await fs.writeFile(path.join(root, 'Another', 'Target.md'), '# Other nested target\n');
+  await fs.writeFile(
+    path.join(root, 'Research', 'Source.md'),
+    '# Source\n\n[Sibling](Target.md#Nested)\n'
+  );
   await fs.writeFile(path.join(root, 'Unsafe.md'), '---\ncount: 9007199254740993\n---\nText\n');
   await fs.writeFile(path.join(root, 'Collision.md'), '# Keep me\n');
   await fs.mkdir(path.join(root, 'Collision.tagdoc'));
@@ -444,7 +452,6 @@ test('JSON wizard preserves originals, reports skipped content, and rewrites doc
     path.join(root, '.tagline', 'pins.json'),
     JSON.stringify({ favorites: ['Note.md'], pinnedTabs: ['Other.md'] })
   );
-  await fs.mkdir(path.join(root, 'Research'));
   await fs.writeFile(
     path.join(root, 'Research', 'Existing.tagdoc'),
     JSON.stringify({
@@ -482,7 +489,7 @@ test('JSON wizard preserves originals, reports skipped content, and rewrites doc
     true
   );
   assert.equal(prompts.length, 2);
-  assert.match(prompts[1].detail, /2 converted, 2 kept as legacy Markdown/);
+  assert.match(prompts[1].detail, /5 converted, 2 kept as legacy Markdown/);
   const { REPORT, validateMarkdownVault } = require('../electron/markdownVaultMigration.cjs');
   const report = JSON.parse(await fs.readFile(path.join(root, REPORT), 'utf8'));
   const { parseTagDocument } = await import('../src/lib/editor/tagDocument.js');
@@ -514,6 +521,13 @@ test('JSON wizard preserves originals, reports skipped content, and rewrites doc
   assert.equal(
     existing.content.content[0].content[1].marks[0].attrs.href,
     '../Other.tagdoc?view=1#heading'
+  );
+  const nestedSource = parseTagDocument(
+    await fs.readFile(path.join(root, 'Research', 'Source.tagdoc'), 'utf8')
+  );
+  assert.equal(
+    nestedSource.content.content[1].content[0].marks[0].attrs.href,
+    'Target.tagdoc#Nested'
   );
   assert.equal(await fs.readFile(path.join(root, 'Unsupported.flow'), 'utf8'), invalidFlow);
   assert.ok(report.warnings.some((warning) => warning.includes('Unsupported.flow')));

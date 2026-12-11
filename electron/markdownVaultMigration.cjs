@@ -79,7 +79,7 @@ async function convertMarkdownVault(root, { backup } = {}) {
   }
 
   const mapping = new Map([...converted].map(([source, { entry }]) => [source, entry.destination]));
-  const target = (value, relativeTo, wiki = false) => {
+  const target = (value, relativeTo, wiki = false, markdownLink = false) => {
     if (typeof value !== 'string' || /^(?:[a-z][a-z\d+.-]*:|[\\/]|#)/i.test(value)) {
       return value;
     }
@@ -94,13 +94,13 @@ async function convertMarkdownVault(root, { backup } = {}) {
     }
     const relative = path.posix.normalize(path.posix.join(path.posix.dirname(relativeTo), decoded));
     const explicitRelative = /^\.\.?\//.test(decoded);
-    const source = resolveLink(explicitRelative ? relative : decoded, files);
+    const source = resolveLink(explicitRelative || markdownLink ? relative : decoded, files);
     const destination = mapping.get(source);
     if (!destination) {
       return value;
     }
     const next =
-      !wiki && explicitRelative
+      !wiki && (explicitRelative || markdownLink)
         ? path.posix.relative(path.posix.dirname(relativeTo), destination)
         : destination;
     return `${file === decoded ? next : encodeURI(next)}${suffix}`;
@@ -111,7 +111,7 @@ async function convertMarkdownVault(root, { backup } = {}) {
     }
     for (const mark of node.marks || []) {
       if (mark.type === 'link' && mark.attrs) {
-        mark.attrs.href = target(mark.attrs.href, file);
+        mark.attrs.href = target(mark.attrs.href, file, false, true);
       }
     }
     for (const child of node.content || []) {
@@ -187,12 +187,16 @@ async function convertMarkdownVault(root, { backup } = {}) {
     if (!pins) {
       report.warnings.push('Pinned items are invalid and were left unchanged.');
     } else {
-      const after = serializePins({
-        favorites: pins.favorites.map((file) => mapping.get(file) || file),
-        pinnedTabs: pins.pinnedTabs.map((file) => mapping.get(file) || file),
-      });
-      await fs.writeFile(path.join(root, pinsPath), after);
-      report.references.push({ path: pinsPath, outputHash: hash(after) });
+      const favorites = pins.favorites.map((file) => mapping.get(file) || file);
+      const pinnedTabs = pins.pinnedTabs.map((file) => mapping.get(file) || file);
+      if (
+        favorites.some((file, index) => file !== pins.favorites[index]) ||
+        pinnedTabs.some((file, index) => file !== pins.pinnedTabs[index])
+      ) {
+        const after = serializePins({ favorites, pinnedTabs });
+        await fs.writeFile(path.join(root, pinsPath), after);
+        report.references.push({ path: pinsPath, outputHash: hash(after) });
+      }
     }
   }
   report.summary = {

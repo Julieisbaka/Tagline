@@ -154,8 +154,6 @@ export function useAppCommandContext({
       setMode('read');
       setHighlightOnly((h) => !h);
     },
-    sendCard: retiredMarkdown,
-    setCurrentAsSpeechDoc: retiredMarkdown,
     renameCurrent: () =>
       activePath &&
       actions.rename({ type: 'file', path: activePath, name: activePath.split('/').pop() }),

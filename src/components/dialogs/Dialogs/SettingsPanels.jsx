@@ -98,9 +98,6 @@ export default function SettingsPanels({
             />
           </SettingRow>
         </SettingsGroup>
-        <p className='settings-help'>
-          {t('Markdown speech documents and templates are retired. Use JSON documents.')}
-        </p>
       </section>
       <section
         data-settings-panel='editors'

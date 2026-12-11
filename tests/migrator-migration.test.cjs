@@ -29,6 +29,7 @@ Some #alpha and #Beta text.
 test('migrator moves inline tags into frontmatter and validates the result', async (t) => {
   const { migrateInlineTags, validateInlineTags, migrationSteps } =
     await import('../extensions/migrator/migrations.js');
+  const { migrations, migrationPlan } = require('../electron/vaultMigrations.cjs');
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-migrator-tags-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   const nested = path.join(root, 'Nested');
@@ -41,7 +42,8 @@ test('migrator moves inline tags into frontmatter and validates the result', asy
   await fs.writeFile(path.join(root, 'Image.png'), '\u0000');
 
   const [step] = migrationSteps();
-  assert.equal(step.version, 2);
+  assert.equal(step.version, 4);
+  assert.doesNotThrow(() => migrationPlan(0, [...migrations, step]));
   assert.equal(typeof step.up, 'function');
   assert.equal(typeof step.validate, 'function');
 

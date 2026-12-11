@@ -21,7 +21,6 @@ export default function VisualEditor({
   value,
   onChange,
   onOpenLink,
-  onSendCard,
   onSection,
   noteNames,
   notePaths,
@@ -45,7 +44,6 @@ export default function VisualEditor({
           body
       ),
     onOpenLink,
-    onSendCard,
     onSection,
     keybindings,
     notePaths,
@@ -493,7 +491,6 @@ function VisualDocument({
             'clear-format': () => editor.chain().focus().unsetAllMarks().run(),
             link: () => setLinkOpen((open) => !open),
             find: () => setFindOpen((open) => !open),
-            'send-card': () => live.current.onSendCard(),
           }}
         />
       )}

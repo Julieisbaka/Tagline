@@ -89,15 +89,6 @@
     "note": true
   },
   {
-    "id": "send-card",
-    "label": "Send card to speech doc",
-    "action": "sendCard",
-    "markdown": true,
-    "scope": "app",
-    "key": "Mod+Shift+S",
-    "note": true
-  },
-  {
     "id": "close-tab",
     "label": "Close current tab",
     "action": "closeTab",

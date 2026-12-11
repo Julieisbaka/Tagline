@@ -81,7 +81,6 @@ export default function Editor({
   notePaths,
   notify,
   onOpenLink,
-  onSendCard,
   onCursor,
   viewRef,
   keybindings,
@@ -94,7 +93,7 @@ export default function Editor({
   const [linkOpen, setLinkOpen] = useState(false);
   // Keep callbacks in a ref so extensions stay stable across renders.
   const cb = useRef({});
-  cb.current = { noteNames, notePaths, notify, onOpenLink, onSendCard, onCursor, t };
+  cb.current = { noteNames, notePaths, notify, onOpenLink, onCursor, t };
   useEffect(() => {
     if (!view || jump?.line == null) {
       return;
@@ -138,10 +137,6 @@ export default function Editor({
 
     const actions = {
       find: openSearchPanel,
-      'send-card': (view) => {
-        const { from, to, head } = view.state.selection.main;
-        cb.current.onSendCard(head, view.state.sliceDoc(from, to));
-      },
       ...SOURCE_ACTIONS,
     };
     const debateKeys = Prec.highest(
@@ -170,10 +165,6 @@ export default function Editor({
         : []),
       ...(settings.sourceAutocomplete ? [autocompletion({ override: [wikiComplete] })] : []),
       debateKeys,
-      keymap.of({
-        key: editorBinding(binding('send-card', keybindings)),
-        run: actions['send-card'],
-      }),
       ...debateDecorations,
       extensionDiagnostics,
       ...editorTheme,
@@ -336,14 +327,6 @@ export default function Editor({
               if (view && !view.destroyed) {
                 openSearchPanel(view);
               }
-            },
-            'send-card': () => {
-              const view = ownViewRef.current;
-              if (!view || view.destroyed) {
-                return;
-              }
-              const { from, to, head } = view.state.selection.main;
-              onSendCard(head, view.state.sliceDoc(from, to));
             },
           }}
         />

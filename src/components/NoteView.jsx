@@ -7,7 +7,7 @@ import { useI18n } from '../lib/i18n/i18n.js';
 import { binding, displayBinding } from '../lib/commands/keybindings.js';
 import { calibrateReading, readingAssessment, readingSeconds } from '../lib/speech/readTime.js';
 import { baseName, isFlow, outline } from '../lib/vault/vault.js';
-import { visualBlocker, visualSelection } from '../lib/editor/visualHelpers.js';
+import { visualBlocker } from '../lib/editor/visualHelpers.js';
 import { deferred } from './Deferred.jsx';
 import Icon from './Icon.jsx';
 import NoteProperties from './NoteProperties.jsx';
@@ -32,7 +32,6 @@ export default function NoteView({
   onChange,
   onOpenLink,
   onTagClick,
-  onSendCard,
   onCursor,
   onCursorStats,
   onRename,
@@ -126,17 +125,6 @@ export default function NoteView({
   const viewRef = editorRef || localRef;
   const blocker = mode === 'visual' ? visualBlocker(content) : null;
   const sourceMode = mode === 'edit' || !!blocker;
-  const sendCurrent = () => {
-    if (!sourceMode) {
-      return onSendCard(0, visualRef.current ? visualSelection(visualRef.current) : '');
-    }
-    const view = viewRef.current;
-    const selection = view?.state.selection.main;
-    return onSendCard(
-      selection?.head ?? cursor,
-      view ? view.state.sliceDoc(selection.from, selection.to) : ''
-    );
-  };
   const [cursor, setCursorState] = useState(0);
   const [visualSection, setVisualSection] = useState('');
   const setCursor = (pos) => {
@@ -345,16 +333,6 @@ export default function NoteView({
               <Icon name='highlighter' />
             </button>
           )}
-          {mode !== 'read' && (
-            <button
-              className='icon-btn'
-              aria-label={t('Send card')}
-              title={`${t('Send card')} ${displayBinding(binding('send-card', settings.keybindings))}`}
-              onClick={sendCurrent}
-            >
-              <Icon name='send' />
-            </button>
-          )}
           <button
             className='icon-btn'
             aria-label={t(mode !== 'read' ? 'Read note' : 'Edit note')}
@@ -421,7 +399,6 @@ export default function NoteView({
               notePaths={notePaths}
               notify={notify}
               onOpenLink={onOpenLink}
-              onSendCard={onSendCard}
               onCursor={setCursor}
               viewRef={viewRef}
             />
@@ -436,7 +413,6 @@ export default function NoteView({
               spellcheck={settings.visualSpellcheck}
               onReady={onVisualEditorReady}
               keybindings={settings.keybindings}
-              onSendCard={sendCurrent}
               onSection={setVisualSection}
               noteNames={noteNames}
               notePaths={notePaths}

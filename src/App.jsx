@@ -4,7 +4,6 @@ import { useConfirm } from './components/dialogs/ConfirmProvider.jsx';
 import { clampPanel, PANEL_LIMITS } from './components/layout/Splitter.jsx';
 import { useAppCommandContext } from './App/useAppCommandContext.js';
 import { useAppOperations } from './App/useAppOperations.js';
-import { containsEvidence, getSectionAt } from './lib/evidence/card.js';
 import { drainFlowFiles } from './lib/flow/drainFlowFiles.js';
 import { defaultEditorMode } from './lib/editor/editorModes.js';
 import { useI18n } from './lib/i18n/i18n.js';
@@ -21,7 +20,7 @@ import {
   isMarkdown,
   resolveLink,
 } from './lib/vault/vault.js';
-import { visualBlocker, visualSelection } from './lib/editor/visualHelpers.js';
+import { visualBlocker } from './lib/editor/visualHelpers.js';
 
 export default function App() {
   const { t } = useI18n();
@@ -115,7 +114,6 @@ export default function App() {
   const resolve = useCallback((t) => resolveLink(t, paths), [paths]);
   const activePath = tabs.activeTab?.kind === 'file' ? tabs.activeTab.path : null;
   const activeContent = activePath ? v.contents[activePath] : undefined;
-  const speechDoc = settings.speechDoc;
   const mode =
     activePath && isMarkdown(activePath)
       ? 'read'
@@ -284,7 +282,6 @@ export default function App() {
   const { setMode, open, openLink, doRename, insertCitation, ext, createAndOpen, actions } =
     useAppOperations({
       settings,
-      updateSettings,
       v,
       tabs,
       favorites,
@@ -304,69 +301,6 @@ export default function App() {
       confirm,
       t,
     });
-
-  const sendCard = useCallback(
-    async (offset = cursorRef.current, selection = '') => {
-      if (!activePath || !isMarkdown(activePath)) {
-        return;
-      }
-      if (speechDoc === activePath) {
-        return notify(t('This note is the speech doc'));
-      }
-      const text =
-        selection ||
-        (mode === 'visual' && visualRef.current
-          ? visualSelection(visualRef.current)
-          : getSectionAt(activeContent || '', offset)?.text);
-      if (!text) {
-        return notify(t('Put the cursor inside a card (under a heading) first'));
-      }
-      try {
-        let doc = speechDoc;
-        if (!isMarkdown(doc)) {
-          throw new Error(t('Speech documents must be Markdown files.'));
-        }
-        if (v.contents[doc] != null) {
-          const destination = v.contents[doc];
-          if (
-            settings.warnDuplicateSend &&
-            containsEvidence(destination, text) &&
-            !(await confirm(
-              t('This evidence is already in “{name}”. Send it again?', { name: baseName(doc) })
-            ))
-          ) {
-            return;
-          }
-          v.updateContent(doc, `${destination.trimEnd()}\n\n${text}\n`);
-          if (!(await v.flush())) {
-            return;
-          }
-        } else {
-          doc = await v.createFile(doc, `# Speech Document\n\n${text}\n`);
-          if (!doc) {
-            return;
-          }
-        }
-        updateSettings({ speechDoc: doc });
-        notify(t('Sent to {name}', { name: baseName(doc) }));
-      } catch (error) {
-        notify(error.message);
-      }
-      return undefined;
-    },
-    [
-      activePath,
-      activeContent,
-      mode,
-      speechDoc,
-      v,
-      notify,
-      updateSettings,
-      settings.warnDuplicateSend,
-      confirm,
-      t,
-    ]
-  );
 
   const { ctx, keybindingContext } = useAppCommandContext({
     t,
@@ -432,7 +366,6 @@ export default function App() {
           actions,
           open,
           openLink,
-          sendCard,
           setMode,
           editorRef,
           visualRef,
@@ -442,7 +375,6 @@ export default function App() {
           notify,
           insertCitation,
           setVisualEditor,
-          speechDoc,
           favorites,
         }}
       />

@@ -15,7 +15,7 @@ test('website build renders code-derived values from the application sources', a
 
   assert.equal(render('SETTING:templateFolder'), sources.settings.templateFolder);
   assert.equal(render('SETTING:timerFloatingWindow'), 'off');
-  assert.equal(render('KEY:send-card'), 'Mod+Shift+S');
+  assert.throws(() => render('KEY:send-card'), /Unknown shortcut/);
   assert.equal(render('KEY_WIN:flow-row'), 'Ctrl+Enter');
   assert.equal(render('KEY_MAC:flow-row'), 'Cmd+Enter');
   assert.equal(render('KEY:flow-cell-up'), 'Alt+Up');

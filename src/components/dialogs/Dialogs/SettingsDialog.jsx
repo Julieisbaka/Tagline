@@ -10,8 +10,6 @@ export function SettingsDialog({
   extensions,
   onOpenCaselist,
   onOpenTabroom,
-  speechDoc,
-  onSelectSpeechDoc,
   initialSection = 'workspace',
   contents = {},
 }) {
@@ -58,7 +56,7 @@ export function SettingsDialog({
     ['workspace', 'Workspace', 'Tabs and sidebar shortcuts'],
     ['appearance', 'Appearance', 'Themes, fonts, and styles'],
     ['editors', 'Editors', 'Note, flow, canvas, and source editors'],
-    ['general', 'Speech and reading', 'Speech documents, calibration, and timers'],
+    ['general', 'General', 'Speech timer and reading settings'],
     ['files', 'Files and folders', 'Paths, links, and file associations'],
     ['history', 'Revision history', 'Retention and canvas history'],
     ['shortcuts', 'Keyboard shortcuts', 'Command keybindings'],
@@ -215,8 +213,6 @@ export function SettingsDialog({
             settings={settings}
             update={update}
             field={field}
-            speechDoc={speechDoc}
-            onSelectSpeechDoc={onSelectSpeechDoc}
             contents={contents}
             extensions={extensions}
             onOpenCaselist={onOpenCaselist}
