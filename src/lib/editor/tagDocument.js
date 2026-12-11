@@ -1,5 +1,5 @@
 import { getSchema } from '@tiptap/core';
-import { Card, Citation } from './debateNodes.js';
+import { Card, Citation, CITATION_ATTRIBUTES } from './debateNodes.js';
 import { visualExtensions } from './visualExtensions.js';
 
 const schema = getSchema([...visualExtensions(), Card, Citation]);
@@ -88,6 +88,13 @@ function checkNode(node) {
     throw new Error(`Unknown document node: ${String(node.type)}.`);
   }
   checkAttributes(node.attrs, schema.nodes[node.type].spec, node.type);
+  if (node.type === 'citation' && node.attrs) {
+    for (const field of CITATION_ATTRIBUTES) {
+      if (node.attrs[field] !== undefined && typeof node.attrs[field] !== 'string') {
+        throw new Error(`Citation ${field} must be a string.`);
+      }
+    }
+  }
   if (node.type === 'text') {
     if (typeof node.text !== 'string' || !node.text || node.content !== undefined) {
       throw new Error('Text nodes must contain nonempty text and no child content.');

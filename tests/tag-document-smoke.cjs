@@ -33,6 +33,35 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     },
   };
   await fs.writeFile(path.join(vault, 'Evidence.tagdoc'), JSON.stringify(original));
+  await fs.writeFile(
+    path.join(vault, 'Quote.tagdoc'),
+    JSON.stringify({
+      type: 'tagline-document',
+      version: 1,
+      metadata: {},
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'card',
+            content: [
+              {
+                type: 'heading',
+                attrs: { level: 4 },
+                content: [{ type: 'text', text: 'Quote card' }],
+              },
+              {
+                type: 'citation',
+                attrs: { author: 'Jones', year: '2021', url: 'https://example.com' },
+                content: [{ type: 'text', text: 'Jones 2021' }],
+              },
+              { type: 'paragraph', content: [{ type: 'text', text: 'These are evidence words.' }] },
+            ],
+          },
+        ],
+      },
+    })
+  );
   await fs.writeFile(path.join(vault, 'Other.md'), '# Other\n');
   await fs.writeFile(path.join(profile, 'config.json'), JSON.stringify({ lastVault: vault }));
   app.setPath('userData', profile);
@@ -122,6 +151,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         assert.equal(link.attrs.target, 'Other');
         assert.equal(link.attrs.alias, 'Source');
 
+        await js("document.querySelector('.visual-document').focus()");
         wc.sendInputEvent({ type: 'keyDown', keyCode: 'F7' });
         wc.sendInputEvent({ type: 'keyUp', keyCode: 'F7' });
         await wait('!!document.querySelector(".visual-document h4")');
@@ -146,6 +176,115 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         assert.ok(types.includes('card'));
         assert.ok(types.includes('citation'));
 
+        await js(`(() => {
+          const cite = document.querySelector('.visual-document [data-tagline-citation]');
+          const range = document.createRange();
+          range.selectNodeContents(cite);
+          range.collapse(true);
+          const selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+          document.querySelector('.visual-document').focus();
+        })()`);
+        await wait(`([...document.querySelectorAll('.note-actions button')].find(
+          el => el.textContent.trim() === 'Edit citation fields'
+        ))?.disabled === false`);
+        await js(`([...document.querySelectorAll('.note-actions button')].find(
+          el => el.textContent.trim() === 'Edit citation fields'
+        )).click()`);
+        await wait("!!document.querySelector('.citation-dialog input[name=author]')");
+        await js("document.querySelector('.citation-dialog input[name=author]').focus()");
+        await wc.insertText('Jones');
+        await js("document.querySelector('.citation-dialog input[name=year]').focus()");
+        await wc.insertText('2021');
+        await js("document.querySelector('.citation-dialog button[type=submit]').click()");
+        await wait("!document.querySelector('.citation-dialog')");
+        await delay(800);
+        const cited = JSON.parse(await fs.readFile(path.join(vault, 'Evidence.tagdoc'), 'utf8'));
+        const citedNodes = [];
+        const collectCites = (node) => {
+          if (node.type === 'citation') {
+            citedNodes.push(node);
+          }
+          node.content?.forEach(collectCites);
+        };
+        collectCites(cited.content);
+        assert.equal(citedNodes[0].attrs.author, 'Jones');
+        assert.equal(citedNodes[0].attrs.year, '2021');
+        assert.match(citedNodes[0].content[0].text, /Jones 2021/);
+
+        const primary = process.platform === 'darwin' ? 'meta' : 'control';
+        wc.sendInputEvent({ type: 'keyDown', keyCode: 'P', modifiers: [primary] });
+        wc.sendInputEvent({ type: 'keyUp', keyCode: 'P', modifiers: [primary] });
+        await wait(
+          "[...document.querySelectorAll('.palette-item span')].some(el => el.textContent.trim() === 'Create citation')"
+        );
+        await js(`([...document.querySelectorAll('.palette-item span')].find(
+          el => el.textContent.trim() === 'Create citation'
+        )).click()`);
+        await wait("!!document.querySelector('.citation-dialog input[name=author]')");
+        await js("document.querySelector('.citation-dialog input[name=author]').focus()");
+        await wc.insertText('Smith');
+        await js("document.querySelector('.citation-dialog input[name=year]').focus()");
+        await wc.insertText('2024');
+        await js("document.querySelector('.citation-dialog input[name=title]').focus()");
+        await wc.insertText('Source title');
+        await js("document.querySelector('.citation-dialog button[type=submit]').click()");
+        await wait("!document.querySelector('.citation-dialog')");
+        await delay(800);
+        const created = JSON.parse(await fs.readFile(path.join(vault, 'Evidence.tagdoc'), 'utf8'));
+        const createdCites = [];
+        const findCites = (node) => {
+          if (node.type === 'citation') {
+            createdCites.push(node);
+          }
+          node.content?.forEach(findCites);
+        };
+        findCites(created.content);
+        const createdCitation = createdCites.find((node) => node.attrs.author === 'Smith');
+        assert.equal(createdCitation?.attrs.year, '2024');
+        assert.equal(createdCitation.attrs.title, 'Source title');
+        assert.match(createdCitation.content[0].text, /Smith 2024, Source title/);
+
+        ipcMain.removeHandler('evidence:quoteSource');
+        ipcMain.handle('evidence:quoteSource', (_event, url) => ({
+          text: 'Before. These are evidence words. After.',
+          url,
+        }));
+        wc.sendInputEvent({ type: 'keyDown', keyCode: 'P', modifiers: [primary] });
+        wc.sendInputEvent({ type: 'keyUp', keyCode: 'P', modifiers: [primary] });
+        await wait(
+          "[...document.querySelectorAll('.palette-item span')].some(el => el.textContent.trim() === 'Quote verification: compare a card with its source')"
+        );
+        await js(`([...document.querySelectorAll('.palette-item span')].find(
+          el => el.textContent.trim() === 'Quote verification: compare a card with its source'
+        )).click()`);
+        await wait("!!document.querySelector('.analysis-dialog select')");
+        await js(`(() => {
+          const select = document.querySelector('.analysis-dialog select');
+          const option = [...select.options].find(el => el.textContent.includes('Quote.tagdoc'));
+          if (!option) throw new Error('Structured quote card not found');
+          select.value = option.value;
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+        })()`);
+        assert.equal(
+          await js("document.querySelector('.analysis-dialog textarea').value"),
+          'These are evidence words.'
+        );
+        assert.equal(
+          await js("document.querySelector('.analysis-dialog input[type=url]').value"),
+          'https://example.com'
+        );
+        await js("document.querySelector('.analysis-dialog button.primary').click()");
+        await wait("!!document.querySelector('.quote-source mark')");
+        assert.equal(
+          await js("document.querySelector('.quote-source mark').textContent"),
+          'These are evidence words'
+        );
+        await js(`([...document.querySelectorAll('.analysis-dialog button')].find(
+          el => el.textContent.trim() === 'Close'
+        )).click()`);
+
         await js("document.querySelector('.note-properties').open = true");
         await js('document.querySelector(\'[aria-label="Add a tag"]\').focus()');
         await wc.insertText('climate');
@@ -153,7 +292,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         await delay(800);
         const tagged = JSON.parse(await fs.readFile(path.join(vault, 'Evidence.tagdoc'), 'utf8'));
         assert.deepEqual(tagged.metadata.tags, ['policy', 'climate']);
-        assert.deepEqual(tagged.content, structured.content);
+        assert.deepEqual(tagged.content, created.content);
 
         let exportRequest;
         ipcMain.removeHandler('pandoc:status');
@@ -163,7 +302,6 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           exportRequest = request;
           return { path: 'test.docx' };
         });
-        const primary = process.platform === 'darwin' ? 'meta' : 'control';
         wc.sendInputEvent({ type: 'keyDown', keyCode: 'P', modifiers: [primary] });
         wc.sendInputEvent({ type: 'keyUp', keyCode: 'P', modifiers: [primary] });
         await wait(

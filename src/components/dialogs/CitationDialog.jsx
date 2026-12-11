@@ -6,7 +6,7 @@ import DatePicker from '../DatePicker.jsx';
 
 import ModalBackdrop from './ModalBackdrop.jsx';
 
-export default function CitationDialog({ onInsert, onClose }) {
+export default function CitationDialog({ onInsert, onClose, initialValues, editing = false }) {
   const { t } = useI18n();
   const [values, setValues] = useState({
     author: '',
@@ -14,7 +14,8 @@ export default function CitationDialog({ onInsert, onClose }) {
     title: '',
     publication: '',
     url: '',
-    accessed: dateValue(new Date()),
+    accessed: editing ? '' : dateValue(new Date()),
+    ...initialValues,
   });
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -64,12 +65,18 @@ export default function CitationDialog({ onInsert, onClose }) {
       if (values.accessed && !parseDate(values.accessed)) {
         throw new Error(t('Enter a valid date in YYYY-MM-DD format.'));
       }
-      const text = createCitation(values);
+      const text = editing
+        ? createCitation({
+            ...values,
+            author: values.author || 'Author',
+            year: values.year || '2000',
+          })
+        : createCitation(values);
       if (copy) {
         await navigator.clipboard.writeText(text);
         setMessage(t('Copied citation'));
       } else {
-        await onInsert(text);
+        await onInsert(text, values);
         onClose();
       }
     } catch (e) {
@@ -83,13 +90,20 @@ export default function CitationDialog({ onInsert, onClose }) {
         onMouseDown={(e) => e.stopPropagation()}
         role='dialog'
         aria-modal='true'
-        aria-label={t('Create citation')}
+        aria-label={t(editing ? 'Edit citation fields' : 'Create citation')}
         onSubmit={(e) => {
           e.preventDefault();
           perform(false);
         }}
       >
-        <h3>{t('Create citation')}</h3>
+        <h3>{t(editing ? 'Edit citation fields' : 'Create citation')}</h3>
+        {editing && (
+          <p>
+            {t(
+              'Existing citation text is kept unchanged. Empty citations are filled from the fields.'
+            )}
+          </p>
+        )}
         <p>{t('Paste a public article URL or DOI.')}</p>
         <div className='citation-url'>
           <input
@@ -130,7 +144,7 @@ export default function CitationDialog({ onInsert, onClose }) {
                 value={values[key]}
                 autoFocus={key === 'author'}
                 type='text'
-                required={['author', 'year'].includes(key)}
+                required={!editing && ['author', 'year'].includes(key)}
                 onChange={(e) => setValues({ ...values, [key]: e.target.value })}
               />
             </label>
@@ -147,11 +161,13 @@ export default function CitationDialog({ onInsert, onClose }) {
           <button type='button' onClick={onClose}>
             {t('Cancel')}
           </button>
-          <button type='button' onClick={() => perform(true)}>
-            {t('Copy citation')}
-          </button>
+          {!editing && (
+            <button type='button' onClick={() => perform(true)}>
+              {t('Copy citation')}
+            </button>
+          )}
           <button type='submit' className='primary' disabled={!onInsert}>
-            {t('Insert citation')}
+            {t(editing ? 'Save citation fields' : 'Insert citation')}
           </button>
         </div>
       </form>

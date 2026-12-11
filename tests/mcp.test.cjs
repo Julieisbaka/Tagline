@@ -243,6 +243,39 @@ test('MCP evidence tools share the app parsers and work in read-only mode', asyn
       assert.equal(page.truncated, false);
       const first = JSON.parse((await call('list_cards', { limit: 1 })).content[0].text);
       assert.equal(first.truncated, true);
+      await fs.writeFile(
+        path.join(vault, 'Case', 'Structured.tagdoc'),
+        JSON.stringify({
+          type: 'tagline-document',
+          version: 1,
+          metadata: {},
+          content: {
+            type: 'doc',
+            content: [
+              {
+                type: 'card',
+                content: [
+                  {
+                    type: 'citation',
+                    attrs: { author: 'Jones', year: '2010', url: 'https://example.com' },
+                    content: [{ type: 'text', text: 'Jones 2010' }],
+                  },
+                ],
+              },
+            ],
+          },
+        })
+      );
+      const structured = JSON.parse(
+        (await call('list_cards', { path: 'Case/Structured.tagdoc' })).content[0].text
+      );
+      assert.equal(structured.cards[0].citation.author, 'Jones');
+      assert.deepEqual(structured.cards[0].nodePath, [0]);
+      assert.equal(structured.cards[0].lineIndex, -1);
+      const structuredAudit = JSON.parse(
+        (await call('audit_evidence', { path: 'Case/Structured.tagdoc' })).content[0].text
+      );
+      assert.ok(structuredAudit.issues.some((issue) => issue.kind === 'stale_date'));
     },
     { allowWrites: false }
   );
@@ -262,6 +295,26 @@ test('MCP evidence scans reject oversized notes, excessive headings and links ou
       await fs.writeFile(path.join(vault, 'Many.md'), '#### card\r'.repeat(5001));
       assert.equal((await call('list_cards', { path: 'Many.md' })).isError, true);
       await fs.unlink(path.join(vault, 'Many.md'));
+      await fs.writeFile(path.join(vault, 'Many.tagdoc'), '{"type":"card"}'.repeat(5001));
+      assert.equal((await call('list_cards', { path: 'Many.tagdoc' })).isError, true);
+      const manyCards = {
+        type: 'tagline-document',
+        version: 1,
+        metadata: {},
+        content: {
+          type: 'doc',
+          content: Array.from({ length: 5001 }, () => ({
+            type: 'card',
+            content: [{ type: 'paragraph' }],
+          })),
+        },
+      };
+      await fs.writeFile(
+        path.join(vault, 'Many.tagdoc'),
+        JSON.stringify(manyCards).replaceAll('"card"', '"c\\u0061rd"')
+      );
+      assert.equal((await call('list_cards', { path: 'Many.tagdoc' })).isError, true);
+      await fs.unlink(path.join(vault, 'Many.tagdoc'));
       // Windows may require developer mode or elevated privileges to create symlinks.
       const outside = path.join(path.dirname(vault), `${path.basename(vault)}-outside.md`);
       await fs.writeFile(outside, '#### Private\n');

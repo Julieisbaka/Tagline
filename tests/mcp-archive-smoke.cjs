@@ -44,6 +44,21 @@ const assert = require('node:assert/strict');
     JSON.stringify({ version: require('../electron/vaultMigrations.cjs').migrations.length })
   );
   await fs.writeFile(path.join(vault, 'Card.md'), '#### Impact\n**Smith 2001** — "Example"\n');
+  await fs.writeFile(
+    path.join(vault, 'Card.tagdoc'),
+    JSON.stringify({
+      type: 'tagline-document',
+      version: 1,
+      metadata: {},
+      content: {
+        type: 'doc',
+        content: [{
+          type: 'card',
+          content: [{ type: 'citation', attrs: { author: 'Jones', year: '2010' } }],
+        }],
+      },
+    })
+  );
   await fs.writeFile(path.join(stage, 'package.json'), JSON.stringify({ type: 'module' }));
   for (const file of [
     'mcp.cjs',
@@ -136,7 +151,12 @@ const assert = require('node:assert/strict');
   );
   const service = createMcpService({ getVaultRoot: () => vault, getAllowWrites: () => false });
   for (const [name, args, check] of [
-    ['list_cards', {}, (value) => assert.equal(value.count, 1)],
+    ['list_cards', {}, (value) => assert.equal(value.count, 2)],
+    [
+      'list_cards',
+      { path: 'Card.tagdoc' },
+      (value) => assert.equal(value.cards[0].citation.author, 'Jones'),
+    ],
     [
       'extract_citation',
       { text: '**Smith 2001**' },

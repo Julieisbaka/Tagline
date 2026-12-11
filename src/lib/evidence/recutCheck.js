@@ -90,7 +90,11 @@ const repeatedWords = new Set([
 
 /** Flag likely English reading problems; these are hints, not grammar verdicts. */
 export function checkRecut(body) {
-  const text = highlightedReading(body);
+  return checkRecutText(highlightedReading(body));
+}
+
+export function checkRecutText(reading) {
+  const text = spokenText(reading).replace(/\s+/g, ' ').trim();
   if (text.length > 20000) {
     return [{ reason: 'too_long', excerpt: '' }];
   }

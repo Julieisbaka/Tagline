@@ -1,6 +1,71 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
+test('structured cards support citation checks, recuts, extraction, and safe comment refresh', async () => {
+  const { createTagDocument, serializeTagDocument, parseTagDocument } =
+    await import('../src/lib/editor/tagDocument.js');
+  const { scanCards, auditCards, citedUrls, annotateEvidence, recutIssues, citesExtract } =
+    await import('../src/lib/evidence/evidenceCheckup.js');
+  const source = serializeTagDocument(
+    createTagDocument({
+      type: 'doc',
+      content: [
+        {
+          type: 'card',
+          content: [
+            { type: 'heading', attrs: { level: 4 }, content: [{ type: 'text', text: 'Claim' }] },
+            {
+              type: 'citation',
+              attrs: { author: 'Smith', year: '2010', url: 'https://example.com' },
+              content: [{ type: 'text', text: 'Original citation text' }],
+            },
+            {
+              type: 'paragraph',
+              content: [{ type: 'text', text: 'They is ready.', marks: [{ type: 'highlight' }] }],
+            },
+          ],
+        },
+        {
+          type: 'card',
+          content: [{ type: 'paragraph', content: [{ type: 'text', text: 'No citation' }] }],
+        },
+      ],
+    })
+  );
+  const files = { 'x.tagdoc': source };
+  const cards = scanCards(files);
+  assert.equal(cards.length, 2);
+  assert.equal(cards[0].title, 'Claim');
+  assert.equal(cards[0].quote, 'They is ready.');
+  assert.equal(cards[0].citation.author, 'Smith');
+  const { extensionUtilityHelper } =
+    await import('../src/lib/extensions/extensionUtilityHelpers.js');
+  assert.equal(extensionUtilityHelper('helpers.checkup.scan', [files])[0].citation.author, 'Smith');
+  assert.deepEqual(citedUrls(cards), ['https://example.com']);
+  const issues = auditCards(cards, {}, new Date('2026-01-01'));
+  assert.ok(issues.some((issue) => issue.kind === 'stale_date'));
+  assert.ok(issues.some((issue) => issue.kind === 'missing_citation'));
+  assert.ok((await recutIssues(files, cards)).some((issue) => issue.reason === 'agreement'));
+  assert.match(citesExtract(files, cards), /Original citation text/);
+  const updated = annotateEvidence(files, cards, issues, ['citation'], () => 'Review citation');
+  const document = parseTagDocument(updated['x.tagdoc']);
+  assert.equal(document.content.content[0].content[1].type, 'evidenceCheckupComment');
+  assert.equal(document.content.content[0].content[2].content[0].text, 'Original citation text');
+  const rescanned = scanCards(updated);
+  assert.equal(
+    annotateEvidence(
+      updated,
+      rescanned,
+      auditCards(rescanned, {}, new Date('2026-01-01')),
+      ['citation'],
+      () => 'Review citation'
+    )['x.tagdoc'],
+    updated['x.tagdoc']
+  );
+  assert.throws(() => scanCards({ 'broken.tagdoc': '{' }), /Invalid document JSON/);
+  assert.throws(() => scanCards(files, { maxCards: 1 }), /Too many cards/);
+});
+
 test('scanCards resolves Ibid within each document and reports original document spans', async () => {
   const { scanCards, citedUrls } = await import('../src/lib/evidence/evidenceCheckup.js');
   const text =

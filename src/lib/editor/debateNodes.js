@@ -1,5 +1,19 @@
 import { Node, mergeAttributes } from '@tiptap/core';
 
+export const CITATION_ATTRIBUTES = ['author', 'year', 'title', 'publication', 'url', 'accessed'];
+
+export function citationLabel(values) {
+  return [
+    [values.author, values.year].filter(Boolean).join(' '),
+    values.title,
+    values.publication,
+    values.url,
+    values.accessed ? `Accessed ${values.accessed}` : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
 export const Card = Node.create({
   name: 'card',
   group: 'block',
@@ -18,6 +32,19 @@ export const Citation = Node.create({
   group: 'block',
   content: 'inline*',
   defining: true,
+  addAttributes() {
+    return Object.fromEntries(
+      CITATION_ATTRIBUTES.map((field) => [
+        field,
+        {
+          default: '',
+          parseHTML: (element) => element.getAttribute(`data-citation-${field}`) || '',
+          renderHTML: (attributes) =>
+            attributes[field] ? { [`data-citation-${field}`]: attributes[field] } : {},
+        },
+      ])
+    );
+  },
   parseHTML() {
     return [{ tag: 'p[data-tagline-citation]' }];
   },

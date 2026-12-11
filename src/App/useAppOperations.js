@@ -3,6 +3,7 @@ import { createFlow } from '../../electron/flow.mjs';
 import { renameTarget, sanitizeName } from '../components/layout/Sidebar.jsx';
 import { EMPTY_CANVAS } from '../lib/canvas/canvas.js';
 import { defaultEditorMode } from '../lib/editor/editorModes.js';
+import { citationLabel } from '../lib/editor/debateNodes.js';
 import { createTagDocument, serializeTagDocument } from '../lib/editor/tagDocument.js';
 import { migrateMarkdown } from '../lib/editor/markdownMigration.js';
 import { makeJump } from '../lib/search/jump.js';
@@ -14,6 +15,7 @@ import {
   dirName,
   isFlow,
   isMarkdown,
+  isTagDocument,
   joinPath,
   outline,
   resolveLink,
@@ -127,8 +129,24 @@ export function useAppOperations({
       throw new Error(t('The editor is not ready.'));
     }
   };
-  const insertCitation = (text) =>
-    insertAtCursor(text + '\n\n', 'Open a note in an editing mode to insert a citation.');
+  const insertCitation = (text, values) => {
+    if (activePath && isTagDocument(activePath) && mode === 'visual') {
+      const editor = visualRef.current;
+      if (!editor || editor.isDestroyed) {
+        throw new Error(t('The editor is not ready.'));
+      }
+      const inserted = editor.chain().focus().insertContent({
+        type: 'citation',
+        attrs: values,
+        content: [{ type: 'text', text: citationLabel(values) }],
+      }).run();
+      if (!inserted) {
+        throw new Error(t('Could not insert content at the current position.'));
+      }
+      return;
+    }
+    throw new Error(t('Open a JSON document in visual mode to insert a citation.'));
+  };
 
   const ext = useAppExtensions({
     v,

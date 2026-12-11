@@ -16,10 +16,10 @@ Available tools:
 - **Read:** `get_status`, `list_notes`, `read_note`, `get_outline`, and `search_notes`.
 - **Write:** `write_note`, `append_to_note`, `create_folder`, `rename_path`, and `delete_path`. Deleting moves the item to the operating system trash.
 - **Evidence:**
-   - `list_cards` lists evidence cards and citation candidates. Accepts an optional Markdown `path`, `offset`, and `limit`.
+   - `list_cards` lists evidence cards and citation candidates. Accepts an optional Markdown or `.tagdoc` `path`, `offset`, and `limit`. JSON cards include `nodePath` and use negative `lineIndex` values as identities, not source line numbers.
    - `extract_citation` extracts a citation candidate from card Markdown. Accepts `text` up to 100,000 characters.
    - `validate_isbn` checks an ISBN-10 or ISBN-13 checksum without looking up a book. Accepts `isbn` up to 100 characters.
-   - `audit_evidence` finds missing or uncertain citation fields and stale years. Accepts an optional Markdown `path`, `staleYears` (1–100), `offset`, and `limit`.
+   - `audit_evidence` finds missing or uncertain citation fields and stale years. Accepts an optional Markdown or `.tagdoc` `path`, `staleYears` (1–100), `offset`, and `limit`.
 - **Local models:** `local_model_status` reports availability; `embed_text`, `summarize_text`, and `analyze_hypotheses` process text supplied by the client with loaded local models. Long input may be truncated; summaries and scores are suggestions, not verified facts.
 - **UI:** `open_note`.
 

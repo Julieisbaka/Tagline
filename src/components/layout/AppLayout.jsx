@@ -365,6 +365,7 @@ function AppLayoutContent({ app }) {
           noteNames={noteNames}
           notify={notify}
           onChange={(text) => v.updateContent(tab.path, text)}
+          visualRef={visualRef}
           onOpenLink={openLink}
           onOpenHistory={() => openHistory(tab.path)}
           onRename={(path, title, callback) =>
@@ -681,7 +682,9 @@ function AppLayoutContent({ app }) {
       )}
       {modal?.type === 'citation' && (
         <CitationDialog
-          onInsert={activePath && isMarkdown(activePath) && mode !== 'read' ? insertCitation : null}
+          onInsert={
+            activePath && isTagDocument(activePath) && mode === 'visual' ? insertCitation : null
+          }
           onClose={() => setModal(null)}
         />
       )}

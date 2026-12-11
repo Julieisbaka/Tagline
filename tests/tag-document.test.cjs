@@ -22,8 +22,39 @@ test('JSON document preserves metadata and structured evidence on a round trip',
       },
     ],
   });
+
   doc.metadata = { tags: ['policy'], details: { author: 'Smith' } };
   assert.deepEqual(parseTagDocument(serializeTagDocument(doc)), doc);
+});
+
+test('citation fields round-trip with the schema and reject non-text values', async () => {
+  const { getSchema } = await import('@tiptap/core');
+  const { visualExtensions } = await import('../src/lib/editor/visualExtensions.js');
+  const { Card, Citation } = await import('../src/lib/editor/debateNodes.js');
+  const { createTagDocument, parseTagDocument, serializeTagDocument } =
+    await import('../src/lib/editor/tagDocument.js');
+  const citation = {
+    type: 'citation',
+    attrs: { author: 'Smith', year: '2021', url: 'https://example.com' },
+    content: [{ type: 'text', text: 'Original citation' }],
+  };
+  const schema = getSchema([...visualExtensions(), Card, Citation]);
+  const doc = createTagDocument({ type: 'doc', content: [schema.nodeFromJSON(citation).toJSON()] });
+  assert.equal(
+    parseTagDocument(serializeTagDocument(doc)).content.content[0].attrs.author,
+    'Smith'
+  );
+  assert.equal(doc.content.content[0].content[0].text, 'Original citation');
+  assert.throws(
+    () =>
+      serializeTagDocument(
+        createTagDocument({
+          type: 'doc',
+          content: [{ ...citation, attrs: { year: 2021 } }],
+        })
+      ),
+    /Citation year must be a string/
+  );
 });
 
 test('JSON document serializes Tiptap attribute objects without losing structured links', async () => {

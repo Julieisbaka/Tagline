@@ -3,10 +3,8 @@ title: "Evidence quality"
 description: "Check citations, links, and quoted evidence in Tagline, and understand the limits of automated findings."
 ---
 
-<Warning>
-  Evidence scanning and card selection currently support legacy Markdown, not JSON documents.
-  For a JSON card, use **Paste evidence instead** in quote verification and review citations manually.
-</Warning>
+JSON scans use explicit card and citation nodes. Citation fields are checked when present; review
+citations and migrated cards manually when their structure or fields have not yet been added.
 
 ## Scan cards in your vault {#scan}
 
@@ -37,7 +35,7 @@ The status line under the setting shows whether a check is running, when it last
 After scanning, use **Extract cites** if you need a citation list. After checking links, **Save health report** saves a report. Open the relevant note to fix issues, then scan again to update results.
 
 <Warning>
-  **Comments change notes.** If you enable **Add comments to affected cards**, scanning, checking links, or comparing sources can write Markdown comments to notes. Existing checkup comments are refreshed; other comments are kept. If notes changed after the scan, rescan before adding comments.
+  **Comments change notes.** If you enable **Add comments to affected cards**, scanning, checking links, or comparing sources can write checkup comments to notes. Existing checkup comments are refreshed; other comments are kept. If notes changed after the scan, rescan before adding comments.
 </Warning>
 
 ## Compare a card with its source {#quote}

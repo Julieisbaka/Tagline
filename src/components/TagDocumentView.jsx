@@ -1,16 +1,19 @@
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { binding, KEYBINDINGS, matchesBinding } from '../lib/commands/keybindings.js';
-import { Card, Citation } from '../lib/editor/debateNodes.js';
+import { Card, Citation, citationLabel } from '../lib/editor/debateNodes.js';
 import { parseTagDocument, serializeTagDocument } from '../lib/editor/tagDocument.js';
 import { visualExtensions } from '../lib/editor/visualExtensions.js';
 import { baseName } from '../lib/vault/vault.js';
 import { useI18n } from '../lib/i18n/i18n.js';
+import { deferred } from './Deferred.jsx';
 import EditorLinkForm from './EditorLinkForm.jsx';
 import EditorToolbar from './EditorToolbar.jsx';
 import JsonEditor from './JsonEditor.jsx';
 import NoteProperties from './NoteProperties.jsx';
 import VisualFindReplace from './VisualFindReplace.jsx';
+
+const CitationDialog = deferred(() => import('./dialogs/CitationDialog.jsx'), true);
 
 const toolbarItems = [
   'pocket',
@@ -38,6 +41,7 @@ export default function TagDocumentView({
   onRename,
   notify,
   settings,
+  visualRef,
 }) {
   const { t } = useI18n();
   const [title, setTitle] = useState(() => baseName(path));
@@ -46,6 +50,7 @@ export default function TagDocumentView({
   const [saveError, setSaveError] = useState('');
   const [linkOpen, setLinkOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
+  const [citationFields, setCitationFields] = useState(null);
   const lastSaved = useRef(content);
   const contentRef = useRef(content);
   contentRef.current = content;
@@ -134,7 +139,19 @@ export default function TagDocumentView({
   );
   const editorRef = useRef(null);
   editorRef.current = editor;
-  useEditorState({
+  const documentValid = !!parsed.document;
+  useEffect(() => {
+    if (!editor || mode !== 'visual' || !documentValid) {
+      return;
+    }
+    visualRef.current = editor;
+    return () => {
+      if (visualRef.current === editor) {
+        visualRef.current = null;
+      }
+    };
+  }, [editor, mode, documentValid, visualRef]);
+  const editorState = useEditorState({
     editor,
     selector: ({ editor: current }) =>
       current
@@ -143,6 +160,7 @@ export default function TagDocumentView({
             current.isActive('bold'),
             current.isActive('underline'),
             current.isActive('highlight'),
+            current.isActive('citation'),
           ]
         : [],
   });
@@ -244,9 +262,34 @@ export default function TagDocumentView({
               <button onClick={() => insertNode({ type: 'citation' })}>
                 {t('Insert citation')}
               </button>
+              <button
+                disabled={!editorState?.at(-1)}
+                onClick={() => setCitationFields(editor.getAttributes('citation'))}
+              >
+                {t('Edit citation fields')}
+              </button>
             </>
           )}
         </div>
+        {citationFields && (
+          <CitationDialog
+            editing
+            initialValues={citationFields}
+            onClose={() => setCitationFields(null)}
+            onInsert={(_text, values) => {
+              const chain = editor.chain().focus().updateAttributes('citation', values);
+              if (editor.state.selection.$from.parent.content.size === 0) {
+                const label = citationLabel(values);
+                if (label) {
+                  chain.insertContent({ type: 'text', text: label });
+                }
+              }
+              if (!chain.run()) {
+                throw new Error(t('Could not update citation fields.'));
+              }
+            }}
+          />
+        )}
       </div>
       <div className='note-body'>
         {mode === 'edit' ? (

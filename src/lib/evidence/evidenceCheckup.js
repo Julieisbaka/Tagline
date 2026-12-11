@@ -1,8 +1,9 @@
 import { detectCards } from './cardDetection.js';
 import { extractCardCitation } from './citationExtraction.js';
-import { isMarkdown } from '../vault/vault.js';
+import { isMarkdown, isTagDocument } from '../vault/vault.js';
 import { Marked } from 'marked';
 import { splitFrontmatter } from '../markdown/frontmatter.js';
+import { parseTagDocument, serializeTagDocument } from '../editor/tagDocument.js';
 
 const markdown = new Marked({ gfm: true, breaks: true });
 
@@ -50,14 +51,117 @@ export function normalizeCheckup(options = {}) {
 }
 
 /**
- * Find cards in Markdown notes and extract their citation candidates.
- * @param {object} files - Map of note path to Markdown content.
+ * Find cards in notes and extract their citation candidates.
+ * @param {object} files - Map of note path to document content.
  * @returns {object[]} Cards with citations and document-relative UTF-16 field spans (end exclusive).
  *   Ibid inherits spans from the preceding citation in the same file, and lists inherited fields.
  */
-export function scanCards(files) {
+export function scanCards(files, { maxCards = Infinity } = {}) {
   const cards = [];
+  const addCard = (card) => {
+    if (cards.length >= maxCards) {
+      throw new Error('Too many cards to scan. Specify a smaller note.');
+    }
+    cards.push(card);
+  };
   for (const [path, content] of Object.entries(files || {})) {
+    if (isTagDocument(path)) {
+      let document;
+      try {
+        document = parseTagDocument(content);
+      } catch (error) {
+        throw new Error(`Cannot scan ${path}: ${error.message}`, { cause: error });
+      }
+      let index = 0;
+      const visit = (node, nodePath) => {
+        if (node.type === 'card') {
+          const ownNodes = [];
+          const collect = (child) => {
+            if (child.type === 'card' || child.type === 'evidenceCheckupComment') {
+              return;
+            }
+            ownNodes.push(child);
+            (child.content || []).forEach(collect);
+          };
+          (node.content || []).forEach(collect);
+          const plainText = (part) => {
+            if (part.type === 'text') {
+              return part.text;
+            }
+            if (part.type === 'wikiLink') {
+              return part.attrs?.alias || part.attrs?.target || '';
+            }
+            if (part.type === 'hardBreak') {
+              return '\n';
+            }
+            const text = (part.content || []).map(plainText).join('');
+            return ['paragraph', 'heading', 'citation'].includes(part.type) ? `${text}\n` : text;
+          };
+          const citationNode = ownNodes.find((part) => part.type === 'citation');
+          const citationText = citationNode ? plainText(citationNode).trim() : '';
+          const fields = Object.fromEntries(
+            CITATION_FIELDS.map((field) => [field, citationNode?.attrs?.[field] || ''])
+          );
+          const hasFields = Object.values(fields).some((value) => value.trim());
+          const extraction =
+            !hasFields && citationText
+              ? extractCardCitation(`**${citationText.replace(/\*/g, '\\*')}**`)
+              : null;
+          const reading = (part, highlightedOnly) => {
+            if (
+              ['citation', 'heading', 'card', 'evidenceCheckupComment'].includes(part.type) ||
+              (highlightedOnly && part.type === 'codeBlock')
+            ) {
+              return '';
+            }
+            if (part.type === 'text') {
+              return !highlightedOnly || part.marks?.some((mark) => mark.type === 'highlight')
+                ? part.text
+                : ' ';
+            }
+            if (part.type === 'wikiLink') {
+              return highlightedOnly ? ' ' : plainText(part);
+            }
+            if (part.type === 'hardBreak') {
+              return '\n';
+            }
+            const text = (part.content || [])
+              .map((child) => reading(child, highlightedOnly))
+              .join('');
+            return ['paragraph', 'listItem'].includes(part.type) ? `${text}\n` : text;
+          };
+          const quote = (node.content || [])
+            .map((part) => reading(part, false))
+            .join('')
+            .trim();
+          const highlighted = (node.content || [])
+            .map((part) => reading(part, true))
+            .join('')
+            .trim();
+          addCard({
+            path,
+            title:
+              plainText(ownNodes.find((part) => part.type === 'heading') || {}).trim() || 'Card',
+            lineIndex: -++index,
+            nodePath,
+            citation: hasFields ? fields : extraction?.citation || null,
+            citationUncertainFields: extraction?.uncertainFields || [],
+            citationFieldConfidence: extraction?.fieldConfidence || {},
+            citationFieldSpans: {},
+            citationAuthorKind: extraction?.authorKind || 'unknown',
+            citationInheritedFields: [],
+            citationText,
+            quote,
+            highlighted,
+          });
+        }
+        (node.content || []).forEach((child, childIndex) =>
+          visit(child, [...nodePath, childIndex])
+        );
+      };
+      visit(document.content, []);
+      continue;
+    }
     if (!isMarkdown(path)) {
       continue;
     }
@@ -106,7 +210,7 @@ export function scanCards(files) {
           spans[field] = previousSpans[field];
         }
       }
-      cards.push({
+      addCard({
         path,
         title: card.title,
         lineIndex: card.lineIndex,
@@ -187,15 +291,21 @@ export function auditCards(cards, options = {}, now = new Date()) {
 
 /** Analyze highlighted readings locally. Results are suggestions for human review. */
 export async function recutIssues(files, cards) {
-  const { checkRecut } = await import('./recutCheck.js');
+  const { checkRecut, checkRecutText } = await import('./recutCheck.js');
   const issues = [];
   for (const [index, card] of cards.entries()) {
     if (index % 10 === 0) {
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
-    const body = files[card.path].slice(card.bodyStart, card.bodyEnd);
+    const body = card.nodePath
+      ? card.highlighted
+      : files[card.path].slice(card.bodyStart, card.bodyEnd);
     const findings =
-      body.length > 100000 ? [{ reason: 'too_long', excerpt: '' }] : checkRecut(body);
+      body.length > 100000
+        ? [{ reason: 'too_long', excerpt: '' }]
+        : card.nodePath
+          ? checkRecutText(body)
+          : checkRecut(body);
     issues.push(
       ...findings.map((finding) => ({
         path: card.path,
@@ -302,6 +412,39 @@ export function annotateEvidence(files, cards, issues, categories, describe) {
   }
   for (const [path, fileCards] of byPath) {
     const original = files[path];
+    if (isTagDocument(path)) {
+      const document = parseTagDocument(original);
+      const before = JSON.stringify(document);
+      for (const card of [...fileCards].reverse()) {
+        const node = card.nodePath.reduce(
+          (parent, index) => parent.content[index],
+          document.content
+        );
+        const added = categories.flatMap((category) => {
+          const messages = issues
+            .filter(
+              (issue) =>
+                issue.path === path &&
+                issue.lineIndex === card.lineIndex &&
+                issueCategory(issue) === category
+            )
+            .map((issue) => describe(issue).replace(/[\r\n]+/g, ' '));
+          return messages.length
+            ? [{ type: 'evidenceCheckupComment', attrs: { category, text: messages.join(' | ') } }]
+            : [];
+        });
+        const contents = (node.content || []).filter(
+          (item) =>
+            item.type !== 'evidenceCheckupComment' || !categories.includes(item.attrs?.category)
+        );
+        const position = contents[0]?.type === 'heading' ? 1 : 0;
+        contents.splice(position, 0, ...added);
+        node.content = contents;
+      }
+      updated[path] =
+        JSON.stringify(document) === before ? original : serializeTagDocument(document);
+      continue;
+    }
     const newline = original.includes('\r\n') ? '\r\n' : '\n';
     const lines = original.split(/\r?\n/);
     for (const card of [...fileCards].reverse()) {
@@ -329,15 +472,7 @@ export function annotateEvidence(files, cards, issues, categories, describe) {
             (issue) =>
               issue.path === path &&
               issue.lineIndex === card.lineIndex &&
-              (issue.kind === 'dead_link'
-                ? 'link'
-                : issue.kind === 'possible_recut' || issue.kind === 'recut_unchecked'
-                  ? 'recut'
-                  : issue.kind === 'source_mismatch'
-                    ? 'source'
-                    : issue.kind.startsWith('source_')
-                      ? null
-                      : 'citation') === category
+              issueCategory(issue) === category
           )
           .map((issue) =>
             describe(issue)
@@ -358,6 +493,18 @@ export function annotateEvidence(files, cards, issues, categories, describe) {
     updated[path] = lines.join(newline);
   }
   return updated;
+}
+
+function issueCategory(issue) {
+  return issue.kind === 'dead_link'
+    ? 'link'
+    : issue.kind === 'possible_recut' || issue.kind === 'recut_unchecked'
+      ? 'recut'
+      : issue.kind === 'source_mismatch'
+        ? 'source'
+        : issue.kind.startsWith('source_')
+          ? null
+          : 'citation';
 }
 
 const stripMarkdown = (text) => {
@@ -416,10 +563,18 @@ export function vaultHealthReport(cards, results, now = new Date()) {
 export function citesExtract(files, cards, { tagline = false, firstLast = false } = {}) {
   const lines = ['# Cites extract', ''];
   for (const card of cards) {
-    const [cite = '', ...rest] = files[card.path]
-      .slice(card.bodyStart, card.bodyEnd)
-      .trim()
-      .split(/\r?\n[ \t]*\r?\n/);
+    const [cite = '', ...rest] = card.nodePath
+      ? [
+          card.citationText ||
+            Object.values(card.citation || {})
+              .filter(Boolean)
+              .join(', '),
+          card.quote,
+        ]
+      : files[card.path]
+          .slice(card.bodyStart, card.bodyEnd)
+          .trim()
+          .split(/\r?\n[ \t]*\r?\n/);
     const citeText = stripMarkdown(cite);
     if (!citeText) {
       continue;

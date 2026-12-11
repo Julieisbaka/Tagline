@@ -478,7 +478,7 @@ export default function EvidenceCheckupDialog({
           </label>
           <p className='hint'>
             {t(
-              'Writes Markdown comments into notes when you scan or check links. Existing checkup comments are refreshed; other comments are kept.'
+              'Writes checkup comments into notes when you scan or check links. Existing checkup comments are refreshed; other comments are kept.'
             )}
           </p>
         </div>

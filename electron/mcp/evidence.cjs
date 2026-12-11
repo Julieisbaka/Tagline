@@ -24,7 +24,7 @@ function createEvidenceTools({ root, resolve }) {
     try {
       const stat = await handle.stat();
       if (!stat.isFile()) {
-        throw new ToolError('Evidence scanning requires a regular Markdown file.');
+        throw new ToolError('Evidence scanning requires a regular note file.');
       }
       if (stat.size > remaining) {
         throw new ToolError('Evidence scan exceeds the size limit. Specify a smaller note.');
@@ -53,15 +53,15 @@ function createEvidenceTools({ root, resolve }) {
     let files;
     if (rel !== undefined) {
       const note = resolve(rel, { note: true });
-      if (!note.rel.toLowerCase().endsWith('.md')) {
-        throw new ToolError('Evidence scanning requires a Markdown note.');
+      if (!/\.(md|tagdoc)$/i.test(note.rel)) {
+        throw new ToolError('Evidence scanning requires a Markdown or JSON note.');
       }
       const content = await readEvidenceNote(note.full, root(), MAX_EVIDENCE_BYTES);
       files = { [note.rel]: content.text };
     } else {
       const base = root();
       const notes = flatten(await listVault(base)).filter((file) =>
-        file.path.toLowerCase().endsWith('.md')
+        /\.(md|tagdoc)$/i.test(file.path)
       );
       if (notes.length > MAX_EVIDENCE_FILES) {
         throw new ToolError('Too many notes to scan at once. Specify a note path.');
@@ -79,9 +79,11 @@ function createEvidenceTools({ root, resolve }) {
       }
     }
     let apparentHeadings = 0;
-    for (const content of Object.values(files)) {
+    for (const [file, content] of Object.entries(files)) {
       // Conservative preflight also counts headings inside fences; avoid parsing huge card sets.
-      const headings = /(?:^|[\r\n]) {0,3}####(?=[ \t\r\n]|$)/g;
+      const headings = /\.tagdoc$/i.test(file)
+        ? /"type"\s*:\s*"card"/g
+        : /(?:^|[\r\n]) {0,3}####(?=[ \t\r\n]|$)/g;
       while (headings.test(content)) {
         apparentHeadings++;
         if (apparentHeadings > MAX_EVIDENCE_HEADINGS) {
@@ -89,7 +91,7 @@ function createEvidenceTools({ root, resolve }) {
         }
       }
     }
-    return (await evidence()).scanCards(files);
+    return (await evidence()).scanCards(files, { maxCards: MAX_EVIDENCE_HEADINGS });
   }
   function pageArgs(offset, limit, max) {
     if (
@@ -107,11 +109,11 @@ function createEvidenceTools({ root, resolve }) {
       name: 'list_cards',
       title: 'List evidence cards',
       description:
-        'Find Markdown evidence cards and their extracted citations in one note or the open vault.',
+        'Find Markdown and JSON evidence cards and their citations in one note or the open vault. JSON cards use nodePath and negative lineIndex values, not source line numbers.',
       inputSchema: {
         type: 'object',
         properties: {
-          path: pathProperty('Optional vault-relative Markdown note path.'),
+          path: pathProperty('Optional vault-relative Markdown or JSON note path.'),
           offset: { type: 'integer', minimum: 0 },
           limit: { type: 'integer', minimum: 1, maximum: 1000 },
         },
@@ -173,7 +175,7 @@ function createEvidenceTools({ root, resolve }) {
       inputSchema: {
         type: 'object',
         properties: {
-          path: pathProperty('Optional vault-relative Markdown note path.'),
+          path: pathProperty('Optional vault-relative Markdown or JSON note path.'),
           staleYears: { type: 'integer', minimum: 1, maximum: 100 },
           offset: { type: 'integer', minimum: 0 },
           limit: { type: 'integer', minimum: 1, maximum: 2000 },

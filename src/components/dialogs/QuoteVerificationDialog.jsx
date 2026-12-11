@@ -7,27 +7,36 @@ import ModalBackdrop from './ModalBackdrop.jsx';
 
 export default function QuoteVerificationDialog({ contents, onClose }) {
   const { t } = useI18n();
-  const cards = useMemo(() => {
-    const files = new Map();
-    return scanCards(contents).map((card) => {
-      if (!files.has(card.path)) {
-        const text = String(contents[card.path] ?? '');
-        files.set(card.path, {
-          lines: text.split(/\r\n?|\n/),
-          sections: new Map(detectCards(text).map((section) => [section.lineIndex, section])),
-        });
-      }
-      const { lines, sections } = files.get(card.path);
-      const section = sections.get(card.lineIndex);
-      return {
-        ...card,
-        quote: cardQuote(
-          lines.slice(card.lineIndex, section.endLineIndex).join('\n'),
-          Boolean(card.citation)
-        ),
-      };
-    });
+  const scan = useMemo(() => {
+    try {
+      const files = new Map();
+      const cards = scanCards(contents).map((card) => {
+        if (card.nodePath) {
+          return card;
+        }
+        if (!files.has(card.path)) {
+          const text = String(contents[card.path] ?? '');
+          files.set(card.path, {
+            lines: text.split(/\r\n?|\n/),
+            sections: new Map(detectCards(text).map((section) => [section.lineIndex, section])),
+          });
+        }
+        const { lines, sections } = files.get(card.path);
+        const section = sections.get(card.lineIndex);
+        return {
+          ...card,
+          quote: cardQuote(
+            lines.slice(card.lineIndex, section.endLineIndex).join('\n'),
+            Boolean(card.citation)
+          ),
+        };
+      });
+      return { cards, error: '' };
+    } catch (error) {
+      return { cards: [], error: error.message };
+    }
   }, [contents]);
+  const { cards } = scan;
   const [selected, setSelected] = useState('');
   const [url, setUrl] = useState('');
   const [quote, setQuote] = useState('');
@@ -137,9 +146,9 @@ export default function QuoteVerificationDialog({ contents, onClose }) {
             {t(busy ? 'Fetching source...' : 'Fetch and compare')}
           </button>
         </div>
-        {error && (
+        {(error || scan.error) && (
           <p className='error-text' role='alert'>
-            {error}
+            {error || scan.error}
           </p>
         )}
         {result && (
