@@ -70,7 +70,48 @@
         <section id="v0-4-0">
           <p class="article-kicker">In development</p>
           <h2>0.4.0 <span class="feature-status">In development</span></h2>
-          <p>Work on 0.4.0 is in progress. Release notes will be added here as changes land.</p>
+          <h3>Added</h3>
+          <ul>
+            <li>
+              New notes use structured <code>.tagdoc</code> JSON documents, with visual and JSON
+              source editing, card and citation nodes, and editable note properties and tags.
+            </li>
+            <li>
+              Older vaults can be converted with a staged migration wizard that preserves a backup
+              and original Markdown files, reports conversion warnings, and leaves notes that
+              cannot be converted safely as Markdown.
+            </li>
+            <li>
+              Structured citations include author, year, title, publication, URL, and access date.
+              Evidence checkup and quote verification can use citations and cards in JSON documents.
+            </li>
+          </ul>
+          <h3>Improved</h3>
+          <ul>
+            <li>
+              Search, extension editor and vault APIs, and MCP evidence tools support structured
+              JSON documents. Scholarly Search saves new evidence cards with structured citations.
+            </li>
+            <li>
+              Send structured cards to a JSON speech document with their formatting and source
+              link intact, and use JSON documents for reading-time calibration.
+            </li>
+            <li>
+              Imported documents are converted to JSON notes when they can be preserved safely.
+              JSON notes can also be exported to Word using Pandoc.
+            </li>
+          </ul>
+          <h3>Deprecated</h3>
+          <ul>
+            <li>
+              Markdown notes are deprecated in favor of JSON documents. Existing Markdown remains
+              readable using the Markdown renderer, but is no longer editable in Tagline.
+            </li>
+            <li>
+              Markdown source editing, YAML properties editing, split preview, template commands,
+              and Markdown speech-document workflows have been retired.
+            </li>
+          </ul>
         </section>
         <section id="v0-3-4">
           <p class="article-kicker">Released</p>
