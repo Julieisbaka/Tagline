@@ -20,7 +20,7 @@ A vault is an ordinary folder on your device. On the welcome screen, choose **Op
 
 On first launch, the onboarding tour offers the same vault choices and introduces notes, flows, and canvases. You can skip the tour or return to vault selection if you want to decide later. After opening a vault, the final step can create your first document.
 
-Your Markdown notes, `.tagdoc` structured documents, `.flow` speech grids, and `.canvas` argument maps stay in that folder. To switch or manage vaults later, run **Open another vault** from the command palette. Existing Markdown notes are not automatically converted.
+Your `.tagdoc` JSON notes, `.flow` speech grids, and `.canvas` argument maps stay in that folder. To switch or manage vaults later, run **Open another vault** from the command palette. Opening an older vault offers a backup-preserving Markdown-to-JSON migration wizard. Notes that cannot convert safely remain readable as legacy Markdown; the completion report explains what needs review.
 
 Settings and downloaded local models are kept in the application profile rather than in the vault. Keep backups of both your vault and important app-profile data. Find the profile folder under **Settings &gt; Installation**.
 
@@ -31,7 +31,7 @@ Keep independent copies of your vault and important profile data. Revision histo
 ## Create your first note
 
 1. With a vault open, press <kbd>{/* TAGLINE:KEY:commands */}Mod+P{/* /TAGLINE */}</kbd> to open the command palette.
-2. Run **Create new note**. Tagline creates and opens an untitled Markdown file. To name it, right-click the file in the explorer and choose **Rename…**.
+2. Run **Create new note**. Tagline creates and opens an untitled `.tagdoc` JSON document. To name it, right-click the file in the explorer and choose **Rename…**.
 3. Write in the note and keep source details with your research. Continue with [Notes &amp; evidence](/notes-and-evidence) for editing modes and cards.
 
 Default shortcuts use Ctrl on Windows/Linux and Cmd on macOS. You can change them in **Settings &gt; Keyboard shortcuts**.

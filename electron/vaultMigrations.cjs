@@ -1,6 +1,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
+const { convertMarkdownVault, validateMarkdownVault } = require('./markdownVaultMigration.cjs');
 
 const MANIFEST = path.join('.tagline', 'vault.json');
 // Append one step for every persisted format change. Never edit released steps.
@@ -16,6 +17,23 @@ const migrations = [
     adopt: true,
     async up() {},
     async validate() {},
+  },
+  {
+    version: 2,
+    title: 'Adopt the legacy inline-tag format version',
+    description:
+      'Reserve the version previously used by the bundled inline-tag migrator. Documents stay unchanged.',
+    adopt: true,
+    async up() {},
+    async validate() {},
+  },
+  {
+    version: 3,
+    title: 'Convert Markdown notes to JSON documents',
+    description:
+      'Convert safely supported notes to .tagdoc. Keep unsafe notes as read-only Markdown. Preserve exact originals in the backup and .tagline/migrations/markdown-originals, and save a per-file conversion report.',
+    up: convertMarkdownVault,
+    validate: validateMarkdownVault,
   },
 ];
 const active = new Set();
@@ -299,6 +317,7 @@ async function migrateVault(root, steps = migrations) {
   await assertTree(root);
   const { id, stage, backup, journal } = await uniqueMigrationPaths(root);
   const record = await fs.open(journal, 'wx');
+  const reports = [];
   let moved = false;
   try {
     try {
@@ -315,7 +334,10 @@ async function migrateVault(root, steps = migrations) {
       verbatimSymlinks: true,
     });
     for (const step of plan) {
-      await step.up(stage);
+      const result = await step.up(stage, { backup });
+      if (result?.report) {
+        reports.push(result);
+      }
       await assertTree(stage);
       await step.validate(stage);
       await writeManifest(stage, { ...(await readManifest(stage)), version: step.version });
@@ -342,7 +364,7 @@ async function migrateVault(root, steps = migrations) {
   }
   // Once committed, cleanup failure must not report a failed migration.
   await fs.unlink(journal).catch(() => {});
-  return { backup, version: steps.length };
+  return { backup, version: steps.length, reports };
 }
 
 // Metadata-only steps record the vault format without touching user documents,
@@ -412,7 +434,7 @@ async function prepareVault(root, { showMessageBox, steps = migrations } = {}) {
       type: 'info',
       title: 'Vault upgrade complete',
       message: 'Your vault is ready to open.',
-      detail: `Format ${result?.version ?? steps.length}. Original backup: ${result?.backup ?? 'No changes were needed.'}\n\nTo restore, close Tagline and replace the upgraded folder with the backup. Keep the backup until you have checked your data.`,
+      detail: `Format ${result?.version ?? steps.length}. Original backup: ${result?.backup ?? 'No changes were needed.'}\n${(result?.reports || []).map((item) => `${item.summary}\nConversion report: ${path.join(root, item.report)}`).join('\n')}\nTo restore, close Tagline and replace the upgraded folder with the backup. Keep the backup until you have checked your data.`,
       buttons: ['Open vault'],
     });
     return true;

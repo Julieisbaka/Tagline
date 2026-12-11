@@ -5,7 +5,7 @@ description: 'Manage Tagline vaults, make backups, restore file history, and rec
 
 ## Know where your work lives {#where}
 
-A vault is a folder on your computer. Notes can be Markdown `.md` files or structured Tagline JSON `.tagdoc` files; flows and canvases are `.flow` and `.canvas` files. Tagline JSON documents support visual and JSON-source editing. Markdown-to-JSON conversion is not yet available in the app, so existing notes remain unchanged. The vault also contains a hidden `.tagline` folder with information such as revision history. Include hidden files when copying it.
+A vault is a folder on your computer. New notes are structured Tagline JSON `.tagdoc` files; flows and canvases are `.flow` and `.canvas` files. Tagline JSON documents support visual and JSON-source editing. Legacy Markdown `.md` files remain readable, but are no longer editable in Tagline. The vault also contains a hidden `.tagline` folder with information such as revision history and migration reports. Include hidden files when copying it.
 
 Symbolic links (including junctions) are not followed when Tagline reads a vault. A link with a document extension inside the vault is skipped by the file tree, snapshots, and search, so files outside the vault cannot be read through it. Paths using `..`, absolute paths, or links that resolve outside the vault are rejected for reads, writes, renames, and deletes.
 
@@ -46,9 +46,15 @@ If a flow or canvas becomes invalid, Tagline may offer to restore the most recen
 
 Some older vaults need only metadata adoption and can open without a wizard. When a data-transforming upgrade is required, Tagline shows a migration wizard before opening the vault. Pause sync, close other editors, review the steps, and choose **Back up and upgrade**. Tagline upgrades a separate copy and keeps the original beside the vault as `.tagline-backup-<id>` (with a suffix if needed). **Cancel** leaves the vault unchanged.
 
-The bundled Migrator extension moves legacy inline `#tags` from note text into each note's frontmatter `tags` property. Open Migrator from the ribbon and choose **Migrate inline tags**; its steps run through the same wizard, which backs up the vault before changing documents.
+The Markdown-to-JSON upgrade converts only notes whose formatting and metadata can be preserved safely. Explicit, unambiguous card markers become structured card nodes; uncertain cards and citations stay ordinary content with review warnings. Unsupported Markdown, unsafe YAML, invalid encodings, and destination filename collisions are skipped rather than overwritten.
 
-The parent folder must be writable and have room for a full copy. Migrations refuse linked files or directories and special files. Keep an independent backup; a migration backup is not a guarantee against filesystem corruption or power loss.
+The completion dialog shows conversion counts, the original backup, and the report location: `.tagline/migrations/markdown-to-json.json`. This JSON report lists every source and proposed destination, conversion status, skipped-file reason, review warnings, checksums, and updated references. Converted notes' exact original bytes are also retained under `.tagline/migrations/markdown-originals/`. Skipped notes remain in place and use the read-only Markdown renderer. Hidden folders are not converted.
+
+Links in structured documents, wiki links in flows and canvases, canvas file references, and vault-persisted pins are updated for converted files. Legacy Markdown is not rewritten. Existing revision history remains available for the original paths; the complete original vault, including history, remains in the backup. Profile settings and downloaded models are not migrated. Markdown-only editing, templates, and speech-document commands are retired rather than silently writing Markdown.
+
+Vault format 2 was previously used by the bundled inline-tag Migrator. Its version is reserved; the JSON upgrade is format 3, including for vaults that already ran that extension. The Migrator panel now explains where to find the JSON conversion report instead of offering the retired inline-tag workflow.
+
+The parent folder must be writable and have room for a full staging copy plus the archived Markdown originals. Migrations refuse linked files or directories and special files. Keep an independent backup; a migration backup is not a guarantee against filesystem corruption or power loss.
 
 Check the upgraded vault before resuming sync. To restore the original, close Tagline, preserve a copy of the upgraded folder if it contains work you need, and replace the vault folder with the backup. Keep independent backups even after the upgrade works.
 

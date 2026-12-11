@@ -1196,6 +1196,8 @@ test('extension vault mutation and watch APIs enforce permissions and clean up s
 });
 
 test('an extension can contribute and trigger a vault migration through the bridge handler', async (t) => {
+  const { migrations } = require('../electron/vaultMigrations.cjs');
+  const nextVersion = migrations.length + 1;
   const fsAsync = require('node:fs/promises');
   const os = require('node:os');
   const path = require('node:path');
@@ -1220,7 +1222,7 @@ test('an extension can contribute and trigger a vault migration through the brid
   await writeSteps(`
 export function migrationSteps() {
   return [{
-    version: 2,
+    version: ${nextVersion},
     title: 'Convert notes',
     description: 'Adds a converted note.',
     async up(stagingRoot) {
@@ -1236,7 +1238,7 @@ export function migrationSteps() {
   await fsAsync.mkdir(path.join(vault, '.tagline'), { recursive: true });
   await fsAsync.writeFile(
     path.join(vault, '.tagline', 'vault.json'),
-    JSON.stringify({ version: 1 })
+    JSON.stringify({ version: migrations.length })
   );
   let config = {
     enabledExtensions: ['migrate-test'],
@@ -1282,7 +1284,7 @@ export function migrationSteps() {
   await writeSteps(`
 export function migrationSteps() {
   return [{
-    version: 2,
+    version: ${nextVersion},
     title: 'Convert notes',
     description: 'Adds a converted note.',
     async up(stagingRoot) {
@@ -1299,6 +1301,6 @@ export function migrationSteps() {
   assert.equal(await fsAsync.readFile(path.join(vault, 'Converted.md'), 'utf8'), '# Converted\n');
   assert.deepEqual(
     JSON.parse(await fsAsync.readFile(path.join(vault, '.tagline', 'vault.json'), 'utf8')),
-    { version: 2 }
+    { version: nextVersion }
   );
 });

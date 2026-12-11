@@ -54,3 +54,24 @@ test('a punctuation-only palette query matches nothing', async () => {
   assert.ok(commandScore('pin', item) > 0);
   assert.equal(commandScore('', item), 1);
 });
+
+test('retired Markdown workflows cannot be reintroduced by keybinding palette entries', async () => {
+  const { buildCommands } = await import('../src/lib/commands/commands.js');
+  const list = buildCommands({
+    ...base,
+    isMarkdown: false,
+    retiredCommands: ['from-template', 'speech-open', 'speech-new'],
+    newFromTemplate() {},
+    openSpeechDoc() {},
+    newSpeechDoc() {},
+  });
+  assert.ok(list.some((item) => item.id === 'new-note'));
+  assert.equal(
+    list.some((item) =>
+      ['from-template', 'speech-open', 'speech-new', 'send-card', 'apply-template'].includes(
+        item.id
+      )
+    ),
+    false
+  );
+});

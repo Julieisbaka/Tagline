@@ -45,7 +45,16 @@ const assert = require('node:assert/strict');
   );
   await fs.writeFile(path.join(vault, 'Card.md'), '#### Impact\n**Smith 2001** — "Example"\n');
   await fs.writeFile(path.join(stage, 'package.json'), JSON.stringify({ type: 'module' }));
-  for (const file of ['mcp.cjs', 'vaultFiles.cjs', 'flow.mjs', 'canvas.mjs']) {
+  for (const file of [
+    'mcp.cjs',
+    'vaultFiles.cjs',
+    'flow.mjs',
+    'canvas.mjs',
+    'vaultMigrations.cjs',
+    'markdownVaultMigration.cjs',
+    'pinsFile.cjs',
+    'pinsLimits.mjs',
+  ]) {
     await fs.copyFile(path.join(root, 'electron', file), path.join(stage, 'electron', file));
   }
   await fs.cp(path.join(root, 'electron', 'mcp'), path.join(stage, 'electron', 'mcp'), {
@@ -59,6 +68,10 @@ const assert = require('node:assert/strict');
     'markdown/frontmatter.js',
     'vault/vault.js',
     'flow/flowText.js',
+    'editor/markdownMigration.js',
+    'editor/tagDocument.js',
+    'editor/debateNodes.js',
+    'editor/visualExtensions.js',
   ]) {
     assert.ok(config.build.files.includes(`src/lib/${file}`), `Missing packaged file: ${file}`);
     await fs.mkdir(path.dirname(path.join(stage, 'src', 'lib', file)), { recursive: true });
@@ -70,15 +83,57 @@ const assert = require('node:assert/strict');
     path.join(stage, 'src', 'lib', 'evidence', 'citationExtraction'),
     { recursive: true }
   );
-  for (const dep of ['marked', 'yaml', 'ignore']) {
-    assert.ok(config.dependencies[dep], `Missing packaged dependency: ${dep}`);
+  const copied = new Set();
+  async function copyDependency(dep, optional = false) {
+    if (copied.has(dep)) {
+      return;
+    }
+    let manifest;
+    try {
+      manifest = JSON.parse(
+        await fs.readFile(path.join(root, 'node_modules', dep, 'package.json'), 'utf8')
+      );
+    } catch (error) {
+      if (optional && error.code === 'ENOENT') {
+        return;
+      }
+      throw error;
+    }
+    copied.add(dep);
+    await fs.mkdir(path.dirname(path.join(stage, 'node_modules', dep)), { recursive: true });
     await fs.cp(path.join(root, 'node_modules', dep), path.join(stage, 'node_modules', dep), {
       recursive: true,
     });
+    for (const name of Object.keys(manifest.dependencies || {})) {
+      await copyDependency(name);
+    }
+    for (const name of Object.keys(manifest.peerDependencies || {})) {
+      await copyDependency(name, !!manifest.peerDependenciesMeta?.[name]?.optional);
+    }
+  }
+  for (const dep of Object.keys(config.dependencies).filter(
+    (name) => name.startsWith('@tiptap/') || ['marked', 'yaml', 'ignore'].includes(name)
+  )) {
+    await copyDependency(dep);
   }
   const archive = path.join(temp, 'app.asar');
   await asar.createPackage(stage, archive);
   const { createMcpService } = require(path.join(archive, 'electron', 'mcp.cjs'));
+  const migrationVault = path.join(temp, 'migration-vault');
+  await fs.mkdir(migrationVault);
+  await fs.writeFile(path.join(migrationVault, 'Note.md'), '# Original\n');
+  const { migrateVault } = require(path.join(archive, 'electron', 'vaultMigrations.cjs'));
+  const migrated = await migrateVault(migrationVault);
+  assert.equal(
+    JSON.parse(await fs.readFile(path.join(migrationVault, 'Note.tagdoc'), 'utf8')).type,
+    'tagline-document'
+  );
+  assert.equal(await fs.readFile(path.join(migrated.backup, 'Note.md'), 'utf8'), '# Original\n');
+  assert.equal(
+    JSON.parse(await fs.readFile(path.join(migrationVault, migrated.reports[0].report), 'utf8'))
+      .summary.converted,
+    1
+  );
   const service = createMcpService({ getVaultRoot: () => vault, getAllowWrites: () => false });
   for (const [name, args, check] of [
     ['list_cards', {}, (value) => assert.equal(value.count, 1)],

@@ -198,3 +198,17 @@ test('Tagline documents participate in vault indexing and preserve structured li
     '[[Folder/Renamed]]'
   );
 });
+test('sample vault contains editable JSON notes with structured debate evidence', async () => {
+  const { SAMPLE_VAULT } = require('../electron/sampleVault.cjs');
+  const { parseTagDocument } = await import('../src/lib/editor/tagDocument.js');
+  const notes = Object.entries(SAMPLE_VAULT).filter(([file]) => file.endsWith('.tagdoc'));
+  assert.ok(notes.length > 0);
+  assert.equal(
+    Object.keys(SAMPLE_VAULT).some((file) => file.endsWith('.md')),
+    false
+  );
+  const documents = notes.map(([, source]) => parseTagDocument(source));
+  assert.ok(
+    documents.some((document) => document.content.content.some((node) => node.type === 'card'))
+  );
+});

@@ -46,7 +46,20 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       const wait = require('./helpers/wait.cjs').rendererWait(js, { timeout: 10000 });
       try {
         await wait("!!document.querySelector('.onboarding-skip')");
+        await js(`(async () => {
+          const vault = await window.api.getLastVault();
+          localStorage.setItem('tabs:' + vault.root, JSON.stringify({
+            tabs: [{ id: 'migrated', kind: 'file', path: 'Evidence.md' }],
+            activeId: 'migrated'
+          }));
+        })()`);
+        await new Promise((resolve) => {
+          wc.once('did-finish-load', resolve);
+          wc.reload();
+        });
+        await wait("!!document.querySelector('.onboarding-skip')");
         await js("document.querySelector('.onboarding-skip').click()");
+        await wait("!!document.querySelector('.visual-document p')");
         await wait('!!document.querySelector(\'.tree-item[title="Evidence.tagdoc"]\')');
         await js('document.querySelector(\'.tree-item[title="Evidence.tagdoc"]\').click()');
         await wait("!!document.querySelector('.visual-document p')");
@@ -168,8 +181,39 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           "!![...document.querySelectorAll('button')].find(el => el.textContent.trim() === 'Open JSON source')"
         );
         assert.equal(await fs.readFile(path.join(vault, 'Evidence.tagdoc'), 'utf8'), invalid);
+        await js('document.querySelector(\'.tree-item[title="Other.md"]\').click()');
+        await wait("!!document.querySelector('.preview h1')");
+        assert.equal(await js("document.querySelector('.preview h1').textContent"), 'Other');
+        assert.equal(
+          await js(
+            '!!document.querySelector(\'.note-view [contenteditable=true], .note-view textarea, .note-view [aria-label="Editor mode"]\')'
+          ),
+          false
+        );
+        wc.sendInputEvent({ type: 'keyDown', keyCode: 'N', modifiers });
+        wc.sendInputEvent({ type: 'keyUp', keyCode: 'N', modifiers });
+        await wait('!!document.querySelector(\'.tree-item[title="Untitled.tagdoc"]\')');
+        await wait("document.querySelector('.visual-document')?.isContentEditable === true");
+        await js("document.querySelector('.visual-document').focus()");
+        await wc.insertText('New JSON evidence');
+        await delay(800);
+        const newNote = JSON.parse(await fs.readFile(path.join(vault, 'Untitled.tagdoc'), 'utf8'));
+        assert.equal(newNote.type, 'tagline-document');
+        assert.match(JSON.stringify(newNote.content), /New JSON evidence/);
+        await assert.rejects(fs.stat(path.join(vault, 'Untitled.md')), { code: 'ENOENT' });
+        await js('document.querySelector(\'[aria-label="Note title"]\').focus()');
+        wc.sendInputEvent({ type: 'keyDown', keyCode: 'A', modifiers });
+        wc.sendInputEvent({ type: 'keyUp', keyCode: 'A', modifiers });
+        await wc.insertText('Renamed JSON');
+        await js('document.querySelector(\'[aria-label="Note title"]\').blur()');
+        await wait('!!document.querySelector(\'.tree-item[title="Renamed JSON.tagdoc"]\')');
+        assert.deepEqual(
+          JSON.parse(await fs.readFile(path.join(vault, 'Renamed JSON.tagdoc'), 'utf8')),
+          newNote
+        );
+        assert.equal(await fs.readFile(path.join(vault, 'Other.md'), 'utf8'), '# Other\n');
         console.log(
-          'PASS: Tagline JSON visual formatting, read mode and invalid source preservation.'
+          'PASS: JSON editing and creation, invalid source preservation, and read-only legacy Markdown.'
         );
         app.exit(0);
       } catch (error) {

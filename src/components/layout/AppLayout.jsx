@@ -22,6 +22,7 @@ import ExtensionSurface from '../ExtensionSurface.jsx';
 import Icon from '../Icon.jsx';
 import NoteView from '../NoteView.jsx';
 import TagDocumentView from '../TagDocumentView.jsx';
+import Preview from '../Preview.jsx';
 import ConfigurableBar from './ConfigurableBar.jsx';
 import Ribbon from './Ribbon.jsx';
 import RightPanel from './RightPanel.jsx';
@@ -377,6 +378,26 @@ function AppLayoutContent({ app }) {
         />
       );
     }
+    if (isMarkdown(activePath)) {
+      return (
+        <section className='note-view'>
+          <div className='note-header'>
+            <span>{t('Legacy Markdown is read-only. Use a JSON document for editing.')}</span>
+            <button onClick={() => openHistory(tab.path)}>{t('Revision history')}</button>
+          </div>
+          <div className={`note-body${settings.readableWidth ? ' readable' : ''}`}>
+            <Preview
+              content={activeContent}
+              resolve={resolve}
+              onOpenLink={openLink}
+              onTagClick={(tag) => setModal({ type: 'search', query: `tag:${tag} ` })}
+              highlightOnly={highlightOnly}
+              scrollTo={jump?.path === tab.path ? jump : null}
+            />
+          </div>
+        </section>
+      );
+    }
     return (
       <NoteView
         key={tab.path}
@@ -514,15 +535,7 @@ function AppLayoutContent({ app }) {
           onChange={(statusBarItems) => updateSettings({ statusBarItems })}
           renderItem={(id) => {
             if (id === 'speechDoc') {
-              return (
-                <button
-                  className='link-btn'
-                  title={t('Current speech document')}
-                  onClick={ctx.openSpeechDoc}
-                >
-                  {t('Speech doc')}: {baseName(speechDoc)}
-                </button>
-              );
+              return null;
             }
             if (!activePath) {
               return null;

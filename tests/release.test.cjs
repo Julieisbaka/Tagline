@@ -193,9 +193,7 @@ test('release workflow runs only manually, packages all architectures and publis
   );
   assert.ok(workflow.jobs.build.steps.some((step) => step.run?.includes('--publish never')));
   assert.ok(
-    workflow.jobs.build.steps.some(
-      (step) => step.run?.includes('npm run test:installation')
-    )
+    workflow.jobs.build.steps.some((step) => step.run?.includes('npm run test:installation'))
   );
   const electronInstall = workflow.jobs.build.steps.find(
     (step) => step.name === 'Install Electron binary'
@@ -300,7 +298,7 @@ test('full test runner builds the renderer once and standalone smoke scripts pre
   }
   assert.equal(
     Object.values(suites).filter((suite) => suite.build !== false).length,
-    20,
+    21,
     'all renderer-dependent smoke suites should prepare the build'
   );
 });

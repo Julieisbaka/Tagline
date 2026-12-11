@@ -8,13 +8,19 @@ import { containsEvidence, getSectionAt } from './lib/evidence/card.js';
 import { drainFlowFiles } from './lib/flow/drainFlowFiles.js';
 import { defaultEditorMode } from './lib/editor/editorModes.js';
 import { useI18n } from './lib/i18n/i18n.js';
-import { templateFolderName, templatePaths } from './lib/markdown/template.js';
 import { KeybindingsContext } from './lib/commands/keybindingContext.js';
 import { useSettings } from './lib/settings/settings.js';
 import { useFavorites } from './lib/vault/useFavorites.js';
 import { useTabs } from './lib/vault/useTabs.js';
 import { useVault } from './lib/vault/useVault.js';
-import { baseName, flattenTree, isCanvas, isMarkdown, resolveLink } from './lib/vault/vault.js';
+import {
+  baseName,
+  flattenTree,
+  isCanvas,
+  isDocument,
+  isMarkdown,
+  resolveLink,
+} from './lib/vault/vault.js';
 import { visualBlocker, visualSelection } from './lib/editor/visualHelpers.js';
 
 export default function App() {
@@ -105,16 +111,39 @@ export default function App() {
       }
     }
   }, [v.ready, favorites.loaded, favorites.pinnedTabs, paths, openTabs, openPath, unpinTab]);
-  const noteNames = useMemo(() => paths.filter(isMarkdown).map(baseName), [paths]);
+  const noteNames = useMemo(() => paths.filter(isDocument).map(baseName), [paths]);
   const resolve = useCallback((t) => resolveLink(t, paths), [paths]);
   const activePath = tabs.activeTab?.kind === 'file' ? tabs.activeTab.path : null;
   const activeContent = activePath ? v.contents[activePath] : undefined;
   const speechDoc = settings.speechDoc;
-  const mode = (activePath && modes[activePath]) || defaultEditorMode(settings, activePath);
+  const mode =
+    activePath && isMarkdown(activePath)
+      ? 'read'
+      : (activePath && modes[activePath]) || defaultEditorMode(settings, activePath);
   const sourceFallback =
     mode === 'visual' &&
     !(activePath && isCanvas(activePath)) &&
     !!visualBlocker(activeContent || '');
+
+  const { renamePath: renameTabPath, close: closeTab } = tabs;
+  useEffect(() => {
+    if (!v.ready) {
+      return;
+    }
+    for (const tab of openTabs) {
+      if (tab.kind !== 'file' || !isMarkdown(tab.path) || paths.includes(tab.path)) {
+        continue;
+      }
+      const converted = tab.path.replace(/\.md$/i, '.tagdoc');
+      if (paths.includes(converted)) {
+        if (openTabs.some((other) => other.id !== tab.id && other.path === converted)) {
+          closeTab(tab.id);
+        } else {
+          renameTabPath(tab.path, converted);
+        }
+      }
+    }
+  }, [v.ready, paths, openTabs, closeTab, renameTabPath]);
 
   useEffect(() => {
     if (v.ready && settings.closeMissingTabs) {
@@ -252,39 +281,29 @@ export default function App() {
     }
   }, [externalFlow, v.ready, v.vault?.root, v.contents, tabs.openPath]); // eslint-disable-line react-hooks/exhaustive-deps -- tabs is recreated each render; use stable tabs.openPath instead
 
-  const {
-    setMode,
-    open,
-    openLink,
-    prompt,
-    ensureSpeechDoc,
-    doRename,
-    insertCitation,
-    ext,
-    createAndOpen,
-    actions,
-  } = useAppOperations({
-    settings,
-    updateSettings,
-    v,
-    tabs,
-    favorites,
-    activePath,
-    activeContent,
-    mode,
-    sourceFallback,
-    editorRef,
-    visualRef,
-    visualEditor,
-    paths,
-    setModes,
-    setModal,
-    setWebsite,
-    setJump,
-    notify,
-    confirm,
-    t,
-  });
+  const { setMode, open, openLink, doRename, insertCitation, ext, createAndOpen, actions } =
+    useAppOperations({
+      settings,
+      updateSettings,
+      v,
+      tabs,
+      favorites,
+      activePath,
+      activeContent,
+      mode,
+      sourceFallback,
+      editorRef,
+      visualRef,
+      visualEditor,
+      paths,
+      setModes,
+      setModal,
+      setWebsite,
+      setJump,
+      notify,
+      confirm,
+      t,
+    });
 
   const sendCard = useCallback(
     async (offset = cursorRef.current, selection = '') => {
@@ -349,36 +368,6 @@ export default function App() {
     ]
   );
 
-  const templateFolder = templateFolderName(settings);
-  const templates = [
-    ...templatePaths(paths, templateFolder).map((path) => ({
-      id: path,
-      path,
-      title: baseName(path),
-      label: baseName(path),
-      content: v.contents[path] || '',
-    })),
-    ...ext.templates.map((template) => ({
-      ...template,
-      label: `${template.extensionName}: ${template.title}`,
-    })),
-  ];
-  const pickTemplate = (onPick) => {
-    if (!templates.length) {
-      return notify(
-        t('Add markdown files to the “{folder}” folder to use templates', {
-          folder: templateFolder,
-        })
-      );
-    }
-    return setModal({
-      type: 'palette',
-      placeholder: t('Choose a template…'),
-      items: templates.map(({ id, label }) => ({ id, label })),
-      onSelect: (item) => onPick(templates.find((template) => template.id === item.id)),
-    });
-  };
-
   const { ctx, keybindingContext } = useAppCommandContext({
     t,
     settings,
@@ -394,22 +383,15 @@ export default function App() {
     tabs,
     actions,
     favorites,
-    pickTemplate,
-    prompt,
-    createAndOpen,
     paths,
     editorRef,
     visualRef,
     cursorRef,
-    sendCard,
     notify,
-    ensureSpeechDoc,
     open,
-    speechDoc,
     setJump,
     setShowLeft,
     setShowRight,
-    updateSettings,
     setHighlightOnly,
     modal,
   });

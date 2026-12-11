@@ -3,6 +3,8 @@ import { createFlow } from '../../electron/flow.mjs';
 import { renameTarget, sanitizeName } from '../components/layout/Sidebar.jsx';
 import { EMPTY_CANVAS } from '../lib/canvas/canvas.js';
 import { defaultEditorMode } from '../lib/editor/editorModes.js';
+import { createTagDocument, serializeTagDocument } from '../lib/editor/tagDocument.js';
+import { migrateMarkdown } from '../lib/editor/markdownMigration.js';
 import { makeJump } from '../lib/search/jump.js';
 import { slugify } from '../lib/markdown/markdown.js';
 import { useAppExtensions } from '../lib/extensions/useAppExtensions.js';
@@ -40,6 +42,10 @@ export function useAppOperations({
   t,
 }) {
   const setMode = (m) => {
+    if (activePath && isMarkdown(activePath) && m !== 'read') {
+      notify(t('Legacy Markdown is read-only. Use a JSON document for editing.'));
+      return;
+    }
     if (activePath && (m === mode || flushPendingEdits())) {
       setModes((s) => ({ ...s, [activePath]: m }));
     }
@@ -67,8 +73,8 @@ export function useAppOperations({
       let path = resolveLink(target, paths);
       if (!path) {
         path = await v.createFile(
-          `${target.replace(/\.md$/i, '')}.md`,
-          `# ${baseName(target)}\n\n`
+          `${target.replace(/\.(md|tagdoc)$/i, '')}.tagdoc`,
+          serializeTagDocument(createTagDocument())
         );
         if (!path) {
           return;
@@ -89,23 +95,9 @@ export function useAppOperations({
   const prompt = (title, initial, onSubmit) =>
     setModal({ type: 'prompt', title, initial, onSubmit });
 
-  const ensureSpeechDoc = useCallback(
-    async (path) => {
-      if (!path || !isMarkdown(path)) {
-        throw new Error(t('Speech documents must be Markdown files.'));
-      }
-      let result = path;
-      if (v.contents[path] === undefined) {
-        result = await v.createFile(path, '# Speech Document\n\n');
-        if (!result) {
-          return null;
-        }
-      }
-      updateSettings({ speechDoc: result });
-      return result;
-    },
-    [v, updateSettings, t]
-  );
+  const ensureSpeechDoc = useCallback(async () => {
+    throw new Error(t('This Markdown workflow is retired. Use JSON documents.'));
+  }, [t]);
 
   const doRename = async (from, to, onError) => {
     // Prevent duplicate submissions while a rename is in flight
@@ -163,6 +155,19 @@ export function useAppOperations({
   });
 
   const createAndOpen = async (path, content) => {
+    if (isMarkdown(path)) {
+      try {
+        const { document, warnings } = migrateMarkdown(content);
+        path = path.replace(/\.md$/i, '.tagdoc');
+        content = serializeTagDocument(document);
+        if (warnings.length) {
+          notify(warnings.join('\n'));
+        }
+      } catch (error) {
+        notify(t('Could not create JSON document: {error}', { error: error.message }));
+        return null;
+      }
+    }
     const p = await v.createFile(path, content);
     if (p) {
       tabs.openPath(p, false);
@@ -195,7 +200,7 @@ export function useAppOperations({
     switchVault: () => setModal({ type: 'vaults' }),
     settings: () => setModal({ type: 'settings' }),
     newNote: (dir = activePath ? dirName(activePath) : '') =>
-      createAndOpen(joinPath(dir, 'Untitled.md'), ''),
+      createAndOpen(joinPath(dir, 'Untitled.tagdoc'), serializeTagDocument(createTagDocument())),
     newFlow: (dir = activePath ? dirName(activePath) : '') =>
       createAndOpen(
         joinPath(dir, 'Untitled Flow.flow'),
@@ -212,7 +217,7 @@ export function useAppOperations({
     rename: (node) =>
       prompt(
         t('Rename “{name}”', { name: node.name }),
-        node.name.replace(/\.(md|flow|canvas)$/i, ''),
+        node.name.replace(/\.(md|tagdoc|flow|canvas)$/i, ''),
         (name) => doRename(node.path, renameTarget(node, name))
       ),
     move: doRename,

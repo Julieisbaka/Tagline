@@ -163,12 +163,12 @@ app.on('browser-window-created', (_event, win) => {
       dialogMode = 'sample';
       await js(`[...document.querySelectorAll('.onboarding-vault-options button')]
         .find(button => button.textContent.includes('Create sample vault')).click()`);
-      await wait('!!document.querySelector(\'.tree-item[title="Welcome.md"]\')');
+      await wait('!!document.querySelector(\'.tree-item[title="Welcome.tagdoc"]\')');
       await wait(
         "document.querySelector('.onboarding-progress')?.textContent.includes('Step 2 of 3')"
       );
       assert.equal(
-        fs.existsSync(path.join(sampleParent, 'Tagline Sample Vault', 'Welcome.md')),
+        fs.existsSync(path.join(sampleParent, 'Tagline Sample Vault', 'Welcome.tagdoc')),
         true,
         'sample-vault action from onboarding creates and opens the sample'
       );
@@ -187,7 +187,7 @@ app.on('browser-window-created', (_event, win) => {
         "[...document.querySelectorAll('.onboarding-actions button')].find(button => button.textContent.includes('Create a note')).click()"
       );
       await wait("!document.querySelector('.onboarding-dialog')");
-      await wait('!!document.querySelector(\'.tree-item[title="Untitled.md"]\')');
+      await wait('!!document.querySelector(\'.tree-item[title="Untitled.tagdoc"]\')');
       assert.equal(
         await js(
           "JSON.parse(localStorage.getItem('tagline-settings')).internalFlags.hasSeenOnboarding"
@@ -195,7 +195,7 @@ app.on('browser-window-created', (_event, win) => {
         true
       );
       assert.equal(
-        fs.existsSync(path.join(sampleParent, 'Tagline Sample Vault', 'Untitled.md')),
+        fs.existsSync(path.join(sampleParent, 'Tagline Sample Vault', 'Untitled.tagdoc')),
         true,
         'the onboarding shortcut creates a real note'
       );

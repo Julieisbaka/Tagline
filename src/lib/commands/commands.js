@@ -97,8 +97,6 @@ export function buildCommands(ctx, overrides = {}) {
     c('toggle-left', 'Toggle left sidebar', ctx.toggleLeft),
     c('toggle-right', 'Toggle right sidebar', ctx.toggleRight),
     c('close-unpinned-tabs', 'Close unpinned tabs', ctx.closeUnpinnedTabs),
-    c('speech-open', 'Speech doc: open current speech doc', ctx.openSpeechDoc),
-    c('speech-new', 'Speech doc: start a new speech doc', ctx.newSpeechDoc),
     c('vault-open', 'Open another vault', ctx.switchVault),
     c('vault-sample', 'Create sample vault', ctx.createSample),
     c('reload', 'Reload vault from disk', ctx.reload),
@@ -149,8 +147,14 @@ export function buildCommands(ctx, overrides = {}) {
     'apply-template',
     'set-speech',
   ];
-  const available = list.filter((item) => ctx.isMarkdown || !markdownOnly.includes(item.id));
+  const available = list.filter(
+    (item) =>
+      !ctx.retiredCommands?.includes(item.id) && (ctx.isMarkdown || !markdownOnly.includes(item.id))
+  );
   for (const item of KEYBINDINGS) {
+    if (ctx.retiredCommands?.includes(item.id)) {
+      continue;
+    }
     if (available.some((command) => command.id === item.id)) {
       continue;
     }

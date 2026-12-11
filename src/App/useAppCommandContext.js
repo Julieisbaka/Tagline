@@ -1,11 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { EditorSelection } from '@codemirror/state';
-import { buildCommands, commandScore, fillTemplate } from '../lib/commands/commands.js';
-import { templateBody, extractCursor } from '../lib/markdown/template.js';
-import { folderPaths } from '../lib/vault/folderPaths.js';
+import { buildCommands, commandScore } from '../lib/commands/commands.js';
 import { getSectionAt } from '../lib/evidence/card.js';
 import { defaultEditorMode } from '../lib/editor/editorModes.js';
-import { mergeFrontmatter, splitFrontmatter } from '../lib/markdown/frontmatter.js';
 import {
   binding,
   displayBinding,
@@ -13,7 +9,6 @@ import {
   matchesBinding,
 } from '../lib/commands/keybindings.js';
 import { slugify } from '../lib/markdown/markdown.js';
-import { standardizeAll } from '../lib/editor/standardizeFormatting.js';
 import { baseName, isCanvas, isFlow, isMarkdown, outline } from '../lib/vault/vault.js';
 import { visualSelection } from '../lib/editor/visualHelpers.js';
 
@@ -32,31 +27,26 @@ export function useAppCommandContext({
   tabs,
   actions,
   favorites,
-  pickTemplate,
-  prompt,
-  createAndOpen,
   paths,
   editorRef,
   visualRef,
   cursorRef,
-  sendCard,
   notify,
-  ensureSpeechDoc,
   open,
-  speechDoc,
   setJump,
   setShowLeft,
   setShowRight,
-  updateSettings,
   modal,
   setHighlightOnly,
 }) {
+  const retiredMarkdown = () => notify(t('This Markdown workflow is retired. Use JSON documents.'));
   const ctx = {
+    retiredCommands: ['from-template', 'speech-open', 'speech-new'],
     createCitation: () => setModal({ type: 'citation' }),
     evidenceCheckup: () => setModal({ type: 'evidence' }),
     quoteVerification: () => setModal({ type: 'quote-verification' }),
     hasNote: !!activePath && activeContent !== undefined,
-    isMarkdown: !!activePath && isMarkdown(activePath),
+    isMarkdown: false,
     canCanvas: !!activePath && isCanvas(activePath) && mode !== 'edit',
     canFlow: !!activePath && isFlow(activePath) && mode !== 'edit',
     workspaceAction: (action) =>
@@ -92,164 +82,10 @@ export function useAppCommandContext({
     newFlow: () => actions.newFlow(),
     newCanvas: () => actions.newCanvas(),
     newFolder: () => actions.newFolder(),
-    newFromTemplate: () =>
-      pickTemplate((tp) =>
-        prompt(t('Name for the new note'), tp.title, (name) => {
-          const file = `${name.replace(/[\\/:*?"<>|]/g, '-')}.md`;
-          const create = (folder) => {
-            const path = folder ? `${folder}/${file}` : file;
-            return createAndOpen(path, fillTemplate(tp.content, name, { path }));
-          };
-          const folders = folderPaths(v.tree || []);
-          if (!folders.length) {
-            return create('');
-          }
-          return setModal({
-            type: 'palette',
-            placeholder: t('Choose a folder…'),
-            items: [
-              { id: '', label: t('Vault root'), path: '' },
-              ...folders.map((p) => ({ id: p, label: p, path: p })),
-            ],
-            onSelect: (it) => create(it.path),
-          });
-        })
-      ),
-    applyTemplate: () => {
-      if (!activePath || !isMarkdown(activePath) || mode === 'read') {
-        return notify(t('Switch to an editing mode to apply a template'));
-      }
-      return pickTemplate((tp) =>
-        setModal({
-          type: 'palette',
-          placeholder: t('How should the template body be applied?'),
-          items: [
-            { id: 'keep', label: t('Merge properties only, keep note body') },
-            { id: 'append', label: t('Merge properties and append template body') },
-            { id: 'replace', label: t('Merge properties and replace note body') },
-          ],
-          onSelect: (choice) => {
-            try {
-              const current = activeContent || '';
-              const filled = fillTemplate(tp.content, baseName(activePath), {
-                path: activePath,
-                content: current,
-                properties: false,
-                cursor: true,
-              });
-              const template = splitFrontmatter(filled);
-              const merged =
-                template.raw === null ? current : mergeFrontmatter(current, template.raw);
-              const target = splitFrontmatter(merged);
-              const body = template.body.replace(/^\r?\n/, '');
-              const joined = {
-                keep: merged,
-                append: `${merged}${merged && !merged.endsWith('\n') ? '\n' : ''}${body}`,
-                replace: `${target.prefix}${target.prefix ? '\n' : ''}${body}`,
-              }[choice.id];
-              const { text, cursor } = extractCursor(joined);
-              const view = editorRef.current;
-              if (mode === 'visual' && !sourceFallback) {
-                v.updateContent(activePath, text);
-                return notify(t('Template applied. Cursor placement needs source mode.'));
-              }
-              if (!view) {
-                return notify(t('Switch to an editing mode to apply a template'));
-              }
-              view.dispatch({
-                changes: { from: 0, to: view.state.doc.length, insert: text },
-                selection: { anchor: cursor >= 0 ? cursor : text.length },
-                scrollIntoView: true,
-              });
-              view.focus();
-            } catch (error) {
-              notify(error.message);
-            }
-            return undefined;
-          },
-        })
-      );
-    },
-    insertTemplate: () => {
-      if (!activePath || !isMarkdown(activePath) || mode === 'read') {
-        return notify(t('Switch to an editing mode to insert a template'));
-      }
-      return pickTemplate((tp) => {
-        const { hasFrontmatter, body } = templateBody(tp.content);
-        if (hasFrontmatter) {
-          notify(
-            t(
-              'Template properties (YAML frontmatter) were not inserted. Use “Apply template to current note” to merge them.'
-            )
-          );
-        }
-        const template = fillTemplate(body, baseName(activePath), {
-          path: activePath,
-          content: activeContent || '',
-          properties: false,
-        });
-        if (mode === 'visual' && !sourceFallback && visualRef.current) {
-          visualRef.current
-            .chain()
-            .focus()
-            .insertContent(template, { contentType: 'markdown' })
-            .run();
-          return;
-        }
-        const view = editorRef.current;
-        if (mode === 'read' || !view) {
-          return notify(t('Switch to an editing mode to insert a template'));
-        }
-        view.dispatch(view.state.replaceSelection(template));
-        view.focus();
-        return undefined;
-      });
-    },
-    formatMarkup: () => {
-      if (!activePath || !isMarkdown(activePath)) {
-        return notify(t('Open a Markdown note to format markup.'));
-      }
-      if (mode === 'read') {
-        return notify(t('Switch to an editing mode to format markup.'));
-      }
-      if (mode === 'visual' && !sourceFallback && visualRef.current) {
-        const editor = visualRef.current;
-        if (editor.state.selection.empty) {
-          return notify(t('Select text to format markup.'));
-        }
-        const selected = visualSelection(editor);
-        editor
-          .chain()
-          .focus()
-          .insertContent(standardizeAll(selected), { contentType: 'markdown' })
-          .run();
-        return;
-      }
-      const view = editorRef.current;
-      if ((mode === 'edit' || sourceFallback) && view) {
-        const { state } = view;
-        if (!state.selection.ranges.some((range) => !range.empty)) {
-          return notify(t('Select text to format markup.'));
-        }
-        const transaction = state.changeByRange((range) => {
-          if (range.empty) {
-            return { range };
-          }
-          const text = state.sliceDoc(range.from, range.to);
-          const formatted = standardizeAll(text);
-          return formatted === text
-            ? { range }
-            : {
-                changes: { from: range.from, to: range.to, insert: formatted },
-                range: EditorSelection.range(range.from, range.from + formatted.length),
-              };
-        });
-        view.dispatch(transaction);
-        view.focus();
-        return;
-      }
-      return notify(t('Switch to an editing mode to format markup.'));
-    },
+    newFromTemplate: retiredMarkdown,
+    applyTemplate: retiredMarkdown,
+    insertTemplate: retiredMarkdown,
+    formatMarkup: retiredMarkdown,
     openGraph: tabs.openGraph,
     openSettings: actions.settings,
     openBrowser: () => {
@@ -265,23 +101,8 @@ export function useAppCommandContext({
     openExtensionsSettings: () => setModal({ type: 'settings', section: 'extensions' }),
     toggleLeft: () => setShowLeft((s) => !s),
     toggleRight: () => setShowRight((s) => !s),
-    openSpeechDoc: async () => {
-      try {
-        const path = await ensureSpeechDoc(speechDoc);
-        if (path) {
-          open(path, true);
-        }
-      } catch (error) {
-        notify(error.message);
-      }
-    },
-    newSpeechDoc: async () => {
-      const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', '-');
-      const p = await createAndOpen(`Speech Docs/Speech ${stamp}.md`, `# Speech – ${stamp}\n\n`);
-      if (p) {
-        updateSettings({ speechDoc: p });
-      }
-    },
+    openSpeechDoc: retiredMarkdown,
+    newSpeechDoc: retiredMarkdown,
     switchVault: v.chooseVault,
     createSample: v.createSample,
     reload: v.reload,
@@ -333,18 +154,8 @@ export function useAppCommandContext({
       setMode('read');
       setHighlightOnly((h) => !h);
     },
-    sendCard: () => {
-      if (mode === 'read') {
-        return notify(t('Switch to an editing mode and place the cursor in a card'));
-      }
-      const view = editorRef.current;
-      if ((mode === 'edit' || sourceFallback) && view) {
-        const { from, to, head } = view.state.selection.main;
-        return sendCard(head, view.state.sliceDoc(from, to));
-      }
-      return sendCard();
-    },
-    setCurrentAsSpeechDoc: () => actions.setSpeechDoc(activePath),
+    sendCard: retiredMarkdown,
+    setCurrentAsSpeechDoc: retiredMarkdown,
     renameCurrent: () =>
       activePath &&
       actions.rename({ type: 'file', path: activePath, name: activePath.split('/').pop() }),
@@ -426,6 +237,12 @@ export function useAppCommandContext({
         let link;
         while (!disposed && (link = await window.api.nextUri())) {
           const { paths: known, contents, open: openNote, notify: say } = uriRef.current;
+          if (!known.includes(link.path) && /\.md$/i.test(link.path)) {
+            const converted = link.path.replace(/\.md$/i, '.tagdoc');
+            if (known.includes(converted)) {
+              link = { ...link, path: converted };
+            }
+          }
           if (!known.includes(link.path)) {
             say(t('Link target not found in this vault: {path}', { path: link.path }));
             continue;

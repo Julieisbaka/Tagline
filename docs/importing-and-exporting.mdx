@@ -5,7 +5,9 @@ description: "Import documents into Tagline and export notes to HTML, Google Doc
 
 ## Choose a format {#requirements}
 
-Tagline imports DOCX, ODT, RTF, HTML, and EPUB documents as Markdown using Pandoc. For export, built-in HTML and [Google Docs transfer](/google-docs) do not require Pandoc. DOCX, ODT, RTF, EPUB, and PDF export do; PDF also requires a compatible LaTeX engine on your system PATH.
+Tagline imports DOCX, ODT, RTF, HTML, and EPUB documents through an intermediate Pandoc Markdown preview, then converts safely supported content to a new `.tagdoc` JSON document. If the intermediate content cannot be preserved safely, saving fails explicitly rather than creating a Markdown note. Review conversion warnings before relying on imported evidence.
+
+JSON document export is not yet available. The older Markdown export integration is retained internally, but its command-palette workflows are retired during the JSON transition.
 
 Import creates a new note rather than editing the source document. Export creates a separate output; it is not a live synchronization between the note and the exported document.
 
@@ -19,15 +21,11 @@ Open **Settings &gt; Integrations &gt; Document import / export**. If Pandoc is 
 2. Choose a supported file. Read the Markdown preview and any conversion warnings.
 3. Choose a note name and select **Add to vault**. Open the resulting note and check its contents against the source.
 
-Complex formatting and images may not survive conversion. DOCX tracked changes are imported in their accepted/final state. Imported HTML may need inspection in source mode. Optional experimental cleanup can help, but review its changes rather than assuming an exact conversion.
+Complex formatting and images may prevent safe conversion. DOCX tracked changes are imported in their accepted/final state. Optional experimental cleanup can help, but review its changes rather than assuming an exact conversion.
 
 ## Export the current note {#export}
 
-1. Open a Markdown note and choose **Export note** from the command palette.
-2. Select a format. Pandoc formats can offer author, date, and table-of-contents options; DOCX and ODT also accept an optional reference document for styling.
-3. Save the export and open it in the target application. Google Docs transfer creates a new document and requires the connection described in the [Google Docs guide](/google-docs).
-
-Export uses the entire current note, including unsaved edits. If you only need part of a note, prepare a separate note first.
+Copy supported formatted content from Visual or Read mode for use in another application, or copy the `.tagdoc` file to preserve its complete structured data. Dedicated JSON-to-document export has not been implemented.
 
 ## Review before sharing {#review}
 

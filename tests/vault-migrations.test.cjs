@@ -188,15 +188,19 @@ test('a vault without a manifest is adopted without a wizard or a backup', async
   await seed(root);
   assert.equal(
     await prepareVault(root, {
+      steps: migrations.slice(0, 1),
       showMessageBox: () => assert.fail('Unexpected prompt'),
     }),
     true
   );
-  assert.equal((await readManifest(root)).version, migrations.length);
+  assert.equal((await readManifest(root)).version, 1);
   assert.deepEqual(await fs.readdir(parent), ['Vault']);
   assert.equal(await fs.readFile(path.join(root, 'Note.md'), 'utf8'), '# Original\n');
   assert.equal(
-    await prepareVault(root, { showMessageBox: () => assert.fail('Unexpected prompt') }),
+    await prepareVault(root, {
+      steps: migrations.slice(0, 1),
+      showMessageBox: () => assert.fail('Unexpected prompt'),
+    }),
     true
   );
 });
@@ -409,8 +413,161 @@ test('interrupted directory swap is recovered before opening', async (t) => {
   await fs.rename(root, `${root}.tagline-backup-${id}`);
   await prepareVault(root, { showMessageBox: async () => ({ response: 1 }) });
   assert.equal(await fs.readFile(path.join(root, 'Note.md'), 'utf8'), '# Original\n');
-  assert.equal((await readManifest(root)).version, migrations.length);
+  assert.equal((await readManifest(root)).version, 2);
   await assert.rejects(fs.stat(journalPath(root)), { code: 'ENOENT' });
+});
+
+test('JSON wizard preserves originals, reports skipped content, and rewrites document references', async (t) => {
+  const { root } = await fixture(t);
+  await seed(root, 2);
+  const original = '# Original\n\n[[Other.md]]\n\n[Other](Other.md#heading)\n';
+  await fs.writeFile(path.join(root, 'Note.md'), original);
+  await fs.writeFile(path.join(root, 'Other.md'), '# Other\n');
+  await fs.writeFile(path.join(root, 'Unsafe.md'), '---\ncount: 9007199254740993\n---\nText\n');
+  await fs.writeFile(path.join(root, 'Collision.md'), '# Keep me\n');
+  await fs.mkdir(path.join(root, 'Collision.tagdoc'));
+  await fs.writeFile(
+    path.join(root, 'Map.canvas'),
+    JSON.stringify({
+      nodes: [{ id: 'note', type: 'file', file: 'Note.md', x: 0, y: 0, width: 200, height: 100 }],
+      edges: [],
+    })
+  );
+  await fs.writeFile(
+    path.join(root, 'Round.flow'),
+    JSON.stringify({
+      version: 2,
+      sheets: [{ name: 'Case', columns: ['1AC'], rows: [['[[Note.md#Original|Claim]]']] }],
+    })
+  );
+  await fs.writeFile(
+    path.join(root, '.tagline', 'pins.json'),
+    JSON.stringify({ favorites: ['Note.md'], pinnedTabs: ['Other.md'] })
+  );
+  await fs.mkdir(path.join(root, 'Research'));
+  await fs.writeFile(
+    path.join(root, 'Research', 'Existing.tagdoc'),
+    JSON.stringify({
+      type: 'tagline-document',
+      version: 1,
+      metadata: { custom: 'preserve' },
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [
+              { type: 'wikiLink', attrs: { target: 'Note.md', alias: 'Claim' } },
+              {
+                type: 'text',
+                text: 'Source',
+                marks: [{ type: 'link', attrs: { href: '../Other.md?view=1#heading' } }],
+              },
+            ],
+          },
+        ],
+      },
+    })
+  );
+  const invalidFlow = '{"version":99,"sheets":[["[[Note.md]]"]]}';
+  await fs.writeFile(path.join(root, 'Unsupported.flow'), invalidFlow);
+  const prompts = [];
+  assert.equal(
+    await prepareVault(root, {
+      showMessageBox: async (options) => {
+        prompts.push(options);
+        return { response: 0 };
+      },
+    }),
+    true
+  );
+  assert.equal(prompts.length, 2);
+  assert.match(prompts[1].detail, /2 converted, 2 kept as legacy Markdown/);
+  const { REPORT, validateMarkdownVault } = require('../electron/markdownVaultMigration.cjs');
+  const report = JSON.parse(await fs.readFile(path.join(root, REPORT), 'utf8'));
+  const { parseTagDocument } = await import('../src/lib/editor/tagDocument.js');
+  const converted = parseTagDocument(await fs.readFile(path.join(root, 'Note.tagdoc'), 'utf8'));
+  assert.match(JSON.stringify(converted), /Other\.tagdoc/);
+  assert.match(JSON.stringify(converted), /Other\.tagdoc#heading/);
+  assert.equal(await fs.readFile(path.join(report.backup, 'Note.md'), 'utf8'), original);
+  const entry = report.entries.find((item) => item.source === 'Note.md');
+  assert.equal(await fs.readFile(path.join(root, entry.original), 'utf8'), original);
+  await assert.rejects(fs.stat(path.join(root, 'Note.md')), { code: 'ENOENT' });
+  assert.match(report.entries.find((item) => item.source === 'Collision.md').reason, /Destination/);
+  assert.equal(report.entries.find((item) => item.source === 'Unsafe.md').status, 'skipped');
+  assert.equal(await fs.readFile(path.join(root, 'Collision.md'), 'utf8'), '# Keep me\n');
+  assert.match(await fs.readFile(path.join(root, 'Round.flow'), 'utf8'), /Note\.tagdoc#Original/);
+  assert.equal(
+    JSON.parse(await fs.readFile(path.join(root, 'Map.canvas'), 'utf8')).nodes[0].file,
+    'Note.tagdoc'
+  );
+  assert.deepEqual(
+    JSON.parse(await fs.readFile(path.join(root, '.tagline', 'pins.json'), 'utf8')).favorites,
+    ['Note.tagdoc']
+  );
+  const existing = parseTagDocument(
+    await fs.readFile(path.join(root, 'Research', 'Existing.tagdoc'), 'utf8')
+  );
+  assert.deepEqual(existing.metadata, { custom: 'preserve' });
+  assert.equal(existing.content.content[0].content[0].attrs.target, 'Note.tagdoc');
+  assert.equal(existing.content.content[0].content[0].attrs.alias, 'Claim');
+  assert.equal(
+    existing.content.content[0].content[1].marks[0].attrs.href,
+    '../Other.tagdoc?view=1#heading'
+  );
+  assert.equal(await fs.readFile(path.join(root, 'Unsupported.flow'), 'utf8'), invalidFlow);
+  assert.ok(report.warnings.some((warning) => warning.includes('Unsupported.flow')));
+  await validateMarkdownVault(root);
+  await prepareVault(root, { showMessageBox: () => assert.fail('Unexpected second migration') });
+});
+
+test('JSON migration skips case-insensitive collisions and non-UTF8 sources without changing either file', async (t) => {
+  const { root } = await fixture(t);
+  await seed(root, 2);
+  await fs.writeFile(path.join(root, 'Note.TAGDOC'), 'existing draft');
+  const invalid = Buffer.from([0xff, 0x80]);
+  await fs.writeFile(path.join(root, 'Invalid.md'), invalid);
+  const { reports } = await migrateVault(root);
+  const report = JSON.parse(await fs.readFile(path.join(root, reports[0].report), 'utf8'));
+  assert.equal(report.summary.converted, 0);
+  assert.equal(report.summary.skipped, 2);
+  assert.equal(await fs.readFile(path.join(root, 'Note.TAGDOC'), 'utf8'), 'existing draft');
+  assert.deepEqual(await fs.readFile(path.join(root, 'Invalid.md')), invalid);
+});
+
+test('failure to persist a JSON conversion report cannot commit a partial conversion', async (t) => {
+  const { root, parent } = await fixture(t);
+  await seed(root, 2);
+  const write = fs.writeFile;
+  t.mock.method(fs, 'writeFile', async (file, ...args) => {
+    if (file.endsWith('markdown-to-json.json')) {
+      throw new Error('report disk full');
+    }
+    return write(file, ...args);
+  });
+  await assert.rejects(migrateVault(root), /original data is unchanged.*report disk full/);
+  assert.equal((await readManifest(root)).version, 2);
+  assert.equal(await fs.readFile(path.join(root, 'Note.md'), 'utf8'), '# Original\n');
+  await assert.rejects(fs.stat(path.join(root, 'Note.tagdoc')), { code: 'ENOENT' });
+  assert.deepEqual(await fs.readdir(parent), ['Vault']);
+});
+
+test('JSON output validation prevents committing changed conversion results', async (t) => {
+  const { root, parent } = await fixture(t);
+  await seed(root, 2);
+  const write = fs.writeFile;
+  t.mock.method(fs, 'writeFile', async (file, value, ...args) => {
+    if (file.endsWith('Note.tagdoc')) {
+      const document = JSON.parse(value);
+      document.metadata.changed = true;
+      value = JSON.stringify(document);
+    }
+    return write(file, value, ...args);
+  });
+  await assert.rejects(migrateVault(root), /original data is unchanged.*changed before validation/);
+  assert.equal((await readManifest(root)).version, 2);
+  assert.equal(await fs.readFile(path.join(root, 'Note.md'), 'utf8'), '# Original\n');
+  assert.deepEqual(await fs.readdir(parent), ['Vault']);
 });
 
 test('recovery after a completed swap retains both upgraded vault and backup', async (t) => {
@@ -621,15 +778,15 @@ test('a vault that only needs an adoption opens without any dialog', async (t) =
     },
     state
   );
-  const info = await vault.openVault(root);
+  const info = await vault.openVault(root, { steps: migrations.slice(0, 1) });
   assert.equal(info.root, root);
   assert.equal(state.vaultRoot, root);
-  assert.equal((await readManifest(root)).version, migrations.length);
+  assert.equal((await readManifest(root)).version, 1);
 });
 
 test('opening a vault returns its own root if the active vault changes during config persistence', async (t) => {
   const { root, parent } = await fixture(t);
-  await seed(root);
+  await seed(root, migrations.length);
   const profile = path.join(parent, 'Profile');
   await fs.mkdir(profile);
   const state = { vaultRoot: 'previous' };
@@ -764,7 +921,7 @@ test('fs:create and fs:mkdir stop after ten EEXIST collisions', async () => {
 
 test('startup and recent vaults can recover a missing root; cancelling sample creation never writes files', async (t) => {
   const { root, parent } = await fixture(t);
-  await seed(root);
+  await seed(root, migrations.length);
   const profile = path.join(parent, 'Profile');
   await fs.mkdir(profile);
   const state = { vaultRoot: 'previous' };
@@ -803,7 +960,7 @@ test('startup and recent vaults can recover a missing root; cancelling sample cr
     state,
     {}
   );
-  // The interrupted swap is recovered and the vault is adopted without a wizard.
+  // The interrupted swap of a current-format vault is recovered without a wizard.
   assert.equal((await handlers['vault:getLast']({})).root, root);
   assert.equal(await fs.readFile(path.join(root, 'Note.md'), 'utf8'), '# Original\n');
   assert.equal((await handlers['vault:openRecent']({}, root)).root, root);

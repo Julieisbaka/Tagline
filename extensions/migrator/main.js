@@ -9,49 +9,10 @@ button{padding:8px 12px;cursor:pointer}
 #status{margin-top:10px;white-space:pre-wrap}
 </style></head><body>
 <h2 id="title">Migrator</h2>
-<p id="description">Move legacy inline #tags from note text into each note's frontmatter tags property. A backup is created before any document is changed.</p>
-<button id="run" type="button">Migrate inline tags</button>
-<div id="status" role="status" aria-live="polite"></div>
-<script>
-const status = document.getElementById('status');
-const button = document.getElementById('run');
-taglineWebview.onMessage((message) => {
-  if (message.type === 'result') {
-    status.textContent = message.ok
-      ? message.accepted
-        ? 'Migration complete. The app will reload with the upgraded vault.'
-        : 'Migration cancelled; no files were changed.'
-      : 'Migration failed: ' + message.error;
-    button.disabled = false;
-  }
-});
-button.addEventListener('click', () => {
-  status.textContent = 'Preparing migration...';
-  button.disabled = true;
-  taglineWebview.postMessage({ action: 'migrate' });
-});
-taglineWebview.postMessage({ ready: true });
-</script></body></html>`;
-
-tagline.panels.onMessage(PANEL_ID, async (message) => {
-  if (message?.action !== 'migrate') {
-    return;
-  }
-  try {
-    const accepted = await tagline.vault.migrate();
-    await tagline.panels.postMessage(PANEL_ID, {
-      type: 'result',
-      ok: true,
-      accepted: Boolean(accepted),
-    });
-  } catch (error) {
-    await tagline.panels.postMessage(PANEL_ID, {
-      type: 'result',
-      ok: false,
-      error: String(error?.message || error),
-    });
-  }
-});
+<p id="description">Markdown editing and inline-tag migration are retired. Reopen an older vault to run the backup-preserving JSON conversion wizard.</p>
+<p>The conversion report is saved inside your vault at <code>.tagline/migrations/markdown-to-json.json</code>. It lists converted notes, notes kept as legacy Markdown, and content needing review.</p>
+<p>Exact Markdown originals remain in <code>.tagline/migrations/markdown-originals</code> as well as the sibling vault backup. Legacy Markdown can still be read in Tagline.</p>
+</body></html>`;
 
 await tagline.commands.register('open-migrator', async () => {
   await tagline.panels.setHtml(PANEL_ID, html);

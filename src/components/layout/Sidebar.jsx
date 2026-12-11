@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useI18n } from '../../lib/i18n/i18n.js';
 import { folderPaths } from '../../lib/vault/folderPaths.js';
-import { dirName, displayName, isMarkdown, joinPath } from '../../lib/vault/vault.js';
+import { dirName, displayName, isDocument, joinPath } from '../../lib/vault/vault.js';
 import { FILE_ACTIONS } from '../../lib/settings/workspaceItems.js';
 import Menu from '../dialogs/ContextMenu.jsx';
 import Icon from '../Icon.jsx';
@@ -35,7 +35,7 @@ function ContextMenu({ menu, onClose, actions, favorites, extensions }) {
         ['Open in new tab', () => actions.open(node.path, true)],
         ['Copy note path', () => actions.copyNotePath(node.path)],
         ['Copy Tagline link', () => actions.copyNoteLink(node.path)],
-        ...(isMarkdown(node.path)
+        ...(isDocument(node.path)
           ? [
               [
                 favorites.paths.includes(node.path) ? 'Unpin note' : 'Pin note',
@@ -44,9 +44,6 @@ function ContextMenu({ menu, onClose, actions, favorites, extensions }) {
             ]
           : []),
         ['Rename…', () => actions.rename(node)],
-        ...(isMarkdown(node.path)
-          ? [['Set as speech doc', () => actions.setSpeechDoc(node.path)]]
-          : []),
         ['Reveal in file explorer', () => actions.reveal(node.path)],
         ['Delete', () => actions.remove(node)],
       ];
@@ -224,7 +221,8 @@ export function sanitizeName(name) {
 }
 
 export function renameTarget(node, newName) {
-  const ext = node.type === 'file' ? node.path.match(/\.(md|flow|canvas|json)$/i)?.[0] || '' : '';
+  const ext =
+    node.type === 'file' ? node.path.match(/\.(md|tagdoc|flow|canvas|json)$/i)?.[0] || '' : '';
   const clean = sanitizeName(newName).replace(new RegExp(`${ext.replace('.', '\\.')}$`, 'i'), '');
   return joinPath(dirName(node.path), clean + ext);
 }

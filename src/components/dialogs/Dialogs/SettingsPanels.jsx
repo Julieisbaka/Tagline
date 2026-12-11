@@ -1,4 +1,3 @@
-import { isMarkdown } from '../../../lib/vault/vault.js';
 import AdvancedSettings from '../../settings/AdvancedSettings.jsx';
 import AutoSetting from '../../settings/AutoSetting.jsx';
 import DEFAULTS from '../../../lib/settings/defaultSettings.json';
@@ -16,7 +15,6 @@ import OpenCaselistSettings from '../../settings/OpenCaselistSettings.jsx';
 import ReadingSettings from '../../settings/ReadingSettings.jsx';
 import RibbonSettings from '../../settings/RibbonSettings.jsx';
 import SettingRow from '../../settings/SettingRow.jsx';
-import TemplateSettings from '../../settings/TemplateSettings.jsx';
 import ThemeSettings from '../../settings/ThemeSettings.jsx';
 import TimerSoundSettings from '../../settings/TimerSoundSettings.jsx';
 
@@ -28,8 +26,6 @@ export default function SettingsPanels({
   settings,
   update,
   field,
-  speechDoc,
-  onSelectSpeechDoc,
   contents,
   extensions,
   onOpenCaselist,
@@ -49,22 +45,6 @@ export default function SettingsPanels({
             min: 75,
             max: 1500,
           })}
-          <label className='setting-row'>
-            <span>{t('Active speech document')}</span>
-            <select
-              data-setting='speechDoc'
-              value={speechDoc}
-              onChange={(event) => onSelectSpeechDoc(event.target.value)}
-            >
-              {[...new Set([speechDoc, ...Object.keys(contents).filter(isMarkdown).sort()])]
-                .filter(Boolean)
-                .map((path) => (
-                  <option key={path} value={path}>
-                    {path}
-                  </option>
-                ))}
-            </select>
-          </label>
         </SettingsGroup>
         <ReadingSettings settings={settings} update={update} contents={contents} />
         <TimerSoundSettings settings={settings} update={update} />
@@ -118,16 +98,8 @@ export default function SettingsPanels({
             />
           </SettingRow>
         </SettingsGroup>
-        <TemplateSettings
-          settings={settings}
-          update={update}
-          contents={contents}
-          extensions={extensions}
-        />
         <p className='settings-help'>
-          {t(
-            'Right-click a Markdown file and choose Set as speech doc, or pick one under Active speech document.'
-          )}
+          {t('Markdown speech documents and templates are retired. Use JSON documents.')}
         </p>
       </section>
       <section
