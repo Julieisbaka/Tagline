@@ -1,8 +1,8 @@
-import { EditorSelection } from '@codemirror/state';
 import { useEffect, useRef } from 'react';
 import { applicationEvents, requireSelection } from './extensionCapabilities.js';
 import { useExtensions } from './extensions.js';
-import { isCanvas, isFlow } from '../vault/vault.js';
+import { parseTagDocument, serializeTagDocument } from '../editor/tagDocument.js';
+import { isCanvas, isFlow, isMarkdown, isTagDocument } from '../vault/vault.js';
 
 /**
  * React hook that starts extension hosts and exposes their app contributions.
@@ -60,17 +60,17 @@ export function useAppExtensions({
     return () => visualEditor.off('selectionUpdate', selection);
   }, [visualEditor, mode, sourceFallback, activeNotePath]);
 
-  /** Require the active editable Markdown visual editor and return its instance. @returns {object} */
+  /** Require the active visual JSON editor and return its instance. @returns {object} */
   const requireVisualEditor = () => {
     if (
       !activePath ||
-      !/\.md$/i.test(activePath) ||
+      !isTagDocument(activePath) ||
       mode !== 'visual' ||
       sourceFallback ||
       !visualRef.current ||
       visualRef.current.isDestroyed
     ) {
-      throw new Error('Open a Markdown note in the visual editor first.');
+      throw new Error('Open a JSON document in the visual editor first.');
     }
     return visualRef.current;
   };
@@ -93,8 +93,8 @@ export function useAppExtensions({
    * @returns {string} - The content of the required document.
    */
   const requireNote = (path) => {
-    if (!/\.(md|flow|canvas)$/i.test(path)) {
-      throw new Error('Extensions can only modify .md, .flow and .canvas files.');
+    if (!/\.(md|tagdoc|flow|canvas)$/i.test(path)) {
+      throw new Error('Extensions can only access supported note documents.');
     }
     const content = v.getContent(path);
     if (content === undefined) {
@@ -113,12 +113,12 @@ export function useAppExtensions({
       let selection = '';
       let selectionRange = null;
       let editorKind = null;
-      if (/\.md$/i.test(activePath) && mode === 'visual' && !sourceFallback && visualRef.current) {
+      if (isTagDocument(activePath) && mode === 'visual' && !sourceFallback && visualRef.current) {
         const { from, to } = visualRef.current.state.selection;
         selection = visualRef.current.state.doc.textBetween(from, to, '\n');
         selectionRange = { from, to };
         editorKind = 'tiptap';
-      } else if (/\.md$/i.test(activePath) && mode !== 'read' && editorRef.current) {
+      } else if (isMarkdown(activePath) && mode !== 'read' && editorRef.current) {
         const { from, to } = editorRef.current.state.selection.main;
         selection = editorRef.current.state.sliceDoc(from, to);
         selectionRange = { from, to };
@@ -131,33 +131,27 @@ export function useAppExtensions({
         selectionRange,
         editorKind,
         mode,
-        kind: isCanvas(activePath) ? 'canvas' : isFlow(activePath) ? 'flow' : 'markdown',
+        kind: isTagDocument(activePath)
+          ? 'tagdoc'
+          : isCanvas(activePath)
+            ? 'canvas'
+            : isFlow(activePath)
+              ? 'flow'
+              : 'markdown',
       };
     },
     insertText: (text) => insertAtCursor(text),
     setSelection: (value) => {
       const { from, to } = requireSelection(value);
-      if (!activePath || !/\.md$/i.test(activePath) || mode === 'read') {
-        throw new Error('Open a Markdown note in an editing mode first.');
+      if (!activePath || !isTagDocument(activePath) || mode !== 'visual') {
+        throw new Error('Open a JSON document in visual mode first.');
       }
-      if (mode === 'visual' && !sourceFallback) {
-        const editor = requireVisualEditor();
-        if (from < 1 || to > editor.state.doc.content.size) {
-          throw new Error('Selection is outside the Tiptap document.');
-        }
-        if (!editor.chain().setTextSelection({ from, to }).focus().run()) {
-          throw new Error('Could not set the editor selection.');
-        }
-      } else {
-        const view = editorRef.current;
-        if (!view) {
-          throw new Error('The editor is not ready.');
-        }
-        if (to > view.state.doc.length) {
-          throw new Error('Selection is outside the source document.');
-        }
-        view.dispatch({ selection: EditorSelection.range(from, to), scrollIntoView: true });
-        view.focus();
+      const editor = requireVisualEditor();
+      if (from < 1 || to > editor.state.doc.content.size) {
+        throw new Error('Selection is outside the Tiptap document.');
+      }
+      if (!editor.chain().setTextSelection({ from, to }).focus().run()) {
+        throw new Error('Could not set the editor selection.');
       }
       return true;
     },
@@ -196,8 +190,11 @@ export function useAppExtensions({
     },
     create: (path, content) =>
       enqueueVault(async () => {
-        if (!/\.(md|flow|canvas)$/i.test(path)) {
-          throw new Error('Extensions can only write .md, .flow and .canvas files.');
+        if (!/\.(tagdoc|flow|canvas)$/i.test(path)) {
+          throw new Error('Extensions can only create .tagdoc, .flow and .canvas files.');
+        }
+        if (isTagDocument(path)) {
+          parseTagDocument(content);
         }
         const created = await v.createFile(path, content);
         if (!created) {
@@ -207,8 +204,11 @@ export function useAppExtensions({
       }),
     write: (path, content) =>
       enqueueVault(async () => {
-        if (!/\.(md|flow|canvas)$/i.test(path)) {
-          throw new Error('Extensions can only write .md, .flow and .canvas files.');
+        if (!/\.(tagdoc|flow|canvas)$/i.test(path)) {
+          throw new Error('Extensions can only write .tagdoc, .flow and .canvas files.');
+        }
+        if (isTagDocument(path)) {
+          parseTagDocument(content);
         }
         if (v.getContent(path) !== undefined) {
           v.updateContent(path, content);
@@ -225,10 +225,21 @@ export function useAppExtensions({
       }),
     append: (path, text) =>
       enqueueVault(async () => {
-        const content = requireNote(path) + text;
-        if (content.length > 5_000_000) {
+        if (!isTagDocument(path)) {
+          throw new Error('Append is supported only for .tagdoc files.');
+        }
+        if (text.length > 5_000_000) {
           throw new Error('Content must be text up to 5000000 characters.');
         }
+        const document = parseTagDocument(requireNote(path));
+        if (text) {
+          document.content.content ||= [];
+          document.content.content.push({
+            type: 'paragraph',
+            content: [{ type: 'text', text }],
+          });
+        }
+        const content = serializeTagDocument(document);
         v.updateContent(path, content);
         if (!(await v.flush())) {
           throw new Error(`Could not save ${path}.`);
@@ -237,6 +248,12 @@ export function useAppExtensions({
       }),
     compareAndSwap: (path, expected, content) =>
       enqueueVault(async () => {
+        if (!/\.(tagdoc|flow|canvas)$/i.test(path)) {
+          throw new Error('Extensions can only write .tagdoc, .flow and .canvas files.');
+        }
+        if (isTagDocument(path)) {
+          parseTagDocument(content);
+        }
         if (requireNote(path) !== expected) {
           return false;
         }
@@ -258,8 +275,11 @@ export function useAppExtensions({
     rename: (from, to) =>
       enqueueVault(async () => {
         requireNote(from);
-        if (!/\.(md|flow|canvas)$/i.test(to)) {
-          throw new Error('Extensions can only rename to .md, .flow and .canvas paths.');
+        if (!/\.(tagdoc|flow|canvas)$/i.test(to)) {
+          throw new Error('Extensions can only rename to .tagdoc, .flow and .canvas paths.');
+        }
+        if (isTagDocument(to)) {
+          parseTagDocument(requireNote(from));
         }
         const result = await doRename(from, to);
         if (!result) {

@@ -368,6 +368,7 @@ function AppLayoutContent({ app }) {
           notify={notify}
           onChange={(text) => v.updateContent(tab.path, text)}
           visualRef={visualRef}
+          onVisualEditorReady={setVisualEditor}
           paths={paths}
           onSendCard={(target, card) => {
             if (!target || target === tab.path || !isTagDocument(target)) {

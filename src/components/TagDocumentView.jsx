@@ -45,6 +45,7 @@ export default function TagDocumentView({
   visualRef,
   paths,
   onSendCard,
+  onVisualEditorReady,
 }) {
   const { t } = useI18n();
   const [title, setTitle] = useState(() => baseName(path));
@@ -148,15 +149,18 @@ export default function TagDocumentView({
   const documentValid = !!parsed.document;
   useEffect(() => {
     if (!editor || mode !== 'visual' || !documentValid) {
+      onVisualEditorReady?.(null);
       return;
     }
     visualRef.current = editor;
+    onVisualEditorReady?.(editor);
     return () => {
       if (visualRef.current === editor) {
         visualRef.current = null;
       }
+      onVisualEditorReady?.(null);
     };
-  }, [editor, mode, documentValid, visualRef]);
+  }, [editor, mode, documentValid, visualRef, onVisualEditorReady]);
   const editorState = useEditorState({
     editor,
     selector: ({ editor: current }) =>

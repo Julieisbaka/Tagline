@@ -396,6 +396,9 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         wc.sendInputEvent({ type: 'keyUp', keyCode: 'A', modifiers });
         await wc.insertText('Renamed JSON');
         await js('document.querySelector(\'[aria-label="Note title"]\').blur()');
+        await wait(
+          "document.querySelector('[aria-label=\"Note title\"]')?.value === 'Renamed JSON' && !document.querySelector('[aria-label=\"Note title\"]')?.disabled"
+        );
         await wait('!!document.querySelector(\'.tree-item[title="Renamed JSON.tagdoc"]\')');
         assert.deepEqual(
           JSON.parse(await fs.readFile(path.join(vault, 'Renamed JSON.tagdoc'), 'utf8')),

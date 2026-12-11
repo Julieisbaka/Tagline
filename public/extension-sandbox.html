@@ -385,6 +385,8 @@
             isFlow: (path) => call('helpers.vault.isFlow', path),
             /** Test whether a path has the .md extension, case-insensitively. @returns {Promise<boolean>} */
             isMarkdown: (path) => call('helpers.vault.isMarkdown', path),
+            /** Test whether a path has the .tagdoc extension, case-insensitively. @returns {Promise<boolean>} */
+            isTagDocument: (path) => call('helpers.vault.isTagDocument', path),
             /** Test whether a path has the .canvas extension, case-insensitively. @returns {Promise<boolean>} */
             isCanvas: (path) => call('helpers.vault.isCanvas', path),
             /** Test whether a path uses a JSON extension. @returns {Promise<boolean>} */

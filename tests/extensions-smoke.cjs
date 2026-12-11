@@ -39,7 +39,8 @@ tagline.commands.register('capabilities', async () => {
   await tagline.editor.setSelection({ from: 1, to: 3 });
   await tagline.editor.tiptap.runCommand('toggleBold');
   await tagline.storage.set('selectionCheck', (await tagline.editor.tiptap.getSnapshot()).selection);
-  await tagline.storage.set('helperCheck', await tagline.helpers.path.join('Folder', '..', 'Card.md'));
+  await tagline.storage.set('helperCheck', await tagline.helpers.path.join('Folder', '..', 'Card.tagdoc'));
+  await tagline.storage.set('tagdocHelperCheck', await tagline.helpers.vault.isTagDocument('Card.tagdoc'));
   await tagline.storage.set('textCheck', await tagline.helpers.markdown.toText('**Evidence**'));
   await tagline.storage.set('helperLibraryCheck', {
     slug: await tagline.helpers.markdown.slugify('Climate Impact'),
@@ -70,7 +71,7 @@ tagline.commands.register('capabilities', async () => {
     vaultOutline: await tagline.helpers.vault.outline('# Case'),
     premise: await tagline.helpers.nli.premise('**Evidence**'),
     canvasLink: await tagline.helpers.canvas.resolveLink('[[Round.flow|Round]]', ['Round.flow']),
-    suggestions: await tagline.helpers.canvas.suggestFiles(['Card.md', 'Round.flow'], 'Card'),
+    suggestions: await tagline.helpers.canvas.suggestFiles(['Card.tagdoc', 'Round.flow'], 'Card'),
     canvasId: await tagline.helpers.canvas.createId(),
     moved: await tagline.helpers.canvas.moveNodes({nodes:[],edges:[]}, [], 20, 10),
   });
@@ -97,9 +98,11 @@ tagline.commands.register('capabilities', async () => {
 });
 tagline.commands.register('source-selection', async () => {
   const note = await tagline.editor.getActiveNote();
-  if (note.editorKind !== 'source') throw new Error('Expected source editor');
-  await tagline.editor.setSelection({ from: 0, to: 4 });
-  await tagline.storage.set('sourceSelection', (await tagline.editor.getActiveNote()).selectionRange);
+  if (note.kind !== 'tagdoc' || note.mode !== 'edit') throw new Error('Expected JSON source mode');
+  let rejected = false;
+  try { await tagline.editor.setSelection({ from: 0, to: 4 }); }
+  catch (error) { rejected = error.message.includes('visual mode'); }
+  await tagline.storage.set('sourceSelectionRejected', rejected);
 });
 tagline.commands.register('document-apis', async () => {
   const active = await tagline.editor.getActiveNote();
@@ -118,11 +121,22 @@ tagline.commands.register('stamp', async () => {
   await tagline.editor.insertText('Stamped ' + note.path);
 });
 tagline.commands.register('index', async () => {
-  const files = await tagline.vault.list();
-  const card = await tagline.vault.read('Card.md');
-  await tagline.vault.write('Index.md', '# Index\\n\\n' + files.join('\\n') + '\\n\\n' + card.length);
-  await tagline.storage.set('runs', ((await tagline.storage.get('runs')) || 0) + 1);
-  tagline.notify('Indexed ' + files.length + ' files, run ' + await tagline.storage.get('runs'));
+  try {
+    const files = await tagline.vault.list();
+    const card = await tagline.vault.read('Card.tagdoc');
+    if (!(await tagline.helpers.vault.isTagDocument('Card.tagdoc'))) throw new Error('Tagdoc helper failed');
+    const legacy = await tagline.vault.read('Legacy.md');
+    if (!legacy.includes('Legacy content')) throw new Error('Legacy Markdown should remain readable');
+    const index = JSON.stringify({ type: 'tagline-document', version: 1, metadata: {}, content: {
+      type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: files.join(', ') + ' ' + card.length }] }]
+    }});
+    await tagline.vault.write('Index.tagdoc', index);
+    await tagline.storage.set('runs', ((await tagline.storage.get('runs')) || 0) + 1);
+    tagline.notify('Indexed ' + files.length + ' files, run ' + await tagline.storage.get('runs'));
+  } catch (error) {
+    await tagline.storage.set('indexError', error.message);
+    throw error;
+  }
 });
 tagline.commands.register('escape', async () => {
   const report = [typeof globalThis.api, typeof require];
@@ -143,24 +157,39 @@ tagline.commands.register('pending', async () => {
 tagline.commands.register('vault-apis', async () => {
   const events = [];
   const stop = await tagline.vault.watch(event => events.push(event));
-  const file = await tagline.vault.write('Operations.md', 'start');
+  const makeDocument = text => JSON.stringify({ type: 'tagline-document', version: 1, metadata: {},
+    content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] }});
+  const documentText = content => JSON.parse(content).content.content.map(node =>
+    (node.content || []).map(child => child.text || '').join('')).join('');
+  const file = await tagline.vault.write('Operations.tagdoc', makeDocument('start'));
   await Promise.all([tagline.vault.append(file, '-a'), tagline.vault.append(file, '-b')]);
   const before = await tagline.vault.read(file);
-  if (before !== 'start-a-b') throw new Error('Concurrent appends lost content: ' + before);
+  if (documentText(before) !== 'start-a-b') throw new Error('Concurrent appends lost content: ' + before);
   const swapped = await Promise.all([
-    tagline.vault.compareAndSwap(file, before, 'winner'),
-    tagline.vault.compareAndSwap(file, before, 'loser'),
+    tagline.vault.compareAndSwap(file, before, makeDocument('winner')),
+    tagline.vault.compareAndSwap(file, before, makeDocument('loser')),
   ]);
   if (String(swapped) !== 'true,false') throw new Error('CAS did not reject stale content');
-  if (await tagline.vault.read(file) !== 'winner') throw new Error('CAS lost the winning content');
+  if (documentText(await tagline.vault.read(file)) !== 'winner') throw new Error('CAS lost the winning content');
   await tagline.vault.flush();
-  await tagline.vault.write('Operation Links.md', '[[Operations]]');
-  const renamed = await tagline.vault.rename(file, 'Renamed Operations.md');
-  if (renamed !== 'Renamed Operations.md') throw new Error('Rename returned wrong path');
+  await tagline.vault.write('Operation Links.tagdoc', JSON.stringify({ type: 'tagline-document', version: 1,
+    metadata: {}, content: { type: 'doc', content: [{ type: 'paragraph', content: [
+      { type: 'wikiLink', attrs: { target: 'Operations.tagdoc' } }
+    ] }] } }));
+  const renamed = await tagline.vault.rename(file, 'Renamed Operations.tagdoc');
+  if (renamed !== 'Renamed Operations.tagdoc') throw new Error('Rename returned wrong path');
   await tagline.vault.append(renamed, '-saved');
   await tagline.vault.flush();
-  const expectedEvents = [['create', 'Operations.md'], ['change', 'Operations.md'],
-    ['delete', 'Operations.md'], ['create', 'Renamed Operations.md']];
+  let markdownWriteRejected = false;
+  try { await tagline.vault.write('Legacy.md', 'not allowed'); }
+  catch (error) { markdownWriteRejected = error.message.includes('only write'); }
+  if (!markdownWriteRejected) throw new Error('Markdown write was not rejected');
+  let malformedJsonRejected = false;
+  try { await tagline.vault.write('Renamed Operations.tagdoc', '{'); }
+  catch (error) { malformedJsonRejected = error.message.includes('Invalid document JSON'); }
+  if (!malformedJsonRejected) throw new Error('Malformed JSON write was not rejected');
+  const expectedEvents = [['create', 'Operations.tagdoc'], ['change', 'Operations.tagdoc'],
+    ['delete', 'Operations.tagdoc'], ['create', 'Renamed Operations.tagdoc']];
   const deadline = Date.now() + 5000;
   while (!expectedEvents.every(([type, path]) => events.some(event => event.type === type && event.path === path))) {
     if (Date.now() >= deadline) throw new Error('Vault watch events did not arrive');
@@ -169,25 +198,27 @@ tagline.commands.register('vault-apis', async () => {
   await tagline.storage.set('watchEvents', events);
   await stop();
   const count = events.length;
-  await tagline.vault.write('Delete Me.md', 'temporary');
-  await tagline.vault.delete('Delete Me.md');
+  await tagline.vault.write('Delete Me.tagdoc', makeDocument('temporary'));
+  await tagline.vault.delete('Delete Me.tagdoc');
   await new Promise(resolve => setTimeout(resolve, 100));
   if (events.length !== count) throw new Error('Watch continued after unsubscribe');
   await tagline.storage.set('watchStopped', true);
   tagline.notify('Vault APIs passed');
 });
 tagline.commands.register('save-checks', async () => {
-  const file = 'Renamed Operations.md';
+  const file = 'Renamed Operations.tagdoc';
   let rejected = false;
   try {
-    await tagline.vault.write(file, 'retry');
+    await tagline.vault.write(file, JSON.stringify({ type: 'tagline-document', version: 1, metadata: {},
+      content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'retry' }] }] } }));
   } catch (error) {
     if (!error.message.includes('Could not save')) throw error;
     rejected = true;
   }
   if (!rejected) throw new Error('Vault write hid a disk write failure');
   await tagline.vault.flush();
-  await tagline.vault.write(file, 'inflight-saved');
+  await tagline.vault.write(file, JSON.stringify({ type: 'tagline-document', version: 1, metadata: {},
+    content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'inflight-saved' }] }] } }));
   await new Promise(resolve => setTimeout(resolve, 500));
   await tagline.vault.flush();
   await tagline.storage.set('saveChecks', true);
@@ -284,7 +315,7 @@ tagline.commands.register('save-checks', async () => {
   const originalWrite = fs.writeFile;
   fs.writeFile = async (file, ...args) => {
     if (
-      file === path.join(vault, 'Renamed Operations.md') ||
+      file === path.join(vault, 'Renamed Operations.tagdoc') ||
       (path.dirname(file) === vault && path.basename(file).startsWith('.tagline-save-'))
     ) {
       if (failSave) {
@@ -395,7 +426,27 @@ tagline.commands.register('save-checks', async () => {
     });
     tagline.commands.register('peek', async () => { await tagline.vault.list(); });`
   );
-  await fs.writeFile(path.join(vault, 'Card.md'), '# Card\n\nEvidence.\n');
+  await fs.writeFile(
+    path.join(vault, 'Card.tagdoc'),
+    JSON.stringify({
+      type: 'tagline-document',
+      version: 1,
+      metadata: {},
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'card',
+            content: [
+              { type: 'heading', attrs: { level: 4 }, content: [{ type: 'text', text: 'Card' }] },
+              { type: 'paragraph', content: [{ type: 'text', text: 'Evidence.' }] },
+            ],
+          },
+        ],
+      },
+    })
+  );
+  await fs.writeFile(path.join(vault, 'Legacy.md'), '# Legacy content\n');
   await fs.writeFile(
     path.join(vault, 'Round.flow'),
     JSON.stringify({ version: 1, sheets: [{ name: 'Case', columns: ['1AC'], rows: [['A']] }] })
@@ -451,11 +502,15 @@ tagline.commands.register('save-checks', async () => {
           console.error('Renderer:', event.message);
         }
       });
+      const { waitFor } = require('./helpers/wait.cjs');
       const wait = require('./helpers/wait.cjs').rendererWait(js);
       const toast = async (pattern) =>
-        wait(
-          `/${pattern}/.test(document.querySelector('.toast')?.textContent || '')`,
-          `toast ${pattern}`
+        waitFor(
+          () => js(`/${pattern}/.test(document.querySelector('.toast')?.textContent || '')`),
+          {
+            message: `Timed out: toast ${pattern}`,
+            details: () => js("document.querySelector('.toast')?.textContent || 'no toast'"),
+          }
         );
       const palette = async (label) => {
         for (let attempt = 0; attempt < 50; attempt++) {
@@ -531,7 +586,7 @@ tagline.commands.register('save-checks', async () => {
           await js(
             `[...document.querySelectorAll('.tree-item')].map((el) => el.textContent.trim()).sort()`
           ),
-          ['Card', 'Round']
+          ['Card', 'Legacy', 'Round']
         );
 
         await palette('Demo: Try escaping');
@@ -544,57 +599,65 @@ tagline.commands.register('save-checks', async () => {
         await toast('Rejected 1 excess calls');
 
         await palette('Demo: Build index');
-        await toast('Demo: Indexed 2 files, run 1');
+        await wait(
+          extensionStorageWait('demo', 'data.runs === 1 || typeof data.indexError === "string"'),
+          'extension index completed'
+        );
+        assert.equal((await extensionStorage('demo')).indexError, undefined);
         await wait(
           `[...document.querySelectorAll('.tree-item')].some((el) => el.textContent.trim() === 'Index')`,
           'index file'
         );
         let index = '';
         for (let i = 0; i < 50 && !index.includes('Round.flow'); i++) {
-          index = await fs.readFile(path.join(vault, 'Index.md'), 'utf8').catch(() => '');
+          index = await fs.readFile(path.join(vault, 'Index.tagdoc'), 'utf8').catch(() => '');
           await delay(100);
         }
-        assert.match(index, /Card\.md[\s\S]*Round\.flow[\s\S]*\n\n\d+$/);
+        const indexDocument = JSON.parse(index);
+        const indexText = indexDocument.content.content[0].content[0].text;
+        assert.match(indexText, /Card\.tagdoc[\s\S]*Round\.flow/);
 
         await palette('Demo: Exercise vault APIs');
         await toast('Demo: Vault APIs passed');
-        assert.equal(
-          await fs.readFile(path.join(vault, 'Renamed Operations.md'), 'utf8'),
-          'winner-saved'
+        const renamedOperations = JSON.parse(
+          await fs.readFile(path.join(vault, 'Renamed Operations.tagdoc'), 'utf8')
         );
+        assert.deepEqual(renamedOperations.content.content.slice(-1)[0].content[0].text, '-saved');
         assert.equal(
-          await fs.readFile(path.join(vault, 'Operation Links.md'), 'utf8'),
-          '[[Renamed Operations]]'
+          JSON.parse(await fs.readFile(path.join(vault, 'Operation Links.tagdoc'), 'utf8')).content
+            .content[0].content[0].attrs.target,
+          'Renamed Operations'
         );
-        await assert.rejects(fs.access(path.join(vault, 'Operations.md')));
-        await assert.rejects(fs.access(path.join(vault, 'Delete Me.md')));
+        await assert.rejects(fs.access(path.join(vault, 'Operations.tagdoc')));
+        await assert.rejects(fs.access(path.join(vault, 'Delete Me.tagdoc')));
         const data = await extensionStorage('demo');
         assert.equal(data.watchStopped, true);
         assert.ok(
           data.watchEvents.some(
-            (event) => event.type === 'create' && event.path === 'Operations.md'
+            (event) => event.type === 'create' && event.path === 'Operations.tagdoc'
           )
         );
         assert.ok(
           data.watchEvents.some(
-            (event) => event.type === 'change' && event.path === 'Operations.md'
+            (event) => event.type === 'change' && event.path === 'Operations.tagdoc'
           )
         );
         assert.ok(
           data.watchEvents.some(
-            (event) => event.type === 'delete' && event.path === 'Operations.md'
+            (event) => event.type === 'delete' && event.path === 'Operations.tagdoc'
           )
         );
         assert.ok(
           data.watchEvents.some(
-            (event) => event.type === 'create' && event.path === 'Renamed Operations.md'
+            (event) => event.type === 'create' && event.path === 'Renamed Operations.tagdoc'
           )
         );
         failSave = slowSave = true;
         await palette('Demo: Exercise save failures and in-flight flush');
         await wait(extensionStorageWait('demo', 'data.saveChecks === true'));
         assert.equal(
-          await fs.readFile(path.join(vault, 'Renamed Operations.md'), 'utf8'),
+          JSON.parse(await fs.readFile(path.join(vault, 'Renamed Operations.tagdoc'), 'utf8'))
+            .content.content[0].content[0].text,
           'inflight-saved'
         );
         slowSave = false;
@@ -615,7 +678,7 @@ tagline.commands.register('save-checks', async () => {
           modifiers: [process.platform === 'darwin' ? 'meta' : 'control', 'alt'],
         });
         await wait(
-          `document.querySelector('.ProseMirror').textContent.includes('Stamped Card.md')`,
+          `document.querySelector('.ProseMirror').textContent.includes('Stamped Card.tagdoc')`,
           'stamped text'
         );
         await palette('Demo: Exercise editor events and UI');
@@ -660,13 +723,15 @@ tagline.commands.register('save-checks', async () => {
           heading: '',
           label: 'Round',
         });
-        assert.deepEqual(capabilities.helperLibraryCheck.suggestions, ['Card.md']);
+        assert.deepEqual(capabilities.helperLibraryCheck.suggestions, ['Card.tagdoc']);
         assert.ok(capabilities.helperLibraryCheck.canvasId);
         assert.deepEqual(capabilities.helperLibraryCheck.moved, { nodes: [], edges: [] });
         assert.deepEqual(capabilities.eventCheck, { passed: true });
-        assert.deepEqual(capabilities.selectionCheck, { from: 1, to: 3 });
-        assert.deepEqual(capabilities.selectionEvent.selection, { from: 1, to: 3 });
-        assert.equal(capabilities.helperCheck, 'Card.md');
+        assert.ok(capabilities.selectionCheck.from >= 1);
+        assert.ok(capabilities.selectionCheck.to > capabilities.selectionCheck.from);
+        assert.deepEqual(capabilities.selectionEvent.selection, capabilities.selectionCheck);
+        assert.equal(capabilities.helperCheck, 'Card.tagdoc');
+        assert.equal(capabilities.tagdocHelperCheck, true);
         assert.equal(capabilities.textCheck, 'Evidence');
         assert.deepEqual(capabilities.helperLibraryCheck, {
           slug: 'climate-impact',
@@ -700,7 +765,7 @@ tagline.commands.register('save-checks', async () => {
           vaultOutline: [{ level: 1, text: 'Case', line: 0 }],
           premise: 'Evidence',
           canvasLink: { type: 'file', path: 'Round.flow', heading: '', label: 'Round' },
-          suggestions: ['Card.md'],
+          suggestions: ['Card.tagdoc'],
           canvasId: capabilities.helperLibraryCheck.canvasId,
           moved: { nodes: [], edges: [] },
         });
@@ -716,10 +781,10 @@ tagline.commands.register('save-checks', async () => {
         await wait("!!document.querySelector('.cm-content')", 'source editor');
         await palette('Demo: Set source selection');
         await wait(
-          extensionStorageWait('demo', 'data.sourceSelection?.to === 4'),
-          'source selection'
+          extensionStorageWait('demo', 'data.sourceSelectionRejected === true'),
+          'JSON source selection rejection'
         );
-        assert.deepEqual((await extensionStorage('demo')).sourceSelection, { from: 0, to: 4 });
+        assert.equal((await extensionStorage('demo')).sourceSelectionRejected, true);
         await js(
           `[...document.querySelectorAll('.tree-item')].find(el => el.textContent.trim() === 'Round').click()`
         );

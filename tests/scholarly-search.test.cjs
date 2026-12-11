@@ -85,11 +85,24 @@ test('scholarly search is a standalone extension and normalizes Crossref results
   assert.equal(plugin.sent[0].results[1].year, '');
   await plugin.send({ type: 'excerpt-start' });
   await plugin.send({ type: 'excerpt-chunk', text: 'Evidence from the source.' });
-  await plugin.send({ type: 'save', tag: 'Climate Policy', citation: { author: 'Ada Smith' } });
-  assert.equal(plugin.writes[0].name, 'Climate Policy.md');
-  assert.match(plugin.writes[0].content, /Ada Smith[\s\S]*Evidence from the source/);
+  const citation = {
+    author: 'Ada Smith',
+    year: '2023',
+    title: 'Climate Policy',
+    publication: 'Journal',
+    url: 'https://doi.org/10.1234/one(two)',
+  };
+  await plugin.send({ type: 'save', tag: 'Climate Policy', citation });
+  assert.equal(plugin.writes[0].name, 'Climate Policy.tagdoc');
+  const document = JSON.parse(plugin.writes[0].content);
+  const [card] = document.content.content;
+  assert.equal(card.type, 'card');
+  assert.equal(card.content[0].content[0].text, 'Climate Policy');
+  assert.deepEqual(card.content[1].attrs, citation);
+  assert.equal(card.content[1].content[0].text, 'Ada Smith 2023, Climate Policy, Journal, https://doi.org/10.1234/one(two)');
+  assert.equal(card.content[2].content[0].text, 'Evidence from the source.');
   assert.equal(plugin.sent.at(-1).type, 'saved');
-  assert.deepEqual(plugin.opened, ['Climate Policy.md']);
+  assert.deepEqual(plugin.opened, ['Climate Policy.tagdoc']);
   await plugin.send({ type: 'search', query: 'a'.repeat(301) });
   assert.match(plugin.sent.at(-1).message, /300/);
 });

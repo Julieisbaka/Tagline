@@ -60,6 +60,7 @@ import {
   isCanvas,
   isFlow,
   isMarkdown,
+  isTagDocument,
   joinPath,
   outline,
   resolveLink,
@@ -231,6 +232,8 @@ export function extensionHelper(method, args) {
       return isFlow(requireHelperText(args[0], 'Path'));
     case 'helpers.vault.isMarkdown':
       return isMarkdown(requireHelperText(args[0], 'Path'));
+    case 'helpers.vault.isTagDocument':
+      return isTagDocument(requireHelperText(args[0], 'Path'));
     case 'helpers.vault.isCanvas':
       return isCanvas(requireHelperText(args[0], 'Path'));
     case 'helpers.vault.baseName':

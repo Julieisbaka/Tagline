@@ -102,15 +102,63 @@ tagline.webviews.onMessage(surface, async (message) => {
         .trim()
         .replace(/\s+/g, ' ');
       if (!heading || !excerpt.trim()) {throw new Error('Enter a card tag and source excerpt.');}
-      const citation = await tagline.helpers.citations.create(message.citation);
+      await tagline.helpers.citations.create(message.citation);
       const name =
         heading
           .replace(/[\\/:*?"<>|\x00-\x1f]/g, '-')
           .replace(/[. ]+$/g, '')
           .slice(0, 100) || 'Evidence card';
+      const citationFields = ['author', 'year', 'title', 'publication', 'url'];
+      const citationAttrs = Object.fromEntries(
+        citationFields.map((field) => [field, message.citation[field] ?? ''])
+      );
+      await tagline.helpers.citations.create(citationAttrs);
+      const citationText = [
+        [citationAttrs.author, citationAttrs.year].filter(Boolean).join(' '),
+        citationAttrs.title,
+        citationAttrs.publication,
+        citationAttrs.url,
+      ]
+        .filter(Boolean)
+        .join(', ');
+      const excerptParagraphs = excerpt
+        .trim()
+        .split(/\r?\n\s*\r?\n/)
+        .map((paragraph) => ({
+          type: 'paragraph',
+          content: paragraph.split(/\r?\n/).flatMap((line, index) => [
+            ...(index ? [{ type: 'hardBreak' }] : []),
+            ...(line ? [{ type: 'text', text: line }] : []),
+          ]),
+        }));
       const path = await tagline.vault.create(
-        `${name}.md`,
-        `#### ${heading}\n\n${citation}\n\n${excerpt.trim()}\n`
+        `${name}.tagdoc`,
+        `${JSON.stringify({
+          type: 'tagline-document',
+          version: 1,
+          metadata: {},
+          content: {
+            type: 'doc',
+            content: [
+              {
+                type: 'card',
+                content: [
+                  {
+                    type: 'heading',
+                    attrs: { level: 4 },
+                    content: [{ type: 'text', text: heading }],
+                  },
+                  {
+                    type: 'citation',
+                    attrs: citationAttrs,
+                    content: citationText ? [{ type: 'text', text: citationText }] : [],
+                  },
+                  ...excerptParagraphs,
+                ],
+              },
+            ],
+          },
+        }, null, 2)}\n`
       );
       excerpt = '';
       await tagline.webviews.postMessage(surface, { type: 'saved', path });

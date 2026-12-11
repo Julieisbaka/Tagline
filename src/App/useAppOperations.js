@@ -116,7 +116,20 @@ export function useAppOperations({
     text,
     message = 'Open a note in an editing mode to insert text.'
   ) => {
-    if (!activePath || !isMarkdown(activePath) || mode === 'read') {
+    if (!activePath || mode === 'read') {
+      throw new Error(t(message));
+    }
+    if (isTagDocument(activePath) && mode === 'visual') {
+      const editor = visualRef.current;
+      if (!editor || editor.isDestroyed || sourceFallback) {
+        throw new Error(t('The editor is not ready.'));
+      }
+      if (!editor.chain().focus().insertContent(text).run()) {
+        throw new Error(t('Could not insert text at the current position.'));
+      }
+      return;
+    }
+    if (!isMarkdown(activePath)) {
       throw new Error(t(message));
     }
     if (mode === 'visual' && !sourceFallback && visualRef.current) {
@@ -135,11 +148,15 @@ export function useAppOperations({
       if (!editor || editor.isDestroyed) {
         throw new Error(t('The editor is not ready.'));
       }
-      const inserted = editor.chain().focus().insertContent({
-        type: 'citation',
-        attrs: values,
-        content: [{ type: 'text', text: citationLabel(values) }],
-      }).run();
+      const inserted = editor
+        .chain()
+        .focus()
+        .insertContent({
+          type: 'citation',
+          attrs: values,
+          content: [{ type: 'text', text: citationLabel(values) }],
+        })
+        .run();
       if (!inserted) {
         throw new Error(t('Could not insert content at the current position.'));
       }

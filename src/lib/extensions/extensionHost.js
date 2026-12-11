@@ -438,6 +438,7 @@ export class ExtensionHost {
       case 'helpers.frontmatter.split':
       case 'helpers.vault.isFlow':
       case 'helpers.vault.isMarkdown':
+      case 'helpers.vault.isTagDocument':
       case 'helpers.vault.isCanvas':
       case 'helpers.vault.baseName':
       case 'helpers.vault.displayName':

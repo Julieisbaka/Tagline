@@ -1,6 +1,6 @@
 ---
-title: "Extension API"
-description: "Build Tagline extensions with the manifest format, permissions, sandboxed JavaScript API, vault access, and UI contributions."
+title: 'Extension API'
+description: 'Build Tagline extensions with the manifest format, permissions, sandboxed JavaScript API, vault access, and UI contributions.'
 ---
 
 ## Install and reload {#install}
@@ -25,7 +25,7 @@ tagline.onInstall(async () => {
   }
   await tagline.webviews.setHtml(
     'welcome',
-    '<h2>Welcome!</h2><p>Configure this extension in Settings.</p>',
+    '<h2>Welcome!</h2><p>Configure this extension in Settings.</p>'
   );
   await tagline.webviews.show('welcome');
 });
@@ -94,7 +94,7 @@ debate-tools/
   "id": "debate-tools",
   "name": "Debate Tools",
   "version": "0.1.0",
-  "description": "Insert a reminder into the active note.",
+  "description": "Insert a reminder into the active JSON document.",
   "authors": ["Example Author"],
   "sourceUrl": "https://github.com/example/debate-tools",
   "main": "main.js",
@@ -110,13 +110,11 @@ debate-tools/
 ```js main.js
 await tagline.commands.register('insert-reminder', async () => {
   const note = await tagline.editor.getActiveNote();
-  if (!note || !/\.md$/i.test(note.path) || note.mode === 'read') {
-    await tagline.notify('Open a Markdown note in an editing mode first.');
+  if (!note || note.kind !== 'tagdoc' || note.mode !== 'visual') {
+    await tagline.notify('Open a JSON document in visual mode first.');
     return;
   }
-  await tagline.editor.insertText(
-    '\n\nVerify author, date, and source before use.\n',
-  );
+  await tagline.editor.insertText('\n\nVerify author, date, and source before use.\n');
 });
 ```
 
@@ -160,9 +158,7 @@ Catalogs are flat JSON string maps, such as `{ "welcome": "Welcome, {name}" }`. 
 ```json manifest.json
 {
   "contributes": {
-    "languages": [
-      { "id": "de", "name": "Deutsch", "file": "locales/de.json" }
-    ]
+    "languages": [{ "id": "de", "name": "Deutsch", "file": "locales/de.json" }]
   }
 }
 ```
@@ -171,32 +167,32 @@ The new locale becomes available in **Settings \> Appearance \> Language** while
 
 ## Manifest reference {#manifest}
 
-| Field | Requirement |
-| --- | --- |
-| `manifestVersion` | Required number `1`. |
-| `id` | Required, 2 - 64 characters; starts with a lowercase letter or digit and contains only lowercase letters, digits, or hyphens. Unique across valid installed manifests. |
-| `name` | Required nonblank string, at most 80 characters. |
-| `version` | Required nonblank string, at most 80 characters; semantic-version syntax is not enforced. |
-| `description` | Optional description, at most 500 characters. |
-| `authors` | Optional list of 1 - 20 unique, nonblank author names, each at most 200 characters. |
-| `sourceUrl` | Optional HTTPS URL (up to 2,048 characters), without embedded credentials. It appears on the extension card as a link to the source or project page. |
-| `engines.tagline` | Optional semver range declaring compatible Tagline versions. Incompatible extensions are reported in Settings and cannot run until updated or explicitly force-enabled there with a warning confirmation. |
-| `main` | Relative path to a `.js` file when commands or script contributions are used; optional for extensions with only declarative assets. |
-| `permissions` | Optional array of `editor`, `editor:active-note`, `settings`, `vault:read`, `vault:write`, `events`, `ui`, `network`, or `secrets`. Defaults to `[]`. |
-| `networkHosts` | Required when `permissions` includes `network`. List the exact lowercase hostnames the extension needs; the list is reviewed and included in the approval signature. |
-| `contributes.commands` | Up to {/* TAGLINE:LIMIT:extensionCommands */}50{/* /TAGLINE */} declarations; each has a unique ID and nonblank title (up to 80 characters). Requires `main`. |
-| `contributes.themes` | Up to 20 relative `.json` paths. |
-| `contributes.themeGroups` | Up to 10 `{id, title, light, dark}` light/dark pairs of relative `.json` paths; enables Match system. |
-| `contributes.translations` | Optional locale-to-file map such as `{ "en": "locales/en.json", "de": "locales/de.json" }`. Keys use lowercase BCP 47-style locale IDs. Each file is a flat JSON map of string keys to translations; keys are isolated by extension ID. Use `tagline.i18n.t(key, values)` in the extension script. |
-| `contributes.languages` | Optional list of up to 32 wholly new languages, each as `{ "id": "de", "name": "Deutsch", "file": "locales/de.json" }`. The locale ID must be new and lowercase; it cannot duplicate a built-in language or use the same file as `contributes.translations`. New languages appear in the app Language setting and make the matching catalog active. |
-| `contributes.fonts` | Up to 20 `{ family, file, license, source?, weight?, style? }` entries for bundled `.woff2`, `.woff`, `.ttf`, or `.otf` files. License is required; HTTPS source URL is optional. Families appear in the font-family setting while enabled. |
-| `contributes.templates` | Up to 50 `{ id, title, file }` Markdown files, available from template commands and **Settings \> General \> Templates** without copying into a vault. |
-| `contributes.settings` | Up to {/* TAGLINE:LIMIT:extensionSettings */}32{/* /TAGLINE */} typed settings; requires `settings` permission. |
-| `contributes.panels`, `contributes.webviews` | Up to 10 `{ id, title }` declarations each; require `ui` permission and `main`. Panels may set `placement` to `right-panel` (default), `sidebar-bottom`, or `editor-side`, `persistVisibility: true`, and a simple `when` filter using `extensions` and/or `mode`. |
-| `contributes.ribbonItems` | Up to 10 `{ id, title, icon, command }` shortcuts; requires `ui` and a declared command. Unknown icon names use the file icon. |
-| `contributes.statusBarItems` | Up to 20 `{ id, title, icon, command }` read-only status items; require `ui` and a declared command. Clicking runs that command. |
-| `contributes.contextMenus` | Up to 50 `{ id, title, context, command }` actions for `editor`, `file-explorer`, `tab`, `canvas`, or `flow`; require `ui` and a declared command. |
-| `contributes.fileHandlers` | Up to 20 explicit “Open with” actions for `.md`, `.flow`, or `.canvas`. Priority (0–100) only orders matching handlers; native open behavior is unchanged. |
+| Field                                        | Requirement                                                                                                                                                                                                                                                                                                                                         |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `manifestVersion`                            | Required number `1`.                                                                                                                                                                                                                                                                                                                                |
+| `id`                                         | Required, 2 - 64 characters; starts with a lowercase letter or digit and contains only lowercase letters, digits, or hyphens. Unique across valid installed manifests.                                                                                                                                                                              |
+| `name`                                       | Required nonblank string, at most 80 characters.                                                                                                                                                                                                                                                                                                    |
+| `version`                                    | Required nonblank string, at most 80 characters; semantic-version syntax is not enforced.                                                                                                                                                                                                                                                           |
+| `description`                                | Optional description, at most 500 characters.                                                                                                                                                                                                                                                                                                       |
+| `authors`                                    | Optional list of 1 - 20 unique, nonblank author names, each at most 200 characters.                                                                                                                                                                                                                                                                 |
+| `sourceUrl`                                  | Optional HTTPS URL (up to 2,048 characters), without embedded credentials. It appears on the extension card as a link to the source or project page.                                                                                                                                                                                                |
+| `engines.tagline`                            | Optional semver range declaring compatible Tagline versions. Incompatible extensions are reported in Settings and cannot run until updated or explicitly force-enabled there with a warning confirmation.                                                                                                                                           |
+| `main`                                       | Relative path to a `.js` file when commands or script contributions are used; optional for extensions with only declarative assets.                                                                                                                                                                                                                 |
+| `permissions`                                | Optional array of `editor`, `editor:active-note`, `settings`, `vault:read`, `vault:write`, `events`, `ui`, `network`, or `secrets`. Defaults to `[]`.                                                                                                                                                                                               |
+| `networkHosts`                               | Required when `permissions` includes `network`. List the exact lowercase hostnames the extension needs; the list is reviewed and included in the approval signature.                                                                                                                                                                                |
+| `contributes.commands`                       | Up to {/* TAGLINE:LIMIT:extensionCommands */}50{/* /TAGLINE */} declarations; each has a unique ID and nonblank title (up to 80 characters). Requires `main`.                                                                                                                                                                                       |
+| `contributes.themes`                         | Up to 20 relative `.json` paths.                                                                                                                                                                                                                                                                                                                    |
+| `contributes.themeGroups`                    | Up to 10 `{id, title, light, dark}` light/dark pairs of relative `.json` paths; enables Match system.                                                                                                                                                                                                                                               |
+| `contributes.translations`                   | Optional locale-to-file map such as `{ "en": "locales/en.json", "de": "locales/de.json" }`. Keys use lowercase BCP 47-style locale IDs. Each file is a flat JSON map of string keys to translations; keys are isolated by extension ID. Use `tagline.i18n.t(key, values)` in the extension script.                                                  |
+| `contributes.languages`                      | Optional list of up to 32 wholly new languages, each as `{ "id": "de", "name": "Deutsch", "file": "locales/de.json" }`. The locale ID must be new and lowercase; it cannot duplicate a built-in language or use the same file as `contributes.translations`. New languages appear in the app Language setting and make the matching catalog active. |
+| `contributes.fonts`                          | Up to 20 `{ family, file, license, source?, weight?, style? }` entries for bundled `.woff2`, `.woff`, `.ttf`, or `.otf` files. License is required; HTTPS source URL is optional. Families appear in the font-family setting while enabled.                                                                                                         |
+| `contributes.templates`                      | Up to 50 `{ id, title, file }` Markdown files, available from template commands and **Settings \> General \> Templates** without copying into a vault.                                                                                                                                                                                              |
+| `contributes.settings`                       | Up to {/* TAGLINE:LIMIT:extensionSettings */}32{/* /TAGLINE */} typed settings; requires `settings` permission.                                                                                                                                                                                                                                     |
+| `contributes.panels`, `contributes.webviews` | Up to 10 `{ id, title }` declarations each; require `ui` permission and `main`. Panels may set `placement` to `right-panel` (default), `sidebar-bottom`, or `editor-side`, `persistVisibility: true`, and a simple `when` filter using `extensions` and/or `mode`.                                                                                  |
+| `contributes.ribbonItems`                    | Up to 10 `{ id, title, icon, command }` shortcuts; requires `ui` and a declared command. Unknown icon names use the file icon.                                                                                                                                                                                                                      |
+| `contributes.statusBarItems`                 | Up to 20 `{ id, title, icon, command }` read-only status items; require `ui` and a declared command. Clicking runs that command.                                                                                                                                                                                                                    |
+| `contributes.contextMenus`                   | Up to 50 `{ id, title, context, command }` actions for `editor`, `file-explorer`, `tab`, `canvas`, or `flow`; require `ui` and a declared command.                                                                                                                                                                                                  |
+| `contributes.fileHandlers`                   | Up to 20 explicit “Open with” actions for `.md`, `.flow`, or `.canvas`. Priority (0–100) only orders matching handlers; native open behavior is unchanged.                                                                                                                                                                                          |
 
 Contribution IDs use the extension-ID character rules. Paths must remain inside the extension folder; absolute paths, traversal, and symlinks resolving outside it are rejected. Default file limits are 1 MiB for scripts and 64 KiB per contributed theme. Translation catalogs are limited to 256 KiB each; fonts to 10 MiB each and 20 MiB in total; templates to 1 MiB each and 4 MiB in total. These declarative assets need no permissions and are removed from the app when the extension is disabled. The aggregate JSON size of theme files loaded from one extension is limited to {/* TAGLINE:LIMIT:themePreviewBytes */}524,288{/* /TAGLINE */} bytes by default; this **Theme preview bytes** limit can be adjusted from {/* TAGLINE:LIMIT:themePreviewBytes.min */}1,024{/* /TAGLINE */} to {/* TAGLINE:LIMIT:themePreviewBytes.max */}4,194,304{/* /TAGLINE */} bytes. Per-file limits apply independently. Limits are adjustable within fixed bounds in **Settings \> Advanced settings \> Theme and extension limits**.
 
@@ -204,19 +200,19 @@ Invalid manifests and load failures are shown in extension settings. A script mu
 
 ## Permissions and isolation {#permissions}
 
-| Permission | Grants |
-| --- | --- |
-| `editor` | Read the active note and selection; insert text, set selection, and run approved Tiptap commands. Reading a note exposes its entire content. |
-| `editor:active-note` | Subscribe to active-note path changes only, without content or selection access. Does not imply `editor`. |
-| `settings` | Read and write only this extension's declared, validated settings. |
-| `vault:read` | List and read loaded `.md`, `.flow`, and `.canvas` documents; watch changes. |
-| `vault:write` | Create, replace, rename, trash, and flush supported notes. Append and compare-and-swap also require `vault:read`. |
-| `events` | Subscribe to application events (plus each event's data permission) and namespaced custom events; emit events only in this extension's namespace. |
-| `ui` | Display declared status items, ribbon shortcuts, panels, and webviews; add context-menu/file-handler actions and exchange surface messages. |
-| `network` | Use `tagline.network.fetch()` and `fetchToFile()` for host-mediated HTTPS `GET`/`POST` requests to hosts declared in `networkHosts`, plus `authorize()` and `cancelAuthorization()` for loopback OAuth authorization flows. |
-| `secrets` | Read, store, check, and delete OS-encrypted secret strings scoped to this extension ID. Requires review; see [Encrypted secrets](#secrets). |
-| `api` | Export and call versioned JSON APIs between extensions. Both extensions must declare and receive approval for `api`; see [Inter-extension APIs](#extension-apis). |
-| None | Register declared commands, notify the user, use private extension storage, and contribute JSON themes. |
+| Permission           | Grants                                                                                                                                                                                                                      |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `editor`             | Read the active note and selection; insert text, set selection, and run approved Tiptap commands in visual JSON documents. Reading a note exposes its entire content.                                                       |
+| `editor:active-note` | Subscribe to active-note path changes only, without content or selection access. Does not imply `editor`.                                                                                                                   |
+| `settings`           | Read and write only this extension's declared, validated settings.                                                                                                                                                          |
+| `vault:read`         | List and read loaded `.tagdoc`, `.md`, `.flow`, and `.canvas` documents; watch changes. Markdown remains readable but is read-only.                                                                                         |
+| `vault:write`        | Create, replace, rename, trash, and flush `.tagdoc`, `.flow`, and `.canvas` notes. JSON documents are schema-validated. Append and compare-and-swap also require `vault:read`.                                              |
+| `events`             | Subscribe to application events (plus each event's data permission) and namespaced custom events; emit events only in this extension's namespace.                                                                           |
+| `ui`                 | Display declared status items, ribbon shortcuts, panels, and webviews; add context-menu/file-handler actions and exchange surface messages.                                                                                 |
+| `network`            | Use `tagline.network.fetch()` and `fetchToFile()` for host-mediated HTTPS `GET`/`POST` requests to hosts declared in `networkHosts`, plus `authorize()` and `cancelAuthorization()` for loopback OAuth authorization flows. |
+| `secrets`            | Read, store, check, and delete OS-encrypted secret strings scoped to this extension ID. Requires review; see [Encrypted secrets](#secrets).                                                                                 |
+| `api`                | Export and call versioned JSON APIs between extensions. Both extensions must declare and receive approval for `api`; see [Inter-extension APIs](#extension-apis).                                                           |
+| None                 | Register declared commands, notify the user, use private extension storage, and contribute JSON themes.                                                                                                                     |
 
 Undeclared permission checks reject API calls. For every network request, the main process rechecks that the extension is enabled and its manifest still declares the permission and requested host. Requests reject local or private DNS results, embedded URL credentials, non-HTTPS schemes, non-default ports, cookies, automatic redirects, and compressed responses. Requests are limited to 20 per second and request bodies of 5,000,000 bytes; see [Network API](#network) for response and timeout limits. The extension worker and webviews have no direct network access. Extensions also have no direct Node.js, Electron API, application DOM, profile storage, or arbitrary filesystem access. See [Review before enabling](#review) for the manifest approval required for gated capabilities.
 
@@ -232,8 +228,11 @@ Runtime failures appear in notifications and startup failures on the extension c
 
 ```js
 const response = await tagline.network.fetch('https://api.example.com/items', {
-  method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ reviewed: true }), responseType: 'json', timeoutMs: 10000,
+  method: 'PATCH',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ reviewed: true }),
+  responseType: 'json',
+  timeoutMs: 10000,
 });
 ```
 
@@ -243,7 +242,9 @@ const response = await tagline.network.fetch('https://api.example.com/items', {
 
 ```js
 const saved = await tagline.network.fetchToFile(
-  'https://api.example.com/evidence.pdf', 'Evidence/evidence.pdf', { timeoutMs: 12000 }
+  'https://api.example.com/evidence.pdf',
+  'Evidence/evidence.pdf',
+  { timeoutMs: 12000 }
 );
 ```
 
@@ -270,17 +271,17 @@ await tagline.notify(message);
 
 const note = await tagline.editor.getActiveNote();
 // null or { path, content, selection, selectionRange, editorKind, mode, kind }
-await tagline.editor.insertText(markdown);
+await tagline.editor.insertText(text);
 await tagline.editor.setSelection({ from: 1, to: 12 });
 const snapshot = await tagline.editor.tiptap.getSnapshot();
 await tagline.editor.tiptap.runCommand('toggleBold');
 ```
 
-Notifications accept strings up to 500 characters and include the extension name. The active-note snapshot includes vault-relative path, current content (including unsaved edits), selected text, and editor state. Modes are `visual`, `edit`, or `read`; kinds are `markdown`, `flow`, or `canvas`. Content is available only with `editor`.
+Notifications accept strings up to 500 characters and include the extension name. The active-note snapshot includes vault-relative path, current content (including unsaved edits), selected text, and editor state. Modes are `visual`, `edit`, or `read`; kinds are `markdown`, `tagdoc`, `flow`, or `canvas`. Content is available only with `editor`. Legacy Markdown is read-only; extensions may still read it.
 
-`insertText` requires an open Markdown note in an editing mode and a ready editor. In visual mode it parses Markdown; in source mode it inserts literal text. It replaces the selection or inserts at the cursor and schedules normal autosaving. It rejects in reading mode or on a flow, and accepts up to 5,000,000 characters.
+`insertText` requires an open JSON document in visual mode and a ready editor. It inserts literal text (not Markdown syntax), replacing the selection or inserting at the cursor, and schedules normal autosaving. It rejects in reading mode, JSON source mode, and on legacy Markdown, flows, or canvases; text is limited to 5,000,000 characters.
 
-Selection offsets are source-character offsets starting at 0 in source mode and ProseMirror positions in visual mode (text usually starts at 1); the coordinate systems are not interchangeable. Invalid or out-of-document positions reject. Tiptap snapshots and commands require an active visual Markdown editor; reading mode, flows, and source fallback reject.
+Selection offsets are ProseMirror positions in visual mode (text usually starts at 1); invalid or out-of-document positions reject. Tiptap snapshots and commands require an active visual JSON editor; reading mode, legacy Markdown, flows, and JSON source mode reject.
 
 Approved Tiptap commands include formatting (`toggleBold`, `toggleItalic`, `toggleUnderline`, `toggleHighlight`, `toggleStrike`, `toggleCode`, `toggleHeading`, `setParagraph`, `clearNodes`), blocks and lists (`toggleCodeBlock`, `setHardBreak`, `setHorizontalRule`, `toggleBulletList`, `toggleOrderedList`, `toggleBlockquote`, `toggleTaskList`), tables (`insertTable`, `addColumnBefore`, `addColumnAfter`, `deleteColumn`, `addRowBefore`, `addRowAfter`, `deleteRow`, `toggleHeaderRow`, `toggleHeaderColumn`, `toggleHeaderCell`, `mergeCells`, `splitCell`, `deleteTable`), and history (`undo`, `redo`, `unsetAllMarks`). Only `toggleHeading` accepts `{ level: 1..6 }`; `insertTable` accepts `{ rows: 1..20, cols: 1..20, withHeaderRow: boolean }`.
 
@@ -292,22 +293,19 @@ Use `tagline.editor.onActiveNoteChanged(callback)` with the separate `editor:act
 
 Every subscription requires `events`. Built-in events also require the listed data permission. Subscriptions do not replay initial state and are removed on disable, reload, or worker failure.
 
-| Event | Additional permission | Payload |
-| --- | --- | --- |
-| `vault.changed` | `vault:read` | `{ open: boolean }`, when the open vault changes. |
-| `vault.fileChanged` | `vault:read` | Path-only change/reset events, like `vault.watch`. |
-| `note.changed` | `editor:active-note` | `{ path: string \| null }`. |
-| `editor.updated` | `editor` | `{ path, mode }`, on content, note, or mode changes. |
-| `editor.selectionChanged` | `editor` | `{ mode, selection: { from, to }, path? }`. |
-| `editor.ready` | `editor` | `{ mode, path? }`. |
+| Event                     | Additional permission | Payload                                              |
+| ------------------------- | --------------------- | ---------------------------------------------------- |
+| `vault.changed`           | `vault:read`          | `{ open: boolean }`, when the open vault changes.    |
+| `vault.fileChanged`       | `vault:read`          | Path-only change/reset events, like `vault.watch`.   |
+| `note.changed`            | `editor:active-note`  | `{ path: string \| null }`.                          |
+| `editor.updated`          | `editor`              | `{ path, mode }`, on content, note, or mode changes. |
+| `editor.selectionChanged` | `editor`              | `{ mode, selection: { from, to }, path? }`.          |
+| `editor.ready`            | `editor`              | `{ mode, path? }`.                                   |
 
 ```js
-const stop = await tagline.events.on(
-  'editor.selectionChanged',
-  async (event) => {
-    await tagline.storage.set('last-selection', event.selection);
-  },
-);
+const stop = await tagline.events.on('editor.selectionChanged', async (event) => {
+  await tagline.storage.set('last-selection', event.selection);
+});
 await stop();
 ```
 
@@ -342,12 +340,39 @@ Declare surfaces before using them. IDs use command-ID syntax; titles are nonbla
   "main": "main.js",
   "contributes": {
     "commands": [{ "id": "open-research", "title": "Open research" }],
-    "statusBarItems": [{ "id": "research-status", "title": "Ready", "icon": "search", "command": "open-research" }],
-    "contextMenus": [{ "id": "editor-research", "title": "Research selection", "context": "editor", "command": "open-research" }],
-    "fileHandlers": [{ "id": "markdown-research", "title": "Research note", "extensions": [".md"], "command": "open-research", "priority": 10 }],
-    "panels": [{ "id": "research-panel", "title": "Research", "placement": "sidebar-bottom", "persistVisibility": true, "when": { "extensions": [".md"], "mode": "edit" } }],
-    "webviews": [{ "id": "source-details", "title": "Source details" },
-                 { "id": "research-search", "title": "Research search", "placement": "search" }]
+    "statusBarItems": [
+      { "id": "research-status", "title": "Ready", "icon": "search", "command": "open-research" }
+    ],
+    "contextMenus": [
+      {
+        "id": "editor-research",
+        "title": "Research selection",
+        "context": "editor",
+        "command": "open-research"
+      }
+    ],
+    "fileHandlers": [
+      {
+        "id": "markdown-research",
+        "title": "Research note",
+        "extensions": [".md"],
+        "command": "open-research",
+        "priority": 10
+      }
+    ],
+    "panels": [
+      {
+        "id": "research-panel",
+        "title": "Research",
+        "placement": "sidebar-bottom",
+        "persistVisibility": true,
+        "when": { "extensions": [".md"], "mode": "edit" }
+      }
+    ],
+    "webviews": [
+      { "id": "source-details", "title": "Source details" },
+      { "id": "research-search", "title": "Research search", "placement": "search" }
+    ]
   }
 }
 ```
@@ -380,7 +405,7 @@ await tagline.webviews.setHtml(
   '<h1 id="title"></h1><script>' +
     'taglineWebview.onMessage(m => {' +
     'document.getElementById("title").textContent = m.title;' +
-    '}); taglineWebview.postMessage({ ready: true });</script>',
+    '}); taglineWebview.postMessage({ ready: true });</script>'
 );
 await tagline.webviews.show('source-details');
 ```
@@ -422,7 +447,7 @@ document.body.append(
       ui.notice({ text: 'Ready', tone: 'info' }),
       ui.button({ label: 'Search', variant: 'primary', onClick: () => {} }),
     ],
-  }),
+  })
 );
 ```
 
@@ -442,7 +467,9 @@ const card = await tagline.helpers.cards.getAt(markdown, 0);
 const stats = await tagline.helpers.cards.stats(card.text);
 const timing = await tagline.helpers.speech.estimate(card.text, 250);
 const citation = await tagline.helpers.citations.create({ author: 'Smith', year: '2024' });
-const filled = await tagline.helpers.templates.fill('Case: {{title}} by {{author}}', 'Energy', { vars: { author: 'Kim' } });
+const filled = await tagline.helpers.templates.fill('Case: {{title}} by {{author}}', 'Energy', {
+  vars: { author: 'Kim' },
+});
 const templatePaths = await tagline.helpers.templates.list();
 const templateText = await tagline.helpers.templates.read(templatePaths[0]);
 ```
@@ -452,18 +479,18 @@ const templateText = await tagline.helpers.templates.read(templatePaths[0]);
 - **Other helpers:** `templates.fill`, `citations.create`, `search.fuzzyScore`, `countdown.remainingAt`, `language.system`/`initial`, `keybindings.valid`/`display`, and layout normalization/movement helpers.
 - **Structured data:** canvas and flow parse/serialize/create helpers; folder path normalization; frontmatter helpers; calendar date/grid helpers; vault path/index/link helpers; and NLI premise, hypothesis, and label helpers.
 
-| Namespace | Pure helper methods |
-| --- | --- |
-| `path` | `join`, `normalize`, `basename`, `dirname`, `extname`. |
-| `markdown`, `vault` | Markdown text/rendering/frontmatter/outline/link helpers; vault path classification, naming, indexing, flattening, link rewriting, and fuzzy scoring. These helpers parse supplied data and do not read files. |
-| `cards`, `speech` | Card lookup/statistics/spoken evidence/duration formatting; speech text, analysis, estimates, reading time, sample validation/calibration, and assessment. |
-| `templates`, `citations`, `search` | Template filling, citation Markdown creation, and fuzzy relevance scoring. |
-| `calendar` | `dateValue`, `parseDate`, `moveMonth`, `monthDays`. Date strings must be strict `YYYY-MM-DD`; month grids start on Sunday. |
-| `flowCells` | `bounds`, `copy`, `parse`, `paste`. Cell positions are zero-based, bounds inclusive, and paste returns a copy. |
-| `folders`, `frontmatter` | `folders.paths`, `folders.normalize`, `frontmatter.split`, `frontmatter.read`. |
-| `canvas`, `flow` | Canvas parse/serialize, node and edge creation, group membership, ID creation, link resolution, file suggestions, and movement; flow parse/serialize/create and `setCell`. They return new values. Canvas relations are `supports`, `answers`, and `contradicts`. |
-| `countdown`, `language`, `keybindings`, `layout` | Deadline countdown; built-in and extension-contributed language selection; shortcut validation/display; ribbon and workspace item normalization/movement. |
-| `nli` | `premise`, `hypotheses`, `label` for preparing text and mapping probabilities to Tagline entailment labels. |
+| Namespace                                        | Pure helper methods                                                                                                                                                                                                                                               |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`                                           | `join`, `normalize`, `basename`, `dirname`, `extname`.                                                                                                                                                                                                            |
+| `markdown`, `vault`                              | Markdown text/rendering/frontmatter/outline/link helpers; vault path classification, naming, indexing, flattening, link rewriting, and fuzzy scoring. These helpers parse supplied data and do not read files.                                                    |
+| `cards`, `speech`                                | Card lookup/statistics/spoken evidence/duration formatting; speech text, analysis, estimates, reading time, sample validation/calibration, and assessment.                                                                                                        |
+| `templates`, `citations`, `search`               | Template filling, citation Markdown creation, and fuzzy relevance scoring.                                                                                                                                                                                        |
+| `calendar`                                       | `dateValue`, `parseDate`, `moveMonth`, `monthDays`. Date strings must be strict `YYYY-MM-DD`; month grids start on Sunday.                                                                                                                                        |
+| `flowCells`                                      | `bounds`, `copy`, `parse`, `paste`. Cell positions are zero-based, bounds inclusive, and paste returns a copy.                                                                                                                                                    |
+| `folders`, `frontmatter`                         | `folders.paths`, `folders.normalize`, `frontmatter.split`, `frontmatter.read`.                                                                                                                                                                                    |
+| `canvas`, `flow`                                 | Canvas parse/serialize, node and edge creation, group membership, ID creation, link resolution, file suggestions, and movement; flow parse/serialize/create and `setCell`. They return new values. Canvas relations are `supports`, `answers`, and `contradicts`. |
+| `countdown`, `language`, `keybindings`, `layout` | Deadline countdown; built-in and extension-contributed language selection; shortcut validation/display; ribbon and workspace item normalization/movement.                                                                                                         |
+| `nli`                                            | `premise`, `hypotheses`, `label` for preparing text and mapping probabilities to Tagline entailment labels.                                                                                                                                                       |
 
 `templates.fill(template, title, context)` recognizes `{{date}}`, `{{time}}` (both local time, with optional formats such as `{{date:dddd, MMMM D}}` or `{{time:hh:mm A}}`), `{{title}}`, `{{path}}`, `{{content}}`, and `{{properties}}`. Pass a target vault-relative path and full Markdown content in `context`; content expands to the body without frontmatter and properties to the original YAML without delimiter lines. Pass `context.vars`, an object of string values (at most 100), to fill custom placeholders such as `{{author}}`; built-in names cannot be overridden. Values substitute literally in one pass, omitted values become empty strings, and unknown placeholders remain unchanged. `templates.list(folder?)` returns Markdown template paths from the configured template folder (or `folder`), and `templates.read(path)` returns a template's text; both require the `vault:read` permission.
 
@@ -479,20 +506,20 @@ within that document and are not source line numbers.
 
 Every pure utility in `src/lib` is also available through `tagline.helpers` without a permission. In addition to the namespaces and methods above, the bridge exposes:
 
-| Namespace | Helpers |
-| --- | --- |
-| `cards` | `detect(markdown)`, `containsEvidence(document, text)`. |
-| `checkup` | `fields()`, `defaults()`, `normalize(options)`, `scan(documents)`, `citedUrls(cards)`, `audit(cards, options, now)`, `linkIssues(cards, results)`, `sourceIssues(cards, results)`. |
-| `citations` | `extract`, `isValidIsbn`, `expandTwoDigitYear`, `create`, `spoken`. |
-| `frontmatter` | `read(markdown)`. |
+| Namespace     | Helpers                                                                                                                                                                                             |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cards`       | `detect(markdown)`, `containsEvidence(document, text)`.                                                                                                                                             |
+| `checkup`     | `fields()`, `defaults()`, `normalize(options)`, `scan(documents)`, `citedUrls(cards)`, `audit(cards, options, now)`, `linkIssues(cards, results)`, `sourceIssues(cards, results)`.                  |
+| `citations`   | `extract`, `isValidIsbn`, `expandTwoDigitYear`, `create`, `spoken`.                                                                                                                                 |
+| `frontmatter` | `read(markdown)`.                                                                                                                                                                                   |
 | `keybindings` | `all()`, `binding(id, overrides, extra)`, `reserved(shortcut, id)`, `event(event, platform)`, `matches(event, shortcut, platform)`, `conflict(id, shortcut, overrides, extra)`, `editor(shortcut)`. |
-| `language` | `languages()`. |
-| `layout` | `ribbonItems()`, `defaultRibbonItems()`, `fileActions()`, `statusItems()`. |
-| `nli` | `templates()`. |
-| `search` | `parse`, `filter`, `vault`, `excerpt`, `mergeHybrid`, `candidateLimit`, `fuzzyScore`. |
-| `themes` | `builtin()`, `colorTokens()`, `validate(theme)`, `resolveSettings(theme, values)`, `get(id, customTheme, settings)`, `extensionThemes()`, `contrast(theme)`. |
-| `vault` | `isJson(path)`. |
-| `canvas` | `empty()`. |
+| `language`    | `languages()`.                                                                                                                                                                                      |
+| `layout`      | `ribbonItems()`, `defaultRibbonItems()`, `fileActions()`, `statusItems()`.                                                                                                                          |
+| `nli`         | `templates()`.                                                                                                                                                                                      |
+| `search`      | `parse`, `filter`, `vault`, `excerpt`, `mergeHybrid`, `candidateLimit`, `fuzzyScore`.                                                                                                               |
+| `themes`      | `builtin()`, `colorTokens()`, `validate(theme)`, `resolveSettings(theme, values)`, `get(id, customTheme, settings)`, `extensionThemes()`, `contrast(theme)`.                                        |
+| `vault`       | `isJson(path)`, `isTagDocument(path)`.                                                                                                                                                              |
+| `canvas`      | `empty()`.                                                                                                                                                                                          |
 
 Existing `path`, `calendar`, `flow`, `flowCells`, `folders`, `markdown`, `templates`, `speech`, `readTime`, and other `vault`, `canvas`, and `citations` helpers are unchanged. Inputs are validated and bounded: text up to 100,000 characters, documents up to 10,000 entries, search limits from 1 to 1,000, and keybinding platforms limited to `darwin`, `win32`, and `linux`.
 
@@ -508,8 +535,21 @@ Declare `settings` permission and typed contributions. This is a manifest fragme
   "contributes": {
     "settings": [
       { "id": "enabled", "title": "Enable reminders", "type": "boolean", "default": true },
-      { "id": "limit", "title": "Result limit", "type": "number", "min": 1, "max": 20, "default": 5 },
-      { "id": "style", "title": "Style", "type": "string", "enum": ["brief", "full"], "default": "brief" }
+      {
+        "id": "limit",
+        "title": "Result limit",
+        "type": "number",
+        "min": 1,
+        "max": 20,
+        "default": 5
+      },
+      {
+        "id": "style",
+        "title": "Style",
+        "type": "string",
+        "enum": ["brief", "full"],
+        "default": "brief"
+      }
     ]
   }
 }
@@ -561,9 +601,9 @@ await stop();
 `list`, `read`, and `watch` require `vault:read`. Mutations and `flush` require `vault:write`; `append` and `compareAndSwap` require both. Paths are vault-relative with `/` separators, preserve file extensions, and are limited to 1,000 characters.
 
 - `list` returns loaded supported note paths, not arbitrary files or folders. `read` returns current loaded content and rejects for an absent note; reload the vault after external edits.
-- `create` creates a new `.md`, `.flow`, or `.canvas` note without overwriting an existing file. If the requested path is taken, it returns the unique path chosen by the normal vault workflow.
-- `write` accepts `.md`, `.flow`, and `.canvas`. It replaces loaded content or creates a note through the normal workflow. Folder normalization/collision handling can change a new path; use the returned path. Writes are debounced, so resolving does not mean disk persistence is complete. Content is limited to 5,000,000 characters.
-- `append` adds literal text to an existing note and preserves unsaved edits. `compareAndSwap` compares the entire loaded text, including unsaved edits, and replaces only on an exact match; mismatch returns `false`. Concurrent extension mutations are serialized.
+- `create` creates a new `.tagdoc`, `.flow`, or `.canvas` note without overwriting an existing file. Tagline JSON documents are validated before creation. If the requested path is taken, it returns the unique path chosen by the normal vault workflow.
+- `write` accepts `.tagdoc`, `.flow`, and `.canvas`; `.md` notes are read-only. Tagline JSON documents are validated before they replace loaded content or are created through the normal workflow. Folder normalization/collision handling can change a new path; use the returned path. Writes are debounced, so resolving does not mean disk persistence is complete. Content is limited to 5,000,000 characters.
+- `append` adds literal text as a new paragraph in a `.tagdoc` and preserves unsaved edits. Other structured formats cannot be appended to as raw text. `compareAndSwap` compares the entire loaded text, including unsaved edits, and replaces only on an exact match; mismatches return `false`, and JSON replacements are validated. Concurrent extension mutations are serialized.
 - `flush` waits for queued autosaves and in-flight writes for the current vault, including user edits. It rejects on save failure; edits made after it starts may require another flush.
 - `migrate` loads migration steps from the extension's `migrations.js` in the main process, shows the standard migration wizard for the current vault, and resolves `true` when the user confirms the upgrade or `false` when they cancel. Steps are validation-checked before any file is changed. Requires `vault:write`; a vault with no pending steps resolves without a prompt.
 - `rename` and `delete` act on existing notes (not folders), flush first, and reject on save failure. Rename uses the app's normal relinking and tab updates; delete moves the note to the OS trash and closes its tabs.
@@ -603,7 +643,10 @@ Secrets are encrypted with the operating-system credential service through Elect
 Users can remove an extension's secrets with **Clear stored secrets** on its card in **Settings \> Extensions**. Disabling an extension blocks access but does not clear its stored secrets.
 
 <Warning>
-  **Keep secrets out of UI and logs.** Do not log secret values or send them to panels or webviews. Read and use them in your entry script (`main.js`) with `tagline.network.fetch()`. Network requests also require the reviewed `network` permission and the destination hostname in `networkHosts`.
+  **Keep secrets out of UI and logs.** Do not log secret values or send them to panels or webviews.
+  Read and use them in your entry script (`main.js`) with `tagline.network.fetch()`. Network
+  requests also require the reviewed `network` permission and the destination hostname in
+  `networkHosts`.
 </Warning>
 
 ## Shortcuts and contributed themes {#themes-shortcuts}
@@ -625,7 +668,10 @@ Theme-only extensions need no script or permissions:
 Theme IDs are assigned as `ext:<extension-id>:<zero-based-file-index>`. Keep the theme list order stable to preserve saved selections. See the [Theme API](/theme-api) for the theme file format and the [JSON formats guide](/json-formats) for schemas.
 
 <Note>
-  **Keep exploring:** Browse the [first-party extensions](https://github.com/Julieisbaka/Tagline/tree/main/extensions) for working examples, or open the [JSON schemas](https://github.com/Julieisbaka/Tagline/tree/main/schemas) for manifests, themes, and exported settings.
+  **Keep exploring:** Browse the [first-party
+  extensions](https://github.com/Julieisbaka/Tagline/tree/main/extensions) for working examples, or
+  open the [JSON schemas](https://github.com/Julieisbaka/Tagline/tree/main/schemas) for manifests,
+  themes, and exported settings.
 </Note>
 
 Source: [Extension API reference](https://github.com/Julieisbaka/Tagline/blob/main/docs/extension-api.mdx).

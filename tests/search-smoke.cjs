@@ -158,9 +158,8 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         );
         await wait("!document.querySelector('.search')");
         await wait("document.querySelector('.tab.active')?.getAttribute('title') === 'Grid.md'");
-        await wait("!!document.querySelector('.cm-editor')");
         await wait(
-          "window.getSelection()?.anchorNode?.parentElement?.closest('.cm-line')?.textContent.includes('Électricité')"
+          "document.querySelector('.preview')?.textContent.includes('Électricité supports resilience.')"
         );
         await js("document.querySelector('.tab.active .tab-close').click()");
         await wait("!document.querySelector('.tab.active')");
@@ -175,7 +174,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         await js("document.querySelector('.search-line').click()");
         await wait("document.querySelector('.tab.active')?.getAttribute('title') === 'Grid.md'");
         await wait(
-          "window.getSelection()?.anchorNode?.parentElement?.closest('.cm-line')?.textContent.includes('[[Network|transmission]]')"
+          "document.querySelector('.preview')?.textContent.includes('transmission')"
         );
         await js("document.querySelector('.tab.active .tab-close').click()");
         await wait("!document.querySelector('.tab.active')");
@@ -205,7 +204,9 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         );
         await js("document.querySelector('.search-line').click()");
         await wait("document.querySelector('.tab.active')?.getAttribute('title') === 'Both.md'");
-        await wait("!!document.querySelector('.cm-editor')");
+        await wait(
+          "document.querySelector('.preview')?.textContent.includes('Grid transmission upgrades.')"
+        );
         await js("document.querySelector('.tab.active .tab-close').click()");
         await wait("!document.querySelector('.tab.active')");
 
@@ -381,13 +382,21 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           "document.querySelector('#tag').value = 'Both'; document.querySelector('#excerpt').value = 'Evidence from the source.'; document.querySelector('#save').click()"
         );
         await wait("!document.querySelector('.modal.search')");
-        await wait("document.querySelector('.tab.active')?.textContent.includes('Both 1')");
+        await wait("document.querySelector('.tab.active')?.getAttribute('title') === 'Both.tagdoc'");
         assert.equal(await fs.readFile(path.join(vault, 'Both.md'), 'utf8'), documents['Both.md']);
-        const card = await fs.readFile(path.join(vault, 'Both 1.md'), 'utf8');
-        assert.match(card, /Ada Smith/);
-        assert.match(card, /2023/);
-        assert.match(card, /10\.1234\/example/);
-        assert.match(card, /Evidence from the source\./);
+        const card = JSON.parse(await fs.readFile(path.join(vault, 'Both.tagdoc'), 'utf8'));
+        const [cardNode] = card.content.content;
+        assert.equal(cardNode.type, 'card');
+        assert.equal(cardNode.content[0].content[0].text, 'Both');
+        assert.deepEqual(cardNode.content[1].attrs, {
+          author: 'Ada Smith',
+          year: '2023',
+          title: 'Climate Policy',
+          publication: 'Journal',
+          url: 'https://doi.org/10.1234/example',
+        });
+        assert.match(cardNode.content[1].content[0].text, /Ada Smith 2023/);
+        assert.equal(cardNode.content[2].content[0].text, 'Evidence from the source.');
         await js("document.documentElement.lang = 'es'");
         await openSearch();
         await mode('extension:scholarly-search:search');
