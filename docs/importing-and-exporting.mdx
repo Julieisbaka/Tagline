@@ -7,7 +7,7 @@ description: "Import documents into Tagline and export notes to HTML, Google Doc
 
 Tagline imports DOCX, ODT, RTF, HTML, and EPUB documents through an intermediate Pandoc Markdown preview, then converts safely supported content to a new `.tagdoc` JSON document. If the intermediate content cannot be preserved safely, saving fails explicitly rather than creating a Markdown note. Review conversion warnings before relying on imported evidence.
 
-JSON document export is not yet available. The older Markdown export integration is retained internally, but its command-palette workflows are retired during the JSON transition.
+JSON documents can be exported to Word (`.docx`) using Pandoc. Legacy Markdown notes remain read-only.
 
 Import creates a new note rather than editing the source document. Export creates a separate output; it is not a live synchronization between the note and the exported document.
 
@@ -25,7 +25,7 @@ Complex formatting and images may prevent safe conversion. DOCX tracked changes 
 
 ## Export the current note {#export}
 
-Copy supported formatted content from Visual or Read mode for use in another application, or copy the `.tagdoc` file to preserve its complete structured data. Dedicated JSON-to-document export has not been implemented.
+Open a JSON document and choose **Export note** from the command palette. Choose a Word reference document if needed, then save the export. Copy the `.tagdoc` file separately to preserve its complete structured data.
 
 ## Review before sharing {#review}
 

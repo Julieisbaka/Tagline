@@ -8,6 +8,7 @@ import {
 import { useI18n } from '../lib/i18n/i18n.js';
 import { useDraft } from '../lib/vault/useDraft.js';
 import { flushPendingEdits } from '../lib/vault/pendingEdits.js';
+import { parseTagDocument, serializeTagDocument } from '../lib/editor/tagDocument.js';
 
 function TextValue({ property, value, onSave, t }) {
   const [draft, setDraft, commit] = useDraft(value ?? '', onSave);
@@ -247,9 +248,19 @@ export default function NoteProperties({
   onEditSource,
   visualRef,
   getContent,
+  tagDocument = false,
 }) {
   const { t } = useI18n();
-  const metadata = useMemo(() => readFrontmatter(content), [content]);
+  const metadata = useMemo(
+    () =>
+      tagDocument
+        ? (() => {
+            const data = parseTagDocument(content).metadata;
+            return { data, prefix: '', raw: JSON.stringify(data, null, 2) };
+          })()
+        : readFrontmatter(content),
+    [content, tagDocument]
+  );
   const contentRef = useRef(content);
   contentRef.current = content;
   const [newKey, setNewKey] = useState('');
@@ -259,7 +270,16 @@ export default function NoteProperties({
 
   const save = (key, value) => {
     try {
-      const next = setFrontmatterProperty(getContent?.() ?? contentRef.current, key, value);
+      const current = getContent?.() ?? contentRef.current;
+      const next = tagDocument
+        ? (() => {
+            const document = parseTagDocument(current);
+            return serializeTagDocument({
+              ...document,
+              metadata: { ...document.metadata, [key]: value },
+            });
+          })()
+        : setFrontmatterProperty(current, key, value);
       contentRef.current = next;
       onChange(next);
     } catch (error) {
@@ -273,7 +293,16 @@ export default function NoteProperties({
       if (!flushPendingEdits()) {
         return;
       }
-      const next = deleteFrontmatterProperty(getContent?.() ?? contentRef.current, key);
+      const current = getContent?.() ?? contentRef.current;
+      let next;
+      if (tagDocument) {
+        const document = parseTagDocument(current);
+        const metadata = { ...document.metadata };
+        delete metadata[key];
+        next = serializeTagDocument({ ...document, metadata });
+      } else {
+        next = deleteFrontmatterProperty(current, key);
+      }
       contentRef.current = next;
       onChange(next);
     } catch (error) {
@@ -329,12 +358,31 @@ export default function NoteProperties({
           <div className='note-property-list'>
             <div className='note-property'>
               <span className='note-property-name'>{t('Tags')}</span>
-              <PropertyValue
-                property='tags'
-                value={metadata.data.tags ?? []}
-                onSave={(next) => save('tags', next)}
-                t={t}
-              />
+              {tagDocument &&
+              metadata.data.tags !== undefined &&
+              !(
+                (typeof metadata.data.tags === 'string' &&
+                  /^[a-z][\w/-]*$/.test(metadata.data.tags)) ||
+                (Array.isArray(metadata.data.tags) &&
+                  metadata.data.tags.every(
+                    (tag) => typeof tag === 'string' && /^[a-z][\w/-]*$/.test(tag)
+                  ) &&
+                  new Set(metadata.data.tags).size === metadata.data.tags.length)
+              ) ? (
+                <YamlValue
+                  property='tags'
+                  value={metadata.data.tags}
+                  onSave={(next) => save('tags', next)}
+                  t={t}
+                />
+              ) : (
+                <PropertyValue
+                  property='tags'
+                  value={metadata.data.tags ?? []}
+                  onSave={(next) => save('tags', next)}
+                  t={t}
+                />
+              )}
               {hasTags ? (
                 <button
                   type='button'
@@ -357,7 +405,12 @@ export default function NoteProperties({
                   value={value}
                   onSave={(next) => {
                     if (
-                      Object.hasOwn(readFrontmatter(getContent?.() ?? contentRef.current).data, key)
+                      Object.hasOwn(
+                        tagDocument
+                          ? parseTagDocument(getContent?.() ?? contentRef.current).metadata
+                          : readFrontmatter(getContent?.() ?? contentRef.current).data,
+                        key
+                      )
                     ) {
                       return save(key, next);
                     }

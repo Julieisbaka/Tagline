@@ -162,6 +162,48 @@ test('readability remains standard while personal effort adapts to sample comple
   assert.equal(readingAssessment(speechStats('')).readingEase, null);
 });
 
+test('JSON calibration reads document text or highlighted evidence and citation leads', async () => {
+  const { tagDocumentSpeechText } = await import('../src/lib/speech/tagDocumentSpeech.js');
+  const { createTagDocument, serializeTagDocument } =
+    await import('../src/lib/editor/tagDocument.js');
+  const source = serializeTagDocument({
+    ...createTagDocument({
+      type: 'doc',
+      content: [
+        {
+          type: 'card',
+          content: [
+            {
+              type: 'evidenceCheckupComment',
+              attrs: { category: 'citation', text: 'not spoken comment' },
+            },
+            { type: 'citation', content: [{ type: 'text', text: 'Smith 2024 — Source title' }] },
+            {
+              type: 'paragraph',
+              content: [
+                { type: 'text', text: 'Not read. ' },
+                { type: 'text', text: 'inter', marks: [{ type: 'highlight' }] },
+                {
+                  type: 'text',
+                  text: 'national',
+                  marks: [{ type: 'highlight' }, { type: 'bold' }],
+                },
+                { type: 'text', text: ' agreement', marks: [{ type: 'highlight' }] },
+              ],
+            },
+          ],
+        },
+      ],
+    }),
+    metadata: { private: 'not spoken' },
+  });
+  assert.match(tagDocumentSpeechText(source, 'full'), /Not read/);
+  assert.doesNotMatch(tagDocumentSpeechText(source, 'full'), /not spoken/);
+  assert.equal(tagDocumentSpeechText(source, 'evidence'), 'Smith 2024\n\ninternational agreement');
+  assert.throws(() => tagDocumentSpeechText('{', 'evidence'), /Invalid document JSON/);
+  assert.throws(() => tagDocumentSpeechText(source, 'unknown'), /Unknown reading scope/);
+});
+
 test('calibration rejects invalid samples, empty spoken evidence and duplicate identities', async () => {
   const { speechStats, calibrateReading } = await import('../src/lib/speech/readTime.js');
   const { spokenEvidence, cardStats } = await import('../src/lib/evidence/card.js');

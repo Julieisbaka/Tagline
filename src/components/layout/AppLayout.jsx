@@ -653,6 +653,7 @@ function AppLayoutContent({ app }) {
         <ExportDialog
           title={baseName(activePath)}
           content={activeContent || ''}
+          isTagDocument={isTagDocument(activePath)}
           resolve={resolve}
           onClose={() => setModal(null)}
         />

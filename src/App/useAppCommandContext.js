@@ -9,7 +9,14 @@ import {
   matchesBinding,
 } from '../lib/commands/keybindings.js';
 import { slugify } from '../lib/markdown/markdown.js';
-import { baseName, isCanvas, isFlow, isMarkdown, outline } from '../lib/vault/vault.js';
+import {
+  baseName,
+  isCanvas,
+  isFlow,
+  isMarkdown,
+  isTagDocument,
+  outline,
+} from '../lib/vault/vault.js';
 import { visualSelection } from '../lib/editor/visualHelpers.js';
 
 export function useAppCommandContext({
@@ -46,6 +53,7 @@ export function useAppCommandContext({
     evidenceCheckup: () => setModal({ type: 'evidence' }),
     quoteVerification: () => setModal({ type: 'quote-verification' }),
     hasNote: !!activePath && activeContent !== undefined,
+    canExport: !!activePath && isTagDocument(activePath) && activeContent !== undefined,
     isMarkdown: false,
     canCanvas: !!activePath && isCanvas(activePath) && mode !== 'edit',
     canFlow: !!activePath && isFlow(activePath) && mode !== 'edit',
@@ -119,9 +127,9 @@ export function useAppCommandContext({
     sourceMode: () => setMode('edit'),
     visualMode: () => setMode('visual'),
     exportNote: () =>
-      activePath && isMarkdown(activePath)
+      activePath && isTagDocument(activePath)
         ? setModal({ type: 'export' })
-        : notify(t('Export is available for Markdown notes and speech documents.')),
+        : notify(t('Open a document to export it.')),
     testHypothesis: () => {
       if (!activePath || !isMarkdown(activePath)) {
         return notify(t('Open a Markdown note to test a hypothesis.'));

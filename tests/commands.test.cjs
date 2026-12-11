@@ -65,12 +65,29 @@ test('retired Markdown workflows cannot be reintroduced by keybinding palette en
     openSpeechDoc() {},
     newSpeechDoc() {},
   });
+
   assert.ok(list.some((item) => item.id === 'new-note'));
   assert.equal(
     list.some((item) =>
       ['from-template', 'speech-open', 'speech-new', 'send-card', 'apply-template'].includes(
         item.id
       )
+    ),
+    false
+  );
+});
+
+test('JSON document export is available without re-enabling Markdown-only commands', async () => {
+  const { buildCommands } = await import('../src/lib/commands/commands.js');
+  const list = buildCommands({ ...base, isMarkdown: false, canExport: true });
+  assert.ok(list.some((item) => item.id === 'export-note'));
+  assert.equal(
+    list.some((item) => item.id === 'test-hypothesis'),
+    false
+  );
+  assert.equal(
+    buildCommands({ ...base, isMarkdown: false, canExport: false }).some(
+      (item) => item.id === 'export-note'
     ),
     false
   );

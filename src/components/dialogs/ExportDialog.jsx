@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
+import { generateHTML } from '@tiptap/core';
+import DOMPurify from 'dompurify';
+import { Card, Citation } from '../../lib/editor/debateNodes.js';
+import { parseTagDocument } from '../../lib/editor/tagDocument.js';
+import { visualExtensions } from '../../lib/editor/visualExtensions.js';
 import { useI18n } from '../../lib/i18n/i18n.js';
-import { renderMarkdown } from '../../lib/markdown/markdown.js';
+import { MARKDOWN_FORBID_TAGS, renderMarkdown } from '../../lib/markdown/markdown.js';
 import ModalBackdrop from './ModalBackdrop.jsx';
 
 const FORMATS = [
@@ -13,12 +18,21 @@ const FORMATS = [
   ['pdf', 'PDF (requires a PDF engine)'],
 ];
 
-export function exportHtml(content, resolve) {
-  const doc = new DOMParser().parseFromString(renderMarkdown(content, resolve), 'text/html');
+export function exportHtml(content, resolve, isTagDocument = false) {
+  const html = isTagDocument
+    ? DOMPurify.sanitize(
+        generateHTML(parseTagDocument(content).content, [...visualExtensions(), Card, Citation]),
+        { FORBID_TAGS: MARKDOWN_FORBID_TAGS }
+      )
+    : renderMarkdown(content, resolve);
+  const doc = new DOMParser().parseFromString(html, 'text/html');
   // Pandoc must never fetch remote resources or interpret raw note HTML as code.
   doc.querySelectorAll('img, script, style, iframe, object, embed').forEach((el) => el.remove());
   doc.querySelectorAll('a.internal-link').forEach((el) => {
     el.replaceWith(doc.createTextNode(el.textContent));
+  });
+  doc.querySelectorAll('[data-evidence-checkup-comment], [data-card-marker]').forEach((el) => {
+    el.remove();
   });
   return doc.body.innerHTML;
 }
@@ -47,9 +61,9 @@ export function standaloneHtml(title, content, resolve, language = 'en') {
   return '<!doctype html>\n' + doc.documentElement.outerHTML;
 }
 
-export default function ExportDialog({ title, content, resolve, onClose }) {
+export default function ExportDialog({ title, content, resolve, isTagDocument = false, onClose }) {
   const { t, locale } = useI18n();
-  const [format, setFormat] = useState('html');
+  const [format, setFormat] = useState(isTagDocument ? 'docx' : 'html');
   const [pandoc, setPandoc] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -114,7 +128,7 @@ export default function ExportDialog({ title, content, resolve, onClose }) {
           : await window.api.exportDocument({
               title,
               format,
-              html: exportHtml(content, resolve),
+              html: exportHtml(content, resolve, isTagDocument),
               author,
               date,
               toc,
@@ -165,11 +179,13 @@ export default function ExportDialog({ title, content, resolve, onClose }) {
               setError('');
             }}
           >
-            {FORMATS.map(([id, label]) => (
-              <option key={id} value={id}>
-                {t(label)}
-              </option>
-            ))}
+            {(isTagDocument ? FORMATS.filter(([id]) => id === 'docx') : FORMATS).map(
+              ([id, label]) => (
+                <option key={id} value={id}>
+                  {t(label)}
+                </option>
+              )
+            )}
           </select>
         </label>
         {googleDocs && (

@@ -7,7 +7,7 @@ if (!process.versions.electron) {
   return;
 }
 
-const { app } = require('electron');
+const { app, ipcMain } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -145,6 +145,58 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         visit(structured.content);
         assert.ok(types.includes('card'));
         assert.ok(types.includes('citation'));
+
+        await js("document.querySelector('.note-properties').open = true");
+        await js('document.querySelector(\'[aria-label="Add a tag"]\').focus()');
+        await wc.insertText('climate');
+        await js("document.querySelector('.note-tag-add button').click()");
+        await delay(800);
+        const tagged = JSON.parse(await fs.readFile(path.join(vault, 'Evidence.tagdoc'), 'utf8'));
+        assert.deepEqual(tagged.metadata.tags, ['policy', 'climate']);
+        assert.deepEqual(tagged.content, structured.content);
+
+        let exportRequest;
+        ipcMain.removeHandler('pandoc:status');
+        ipcMain.handle('pandoc:status', () => ({ available: true, version: 'Test Pandoc' }));
+        ipcMain.removeHandler('pandoc:export');
+        ipcMain.handle('pandoc:export', (_event, request) => {
+          exportRequest = request;
+          return { path: 'test.docx' };
+        });
+        const primary = process.platform === 'darwin' ? 'meta' : 'control';
+        wc.sendInputEvent({ type: 'keyDown', keyCode: 'P', modifiers: [primary] });
+        wc.sendInputEvent({ type: 'keyUp', keyCode: 'P', modifiers: [primary] });
+        await wait(
+          "[...document.querySelectorAll('.palette-item span')].some(el => el.textContent.trim() === 'Export note')"
+        );
+        await js(`([...document.querySelectorAll('.palette-item span')].find(
+          el => el.textContent.trim() === 'Export note'
+        )).click()`);
+        await wait("!!document.querySelector('.export-dialog')");
+        await wait("document.querySelector('.export-dialog button.primary')?.disabled === false");
+        await js("document.querySelector('.export-dialog button.primary').click()");
+        await wait(
+          "document.querySelector('.export-dialog [role=status]')?.textContent.includes('test.docx')"
+        );
+        assert.equal(exportRequest.format, 'docx');
+        assert.match(exportRequest.html, /<strong>Original evidence<\/strong>/);
+        assert.match(exportRequest.html, /Source/);
+        const { convert, detectPandoc } = require('../electron/pandoc.cjs');
+        const pandoc = await detectPandoc();
+        if (pandoc.available) {
+          const outputPath = path.join(root, 'export.docx');
+          await convert({ ...exportRequest, executable: pandoc.executable, outputPath });
+          const plain = require('node:child_process').execFileSync(
+            pandoc.executable,
+            [outputPath, '--to=plain'],
+            { encoding: 'utf8' }
+          );
+          assert.match(plain, /Original evidence/);
+          assert.match(plain, /Source/);
+        }
+        await js(`([...document.querySelectorAll('.export-dialog button')].find(
+          el => el.textContent.trim() === 'Close'
+        )).click()`);
 
         await js(`(() => {
           const select = document.querySelector('[aria-label="Editor mode"]');

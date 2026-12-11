@@ -27,9 +27,9 @@ Work directly with the versioned JSON envelope, metadata, and Tiptap document tr
 
 Review the rendered note without editing its text.
 
-Switch modes from the document header. Visual mode provides headings, text formatting, wiki links, find and replace, and buttons to insert structured cards and citations. JSON source mode edits the document directly; invalid source stays available for correction instead of being rendered. Tags belong in `metadata.tags`.
+Switch modes from the document header. Visual mode provides headings, text formatting, wiki links, find and replace, and buttons to insert structured cards and citations. Use **Properties** to edit metadata and tags. JSON source mode edits the document directly; invalid source stays available for correction instead of being rendered. Tags belong in `metadata.tags`.
 
-Older vaults offer a staged, backup-preserving conversion wizard and a per-file report. Unsafe conversions remain as read-only Markdown, rendered with the existing Markdown renderer. Markdown source editing, YAML Properties editing, split preview, template commands, and Markdown speech-document workflows are retired. Export and other older integrations are not yet available for JSON documents. See [conversion and recovery](/vaults-and-backups#migration).
+Older vaults offer a staged, backup-preserving conversion wizard and a per-file report. Unsafe conversions remain as read-only Markdown, rendered with the existing Markdown renderer. Markdown source editing, YAML Properties editing, split preview, template commands, and Markdown speech-document workflows are retired. JSON notes can be exported to DOCX; other older integrations are not yet available for JSON documents. See [conversion and recovery](/vaults-and-backups#migration).
 
 Spellcheck is optional and configured separately for Visual, Source, and Flow editors in **Settings \> Editors**. Electron's Hunspell dictionaries are used on Windows and Linux; Electron uses the macOS system spellchecker on macOS. Right-click an underlined word to choose a suggestion or add it to the dictionary. Manage custom words in the **Custom dictionary** section of Editors settings.
 
@@ -61,7 +61,7 @@ Keep identifiers such as DOI, arXiv ID, and ISBN with the citation, and verify b
 1. Read the source and record enough information to find it again: author, title, publication, date, and URL or page reference. Verify details suggested by autofill against the original.
 2. Give the card a descriptive tag, keep the citation next to the excerpt, and include the surrounding warrant rather than relying on an isolated sentence.
 3. Highlight the portion you intend to read, then compare that reading with the full excerpt and source. Keep qualifiers and context visible so the argument is not changed by selective highlighting.
-4. Link related notes or add tags for retrieval. Use [evidence checkup and quote verification](/evidence-quality) to find issues to review before sending the card to a speech.
+4. Link related notes or add tags for retrieval. For JSON cards, review citations manually or paste evidence into [quote verification](/evidence-quality); JSON card scanning is not yet available.
 
 For an existing document, [import it into a new note](/importing-and-exporting#import), then inspect formatting and citation details before treating the conversion as ready-to-use evidence.
 

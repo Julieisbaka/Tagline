@@ -136,16 +136,12 @@ export function buildCommands(ctx, overrides = {}) {
       c('pin-tab', ctx.pinnedTab ? 'Unpin current tab' : 'Pin current tab', ctx.togglePinTab)
     );
   }
-  const markdownOnly = [
-    'export-note',
-    'test-hypothesis',
-    'highlight-only',
-    'insert-template',
-    'apply-template',
-  ];
+  const markdownOnly = ['test-hypothesis', 'highlight-only', 'insert-template', 'apply-template'];
   const available = list.filter(
     (item) =>
-      !ctx.retiredCommands?.includes(item.id) && (ctx.isMarkdown || !markdownOnly.includes(item.id))
+      !ctx.retiredCommands?.includes(item.id) &&
+      (item.id !== 'export-note' || ctx.canExport || ctx.isMarkdown) &&
+      (ctx.isMarkdown || !markdownOnly.includes(item.id))
   );
   for (const item of KEYBINDINGS) {
     if (ctx.retiredCommands?.includes(item.id)) {

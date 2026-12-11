@@ -7,7 +7,8 @@ import {
   speechStats,
   validateReadingSample,
 } from '../../lib/speech/readTime.js';
-import { displayName, isMarkdown } from '../../lib/vault/vault.js';
+import { tagDocumentSpeechText } from '../../lib/speech/tagDocumentSpeech.js';
+import { displayName, isMarkdown, isTagDocument } from '../../lib/vault/vault.js';
 import SettingsGroup from './SettingsGroup.jsx';
 
 export default function ReadingSettings({ settings, update, contents = {} }) {
@@ -21,7 +22,7 @@ export default function ReadingSettings({ settings, update, contents = {} }) {
   const documents = useMemo(
     () =>
       Object.keys(contents)
-        .filter(isMarkdown)
+        .filter((path) => isMarkdown(path) || isTagDocument(path))
         .sort((a, b) => a.localeCompare(b)),
     [contents]
   );
@@ -135,7 +136,11 @@ export default function ReadingSettings({ settings, update, contents = {} }) {
         throw new Error(t('Use at most 100 timed reading samples.'));
       }
       const source = contents[finished.path];
-      const text = finished.scope === 'evidence' ? spokenEvidence(source) : source;
+      const text = isTagDocument(finished.path)
+        ? tagDocumentSpeechText(source, finished.scope)
+        : finished.scope === 'evidence'
+          ? spokenEvidence(source)
+          : source;
       const sample = validateReadingSample({
         id: crypto.randomUUID(),
         name: displayName(finished.path).slice(0, 200),

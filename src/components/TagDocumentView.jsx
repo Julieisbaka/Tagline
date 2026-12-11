@@ -9,6 +9,7 @@ import { useI18n } from '../lib/i18n/i18n.js';
 import EditorLinkForm from './EditorLinkForm.jsx';
 import EditorToolbar from './EditorToolbar.jsx';
 import JsonEditor from './JsonEditor.jsx';
+import NoteProperties from './NoteProperties.jsx';
 import VisualFindReplace from './VisualFindReplace.jsx';
 
 const toolbarItems = [
@@ -46,6 +47,8 @@ export default function TagDocumentView({
   const [linkOpen, setLinkOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const lastSaved = useRef(content);
+  const contentRef = useRef(content);
+  contentRef.current = content;
   const parsed = useMemo(() => {
     try {
       return { document: parseTagDocument(content), error: '' };
@@ -61,8 +64,12 @@ export default function TagDocumentView({
       editable: mode === 'visual',
       onUpdate({ editor: current }) {
         try {
-          const next = serializeTagDocument({ ...parsed.document, content: current.getJSON() });
+          const next = serializeTagDocument({
+            ...parseTagDocument(contentRef.current),
+            content: current.getJSON(),
+          });
           lastSaved.current = next;
+          contentRef.current = next;
           setSaveError('');
           onChange(next);
         } catch (error) {
@@ -263,6 +270,19 @@ export default function TagDocumentView({
           </div>
         ) : (
           <>
+            <NoteProperties
+              content={content}
+              getContent={() => contentRef.current}
+              tagDocument
+              editable={mode === 'visual'}
+              notify={notify}
+              onChange={(next) => {
+                contentRef.current = next;
+                lastSaved.current = next;
+                onChange(next);
+              }}
+              onEditSource={() => setMode('edit')}
+            />
             {saveError && (
               <div className='editor-notice error-text' role='alert'>
                 {t('Could not save document edits: {error}', { error: saveError })}
