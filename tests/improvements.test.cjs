@@ -362,6 +362,17 @@ test('platform: model autoload preference persists and semantic search forwards 
   assert.equal((await call('status')).ready, true);
   await call('search', { query: 'grid', documents: { 'Grid.md': 'grid' }, maxResults: 1 });
   assert.equal(requests.at(-1).maxResults, 1);
+  // Hybrid search forwards every searchable note type, including JSON notes.
+  await call('search', {
+    query: 'grid',
+    documents: { 'Grid.tagdoc': '{}', 'Map.canvas': '{}', 'Round.flow': '{}' },
+    maxResults: 1,
+  });
+  assert.equal(requests.at(-1).maxResults, 1);
+  await assert.rejects(
+    call('search', { query: 'grid', documents: { 'Grid.txt': 'grid' } }),
+    /Invalid search document/
+  );
   await assert.rejects(
     call('search', { query: 'grid', documents: {}, maxResults: 1001 }),
     /Invalid semantic search request/

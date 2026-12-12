@@ -120,13 +120,17 @@ async function search({ query, documents, vault, maxResults = 200 }, report) {
       }
     }
     nextCache[file] = { hash, vectors };
+    const fileTitle = path
+      .basename(file)
+      .replace(/\.(md|tagdoc|flow|canvas|json)$/i, '')
+      .replace(/_/g, ' ');
     let best = null;
     chunks.forEach((chunk, i) => {
       const score = cosine(queryVector, vectors[i]);
       const rank =
         score +
         0.08 * lexicalAffinity(query, chunk.text) +
-        0.04 * lexicalAffinity(query, path.basename(file, '.md').replace(/_/g, ' '));
+        0.04 * lexicalAffinity(query, fileTitle);
       if (!best || rank > best.rank) {
         best = { path: file, score, rank, line: chunk.line, text: chunk.text.slice(0, 300) };
       }

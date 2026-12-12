@@ -422,8 +422,6 @@
             toText: (markdown) => call('helpers.markdown.toText', markdown),
             /** Read YAML metadata and Markdown body as {data,body,prefix}; reject invalid YAML. @returns {Promise<object>} */
             frontmatter: (markdown) => call('helpers.markdown.frontmatter', markdown),
-            /** Render sanitized Markdown HTML using Tagline's renderer. @returns {Promise<string>} */
-            toHtml: (markdown) => call('helpers.markdown.toHtml', markdown),
             /** Produce Tagline's heading anchor slug. @returns {Promise<string>} */
             slugify: (heading) => call('helpers.markdown.slugify', heading),
             /** Extract headings as {level,text,line}, skipping fenced code. @returns {Promise<object[]>} */

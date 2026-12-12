@@ -60,9 +60,13 @@ export function useAppOperations({
       setWebsite(null);
       tabs.openPath(path, newTab);
       if (line != null) {
-        // Flow cells are focused in the visual grid; markdown jumps land in
-        // source mode so the line number can scroll to the right place.
-        setModes((s) => ({ ...s, [path]: isFlow(path) ? 'visual' : 'edit' }));
+        // Flow cells are focused in the visual grid; legacy Markdown is
+        // read-only plain text, so its heading jumps land in read mode where
+        // the preview can scroll to the target line.
+        setModes((s) => ({
+          ...s,
+          [path]: isMarkdown(path) ? 'read' : isFlow(path) ? 'visual' : 'edit',
+        }));
         setJump(makeJump(path, line));
       }
     },

@@ -461,7 +461,6 @@ Pure helpers require no permission. Path helpers normalize vault-relative paths 
 const path = await tagline.helpers.path.join('Research', 'Energy.md');
 const text = await tagline.helpers.markdown.toText('**Evidence**');
 const outline = await tagline.helpers.markdown.outline('# Case\n\n#### Card');
-const html = await tagline.helpers.markdown.toHtml('**Safe**');
 const metadata = await tagline.helpers.markdown.frontmatter(markdown);
 const card = await tagline.helpers.cards.getAt(markdown, 0);
 const stats = await tagline.helpers.cards.stats(card.text);
@@ -474,7 +473,7 @@ const templatePaths = await tagline.helpers.templates.list();
 const templateText = await tagline.helpers.templates.read(templatePaths[0]);
 ```
 
-- **Markdown:** `toText`, `toHtml` (sanitized), `frontmatter`, `slugify`, `outline`, `extractLinks`, and `resolveLink(target, paths)`. Frontmatter returns `{ data, body, prefix }`; invalid YAML rejects. Outline line numbers are zero-based and include frontmatter lines.
+- **Markdown:** `toText`, `frontmatter`, `slugify`, `outline`, `extractLinks`, and `resolveLink(target, paths)`. Frontmatter returns `{ data, body, prefix }`; invalid YAML rejects. Outline line numbers are zero-based and include frontmatter lines.
 - **Cards and speech:** `cards.getAt`, `cards.stats`, `cards.spokenEvidence`, `cards.formatDuration`, `speech.analyze`, and `speech.estimate(text, wordsPerMinute = 250)`.
 - **Other helpers:** `templates.fill`, `citations.create`, `search.fuzzyScore`, `countdown.remainingAt`, `language.system`/`initial`, `keybindings.valid`/`display`, and layout normalization/movement helpers.
 - **Structured data:** canvas and flow parse/serialize/create helpers; folder path normalization; frontmatter helpers; calendar date/grid helpers; vault path/index/link helpers; and NLI premise, hypothesis, and label helpers.
@@ -482,7 +481,7 @@ const templateText = await tagline.helpers.templates.read(templatePaths[0]);
 | Namespace                                        | Pure helper methods                                                                                                                                                                                                                                               |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `path`                                           | `join`, `normalize`, `basename`, `dirname`, `extname`.                                                                                                                                                                                                            |
-| `markdown`, `vault`                              | Markdown text/rendering/frontmatter/outline/link helpers; vault path classification, naming, indexing, flattening, link rewriting, and fuzzy scoring. These helpers parse supplied data and do not read files.                                                    |
+| `markdown`, `vault`                              | Markdown text/frontmatter/outline/link helpers; vault path classification, naming, indexing, flattening, link rewriting, and fuzzy scoring. These helpers parse supplied data and do not read files.                                                              |
 | `cards`, `speech`                                | Card lookup/statistics/spoken evidence/duration formatting; speech text, analysis, estimates, reading time, sample validation/calibration, and assessment.                                                                                                        |
 | `templates`, `citations`, `search`               | Template filling, citation Markdown creation, and fuzzy relevance scoring.                                                                                                                                                                                        |
 | `calendar`                                       | `dateValue`, `parseDate`, `moveMonth`, `monthDays`. Date strings must be strict `YYYY-MM-DD`; month grids start on Sunday.                                                                                                                                        |
@@ -496,7 +495,7 @@ const templateText = await tagline.helpers.templates.read(templatePaths[0]);
 
 Additional bounds include 10,000 supplied paths for link resolution; 10,000 document paths and 1,000,000 total text characters; 1,000 entries for layout catalogs and ID arrays; 10,000 folder-tree nodes and 100 levels; and 100,000 flow cells. Speech estimates accept 50 - 1,000 words per minute, and calibration accepts up to 100 validated samples.
 
-Invalid or oversized inputs reject rather than being silently truncated. Markdown rendering, text, links, card analysis, and speech timing exclude frontmatter; link extraction skips fenced and inline code.
+Invalid or oversized inputs reject rather than being silently truncated. Markdown text, links, card analysis, and speech timing exclude frontmatter; link extraction skips fenced and inline code.
 
 `helpers.checkup.scan` accepts Markdown and `.tagdoc` documents. Structured cards include a
 zero-based `nodePath` into the JSON content tree; their negative `lineIndex` values identify cards

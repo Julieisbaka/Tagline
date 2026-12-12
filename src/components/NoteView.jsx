@@ -429,7 +429,6 @@ export default function NoteView({
               onOpenLink={onOpenLink}
               onTagClick={onTagClick}
               highlightOnly={highlightOnly}
-              scrollTo={jump && jump.path === path ? jump : null}
             />
           )}
         </div>
