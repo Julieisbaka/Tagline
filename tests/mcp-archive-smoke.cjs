@@ -81,6 +81,7 @@ const assert = require('node:assert/strict');
     'evidence/evidenceCheckup.js',
     'shared/calendar.js',
     'markdown/frontmatter.js',
+    'markdown/legacyParser.js',
     'vault/vault.js',
     'flow/flowText.js',
     'editor/markdownMigration.js',
@@ -99,35 +100,46 @@ const assert = require('node:assert/strict');
     { recursive: true }
   );
   const copied = new Set();
-  async function copyDependency(dep, optional = false) {
-    if (copied.has(dep)) {
-      return;
-    }
+  async function copyDependency(dep, optional = false, fromDirectory = path.join(root, 'node_modules')) {
     let manifest;
-    try {
-      manifest = JSON.parse(
-        await fs.readFile(path.join(root, 'node_modules', dep, 'package.json'), 'utf8')
-      );
-    } catch (error) {
-      if (optional && error.code === 'ENOENT') {
+    let source;
+    let current = fromDirectory;
+    while (current !== path.dirname(current)) {
+      const candidate = path.join(current, 'node_modules', dep, 'package.json');
+      try {
+        manifest = JSON.parse(await fs.readFile(candidate, 'utf8'));
+        source = path.dirname(candidate);
+        break;
+      } catch (error) {
+        if (error.code !== 'ENOENT') {
+          throw error;
+        }
+      }
+      current = path.dirname(current);
+    }
+    if (!source) {
+      if (optional) {
         return;
       }
-      throw error;
+      throw new Error(`Missing packaged dependency: ${dep}`);
     }
-    copied.add(dep);
-    await fs.mkdir(path.dirname(path.join(stage, 'node_modules', dep)), { recursive: true });
-    await fs.cp(path.join(root, 'node_modules', dep), path.join(stage, 'node_modules', dep), {
-      recursive: true,
-    });
+    const relative = path.relative(path.join(root, 'node_modules'), source);
+    if (copied.has(relative)) {
+      return;
+    }
+    copied.add(relative);
+    const destination = path.join(stage, 'node_modules', relative);
+    await fs.mkdir(path.dirname(destination), { recursive: true });
+    await fs.cp(source, destination, { recursive: true });
     for (const name of Object.keys(manifest.dependencies || {})) {
-      await copyDependency(name);
+      await copyDependency(name, false, source);
     }
     for (const name of Object.keys(manifest.peerDependencies || {})) {
-      await copyDependency(name, !!manifest.peerDependenciesMeta?.[name]?.optional);
+      await copyDependency(name, !!manifest.peerDependenciesMeta?.[name]?.optional, source);
     }
   }
   for (const dep of Object.keys(config.dependencies).filter(
-    (name) => name.startsWith('@tiptap/') || ['marked', 'yaml', 'ignore'].includes(name)
+    (name) => name.startsWith('@tiptap/') || ['yaml', 'ignore'].includes(name)
   )) {
     await copyDependency(dep);
   }

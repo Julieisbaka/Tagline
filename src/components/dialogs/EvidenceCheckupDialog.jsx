@@ -22,6 +22,7 @@ import {
 } from '../../lib/evidence/linkRotState.js';
 import { runRecordedLinkRotCheck } from '../../lib/evidence/linkRotCheck.js';
 import { readStoredJson } from '../../lib/shared/storedJson.js';
+import { createTagDocument, serializeTagDocument } from '../../lib/editor/tagDocument.js';
 
 import ModalBackdrop from './ModalBackdrop.jsx';
 
@@ -113,7 +114,30 @@ export default function EvidenceCheckupDialog({
 
   const saveDoc = (name, text) =>
     run('save', async () => {
-      const path = await createFile(`${name} ${new Date().toISOString().slice(0, 10)}.md`, text);
+      const content = text
+        .trimEnd()
+        .split(/\r?\n/)
+        .map((line) => {
+          const heading = line.match(/^(#{1,6})\s+(.*)$/);
+          if (heading) {
+            return {
+              type: 'heading',
+              attrs: { level: heading[1].length },
+              content: [{ type: 'text', text: heading[2] }],
+            };
+          }
+          return {
+            type: 'paragraph',
+            ...(line ? { content: [{ type: 'text', text: line }] } : {}),
+          };
+        });
+      const document = serializeTagDocument(
+        createTagDocument({ type: 'doc', content })
+      );
+      const path = await createFile(
+        `${name} ${new Date().toISOString().slice(0, 10)}.tagdoc`,
+        document
+      );
       if (!path) {
         throw new Error(t('Could not create the document.'));
       }

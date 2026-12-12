@@ -1,11 +1,11 @@
 import { detectCards } from './cardDetection.js';
 import { extractCardCitation } from './citationExtraction.js';
 import { isMarkdown, isTagDocument } from '../vault/vault.js';
-import { Marked } from 'marked';
+import { legacyMarkdown } from '../markdown/legacyParser.js';
 import { splitFrontmatter } from '../markdown/frontmatter.js';
 import { parseTagDocument, serializeTagDocument } from '../editor/tagDocument.js';
 
-const markdown = new Marked({ gfm: true, breaks: true });
+const markdown = legacyMarkdown;
 
 export const CITATION_FIELDS = ['author', 'year', 'title', 'publication', 'url', 'accessed'];
 

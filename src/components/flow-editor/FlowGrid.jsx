@@ -1,10 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { binding, displayBinding, matchesBinding } from '../../lib/commands/keybindings.js';
 import { cellBounds } from '../../lib/flow/flowCells.js';
 import { canRemoveRow } from '../../lib/flow/flowRows.js';
 import { pasteClipboardCells } from '../../lib/flow/pasteClipboardCells.js';
 import { useDraft } from '../../lib/vault/useDraft.js';
-import { renderMarkdown } from '../../lib/markdown/markdown.js';
 import Icon from '../Icon.jsx';
 
 const AFF = new Set(['1AC', '2AC', '1AR', '2AR', 'AC', 'AR']);
@@ -73,46 +72,6 @@ export default function FlowGrid({
       return { row: 0, column: 0 };
     });
   }, [sheet.rows.length, sheet.columns.length]);
-  const cacheKey = [
-    settings?.theme,
-    settings?.themeId,
-    settings?.customTheme,
-    settings?.fontFamily,
-    settings?.fontSize,
-    settings?.lineHeight,
-    settings?.customCss,
-    settings?.flowSpellcheck,
-  ]
-    .map((value) =>
-      value && typeof value === 'object' ? JSON.stringify(value) : String(value ?? '')
-    )
-    .join('|');
-  const resolve = actions.resolve;
-  const { entries: markdownCache } = useMemo(
-    () => ({ entries: new Map(), cacheKey, resolve }),
-    [cacheKey, resolve]
-  );
-  const previewHtml = (text) => {
-    if (!text) {
-      return '';
-    }
-    const cache = markdownCache;
-    if (cache.has(text)) {
-      const hit = cache.get(text);
-      cache.delete(text);
-      cache.set(text, hit);
-      return hit;
-    }
-    const html = renderMarkdown(text, resolve);
-    if (cache.size >= 200) {
-      const oldest = cache.keys().next().value;
-      if (oldest !== undefined) {
-        cache.delete(oldest);
-      }
-    }
-    cache.set(text, html);
-    return html;
-  };
   useEffect(() => {
     if (!editing) {
       return;
@@ -140,7 +99,6 @@ export default function FlowGrid({
     paste,
     clipboardError,
     selectAll,
-    onOpenLink,
     linkCardHere,
   } = actions;
 
@@ -524,7 +482,7 @@ export default function FlowGrid({
                     />
                   ) : (
                     <div
-                      className='flow-cell-preview markdown-body'
+                      className='flow-cell-preview plain-text'
                       data-row={r}
                       data-column={c}
                       tabIndex={tabStop?.row === r && tabStop?.column === c ? 0 : -1}
@@ -553,23 +511,10 @@ export default function FlowGrid({
                           choose(r, c);
                         }
                       }}
-                      onClick={(event) => {
-                        const link = event.target.closest('a.internal-link');
-                        if (link) {
-                          event.preventDefault();
-                          onOpenLink(
-                            link.dataset.href,
-                            link.dataset.heading,
-                            event.ctrlKey || event.metaKey
-                          );
-                          return;
-                        }
-                        goToCell(r, c);
-                      }}
-                      dangerouslySetInnerHTML={{
-                        __html: cell ? previewHtml(cell) : '…',
-                      }}
-                    />
+                      onClick={() => goToCell(r, c)}
+                    >
+                      {cell || '…'}
+                    </div>
                   )}
                 </td>
               ))}

@@ -398,10 +398,10 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
             Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'tag:aff renewable electricity distribution');
             input.dispatchEvent(new Event('input', { bubbles: true }));
             const select = document.querySelector('[aria-label="Search mode"]');
-            select.value = 'semantic'; select.dispatchEvent(new Event('change', { bubbles: true }));
+            select.value = 'hybrid'; select.dispatchEvent(new Event('change', { bubbles: true }));
           })()`);
           await delay(100);
-          await click('.search-options button', 'Search by meaning');
+          await click('.search-options button', 'Search keywords + meaning');
           await waitFor("document.querySelectorAll('.search-result').length > 0");
           assert.match(await js("document.querySelector('.search-file').textContent"), /Grid/);
           assert.doesNotMatch(

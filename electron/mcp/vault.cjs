@@ -69,7 +69,7 @@ function createVaultContext({
       throw new ToolError('A vault-relative path is required.');
     }
     if (note && name && !NOTE_EXTS.includes(path.posix.extname(name).toLowerCase())) {
-      name += '.md';
+      name += '.tagdoc';
     }
     const base = vaultRoot ?? root();
     let full;
@@ -126,18 +126,27 @@ function createVaultContext({
   };
   const readNote = async (rel) => {
     const target = resolve(rel, { note: true });
-    try {
-      const text = await fs.readFile(target.full, 'utf8');
-      if (text.length > MAX_NOTE_CHARACTERS) {
-        throw new ToolError(`Note content exceeds ${MAX_NOTE_CHARACTERS} characters.`);
-      }
-      return { ...target, text };
-    } catch (error) {
-      if (error.code === 'ENOENT' || error.code === 'EISDIR') {
-        throw new ToolError(`Note not found: ${target.rel}`);
-      }
-      throw error;
+    const hasKnownExtension = NOTE_EXTS.includes(
+      path.posix.extname(rel.replaceAll('\\', '/')).toLowerCase()
+    );
+    const candidates = [target];
+    if (!hasKnownExtension) {
+      candidates.push(resolve(`${rel}.md`, { note: true }));
     }
+    for (const candidate of candidates) {
+      try {
+        const text = await fs.readFile(candidate.full, 'utf8');
+        if (text.length > MAX_NOTE_CHARACTERS) {
+          throw new ToolError(`Note content exceeds ${MAX_NOTE_CHARACTERS} characters.`);
+        }
+        return { ...candidate, text };
+      } catch (error) {
+        if (error.code !== 'ENOENT' && error.code !== 'EISDIR') {
+          throw error;
+        }
+      }
+    }
+    throw new ToolError(`Note not found: ${target.rel}`);
   };
 
   return { root, resolve, requireWrites, requireModels, exists, checkContent, readNote };

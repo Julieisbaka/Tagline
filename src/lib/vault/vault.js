@@ -1,6 +1,6 @@
 // Pure helpers for indexing a vault: names, links, tags, backlinks.
-import { Lexer } from 'marked';
 import { readFrontmatter, splitFrontmatter } from '../markdown/frontmatter.js';
+import { legacyMarkdown } from '../markdown/legacyParser.js';
 import { flowDocument } from '../flow/flowText.js';
 import { parseFlow } from '../../../electron/flow.mjs';
 import { parseCanvas } from '../../../electron/canvas.mjs';
@@ -522,7 +522,7 @@ export function outline(content, { includeNested = false, skipListItemHeadings =
       if (token.type === 'heading' && !skipFirstHeading) {
         out.push({ level: token.depth, text: token.text.trim(), line });
       } else if (includeNested && token.type === 'blockquote') {
-        walk(token.tokens, token.text, line);
+        walk(token.tokens, token.text.replace(/\n{2,}/g, '\n'), line);
       } else if (includeNested && token.type === 'list') {
         let itemOffset = 0;
         let itemLine = line;
@@ -542,7 +542,7 @@ export function outline(content, { includeNested = false, skipListItemHeadings =
       offset = position + raw.length;
     }
   };
-  walk(Lexer.lex(content), content, 0);
+  walk(legacyMarkdown.lexer(content), content, 0);
   return out;
 }
 

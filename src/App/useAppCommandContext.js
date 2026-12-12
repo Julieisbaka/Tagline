@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { buildCommands, commandScore } from '../lib/commands/commands.js';
-import { getSectionAt } from '../lib/evidence/card.js';
 import { defaultEditorMode } from '../lib/editor/editorModes.js';
+import { tagDocumentText } from '../lib/editor/tagDocument.js';
 import {
   binding,
   displayBinding,
@@ -13,7 +13,6 @@ import {
   baseName,
   isCanvas,
   isFlow,
-  isMarkdown,
   isTagDocument,
   outline,
 } from '../lib/vault/vault.js';
@@ -26,7 +25,6 @@ export function useAppCommandContext({
   activePath,
   activeContent,
   mode,
-  sourceFallback,
   setModal,
   setWebsite,
   setMode,
@@ -35,9 +33,7 @@ export function useAppCommandContext({
   actions,
   favorites,
   paths,
-  editorRef,
   visualRef,
-  cursorRef,
   notify,
   open,
   setJump,
@@ -53,6 +49,7 @@ export function useAppCommandContext({
     evidenceCheckup: () => setModal({ type: 'evidence' }),
     quoteVerification: () => setModal({ type: 'quote-verification' }),
     hasNote: !!activePath && activeContent !== undefined,
+    isTagDocument: !!activePath && isTagDocument(activePath),
     canExport: !!activePath && isTagDocument(activePath) && activeContent !== undefined,
     isMarkdown: false,
     canCanvas: !!activePath && isCanvas(activePath) && mode !== 'edit',
@@ -131,29 +128,29 @@ export function useAppCommandContext({
         ? setModal({ type: 'export' })
         : notify(t('Open a document to export it.')),
     testHypothesis: () => {
-      if (!activePath || !isMarkdown(activePath)) {
-        return notify(t('Open a Markdown note to test a hypothesis.'));
+      if (!activePath || !isTagDocument(activePath)) {
+        return notify(t('Open a JSON document to test a hypothesis.'));
       }
-      const view = editorRef.current;
-      const source = (mode === 'edit' || sourceFallback) && view;
+      const selectedText = mode === 'visual' && visualRef.current
+        ? visualSelection(visualRef.current)
+        : '';
+      const text = tagDocumentText(activeContent || '');
       const sources = {
-        selection: source
-          ? view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)
-          : '',
-        card: source
-          ? getSectionAt(activeContent || '', cursorRef.current)?.text
-          : mode === 'visual' && visualRef.current
-            ? visualSelection(visualRef.current)
-            : '',
-        note: activeContent || '',
+        selection: selectedText,
+        card: selectedText,
+        note: text,
       };
       return setModal({ type: 'hypothesis', sources });
     },
     summarize: (path, content) => {
-      if (!path || !isMarkdown(path)) {
-        return notify(t('Open a Markdown document to summarize it.'));
+      if (!path || !isTagDocument(path)) {
+        return notify(t('Open a JSON document to summarize it.'));
       }
-      return setModal({ type: 'summary', title: baseName(path), content: content || '' });
+      return setModal({
+        type: 'summary',
+        title: baseName(path),
+        content: tagDocumentText(content || ''),
+      });
     },
     importDocument: () => setModal({ type: 'import' }),
     openCaselist: () => setModal({ type: 'opencaselist' }),

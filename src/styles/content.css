@@ -42,6 +42,11 @@
   user-select: text;
 }
 
+.preview.plain-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .markdown-body h1,
 .markdown-body h2,
 .markdown-body h3,

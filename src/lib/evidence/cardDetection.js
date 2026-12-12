@@ -1,7 +1,7 @@
-import { Marked } from 'marked';
+import { legacyMarkdown } from '../markdown/legacyParser.js';
 import { splitFrontmatter } from '../markdown/frontmatter.js';
 
-const markdown = new Marked({ gfm: true, breaks: true });
+const markdown = legacyMarkdown;
 const TRAILING_HASHES = /\s+#{1,6}\s*$/;
 const BOLD_TAG = /^ {0,3}(?:\*\*|__)(?=\S)(.+?)(?:\*\*|__)\s*$/;
 const WEAK_HEADINGS = new Set([3, 5]);

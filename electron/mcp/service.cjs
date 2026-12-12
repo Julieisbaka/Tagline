@@ -6,6 +6,7 @@ const { createTools } = require('./tools.cjs');
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_RESOURCES = 500;
 const URI_PREFIX = 'tagline://note/';
+const RESOURCE_EXTENSIONS = /\.(md|tagdoc|flow|canvas|json)$/i;
 
 function createMcpService({
   getVaultRoot,
@@ -70,13 +71,13 @@ function createMcpService({
 
   async function listResources() {
     const files = flatten(await listVault(root()))
-      .filter((file) => file.path.toLowerCase().endsWith('.md'))
+      .filter((file) => RESOURCE_EXTENSIONS.test(file.path))
       .slice(0, MAX_RESOURCES);
     return {
       resources: files.map((file) => ({
         uri: URI_PREFIX + encodeURI(file.path),
         name: file.path,
-        mimeType: 'text/markdown',
+        mimeType: file.path.toLowerCase().endsWith('.md') ? 'text/markdown' : 'application/json',
       })),
     };
   }
@@ -88,7 +89,17 @@ function createMcpService({
     }
     try {
       const note = await readNote(decodeURI(uri.slice(URI_PREFIX.length)));
-      return { contents: [{ uri, mimeType: 'text/markdown', text: note.text }] };
+      return {
+        contents: [
+          {
+            uri,
+            mimeType: note.rel.toLowerCase().endsWith('.md')
+              ? 'text/markdown'
+              : 'application/json',
+            text: note.text,
+          },
+        ],
+      };
     } catch (error) {
       throw rpcError(-32002, error.message);
     }
@@ -103,7 +114,7 @@ function createMcpService({
           capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
           serverInfo: { name: 'tagline', title: 'Tagline', version },
           instructions:
-            'Tagline is a local debate research vault of Markdown notes, .flow and .canvas files. Paths are vault-relative.',
+            'Tagline is a local debate research vault of JSON TagDocuments, .flow and .canvas files. New notes use .tagdoc; legacy Markdown notes remain readable. Paths are vault-relative.',
         };
       }
       case 'ping':
@@ -128,8 +139,8 @@ function createMcpService({
             {
               uriTemplate: `${URI_PREFIX}{path}`,
               name: 'Tagline note',
-              description: 'A Markdown note by vault-relative path.',
-              mimeType: 'text/markdown',
+              description: 'A JSON TagDocument by vault-relative path.',
+              mimeType: 'application/json',
             },
           ],
         };

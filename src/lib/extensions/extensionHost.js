@@ -466,7 +466,6 @@ export class ExtensionHost {
       case 'helpers.markdown.toText':
       case 'helpers.markdown.frontmatter':
       case 'helpers.markdown.slugify':
-      case 'helpers.markdown.toHtml':
       case 'helpers.markdown.outline':
       case 'helpers.markdown.extractLinks':
       case 'helpers.markdown.resolveLink':

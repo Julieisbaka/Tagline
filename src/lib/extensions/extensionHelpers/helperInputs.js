@@ -1,6 +1,6 @@
-import { marked } from 'marked';
 import { parseDate } from '../../shared/calendar.js';
 import { splitFrontmatter } from '../../markdown/frontmatter.js';
+import { legacyMarkdown } from '../../markdown/legacyParser.js';
 
 /**
  * Maximum input text accepted by extension pure-text helpers.
@@ -76,36 +76,36 @@ export function pathHelper(operation, args) {
  */
 export function markdownToText(markdown) {
   /**
-   * Recursively collect readable text from Markdown lexer tokens.
-   * @param {object[]} tokens
+   * Collect readable inline text from a Markdown lexer token.
+   * @param {object} token
    * @returns {string}
    */
-  const collect = (tokens) =>
-    tokens
-      .map((token) => {
-        if (token.type === 'html') {
-          return '';
-        }
-        if (token.type === 'image') {
-          return token.text || '';
-        }
-        if (token.type === 'table') {
-          return [...token.header, ...token.rows.flat()]
-            .map((cell) => collect(cell.tokens))
-            .join(' ');
-        }
-        if (token.items) {
-          return collect(token.items);
-        }
-        if (token.tokens) {
-          return collect(token.tokens);
-        }
-        return (
-          token.text || (token.type === 'br' || token.type === 'space' ? '\n' : token.raw || '')
-        );
-      })
-      .join(' ');
-  return collect(marked.lexer(splitFrontmatter(markdown).body))
+  const collect = (token) => {
+    if (token.type === 'html') {
+      return '';
+    }
+    if (token.type === 'image') {
+      return token.text || '';
+    }
+    if (token.type === 'table') {
+      return [...token.header, ...token.rows.flat()]
+        .map((cell) => collect(cell))
+        .join(' ');
+    }
+    if (token.items) {
+      return token.items.map(collect).join('\n');
+    }
+    if (token.tokens) {
+      return token.tokens.map(collect).join('');
+    }
+    return token.text || (token.type === 'br' ? '\n' : '');
+  };
+  return legacyMarkdown
+    .lexer(splitFrontmatter(markdown).body)
+    .filter((token) => token.type !== 'space')
+    .map(collect)
+    .filter(Boolean)
+    .join('\n')
     .replace(/[ \t]+/g, ' ')
     .replace(/[ \t]*\n[ \t]*/g, '\n')
     .trim();

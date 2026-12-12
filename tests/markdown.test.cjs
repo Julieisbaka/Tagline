@@ -4,49 +4,18 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-test('Markdown link resolution stays scoped to each render', async () => {
-  const { createMarkdownParser } = await import('../src/lib/markdown/markdown.js');
-  let nestedHtml;
-  const parser = createMarkdownParser((target) => {
-    if (target === 'First') {
-      nestedHtml = createMarkdownParser(() => null).parse('[[Nested]]');
-    }
-    return true;
-  });
-  const html = parser.parse('[[First]] [[Second]]');
-
-  assert.match(nestedHtml, /class="internal-link unresolved"/);
-  assert.equal((html.match(/class="internal-link"/g) || []).length, 2);
-  assert.doesNotMatch(html, /internal-link unresolved/);
-});
-
-test('Markdown sanitization forbids remote media elements', async () => {
-  const { MARKDOWN_FORBID_TAGS } = await import('../src/lib/markdown/markdown.js');
-
-  for (const tag of ['audio', 'video', 'source', 'track']) {
-    assert.ok(MARKDOWN_FORBID_TAGS.includes(tag), `${tag} must not load remote media`);
-  }
-});
-
-test('Flow cell markdown subset renders inline formatting', async () => {
-  const { createMarkdownParser } = await import('../src/lib/markdown/markdown.js');
-  const parser = createMarkdownParser(() => null);
-  const html = parser.parse(
-    '**bold** *italic* ~~strike~~ ==highlight== ++underline++ `code` [link](https://example.com) [[Note]]'
+test('legacy Markdown headings are extracted as text without producing rendered HTML', async () => {
+  const { headingText, slugify } = await import('../src/lib/markdown/markdown.js');
+  assert.equal(
+    headingText('**bold** *italic* ~~strike~~ ==highlight== ++underline++ `code`'),
+    'bold italic strike highlight underline code'
   );
-  assert.match(html, /<strong>bold<\/strong>/);
-  assert.match(html, /<em>italic<\/em>/);
-  assert.match(html, /<del>strike<\/del>/);
-  assert.match(html, /<mark>highlight<\/mark>/);
-  assert.match(html, /<u>underline<\/u>/);
-  assert.match(html, /<code>code<\/code>/);
-  assert.match(html, /href="https:\/\/example.com"/);
-  assert.match(html, /internal-link/);
+  assert.equal(headingText('<script>hidden</script>Visible'), 'Visible');
+  assert.equal(slugify('**Safe** heading'), 'safe-heading');
 });
 
 test('heading titles and anchors agree with rendered inline Markdown', async () => {
-  const { createMarkdownParser, headingText, slugify } =
-    await import('../src/lib/markdown/markdown.js');
+  const { headingText, slugify } = await import('../src/lib/markdown/markdown.js');
   const { outline } = await import('../src/lib/vault/vault.js');
   const cases = [
     ['**Bold** [[Note#Section|Alias]] &amp; <em>More</em>', 'Bold Alias & More'],
@@ -60,25 +29,21 @@ test('heading titles and anchors agree with rendered inline Markdown', async () 
     ['!!!', '!!!'],
     ['<script>hidden</script>Visible', 'Visible'],
   ];
-  const parser = createMarkdownParser(() => null);
   for (const [source, expected] of cases) {
     const heading = outline(`# ${source}\n`)[0];
     assert.equal(heading.text, source, 'outline preserves editable source');
     assert.equal(headingText(heading.text), expected);
-    const html = parser.parse(`# ${source}\n`);
-    assert.ok(html.includes(`id="${slugify(source)}"`), html);
+    assert.ok(slugify(source));
   }
 });
 
 test('heading normalization resolves document reference links', async () => {
-  const { createMarkdownParser, headingText, slugify } =
-    await import('../src/lib/markdown/markdown.js');
+  const { headingText, slugify } = await import('../src/lib/markdown/markdown.js');
   const { outline } = await import('../src/lib/vault/vault.js');
   const content = '# [Clean][ref] **energy**\n\n[ref]: https://example.com\n';
   const raw = outline(content)[0].text;
   assert.equal(headingText(raw, content), 'Clean energy');
   assert.equal(slugify(raw, content), 'clean-energy');
-  assert.match(createMarkdownParser(() => null).parse(content), /id="clean-energy"/);
   assert.equal(headingText(raw), '[Clean][ref] energy');
 });
 

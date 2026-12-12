@@ -89,7 +89,7 @@ export default function SearchModal({
       const results = await window.api.semanticSearch({
         query: text,
         documents,
-        maxResults: mode === 'hybrid' ? HYBRID_CANDIDATE_LIMIT : maxResults,
+        maxResults: HYBRID_CANDIDATE_LIMIT,
       });
       if (id === requestId.current) {
         setSemanticResults(results);
@@ -111,10 +111,10 @@ export default function SearchModal({
         setBusy(false);
       }
     }
-  }, [query, contents, index, maxResults, mode, t]);
+  }, [query, contents, index, mode, t]);
 
   useEffect(() => {
-    if (mode !== 'semantic' && mode !== 'hybrid') {
+    if (mode !== 'hybrid') {
       return undefined;
     }
     const text = parseQuery(query).text.replace(/"/g, '').trim();
@@ -151,11 +151,7 @@ export default function SearchModal({
     if (mode === 'hybrid') {
       return mergeHybridResults(results, semanticResults || [], maxResults);
     }
-    return (semanticResults || []).map((r) => ({
-      path: r.path,
-      score: r.score,
-      matches: [{ line: r.line, text: r.text }],
-    }));
+    return results;
   }, [mode, results, semanticResults, maxResults]);
   const terms = parseQuery(query).terms;
 
@@ -208,7 +204,7 @@ export default function SearchModal({
               if (e.key === 'Escape') {
                 onClose();
               }
-              if (e.key === 'Enter' && (mode === 'semantic' || mode === 'hybrid') && !busy) {
+              if (e.key === 'Enter' && mode === 'hybrid' && !busy) {
                 runSemantic();
               }
               if (e.key === 'Enter' && mode === 'text' && displayed.length) {
@@ -225,7 +221,6 @@ export default function SearchModal({
           >
             <option value='text'>{t('Full text')}</option>
             <option value='hybrid'>{t('Hybrid (keywords + local meaning)')}</option>
-            <option value='semantic'>{t('Semantic (local embeddings)')}</option>
             {searchSurfaces.map((surface) => (
               <option key={surfaceKey(surface)} value={surfaceKey(surface)}>
                 {t(
@@ -235,18 +230,12 @@ export default function SearchModal({
               </option>
             ))}
           </select>
-          {(mode === 'semantic' || mode === 'hybrid') && (
+          {mode === 'hybrid' && (
             <button
               disabled={busy || !parseQuery(query).text.replace(/"/g, '').trim()}
               onClick={runSemantic}
             >
-              {t(
-                busy
-                  ? 'Indexing / searching locally...'
-                  : mode === 'hybrid'
-                    ? 'Search keywords + meaning'
-                    : 'Search by meaning'
-              )}
+              {t(busy ? 'Indexing / searching locally...' : 'Search keywords + meaning')}
             </button>
           )}
         </div>
@@ -258,13 +247,6 @@ export default function SearchModal({
           />
         ) : (
           <>
-            {mode === 'semantic' && (
-              <div className='search-count'>
-                {t(
-                  'Ranks the closest matching passage in each note. Supports tag: filters; scores are similarity, not confidence.'
-                )}
-              </div>
-            )}
             {mode === 'hybrid' && (
               <div className='search-count' role='status'>
                 {t(

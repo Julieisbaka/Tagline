@@ -1,4 +1,4 @@
-import { Marked } from 'marked';
+import { legacyMarkdown } from '../markdown/legacyParser.js';
 import {
   FULL_YEAR,
   URL,
@@ -23,7 +23,7 @@ import { parseCitation } from './citationExtraction/parseCitation.js';
 
 export { expandTwoDigitYear, isValidIsbn } from './citationExtraction/recognition.js';
 
-const markdown = new Marked({ gfm: true, breaks: true });
+const markdown = legacyMarkdown;
 const BOLD_LEAD = /^ {0,3}(\*\*|__)(?=\S)([\s\S]+?)\1([\s\S]*)$/;
 const CONTINUATION =
   /^(?:["\u201c]|(?:title|publication|source|volume|vol\.?|issue|no\.?|p{1,2}\.?|pages?)\s*:|accessed\b|doi:|arxiv:|isbn(?:-1[03])?:|https?:\/\/|\[[^\]]+\](?:\[[^\]]*\]|\())/i;

@@ -52,7 +52,22 @@ function createEvidenceTools({ root, resolve }) {
   async function evidenceCards(rel) {
     let files;
     if (rel !== undefined) {
-      const note = resolve(rel, { note: true });
+      let note = resolve(rel, { note: true });
+      if (
+        !/\.(md|tagdoc)$/i.test(rel.replaceAll('\\', '/')) &&
+        path.extname(rel.replaceAll('\\', '/')) === '' &&
+        !(await fs.stat(note.full).then(
+          () => true,
+          (error) => {
+            if (error.code === 'ENOENT') {
+              return false;
+            }
+            throw error;
+          }
+        ))
+      ) {
+        note = resolve(`${rel}.md`, { note: true });
+      }
       if (!/\.(md|tagdoc)$/i.test(note.rel)) {
         throw new ToolError('Evidence scanning requires a Markdown or JSON note.');
       }

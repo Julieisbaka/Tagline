@@ -192,9 +192,6 @@
   outline: none;
 }
 
-/* Rendered Markdown preview for cells not being edited. The subset is the
-   same inline formatting as notes: **bold**, *italic*, ~~strike~~,
-   ==highlight==, ++underline++, `code`, links, and lists/breaks. */
 .flow-cell-preview {
   position: relative;
   width: 100%;
@@ -208,6 +205,8 @@
   user-select: text;
   outline: none;
   cursor: text;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .flow-grid td.side-aff .flow-cell-preview {

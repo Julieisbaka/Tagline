@@ -128,7 +128,7 @@ test('MCP initialize negotiates protocol and lists tools and resources', async (
 });
 
 test('MCP tools read, search, write, rename and delete inside the vault', async () => {
-  await withMcp(async ({ vault, call, events }) => {
+  await withMcp(async ({ vault, call, events, post }) => {
     const read = await call('read_note', { path: 'Case/Plan' });
     assert.match(read.content[0].text, /Nuclear war/);
     const outline = JSON.parse(
@@ -144,19 +144,58 @@ test('MCP tools read, search, write, rename and delete inside the vault', async 
     const found = JSON.parse((await call('search_notes', { query: 'nuclear' })).content[0].text);
     assert.equal(found.matches[0].line, 3);
 
+    const newDocument = JSON.stringify({
+      type: 'tagline-document',
+      version: 1,
+      metadata: { tags: ['aff'] },
+      content: {
+        type: 'doc',
+        content: [
+          { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'New' }] },
+          {
+            type: 'paragraph',
+            content: [{ type: 'text', text: 'hello from a structured document' }],
+          },
+        ],
+      },
+    });
     assert.equal(
-      (await call('write_note', { path: 'Case/New', content: 'hello' })).isError,
+      (await call('write_note', { path: 'Case/New', content: newDocument })).isError,
       undefined
     );
-    assert.equal(await fs.readFile(path.join(vault, 'Case', 'New.md'), 'utf8'), 'hello');
-    const clash = await call('write_note', { path: 'Case/New', content: 'again' });
+    const newPath = path.join(vault, 'Case', 'New.tagdoc');
+    const createdDocument = JSON.parse(await fs.readFile(newPath, 'utf8'));
+    assert.equal(createdDocument.type, 'tagline-document');
+    const clash = await call('write_note', { path: 'Case/New', content: newDocument });
     assert.equal(clash.isError, true);
     await call('append_to_note', { path: 'Case/New', content: 'more' });
-    assert.equal(await fs.readFile(path.join(vault, 'Case', 'New.md'), 'utf8'), 'hello\nmore');
-    await call('rename_path', { from: 'Case/New.md', to: 'Case/Moved' });
-    assert.equal(await fs.readFile(path.join(vault, 'Case', 'Moved.md'), 'utf8'), 'hello\nmore');
-    await call('delete_path', { path: 'Case/Moved.md' });
-    await assert.rejects(fs.access(path.join(vault, 'Case', 'Moved.md')));
+    const appended = JSON.parse(await fs.readFile(newPath, 'utf8'));
+    assert.equal(appended.content.content.at(-1).content[0].text, 'more');
+    const jsonOutline = JSON.parse(
+      (await call('get_outline', { path: 'Case/New' })).content[0].text
+    );
+    assert.deepEqual(jsonOutline.headings, [{ level: 1, text: 'New', nodePath: [0] }]);
+    const jsonSearch = JSON.parse(
+      (await call('search_notes', { query: 'structured document' })).content[0].text
+    );
+    assert.deepEqual(jsonSearch.matches[0].nodePath, [1]);
+    const resources = await (
+      await post({
+        jsonrpc: '2.0',
+        id: 20,
+        method: 'resources/list',
+      })
+    ).json();
+    assert.ok(
+      resources.result.resources.some(
+        (resource) => resource.name === 'Case/New.tagdoc' && resource.mimeType === 'application/json'
+      )
+    );
+    await call('rename_path', { from: 'Case/New.tagdoc', to: 'Case/Moved' });
+    const movedPath = path.join(vault, 'Case', 'Moved.tagdoc');
+    assert.equal(JSON.parse(await fs.readFile(movedPath, 'utf8')).type, 'tagline-document');
+    await call('delete_path', { path: 'Case/Moved.tagdoc' });
+    await assert.rejects(fs.access(movedPath));
     await call('open_note', { path: 'Case/Plan' });
     assert.ok(events.includes('open:Case/Plan.md'));
     assert.ok(events.filter((event) => event === 'changed').length >= 4);

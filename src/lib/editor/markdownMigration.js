@@ -1,5 +1,4 @@
 import { MarkdownManager } from '@tiptap/markdown';
-import { Marked } from 'marked';
 import { isAlias, isMap, isPair, isScalar, parseDocument, visit } from 'yaml';
 import { readFrontmatter } from '../markdown/frontmatter.js';
 import { createTagDocument, serializeTagDocument } from './tagDocument.js';
@@ -107,7 +106,6 @@ export function migrateMarkdown(source) {
   }
   const properties = convertMetadata(metadata);
   const markdown = new MarkdownManager({
-    marked: new Marked(),
     extensions: visualExtensions(),
     markedOptions: { gfm: true, breaks: true },
   });

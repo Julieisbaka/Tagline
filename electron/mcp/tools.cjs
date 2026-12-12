@@ -3,6 +3,49 @@ const path = require('node:path');
 const { NOTE_EXTS, listVault, readVaultSnapshot } = require('../vaultFiles.cjs');
 const { ToolError, flatten, outline } = require('./vault.cjs');
 
+async function tagDocumentApi() {
+  return import('../../src/lib/editor/tagDocument.js');
+}
+
+function tagNodeText(node) {
+  if (node.type === 'text') {
+    return node.text;
+  }
+  if (node.type === 'hardBreak') {
+    return '\n';
+  }
+  if (node.type === 'wikiLink') {
+    return node.attrs?.alias || node.attrs?.target || '';
+  }
+  if (node.type === 'evidenceCheckupComment') {
+    return `Evidence checkup: ${node.attrs?.text || ''}`;
+  }
+  const text = (node.content || []).map(tagNodeText).join('');
+  if (node.type === 'citation') {
+    const citation = ['author', 'year', 'title', 'publication', 'url', 'accessed']
+      .map((field) => node.attrs?.[field])
+      .filter(Boolean)
+      .join(', ');
+    return citation || text;
+  }
+  if (node.type === 'card') {
+    return text;
+  }
+  return text;
+}
+
+function tagDocumentBlocks(document) {
+  const blocks = (document.content.content || []).map((node, index) => ({
+    nodePath: [index],
+    text: tagNodeText(node).trim(),
+  }));
+  const tags = document.metadata.tags;
+  if (Array.isArray(tags) && tags.length) {
+    blocks.unshift({ nodePath: [], text: `Tags: ${tags.join(', ')}` });
+  }
+  return blocks;
+}
+
 function createTools(
   {
     getVaultRoot,
@@ -170,7 +213,9 @@ function createTools(
       description: 'Read the full text of a note, flow, or canvas file.',
       inputSchema: {
         type: 'object',
-        properties: { path: pathProperty('Vault-relative path. ".md" is assumed when omitted.') },
+        properties: {
+          path: pathProperty('Vault-relative path. ".tagdoc" is assumed when omitted.'),
+        },
         required: ['path'],
       },
       annotations: { readOnlyHint: true },
@@ -182,7 +227,8 @@ function createTools(
     {
       name: 'get_outline',
       title: 'Note outline',
-      description: 'List the Markdown headings of a note with their levels and line numbers.',
+      description:
+        'List TagDocument headings with their levels and node paths, or legacy Markdown headings with line numbers.',
       inputSchema: {
         type: 'object',
         properties: { path: pathProperty('Vault-relative note path.') },
@@ -191,6 +237,23 @@ function createTools(
       annotations: { readOnlyHint: true },
       run: async ({ path: rel } = {}) => {
         const note = await readNote(rel);
+        if (path.extname(note.rel).toLowerCase() === '.tagdoc') {
+          const { parseTagDocument } = await tagDocumentApi();
+          const document = parseTagDocument(note.text);
+          const headings = [];
+          const visit = (node, nodePath) => {
+            if (node.type === 'heading') {
+              headings.push({
+                level: node.attrs?.level || 1,
+                text: tagNodeText(node).trim(),
+                nodePath,
+              });
+            }
+            (node.content || []).forEach((child, index) => visit(child, [...nodePath, index]));
+          };
+          visit(document.content, []);
+          return { path: note.rel, headings };
+        }
         return { path: note.rel, headings: outline(note.text) };
       },
     },
@@ -198,7 +261,7 @@ function createTools(
       name: 'search_notes',
       title: 'Search notes',
       description:
-        'Case-insensitive text search across all notes. Returns matching lines with their line numbers.',
+        'Case-insensitive text search across vault documents. JSON documents return matching text blocks with node paths; legacy Markdown returns matching lines.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -220,10 +283,24 @@ function createTools(
           if (file.toLowerCase().includes(needle)) {
             matches.push({ path: file, line: 0, text: '(file name)' });
           }
-          const lines = text.split(/\r?\n/);
-          for (let i = 0; i < lines.length && matches.length < max; i++) {
-            if (lines[i].toLowerCase().includes(needle)) {
-              matches.push({ path: file, line: i + 1, text: lines[i].trim().slice(0, 300) });
+          if (path.extname(file).toLowerCase() === '.tagdoc') {
+            const { parseTagDocument } = await tagDocumentApi();
+            const document = parseTagDocument(text);
+            for (const block of tagDocumentBlocks(document)) {
+              if (block.text.toLowerCase().includes(needle) && matches.length < max) {
+                matches.push({
+                  path: file,
+                  nodePath: block.nodePath,
+                  text: block.text.slice(0, 300),
+                });
+              }
+            }
+          } else {
+            const lines = text.split(/\r?\n/);
+            for (let i = 0; i < lines.length && matches.length < max; i++) {
+              if (lines[i].toLowerCase().includes(needle)) {
+                matches.push({ path: file, line: i + 1, text: lines[i].trim().slice(0, 300) });
+              }
             }
           }
           if (matches.length >= max) {
@@ -243,7 +320,7 @@ function createTools(
         type: 'object',
         properties: {
           path: pathProperty(
-            'Vault-relative path. ".md" is added when no known extension is given.'
+            'Vault-relative path. ".tagdoc" is added when no known extension is given.'
           ),
           content: { type: 'string' },
           overwrite: { type: 'boolean', description: 'Replace the note if it already exists.' },
@@ -255,6 +332,14 @@ function createTools(
         requireWrites();
         checkContent(content);
         const target = resolve(rel, { note: true });
+        if (path.extname(target.rel).toLowerCase() === '.tagdoc') {
+          const { parseTagDocument, serializeTagDocument } = await tagDocumentApi();
+          try {
+            content = serializeTagDocument(parseTagDocument(content));
+          } catch (error) {
+            throw new ToolError(`Invalid Tagline JSON document: ${error.message}`);
+          }
+        }
         const created = await writeNote(
           target.rel,
           async (full) => {
@@ -275,11 +360,12 @@ function createTools(
     {
       name: 'append_to_note',
       title: 'Append to note',
-      description: 'Append text to the end of a note, creating the note when it does not exist.',
+      description:
+        'Append content to a TagDocument as paragraphs, creating it when it does not exist. Legacy Markdown files retain text append behavior.',
       inputSchema: {
         type: 'object',
         properties: {
-          path: pathProperty('Vault-relative note path.'),
+          path: pathProperty('Vault-relative path. ".tagdoc" is assumed when omitted.'),
           content: { type: 'string' },
         },
         required: ['path', 'content'],
@@ -289,6 +375,37 @@ function createTools(
         requireWrites();
         checkContent(content);
         const target = resolve(rel, { note: true });
+        if (path.extname(target.rel).toLowerCase() === '.tagdoc') {
+          const { createTagDocument, parseTagDocument, serializeTagDocument } =
+            await tagDocumentApi();
+          const paragraphs = content.split(/\r\n|\r|\n/).map((line) => ({
+            type: 'paragraph',
+            ...(line ? { content: [{ type: 'text', text: line }] } : {}),
+          }));
+          const characters = await writeNote(
+            target.rel,
+            async (full) => {
+              const existsAlready = await exists(full);
+              let document;
+              if (existsAlready) {
+                try {
+                  document = parseTagDocument(await fs.readFile(full, 'utf8'));
+                } catch (error) {
+                  throw new ToolError(`Invalid existing Tagline JSON document: ${error.message}`);
+                }
+              } else {
+                document = createTagDocument({ type: 'doc', content: [] });
+              }
+              document.content.content.push(...paragraphs);
+              const next = serializeTagDocument(document);
+              checkContent(next);
+              return { content: next, result: next.length };
+            },
+            target.root
+          );
+          notifyChanged();
+          return { path: target.rel, characters };
+        }
         const characters = await writeNote(
           target.rel,
           async (full) => {

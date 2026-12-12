@@ -37,7 +37,7 @@ import { folderPaths, normalizeFolders } from '../vault/folderPaths.js';
 import { readFrontmatter, splitFrontmatter } from '../markdown/frontmatter.js';
 import { displayBinding, validBinding } from '../commands/keybindings.js';
 import { initialLanguage, systemLanguage } from '../i18n/localization.js';
-import { renderMarkdown, slugify } from '../markdown/markdown.js';
+import { slugify } from '../markdown/markdown.js';
 import { buildHypotheses, entailmentLabel, premiseText } from '../evidence/nli.js';
 import {
   calibrateReading,
@@ -371,8 +371,6 @@ export function extensionHelper(method, args) {
     }
     case 'helpers.markdown.slugify':
       return slugify(requireHelperText(args[0], 'Heading'));
-    case 'helpers.markdown.toHtml':
-      return renderMarkdown(requireHelperText(args[0], 'Markdown'));
     case 'helpers.markdown.outline':
       return outline(requireHelperText(args[0], 'Markdown'));
     case 'helpers.markdown.extractLinks':

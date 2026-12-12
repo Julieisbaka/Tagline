@@ -398,7 +398,7 @@ function AppLayoutContent({ app }) {
       return (
         <section className='note-view'>
           <div className='note-header'>
-            <span>{t('Legacy Markdown is read-only. Use a JSON document for editing.')}</span>
+            <span>{t('Legacy Markdown is shown as plain text. Migrate to a JSON document to edit it.')}</span>
             <button onClick={() => openHistory(tab.path)}>{t('Revision history')}</button>
           </div>
           <div className={`note-body${settings.readableWidth ? ' readable' : ''}`}>

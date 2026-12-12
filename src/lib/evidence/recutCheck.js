@@ -1,28 +1,24 @@
 import nlp from 'compromise';
-import { Marked } from 'marked';
+import { legacyMarkdown } from '../markdown/legacyParser.js';
 import { spokenText } from '../speech/readTime.js';
 
-const markdown = new Marked({ gfm: true, breaks: true });
-markdown.use({
-  extensions: [
-    {
-      name: 'evidenceHighlight',
-      level: 'inline',
-      start: (source) => source.indexOf('=='),
-      tokenizer(source) {
-        const match = /^==(?=\S)([\s\S]*?\S)==/.exec(source);
-        if (match) {
-          return {
-            type: 'evidenceHighlight',
-            raw: match[0],
-            tokens: this.lexer.inlineTokens(match[1]),
-          };
-        }
-        return undefined;
-      },
-    },
-  ],
-});
+const markdown = legacyMarkdown;
+const evidenceHighlight = {
+  name: 'evidenceHighlight',
+  level: 'inline',
+  start: (source) => source.indexOf('=='),
+  tokenizer(source) {
+    const match = /^==(?=\S)([\s\S]*?\S)==/.exec(source);
+    if (match) {
+      return {
+        type: 'evidenceHighlight',
+        raw: match[0],
+        tokens: this.lexer.inlineTokens(match[1]),
+      };
+    }
+    return undefined;
+  },
+};
 
 /** Extract the highlighted reading in order, not each highlight as a separate sentence. */
 export function highlightedReading(body) {
@@ -58,7 +54,7 @@ export function highlightedReading(body) {
       }
     }
   };
-  walk(markdown.lexer(body));
+  walk(markdown.lexer(body, [evidenceHighlight]));
   return spokenText(pieces.join('')).replace(/\s+/g, ' ').trim();
 }
 

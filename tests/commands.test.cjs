@@ -64,6 +64,7 @@ test('retired Markdown workflows cannot be reintroduced by keybinding palette en
     newFromTemplate() {},
     openSpeechDoc() {},
     newSpeechDoc() {},
+    readMode() {},
   });
 
   assert.ok(list.some((item) => item.id === 'new-note'));
@@ -79,14 +80,23 @@ test('retired Markdown workflows cannot be reintroduced by keybinding palette en
 
 test('JSON document export is available without re-enabling Markdown-only commands', async () => {
   const { buildCommands } = await import('../src/lib/commands/commands.js');
-  const list = buildCommands({ ...base, isMarkdown: false, canExport: true });
+  const list = buildCommands({
+    ...base,
+    isMarkdown: false,
+    isTagDocument: true,
+    canExport: true,
+    readMode() {},
+  });
   assert.ok(list.some((item) => item.id === 'export-note'));
+  assert.ok(list.some((item) => item.id === 'test-hypothesis'));
+  assert.ok(list.some((item) => item.id === 'read-mode'));
   assert.equal(
-    list.some((item) => item.id === 'test-hypothesis'),
-    false
-  );
-  assert.equal(
-    buildCommands({ ...base, isMarkdown: false, canExport: false }).some(
+    buildCommands({
+      ...base,
+      isMarkdown: false,
+      isTagDocument: false,
+      canExport: false,
+    }).some(
       (item) => item.id === 'export-note'
     ),
     false

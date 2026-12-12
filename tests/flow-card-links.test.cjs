@@ -43,11 +43,8 @@ test('card links preserve cell text and resolve to the selected duplicate filena
   assert.equal(rewriteFlowLinks(flow, 'Card.md', 'New.md', Object.keys(contents)), flow);
 });
 
-test('wikilink titles show the resolved path and escape HTML attributes', async () => {
-  const { createMarkdownParser } = await import('../src/lib/markdown/markdown.js');
-  const parser = createMarkdownParser(() => 'Folder/Card & "quoted".md');
-  const html = parser.parse('[[Card#Evidence|Alias]]');
-  assert.match(html, /title="Folder\/Card &amp; &quot;quoted&quot;\.md#Evidence"/);
-  assert.match(html, />Alias<\/a>/);
-  assert.match(createMarkdownParser(() => null).parse('[[Missing]]'), /title="Missing"/);
+test('legacy Markdown wikilinks are extracted as plain heading text', async () => {
+  const { headingText } = await import('../src/lib/markdown/markdown.js');
+  assert.equal(headingText('[[Card#Evidence|Alias]]'), 'Alias');
+  assert.equal(headingText('[[Missing]]'), 'Missing');
 });

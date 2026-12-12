@@ -56,7 +56,6 @@ tagline.commands.register('capabilities', async () => {
     expandedYear: await tagline.helpers.citations.expandTwoDigitYear(24, 2026),
     score: await tagline.helpers.search.fuzzyScore('deb', 'debate'),
     template: await tagline.helpers.templates.fill('{{title}}', 'Case'),
-    html: await tagline.helpers.markdown.toHtml('**Safe**'),
     secondsRemaining: await tagline.helpers.countdown.remainingAt(20_000, 10_000),
     language: await tagline.helpers.language.initial('invalid', ['es-MX']),
     shortcut: await tagline.helpers.keybindings.display('Mod+K', 'win32'),

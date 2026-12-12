@@ -66,7 +66,6 @@
     "id": "test-hypothesis",
     "label": "Test a hypothesis against this note (Political DEBATE)",
     "action": "testHypothesis",
-    "markdown": true,
     "scope": "app",
     "key": "",
     "note": true
@@ -244,8 +243,7 @@
     "action": "readMode",
     "scope": "app",
     "key": "",
-    "note": true,
-    "markdown": true
+    "note": true
   },
   {
     "id": "export-note",

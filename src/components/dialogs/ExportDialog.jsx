@@ -5,9 +5,9 @@ import { Card, Citation } from '../../lib/editor/debateNodes.js';
 import { parseTagDocument } from '../../lib/editor/tagDocument.js';
 import { visualExtensions } from '../../lib/editor/visualExtensions.js';
 import { useI18n } from '../../lib/i18n/i18n.js';
-import { MARKDOWN_FORBID_TAGS, renderMarkdown } from '../../lib/markdown/markdown.js';
 import ModalBackdrop from './ModalBackdrop.jsx';
 
+const UNSAFE_EXPORT_TAGS = ['style', 'form', 'input', 'button', 'textarea', 'select', 'img', 'audio', 'video', 'source', 'track'];
 const FORMATS = [
   ['google-docs', 'Google Docs'],
   ['docx', 'Word (.docx)'],
@@ -18,13 +18,19 @@ const FORMATS = [
   ['pdf', 'PDF (requires a PDF engine)'],
 ];
 
-export function exportHtml(content, resolve, isTagDocument = false) {
+export function exportHtml(content, isTagDocument = false) {
   const html = isTagDocument
     ? DOMPurify.sanitize(
         generateHTML(parseTagDocument(content).content, [...visualExtensions(), Card, Citation]),
-        { FORBID_TAGS: MARKDOWN_FORBID_TAGS }
+        { FORBID_TAGS: UNSAFE_EXPORT_TAGS }
       )
-    : renderMarkdown(content, resolve);
+    : `<pre>${String(content || '').replace(/[&<>"']/g, (character) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+      })[character])}</pre>`;
   const doc = new DOMParser().parseFromString(html, 'text/html');
   // Pandoc must never fetch remote resources or interpret raw note HTML as code.
   doc.querySelectorAll('img, script, style, iframe, object, embed').forEach((el) => el.remove());
@@ -37,7 +43,7 @@ export function exportHtml(content, resolve, isTagDocument = false) {
   return doc.body.innerHTML;
 }
 
-export function standaloneHtml(title, content, resolve, language = 'en') {
+export function standaloneHtml(title, content, isTagDocument = false, language = 'en') {
   const doc = new DOMParser().parseFromString(
     '<!doctype html><html><head></head><body></body></html>',
     'text/html'
@@ -57,11 +63,11 @@ export function standaloneHtml(title, content, resolve, language = 'en') {
   style.textContent =
     'body{max-width:56rem;margin:3rem auto;padding:0 1.5rem;font:16px/1.6 system-ui;color:#111;background:#fff}mark{background:#fff176;color:#111}table{border-collapse:collapse}td,th{border:1px solid #555;padding:.4rem}pre{white-space:pre-wrap}a{color:#003c8f}';
   doc.head.append(style);
-  doc.body.innerHTML = exportHtml(content, resolve);
+  doc.body.innerHTML = exportHtml(content, isTagDocument);
   return '<!doctype html>\n' + doc.documentElement.outerHTML;
 }
 
-export default function ExportDialog({ title, content, resolve, isTagDocument = false, onClose }) {
+export default function ExportDialog({ title, content, isTagDocument = false, onClose }) {
   const { t, locale } = useI18n();
   const [format, setFormat] = useState(isTagDocument ? 'docx' : 'html');
   const [pandoc, setPandoc] = useState(null);
@@ -117,18 +123,18 @@ export default function ExportDialog({ title, content, resolve, isTagDocument = 
       const result = googleDocs
         ? await window.api.googleDocs.sendNote({
             title,
-            html: standaloneHtml(title, content, resolve, locale),
+            html: standaloneHtml(title, content, isTagDocument, locale),
             connectionId,
           })
         : format === 'html'
           ? await window.api.exportHtml({
               title,
-              html: standaloneHtml(title, content, resolve, locale),
+              html: standaloneHtml(title, content, isTagDocument, locale),
             })
           : await window.api.exportDocument({
               title,
               format,
-              html: exportHtml(content, resolve, isTagDocument),
+              html: exportHtml(content, isTagDocument),
               author,
               date,
               toc,
