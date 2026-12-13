@@ -2,6 +2,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { relativeFile } = require('./manifest.cjs');
+const { safeRelativePath } = require('./paths.cjs');
 
 const MAX_INSTALL_FILES = 5000;
 const MAX_INSTALL_BYTES = 50 * 1024 * 1024;
@@ -70,23 +71,6 @@ async function assertCopyable(root) {
 
 async function copyFilter(source) {
   return !SKIPPED_NAMES.has(path.basename(source)) && !(await fs.lstat(source)).isSymbolicLink();
-}
-
-function safeRelativePath(value) {
-  if (
-    typeof value !== 'string' ||
-    !value ||
-    path.posix.isAbsolute(value) ||
-    path.win32.isAbsolute(value) ||
-    /^[a-z]:/i.test(value)
-  ) {
-    throw new Error('Expected a relative file path inside the extension folder.');
-  }
-  const normalized = value.replace(/\\/g, '/');
-  if (normalized.split('/').some((part) => !part || part === '.' || part === '..')) {
-    throw new Error(`Invalid extension file path: ${value}`);
-  }
-  return normalized;
 }
 
 // Resolves symlinks so a link inside the extension folder cannot read files elsewhere.

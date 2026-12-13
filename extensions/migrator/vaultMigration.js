@@ -1,64 +1,76 @@
-const fs = require('node:fs/promises');
-const path = require('node:path');
-const { pathToFileURL } = require('node:url');
-const { createHash } = require('node:crypto');
-const { parsePins, serializePins } = require('../../electron/pinsFile.cjs');
+import { parsePins, serializePins } from '../../electron/pinsFile.cjs';
+import { migrateMarkdown } from './documentMigration.js';
+import { parseTagDocument, serializeTagDocument } from '../../src/lib/editor/tagDocument.js';
+import { dirName, resolveLink, rewriteLinks } from '../../src/lib/vault/vault.js';
+import { parseCanvas } from '../../electron/canvas.mjs';
+import { parseFlow } from '../../electron/flow.mjs';
+import { sha256 } from '@noble/hashes/sha256';
 
-const REPORT = '.tagline/migrations/markdown-to-json.json';
-const ORIGINALS = '.tagline/migrations/markdown-originals';
-const hash = (value) => createHash('sha256').update(value).digest('hex');
-const portable = (value) => value.split(path.sep).join('/');
-const applicationRoot = path.join(__dirname, '..', '..');
-const load = (file) => import(pathToFileURL(path.join(applicationRoot, 'src', 'lib', file)));
-
-async function filesIn(root, occupied, dir = '') {
-  const files = [];
-  for (const entry of await fs.readdir(path.join(root, dir), { withFileTypes: true })) {
-    if (entry.name.startsWith('.')) {
-      continue;
-    }
-    const relative = path.join(dir, entry.name);
-    occupied.add(portable(relative).toLowerCase());
-    if (entry.isDirectory()) {
-      files.push(...(await filesIn(root, occupied, relative)));
-    } else if (entry.isFile()) {
-      files.push(portable(relative));
+export const REPORT = '.tagline/extensions/migrator/markdown-to-json.json';
+const ORIGINALS = '.tagline/extensions/migrator/markdown-originals';
+const encoder = new TextEncoder();
+const decode = (base64) => Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+const encode = (bytes) => {
+  let binary = '';
+  for (let offset = 0; offset < bytes.length; offset += 32768) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 32768));
+  }
+  return btoa(binary);
+};
+const text = (base64) =>
+  new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(decode(base64));
+const hash = async (value) =>
+  [...sha256(value)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+function normalize(value) {
+  const parts = [];
+  for (const part of value.split('/')) {
+    if (part === '..' && parts.length && parts.at(-1) !== '..') {
+      parts.pop();
+    } else if (part && part !== '.') {
+      parts.push(part);
     }
   }
-  return files.sort();
+  return parts.join('/');
 }
-
-async function optionalRead(file) {
-  try {
-    return await fs.readFile(file, 'utf8');
-  } catch (error) {
-    if (error.code === 'ENOENT') {
-      return null;
-    }
-    throw error;
+function relativeTo(directory, file) {
+  const from = directory.split('/').filter(Boolean);
+  const to = file.split('/');
+  while (from.length && to.length && from[0] === to[0]) {
+    from.shift();
+    to.shift();
   }
+  return [...from.map(() => '..'), ...to].join('/');
 }
 
-async function convertMarkdownVault(root, { backup } = {}) {
-  const { migrateMarkdown } = await import(
-    pathToFileURL(path.join(__dirname, 'documentMigration.js'))
-  );
-  const { parseTagDocument, serializeTagDocument } = await load('editor/tagDocument.js');
-  const { resolveLink, rewriteLinks } = await load('vault/vault.js');
-  const { parseCanvas } = await import(
-    pathToFileURL(path.join(applicationRoot, 'electron', 'canvas.mjs'))
-  );
-  const { parseFlow } = await import(
-    pathToFileURL(path.join(applicationRoot, 'electron', 'flow.mjs'))
-  );
+export async function convertMarkdownVault(snapshot) {
+  const inputs = new Map(snapshot.files.map((file) => [file.path, file.base64]));
+  const outputs = new Map(inputs);
+  const write = (file, value) => outputs.set(file, encode(encoder.encode(value)));
+  const files = [...inputs.keys()]
+    .filter((file) => !file.split('/').some((part) => part.startsWith('.')))
+    .sort();
   const occupied = new Set();
-  const files = await filesIn(root, occupied);
-  const report = { version: 1, backup, entries: [], references: [], warnings: [] };
+  for (const directory of snapshot.directories || []) {
+    occupied.add(directory.toLowerCase());
+  }
+  for (const file of inputs.keys()) {
+    const parts = file.split('/');
+    while (parts.length) {
+      occupied.add(parts.join('/').toLowerCase());
+      parts.pop();
+    }
+  }
+  if ([...inputs.keys()].some((file) => file.toLowerCase() === REPORT.toLowerCase())) {
+    throw new Error(
+      'A conversion report already exists. Review it before running conversion again.'
+    );
+  }
+  const report = { version: 1, entries: [], references: [], warnings: [] };
   const converted = new Map();
   for (const source of files.filter((file) => /\.md$/i.test(file))) {
-    const bytes = await fs.readFile(path.join(root, source));
+    const bytes = decode(inputs.get(source));
     const destination = source.replace(/\.md$/i, '.tagdoc');
-    const entry = { source, destination, sourceHash: hash(bytes), warnings: [] };
+    const entry = { source, destination, sourceHash: await hash(bytes), warnings: [] };
     report.entries.push(entry);
     if (occupied.has(destination.toLowerCase())) {
       Object.assign(entry, {
@@ -69,11 +81,11 @@ async function convertMarkdownVault(root, { backup } = {}) {
     }
     let result;
     try {
-      const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-      if (!Buffer.from(text).equals(bytes)) {
+      const sourceText = text(inputs.get(source));
+      if (encode(encoder.encode(sourceText)) !== inputs.get(source)) {
         throw new Error('Source encoding cannot be preserved.');
       }
-      result = migrateMarkdown(text);
+      result = migrateMarkdown(sourceText);
     } catch (error) {
       Object.assign(entry, { status: 'skipped', reason: error.message });
       continue;
@@ -99,7 +111,7 @@ async function convertMarkdownVault(root, { backup } = {}) {
     } catch {
       return value;
     }
-    const relative = path.posix.normalize(path.posix.join(path.posix.dirname(relativeTo), decoded));
+    const relative = normalize(`${dirName(relativeTo)}/${decoded}`);
     const explicitRelative = /^\.\.?\//.test(decoded);
     const source = resolveLink(explicitRelative || markdownLink ? relative : decoded, files);
     const destination = mapping.get(source);
@@ -108,7 +120,7 @@ async function convertMarkdownVault(root, { backup } = {}) {
     }
     const next =
       !wiki && (explicitRelative || markdownLink)
-        ? path.posix.relative(path.posix.dirname(relativeTo), destination)
+        ? relativeToPath(relativeTo, destination)
         : destination;
     return `${file === decoded ? next : encodeURI(next)}${suffix}`;
   };
@@ -131,25 +143,22 @@ async function convertMarkdownVault(root, { backup } = {}) {
     }
     return text;
   };
-  await fs.mkdir(path.join(root, ORIGINALS), { recursive: true });
   for (const [source, { entry, document }] of converted) {
     rewriteDocument(document.content, source);
     const output = serializeTagDocument(document);
-    await fs.writeFile(path.join(root, entry.destination), output, { flag: 'wx' });
-    await fs.mkdir(path.dirname(path.join(root, entry.original)), { recursive: true });
-    // Keep exact source bytes in the upgraded vault as well as the sibling backup.
-    await fs.copyFile(
-      path.join(root, source),
-      path.join(root, entry.original),
-      fs.constants.COPYFILE_EXCL
-    );
-    await fs.unlink(path.join(root, source));
-    entry.outputHash = hash(output);
+    if (occupied.has(entry.original.toLowerCase())) {
+      throw new Error(`Original archive already exists: ${entry.original}`);
+    }
+    write(entry.destination, output);
+    outputs.set(entry.original, inputs.get(source));
+    outputs.delete(source);
+    entry.outputHash = await hash(encoder.encode(output));
   }
   for (const file of files.filter((file) => /\.(tagdoc|canvas|flow)$/i.test(file))) {
-    const before = await fs.readFile(path.join(root, file), 'utf8');
+    let before;
     let value;
     try {
+      before = text(inputs.get(file));
       if (/\.tagdoc$/i.test(file)) {
         value = parseTagDocument(before);
       } else {
@@ -183,12 +192,12 @@ async function convertMarkdownVault(root, { backup } = {}) {
       ? serializeTagDocument(value)
       : JSON.stringify(value, null, 2);
     if (JSON.stringify(value) !== JSON.stringify(JSON.parse(before))) {
-      await fs.writeFile(path.join(root, file), after);
-      report.references.push({ path: file, outputHash: hash(after) });
+      write(file, after);
+      report.references.push({ path: file, outputHash: await hash(encoder.encode(after)) });
     }
   }
   const pinsPath = '.tagline/pins.json';
-  const pinsSource = await optionalRead(path.join(root, pinsPath));
+  const pinsSource = inputs.has(pinsPath) ? text(inputs.get(pinsPath)) : null;
   if (pinsSource !== null) {
     const pins = parsePins(pinsSource);
     if (!pins) {
@@ -201,8 +210,8 @@ async function convertMarkdownVault(root, { backup } = {}) {
         pinnedTabs.some((file, index) => file !== pins.pinnedTabs[index])
       ) {
         const after = serializePins({ favorites, pinnedTabs });
-        await fs.writeFile(path.join(root, pinsPath), after);
-        report.references.push({ path: pinsPath, outputHash: hash(after) });
+        write(pinsPath, after);
+        report.references.push({ path: pinsPath, outputHash: await hash(encoder.encode(after)) });
       }
     }
   }
@@ -211,36 +220,36 @@ async function convertMarkdownVault(root, { backup } = {}) {
     skipped: report.entries.length - converted.size,
     review: report.entries.filter((entry) => entry.warnings.length).length,
   };
-  await fs.writeFile(path.join(root, REPORT), JSON.stringify(report, null, 2) + '\n', {
-    flag: 'wx',
-  });
+  write(REPORT, JSON.stringify(report, null, 2) + '\n');
+  await validateMarkdownVault(outputs, report);
   return {
+    changes: [...new Set([...inputs.keys(), ...outputs.keys()])]
+      .filter((file) => inputs.get(file) !== outputs.get(file))
+      .map((file) => ({ path: file, base64: outputs.get(file) ?? null })),
     report: REPORT,
     summary: `${report.summary.converted} converted, ${report.summary.skipped} kept as legacy Markdown, ${report.summary.review} need review. ${report.warnings.length} reference warnings.`,
   };
 }
 
-async function validateMarkdownVault(root) {
-  const { parseTagDocument } = await load('editor/tagDocument.js');
-  const report = JSON.parse(await fs.readFile(path.join(root, REPORT), 'utf8'));
+const relativeToPath = (source, destination) => relativeTo(dirName(source), destination);
+
+async function validateMarkdownVault(outputs, report) {
   for (const entry of report.entries) {
-    const original = await fs.readFile(path.join(root, entry.original || entry.source));
-    if (hash(original) !== entry.sourceHash) {
+    const original = decode(outputs.get(entry.original || entry.source));
+    if ((await hash(original)) !== entry.sourceHash) {
       throw new Error(`Original Markdown was not preserved: ${entry.source}`);
     }
     if (entry.status === 'converted') {
-      const output = await fs.readFile(path.join(root, entry.destination), 'utf8');
+      const output = text(outputs.get(entry.destination));
       parseTagDocument(output);
-      if (hash(output) !== entry.outputHash) {
+      if ((await hash(encoder.encode(output))) !== entry.outputHash) {
         throw new Error(`Converted document changed before validation: ${entry.destination}`);
       }
     }
   }
   for (const entry of report.references) {
-    if (hash(await fs.readFile(path.join(root, entry.path))) !== entry.outputHash) {
+    if ((await hash(decode(outputs.get(entry.path)))) !== entry.outputHash) {
       throw new Error(`Updated references changed before validation: ${entry.path}`);
     }
   }
 }
-
-module.exports = { convertMarkdownVault, validateMarkdownVault, REPORT };

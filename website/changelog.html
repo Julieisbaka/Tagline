@@ -77,9 +77,9 @@
               source editing, card and citation nodes, and editable note properties and tags.
             </li>
             <li>
-              Older vaults can be converted with a staged migration wizard that preserves a backup
-              and original Markdown files, reports conversion warnings, and leaves notes that
-              cannot be converted safely as Markdown.
+              Migrator can convert older documents after a vault opens, using the same sandboxed
+              extension APIs available to third-party tools. Staged changes preserve a backup and
+              original Markdown files, report conversion warnings, and leave unsafe notes unchanged.
             </li>
             <li>
               Structured citations include author, year, title, publication, URL, and access date.
@@ -97,8 +97,9 @@
               link intact, and use JSON documents for reading-time calibration.
             </li>
             <li>
-              Imported documents are converted to JSON notes when they can be preserved safely.
-              JSON notes can also be exported to Word using Pandoc.
+              Imported documents are converted to JSON notes through an enabled extension import
+              provider when they can be preserved safely. JSON notes can also be exported to Word
+              using Pandoc.
             </li>
           </ul>
           <h3>Deprecated</h3>
@@ -110,6 +111,13 @@
             <li>
               Markdown source editing, YAML properties editing, split preview, template commands,
               and Markdown speech-document workflows have been retired.
+            </li>
+          </ul>
+          <h3>Removed</h3>
+          <ul>
+            <li>
+              Extensions no longer run <code>migrations.js</code> in the application process.
+              Use the sandboxed staged-changes API instead.
             </li>
           </ul>
         </section>

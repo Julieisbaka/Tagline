@@ -1,4 +1,4 @@
-const { prepareVault } = require('../vaultMigrations.cjs');
+const { prepareVault, assertVaultAvailable } = require('../vaultMigrations.cjs');
 
 function createVault({ app, path, fs, fssync, randomUUID, process, dialog }, state) {
   const configPath = () => path.join(app.getPath('userData'), 'config.json');
@@ -288,6 +288,9 @@ function createVault({ app, path, fs, fssync, randomUUID, process, dialog }, sta
   // Resolve a vault-relative path and refuse anything that escapes the vault,
   // including through symlinks or junctions inside it.
   function resolveInVault(rel = '', vaultRoot = state.vaultRoot) {
+    if (vaultRoot) {
+      assertVaultAvailable(vaultRoot);
+    }
     if (typeof rel !== 'string') {
       throw new Error('Invalid file path.');
     }

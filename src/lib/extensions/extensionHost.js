@@ -127,6 +127,7 @@ export class ExtensionHost {
     this.messageTimes = [];
     this.networkRequestTimes = [];
     this.exportedApi = null;
+    this.documentImporters = new Set();
     this.apiStarted = false;
     this.apiWaiters = [];
     this.apiCalls = new Map();
@@ -192,6 +193,15 @@ export class ExtensionHost {
   async handle(method, args) {
     const b = this.bridge;
     switch (method) {
+      case 'documents.registerImporter': {
+        this.require('api');
+        const format = requireText(args[0], 'Import format', 64);
+        if (!/^[a-z][a-z0-9-]*$/.test(format) || this.documentImporters.has(format)) {
+          throw new Error('Invalid or duplicate document import format.');
+        }
+        this.documentImporters.add(format);
+        return true;
+      }
       case 'commands.register': {
         const [id] = args;
         if (!this.manifest.contributes.commands.some((c) => c.id === id)) {
@@ -708,9 +718,13 @@ export class ExtensionHost {
       case 'vault.flush':
         this.require('vault:write');
         return b.flush();
-      case 'vault.migrate': {
+      case 'vault.stagedSnapshot':
+      case 'vault.applyStagedChanges': {
+        this.require('vault:read');
         this.require('vault:write');
-        return b.migrateVault(this.manifest.id);
+        return method === 'vault.stagedSnapshot'
+          ? b.stagedSnapshot(this.manifest.id)
+          : b.applyStagedChanges(this.manifest.id, args[0]);
       }
       case 'vault.compareAndSwap':
         this.require('vault:read');
@@ -847,6 +861,7 @@ export class ExtensionHost {
     if (!api.methods.includes(method)) {
       throw new Error(`Unknown extension API method: ${method}.`);
     }
+
     if (!this.port || this.apiCalls.size >= this.limits.extensionPendingCalls) {
       throw new Error('Extension API provider is stopped or busy.');
     }
@@ -863,6 +878,46 @@ export class ExtensionHost {
       } catch (error) {
         this.apiCalls.delete(id);
         reject(error);
+      }
+    });
+  }
+
+  importDocument(format, source) {
+    this.require('api');
+    requireText(source, 'Import source');
+    if (
+      !this.port ||
+      !this.documentImporters.has(format) ||
+      this.apiCalls.size >= this.limits.extensionPendingCalls
+    ) {
+      return Promise.reject(new Error('Document importer is unavailable or busy.'));
+    }
+    const id = ++this.nextApiCall;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.apiCalls.delete(id);
+        reject(new Error('Document importer timed out.'));
+      }, this.limits.extensionStartupMs);
+      this.apiCalls.set(id, {
+        resolve: (value) => {
+          clearTimeout(timer);
+          resolve(value);
+        },
+        reject: (error) => {
+          clearTimeout(timer);
+          reject(error);
+        },
+        validate: (value) => {
+          const text = JSON.stringify(value);
+          requireText(text, 'Imported document');
+          return JSON.parse(text);
+        },
+      });
+      try {
+        this.port.postMessage({ type: 'import-call', id, format, source });
+      } catch (error) {
+        this.apiCalls.get(id).reject(error);
+        this.apiCalls.delete(id);
       }
     });
   }
@@ -945,7 +1000,7 @@ export class ExtensionHost {
         pending.reject(new Error(String(data.error).slice(0, 500)));
       } else {
         try {
-          pending.resolve(requireApiPayload(data.value));
+          pending.resolve((pending.validate || requireApiPayload)(data.value));
         } catch (error) {
           pending.reject(error);
         }

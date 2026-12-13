@@ -42,6 +42,7 @@ export function useExtensions({ bridgeRef, notify }) {
   const [statusBarItems, setStatusBarItems] = useState([]);
   const [templates, setTemplates] = useState([]);
   const hosts = useRef(new Map());
+  const stagedCommit = useRef(false);
   const quickFixes = useRef(null);
   if (!quickFixes.current) {
     quickFixes.current = createExtensionQuickFixRegistry();
@@ -104,6 +105,12 @@ export function useExtensions({ bridgeRef, notify }) {
     void registerExtensionFonts([]);
     setStatusBarItems([]);
     setSurfaces([]);
+    const mutate = (operation) => {
+      if (stagedCommit.current) {
+        throw new Error('Vault changes are paused while staged changes are being applied.');
+      }
+      return operation();
+    };
     const bridge = {
       notify: (message) => notify(message),
       getActiveNote: () => bridgeRef.current.getActiveNote(),
@@ -116,10 +123,11 @@ export function useExtensions({ bridgeRef, notify }) {
         );
         return true;
       },
-      insertText: (text) => bridgeRef.current.insertText(text),
+      insertText: (text) => mutate(() => bridgeRef.current.insertText(text)),
       setSelection: (selection) => bridgeRef.current.setSelection(selection),
       getTiptapSnapshot: () => bridgeRef.current.getTiptapSnapshot(),
-      runTiptapCommand: (command, options) => bridgeRef.current.runTiptapCommand(command, options),
+      runTiptapCommand: (command, options) =>
+        mutate(() => bridgeRef.current.runTiptapCommand(command, options)),
       updateSurface: (host, kind, id, html, show) => {
         const declaration = host.manifest.contributes[kind].find((item) => item.id === id);
         const storageKey = `tagline-extension-surface:${host.manifest.id}:${kind}:${id}`;
@@ -195,8 +203,8 @@ export function useExtensions({ bridgeRef, notify }) {
       list: () => bridgeRef.current.list(),
       read: (path) => bridgeRef.current.read(path),
       chooseVaultPath: (id, kind) => window.api.extensionChooseVaultPath(id, kind),
-      write: (path, content) => bridgeRef.current.write(path, content),
-      create: (path, content) => bridgeRef.current.create(path, content),
+      write: (path, content) => mutate(() => bridgeRef.current.write(path, content)),
+      create: (path, content) => mutate(() => bridgeRef.current.create(path, content)),
       openNote: (id, path) => {
         bridgeRef.current.openNote(path);
         window.dispatchEvent(new CustomEvent('tagline-extension-note-opened', { detail: { id } }));
@@ -213,6 +221,7 @@ export function useExtensions({ bridgeRef, notify }) {
       cancelAuthorization: (id) => window.api.extensionOAuthCancel(id),
       readExtensionFile: (id, path, encoding) => window.api.extensionReadFile(id, path, encoding),
       networkFetchToFile: async (id, url, destination, options) => {
+        mutate(() => {});
         const root = bridgeRef.current.root;
         const result = await window.api.extensionNetworkFetchToFile(id, url, destination, options);
         if (bridgeRef.current.root === root) {
@@ -238,13 +247,31 @@ export function useExtensions({ bridgeRef, notify }) {
       secret: (id, action, key, value) => window.api.extensionSecret(id, action, key, value),
       extensionStorage: (id, action, key, value) =>
         window.api.extensionStorage(id, action, key, value),
-      append: (path, content) => bridgeRef.current.append(path, content),
-      delete: (path) => bridgeRef.current.delete(path),
-      rename: (from, to) => bridgeRef.current.rename(from, to),
+      append: (path, content) => mutate(() => bridgeRef.current.append(path, content)),
+      delete: (path) => mutate(() => bridgeRef.current.delete(path)),
+      rename: (from, to) => mutate(() => bridgeRef.current.rename(from, to)),
       flush: () => bridgeRef.current.flush(),
-      migrateVault: (id) => window.api.extensionMigrateVault(id),
+      stagedSnapshot: async (id) => {
+        await bridgeRef.current.flush();
+        return window.api.extensionStagedSnapshot(id);
+      },
+      applyStagedChanges: async (id, request) => {
+        if (stagedCommit.current) {
+          throw new Error('Another staged vault operation is already in progress.');
+        }
+        stagedCommit.current = true;
+        const wasInert = document.body.inert;
+        document.body.inert = true;
+        try {
+          await bridgeRef.current.flush();
+          return await window.api.extensionApplyStagedChanges(id, request);
+        } finally {
+          document.body.inert = wasInert;
+          stagedCommit.current = false;
+        }
+      },
       compareAndSwap: (path, expected, content) =>
-        bridgeRef.current.compareAndSwap(path, expected, content),
+        mutate(() => bridgeRef.current.compareAndSwap(path, expected, content)),
       watch: (listener) => bridgeRef.current.watch(listener),
       watchActiveNote: (listener) => bridgeRef.current.watchActiveNote(listener),
       translate: (extensionId, key, values) => translateExtension(extensionId, key, values),
@@ -600,6 +627,19 @@ export function useExtensions({ bridgeRef, notify }) {
     ];
   };
   return {
+    importDocument: async (format, source) => {
+      const providers = [...hosts.current.values()].filter((host) =>
+        host.documentImporters.has(format)
+      );
+      if (providers.length !== 1) {
+        throw new Error(
+          providers.length
+            ? `Multiple extensions provide ${format} import. Enable only the provider you want to use.`
+            : `No enabled extension provides ${format} import. Enable an importer in Settings > Extensions.`
+        );
+      }
+      return providers[0].importDocument(format, source);
+    },
     extensions,
     commands,
     ribbonItems,

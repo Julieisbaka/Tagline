@@ -591,7 +591,13 @@ await tagline.vault.append(path, text);
 const renamed = await tagline.vault.rename(path, newPath);
 await tagline.vault.delete(path); // moves the note to the OS trash
 await tagline.vault.flush();
-const accepted = await tagline.vault.migrate(); // user confirms in a wizard
+const snapshot = await tagline.vault.stagedSnapshot();
+const result = await tagline.vault.applyStagedChanges({
+  token: snapshot.token,
+  title: 'Update documents',
+  description: 'Describe the changes for the user.',
+  changes: [{ path: 'Example.txt', base64: btoa('Updated text') }],
+});
 const changed = await tagline.vault.compareAndSwap(path, expected, replacement);
 const stop = await tagline.vault.watch((event) => {});
 await stop();
@@ -604,15 +610,23 @@ await stop();
 - `write` accepts `.tagdoc`, `.flow`, and `.canvas`; `.md` notes are read-only. Tagline JSON documents are validated before they replace loaded content or are created through the normal workflow. Folder normalization/collision handling can change a new path; use the returned path. Writes are debounced, so resolving does not mean disk persistence is complete. Content is limited to 5,000,000 characters.
 - `append` adds literal text as a new paragraph in a `.tagdoc` and preserves unsaved edits. Other structured formats cannot be appended to as raw text. `compareAndSwap` compares the entire loaded text, including unsaved edits, and replaces only on an exact match; mismatches return `false`, and JSON replacements are validated. Concurrent extension mutations are serialized.
 - `flush` waits for queued autosaves and in-flight writes for the current vault, including user edits. It rejects on save failure; edits made after it starts may require another flush.
-- `migrate` loads migration steps from the extension's `migrations.js` in the main process, shows the standard migration wizard for the current vault, and resolves `true` when the user confirms the upgrade or `false` when they cancel. Steps are validation-checked before any file is changed. Requires `vault:write`; a vault with no pending steps resolves without a prompt.
+- `stagedSnapshot` and `applyStagedChanges` require both `vault:read` and `vault:write`, checked against saved grants again in Electron. All extensions use the same checks. Snapshot flushes pending edits and returns `{token, files: [{path, base64}], directories}`. Files are exact bytes, not decoded text; `directories` includes visible directory paths for collision detection. Hidden app-managed files are excluded except `.tagline/pins.json` and the calling extension's `.tagline/extensions/ID/` folder.
+- `applyStagedChanges` accepts the snapshot token, a bounded title and description, and a nonempty array of `{path, base64}` changes. Use canonical base64 for writes, `null` for file deletion. Paths are confined to visible vault files, pins, and the calling extension's own hidden folder. Directory deletion, symlinks, special files, path traversal, and app-managed metadata writes are rejected. File counts, individual file sizes, and aggregate bytes are bounded; exceeding a limit rejects the operation rather than omitting data.
+- The user must confirm before a full staging copy is modified. JSON documents, flows, and canvases are validated before commit. The whole original vault is retained as a sibling backup; the response is `{canceled: false, backup}`. Cancel returns `{canceled: true}` without writes. Tokens are short-lived, replaced by the extension's next snapshot, and consumed on an accepted attempt. Any vault switch or on-disk change since the snapshot rejects the commit. Successful commits reload the app to discard stale editor state. Interrupted directory swaps use the standard vault recovery journal.
+- The old `vault.migrate()` / Node.js `migrations.js` loader is removed. Run conversion code in the sandbox and submit declarative staged changes instead; no extension gets main-process execution or filesystem access.
 - `rename` and `delete` act on existing notes (not folders), flush first, and reject on save failure. Rename uses the app's normal relinking and tab updates; delete moves the note to the OS trash and closes its tabs.
 - `watch` reports path-only create/change/delete events or `{ type: 'reset' }` when switching vaults. Events may be coalesced; renames appear as delete/create. Read a current snapshot separately when needed.
 
-<Warning>
-  The current `migrate` implementation runs `migrations.js` with Node.js access in the main process,
-  outside the extension worker sandbox. Grant `vault:write` only to extensions you trust. This API
-  does not confine migration code to the vault or staging folder.
-</Warning>
+### Document import providers
+
+During initialization, an extension with `api` permission can register
+`await tagline.documents.registerImporter('format-name', async (source) => ({document, warnings: []}))`.
+The callback runs in the sandbox and returns a structured Tagline document, not executable code.
+The host validates the document before saving. Import sources and results are limited to
+the normal extension text bound, and the callback uses the configured extension startup timeout.
+The app's Pandoc workflow requests the `markdown` format. A missing, disabled, or ambiguous
+provider is an explicit error; there is no privileged first-party fallback. Enable only one
+provider per format. Registration itself does not grant vault access.
 
 ## Private extension storage {#storage}
 

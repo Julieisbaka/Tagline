@@ -1,6 +1,12 @@
 # Migrator
 
-Migrator is a first-party core extension for moving data from older Tagline versions.
-Its bundled conversion modules handle legacy document conversion. The application coordinates
-staging, backups, validation, and recovery before opening an older vault. The same document
-converter is used for Pandoc imports; unsafe conversions are rejected rather than overwritten.
+Migrator is a bundled extension using the same sandbox and permission checks as installed extensions.
+Run **Convert legacy documents to JSON** after opening a vault. Conversion runs in its worker;
+the generic staged-changes API handles confirmation, conflict detection, backups, and recovery.
+Reports and exact originals are saved in `.tagline/extensions/migrator/`. Unsafe conversions
+are left unchanged. The extension also registers a Markdown import provider for Pandoc output.
+
+`npm run build`, `npm run dev`, and `npm test` build its self-contained worker entry script.
+After changing its source while developing, run `node scripts/build-extensions.cjs` and reload
+extensions. It requires the ordinary `api`, `ui`, `vault:read`, and `vault:write` grants; disabling
+or revoking grants does not fall back to privileged application conversion.

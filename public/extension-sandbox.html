@@ -28,6 +28,7 @@
       const eventWatches = new Map();
       const surfaceListeners = new Map();
       const apiHandlers = new Map();
+      const documentImporters = new Map();
       let installHandler = null;
       let registering = true;
       let next = 0;
@@ -94,6 +95,14 @@
         extname: (path) => call('helpers.path', 'extname', path),
       });
       const tagline = Object.freeze({
+        documents: Object.freeze({
+          /** Register a pure source-to-JSON document importer during initialization. Requires api. All enabled providers are treated equally. */
+          async registerImporter(format, handler) {
+            if (!registering || typeof handler !== 'function') throw new Error('Register document importers during initialization.');
+            await call('documents.registerImporter', format);
+            documentImporters.set(format, handler);
+          },
+        }),
         /** Register one async first-install handler during entry-script initialization.
          * Runs after the entry script on first successful enablement, before readiness.
          * Failed setup retries next load; use idempotent operations. Uses normal permissions.
@@ -591,8 +600,10 @@
           rename: (from, to) => call('vault.rename', from, to),
           /** Persist queued edits; rejects on failure. Requires vault:write. @returns {Promise<boolean>} */
           flush: () => call('vault.flush'),
-          /** Run the open vault's extension-provided migrations after a user confirmation. Requires vault:write. @returns {Promise<boolean>} True when the vault is ready to use. */
-          migrate: () => call('vault.migrate'),
+          /** Snapshot regular vault files as {path,base64}; app-managed hidden files are excluded except pins and this extension's own .tagline/extensions/ID folder. Requires vault:read and vault:write. */
+          stagedSnapshot: () => call('vault.stagedSnapshot'),
+          /** Apply {token,title,description,changes:[{path,base64}]} on a staged copy after confirmation; null base64 deletes a file. Rejects stale snapshots. Returns {canceled,backup?}. Requires vault:read and vault:write. */
+          applyStagedChanges: (request) => call('vault.applyStagedChanges', request),
           /** Replace text only if it still equals expected; requires vault:read and vault:write. @returns {Promise<boolean>} */
           compareAndSwap: (path, expected, content) => call('vault.compareAndSwap', path, expected, content),
           /** Open a vault file/folder picker and return a vault-relative path, or null. Requires vault:read. @returns {Promise<string|null>} */
@@ -664,6 +675,17 @@
             try { await listener(data.event); }
             catch (error) { send({ type: 'error', message: describe(error) }); }
           }
+        } else if (data.type === 'import-call') {
+          try {
+            const handler = documentImporters.get(data.format);
+            if (!handler) throw new Error('Unknown document import format.');
+            const value = await handler(data.source);
+            const text = JSON.stringify(value);
+            if (!text || text.length > 5000000) throw new Error('Imported document exceeds 5,000,000 characters.');
+            send({ type: 'api-result', id: data.id, value: JSON.parse(text) });
+          } catch (error) {
+            send({ type: 'api-result', id: data.id, error: describe(error).slice(0, 500) });
+          }
         } else if (data.type === 'api-call') {
           try {
             const handler = apiHandlers.get(data.method);
@@ -709,7 +731,7 @@
           hostPort.postMessage(message);
         };
         hostPort.onmessage = ({ data: message }) => {
-          if (worker && ['result', 'command', 'vault-event', 'active-note-event', 'application-event', 'surface-event', 'api-call'].includes(message.type)) {
+          if (worker && ['result', 'command', 'vault-event', 'active-note-event', 'application-event', 'surface-event', 'api-call', 'import-call'].includes(message.type)) {
             workerChannel.port1.postMessage(message);
           }
         };

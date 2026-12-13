@@ -1136,7 +1136,7 @@ test('extension vault mutation and watch APIs enforce permissions and clean up s
     delete: async () => true,
     rename: async () => 'Renamed.md',
     flush: async () => true,
-    migrateVault: async () => {
+    stagedSnapshot: async () => {
       migrationsRun++;
       return true;
     },
@@ -1154,7 +1154,7 @@ test('extension vault mutation and watch APIs enforce permissions and clean up s
     ['vault.delete', ['Card.md']],
     ['vault.rename', ['Card.md', 'Renamed.md']],
     ['vault.flush', []],
-    ['vault.migrate', []],
+    ['vault.stagedSnapshot', []],
     ['vault.compareAndSwap', ['Card.md', 'old', 'new']],
     ['vault.watch', []],
   ];
@@ -1195,9 +1195,8 @@ test('extension vault mutation and watch APIs enforce permissions and clean up s
   assert.equal(subscriptions, 0);
 });
 
-test('an extension can contribute and trigger a vault migration through the bridge handler', async (t) => {
+test('ordinary extensions stage changes with saved grants and never execute migrations.js', async (t) => {
   const { migrations } = require('../electron/vaultMigrations.cjs');
-  const nextVersion = migrations.length + 1;
   const fsAsync = require('node:fs/promises');
   const os = require('node:os');
   const path = require('node:path');
@@ -1214,26 +1213,14 @@ test('an extension can contribute and trigger a vault migration through the brid
     name: 'Migrate Test',
     version: '1.0.0',
     main: 'main.js',
-    permissions: ['vault:write'],
+    permissions: ['vault:read', 'vault:write'],
   };
   await fsAsync.writeFile(path.join(folder, 'manifest.json'), JSON.stringify(manifest));
   await fsAsync.writeFile(path.join(folder, 'main.js'), '');
-  const writeSteps = (body) => fsAsync.writeFile(path.join(folder, 'migrations.js'), body, 'utf8');
-  await writeSteps(`
-export function migrationSteps() {
-  return [{
-    version: ${nextVersion},
-    title: 'Convert notes',
-    description: 'Adds a converted note.',
-    async up(stagingRoot) {
-      const { writeFile } = await import('node:fs/promises');
-      const { join } = await import('node:path');
-      await writeFile(join(stagingRoot, 'Converted.md'), '# Converted\\n');
-    },
-    async validate() {},
-  }];
-}
-`);
+  await fsAsync.writeFile(
+    path.join(folder, 'migrations.js'),
+    'throw new Error("Must never execute");'
+  );
   const vault = path.join(root, 'Vault');
   await fsAsync.mkdir(path.join(vault, '.tagline'), { recursive: true });
   await fsAsync.writeFile(
@@ -1266,41 +1253,66 @@ export function migrationSteps() {
 
   config.enabledExtensions = [];
   await assert.rejects(
-    handlers['extensions:migrateVault'](null, 'migrate-test'),
+    handlers['extensions:stagedSnapshot'](null, 'migrate-test'),
     /no longer enabled/
   );
   config.enabledExtensions = ['migrate-test'];
-  await writeSteps('export function migrationSteps() { return [{ version: 2 }]; }');
-  await assert.rejects(
-    handlers['extensions:migrateVault'](null, 'migrate-test'),
-    /Invalid migration step/
-  );
   config.extensionPermissions = { 'migrate-test': [] };
   await assert.rejects(
-    handlers['extensions:migrateVault'](null, 'migrate-test'),
+    handlers['extensions:stagedSnapshot'](null, 'migrate-test'),
+    /vault:read permission/
+  );
+  delete config.extensionPermissions;
+  const snapshot = await handlers['extensions:stagedSnapshot'](null, 'migrate-test');
+  const request = {
+    token: snapshot.token,
+    title: 'Convert notes',
+    description: 'Adds a converted note.',
+    changes: [{ path: 'Converted.txt', base64: Buffer.from('Converted\n').toString('base64') }],
+  };
+  config.extensionPermissions = { 'migrate-test': ['vault:read'] };
+  await assert.rejects(
+    handlers['extensions:applyStagedChanges'](null, 'migrate-test', request),
     /vault:write permission/
   );
   delete config.extensionPermissions;
-  await writeSteps(`
-export function migrationSteps() {
-  return [{
-    version: ${nextVersion},
-    title: 'Convert notes',
-    description: 'Adds a converted note.',
-    async up(stagingRoot) {
-      const { writeFile } = await import('node:fs/promises');
-      const { join } = await import('node:path');
-      await writeFile(join(stagingRoot, 'Converted.md'), '# Converted\\n');
-    },
-    async validate() {},
-  }];
-}
-`);
-  assert.equal(await handlers['extensions:migrateVault'](null, 'migrate-test'), true);
+  assert.equal(
+    (await handlers['extensions:applyStagedChanges'](null, 'migrate-test', request)).canceled,
+    false
+  );
   assert.equal(dialogs, 2);
-  assert.equal(await fsAsync.readFile(path.join(vault, 'Converted.md'), 'utf8'), '# Converted\n');
+  assert.equal(handlers['extensions:migrateVault'], undefined);
+  assert.equal(await fsAsync.readFile(path.join(vault, 'Converted.txt'), 'utf8'), 'Converted\n');
   assert.deepEqual(
     JSON.parse(await fsAsync.readFile(path.join(vault, '.tagline', 'vault.json'), 'utf8')),
-    { version: nextVersion }
+    { version: migrations.length }
   );
+});
+
+test('sandbox import providers require api grants and route bounded results back to callers', async () => {
+  const { ExtensionHost } = await import('../src/lib/extensions/extensions.js');
+  const manifest = { id: 'import-test', name: 'Importer', permissions: [], contributes: {} };
+  const host = new ExtensionHost(manifest, '', {});
+  await assert.rejects(host.handle('documents.registerImporter', ['markdown']), /Permission/);
+  manifest.permissions = ['api'];
+  await host.handle('documents.registerImporter', ['markdown']);
+  await assert.rejects(host.handle('documents.registerImporter', ['markdown']), /duplicate/);
+  const messages = [];
+  host.frame = {};
+  host.port = { postMessage: (message) => messages.push(message) };
+  const imported = host.importDocument('markdown', '# Source');
+  assert.equal(messages[0].type, 'import-call');
+  assert.equal(messages[0].source, '# Source');
+  await host.onMessage({
+    data: {
+      type: 'api-result',
+      id: messages[0].id,
+      value: { document: { type: 'tagline-document' }, warnings: [] },
+    },
+  });
+  assert.equal((await imported).document.type, 'tagline-document');
+  await assert.rejects(host.importDocument('unknown', 'text'), /unavailable/);
+  assert.throws(() => host.importDocument('markdown', 'x'.repeat(5_000_001)), /Import source/);
+  host.allowedPermissions = [];
+  assert.throws(() => host.importDocument('markdown', 'text'), /not allowed/);
 });

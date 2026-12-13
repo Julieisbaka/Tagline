@@ -1,7 +1,6 @@
 const fs = require('node:fs/promises');
 const { constants: fsConstants } = require('node:fs');
 const path = require('node:path');
-const { pathToFileURL } = require('node:url');
 const { validateSettingValue } = require('./extensionSettings.mjs');
 const { createHash, randomUUID } = require('node:crypto');
 const { validateLimits } = require('./customization.mjs');
@@ -19,7 +18,7 @@ const { containedFile, containedFileAny } = require('./extensions/files.cjs');
 const { registerStorageHandlers } = require('./extensions/storage.cjs');
 const { registerInstallHandlers } = require('./extensions/install.cjs');
 const coreRegistry = require('../extensions/core-registry.json');
-const { migrations, migrationPlan, prepareVault } = require('./vaultMigrations.cjs');
+const { createStagedChanges } = require('./extensions/stagedChanges.cjs');
 
 const MAX_TRANSLATION_BYTES = 262144;
 const MAX_TEMPLATE_BYTES = 1048576;
@@ -71,6 +70,8 @@ function registerExtensions({
   safeStorage,
   getVaultRoot,
   assertMainFrameSender,
+  serializeVaultMutation = (operation) => operation(),
+  onVaultReplaced,
 }) {
   if (typeof assertMainFrameSender !== 'function') {
     throw new TypeError('Extension IPC requires a main-frame sender guard.');
@@ -706,14 +707,16 @@ function registerExtensions({
       if (reviewSignature(refreshed) !== reviewSignature(item)) {
         throw new Error('Extension permissions or hosts changed during download.');
       }
-      if (getVaultRoot() !== root) {
-        throw new Error('The vault changed during download.');
-      }
-      const checked = await vaultDestination(root, rel);
-      if (checked.realRoot !== destination.realRoot || checked.target !== destination.target) {
-        throw new Error('The vault changed during download.');
-      }
-      await fs.copyFile(temporary, checked.target, fsConstants.COPYFILE_EXCL);
+      await serializeVaultMutation(async () => {
+        if (getVaultRoot() !== root) {
+          throw new Error('The vault changed during download.');
+        }
+        const checked = await vaultDestination(root, rel);
+        if (checked.realRoot !== destination.realRoot || checked.target !== destination.target) {
+          throw new Error('The vault changed during download.');
+        }
+        await fs.copyFile(temporary, checked.target, fsConstants.COPYFILE_EXCL);
+      });
       return { ...result, path: rel };
     } finally {
       try {
@@ -815,60 +818,36 @@ function registerExtensions({
     }
     return relative.split(path.sep).join('/');
   });
-  handleExtension('extensions:migrateVault', async (id) => {
-    const item = (await scan()).find((extension) => extension.id === id && !extension.error);
-    if (!item || !item.enabled) {
-      throw new Error('Extension is no longer enabled.');
-    }
-    if (!item.allowedPermissions.includes('vault:write')) {
-      throw new Error('Extension does not have vault:write permission.');
-    }
-    const file = await containedFile(item.root, 'migrations.js', '.js');
-    if ((await fs.stat(file)).size > limits().extensionSourceBytes) {
-      throw new Error(`Extension migration script exceeds ${limits().extensionSourceBytes} bytes.`);
-    }
-    const extensionModule = await import(`${pathToFileURL(file).href}?v=${Date.now()}`);
-    const provided =
-      typeof extensionModule.migrationSteps === 'function'
-        ? await extensionModule.migrationSteps()
-        : extensionModule.migrationSteps;
-    if (!Array.isArray(provided) || !provided.length) {
-      throw new Error('The extension did not provide any migration steps.');
-    }
-    for (const step of provided) {
-      if (
-        !step ||
-        !Number.isInteger(step.version) ||
-        typeof step.title !== 'string' ||
-        typeof step.description !== 'string' ||
-        typeof step.up !== 'function' ||
-        typeof step.validate !== 'function'
-      ) {
-        throw new Error('Invalid migration step contributed by the extension.');
+  const staged = createStagedChanges({
+    getVaultRoot: () => getVaultRoot?.(),
+    authorize: async (id) => {
+      const item = (await scan()).find((extension) => extension.id === id && !extension.error);
+      if (!item || !item.enabled) {
+        throw new Error('Extension is no longer enabled.');
       }
-    }
-    const steps = [...migrations, ...provided];
-    migrationPlan(0, steps);
-    const root = getVaultRoot?.();
-    if (!root) {
-      throw new Error('No vault is open.');
-    }
-    const accepted = await prepareVault(root, {
-      steps,
-      showMessageBox: (options) =>
-        getWindow() && !getWindow().isDestroyed()
-          ? dialog.showMessageBox(getWindow(), options)
-          : dialog.showMessageBox(options),
-    });
-    if (accepted) {
-      // The vault was replaced on disk; drop in-memory state before it writes stale content.
+      for (const permission of ['vault:read', 'vault:write']) {
+        if (!item.allowedPermissions.includes(permission)) {
+          throw new Error(`Extension does not have ${permission} permission.`);
+        }
+      }
+      return item;
+    },
+    confirm: (options) =>
+      getWindow() && !getWindow().isDestroyed()
+        ? dialog.showMessageBox(getWindow(), options)
+        : dialog.showMessageBox(options),
+    committed: () => {
+      onVaultReplaced?.();
       const window = getWindow();
       if (window && !window.isDestroyed()) {
-        setTimeout(() => window.reload(), 100);
+        window.reload();
       }
-    }
-    return accepted;
+    },
   });
+  handleExtension('extensions:stagedSnapshot', (id) => staged.snapshot(id));
+  handleExtension('extensions:applyStagedChanges', (id, request) =>
+    serializeVaultMutation(() => staged.apply(id, request))
+  );
   registerInstallHandlers(context);
 }
 

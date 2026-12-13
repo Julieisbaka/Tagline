@@ -5,7 +5,6 @@ import { EMPTY_CANVAS } from '../lib/canvas/canvas.js';
 import { defaultEditorMode } from '../lib/editor/editorModes.js';
 import { citationLabel } from '../lib/editor/debateNodes.js';
 import { createTagDocument, serializeTagDocument } from '../lib/editor/tagDocument.js';
-import { migrateMarkdown } from '../../extensions/migrator/documentMigration.js';
 import { makeJump } from '../lib/search/jump.js';
 import { slugify } from '../lib/markdown/markdown.js';
 import { useAppExtensions } from '../lib/extensions/useAppExtensions.js';
@@ -188,7 +187,7 @@ export function useAppOperations({
   const createAndOpen = async (path, content) => {
     if (isMarkdown(path)) {
       try {
-        const { document, warnings } = migrateMarkdown(content);
+        const { document, warnings = [] } = await ext.importDocument('markdown', content);
         path = path.replace(/\.md$/i, '.tagdoc');
         content = serializeTagDocument(document);
         if (warnings.length) {

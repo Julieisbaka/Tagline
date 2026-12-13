@@ -4,16 +4,15 @@
   "name": "Migrator",
   "version": "0.4.0-dev",
   "description": "Tools for migrating data from older Tagline versions.",
-  "authors": [
-    "Tagline contributors"
-  ],
-  "main": "main.js",
-  "permissions": [
-    "ui",
-    "vault:write"
-  ],
+  "authors": ["Tagline contributors"],
+  "main": "bundle.js",
+  "permissions": ["ui", "api", "vault:read", "vault:write"],
   "contributes": {
     "commands": [
+      {
+        "id": "convert-documents",
+        "title": "Convert legacy documents to JSON"
+      },
       {
         "id": "open-migrator",
         "title": "Open Migrator"

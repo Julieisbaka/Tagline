@@ -315,6 +315,7 @@ function registerVaultIpc(
     vaultMutationQueue = run;
     return run;
   }
+  state.serializeVaultMutation = serializeVaultMutation;
   // Fingerprints are refreshed inside the queue so a save cannot land between
   // reading the files and storing what the renderer saw for them.
   function recordFingerprints(rels, vaultRoot, generation) {

@@ -24,6 +24,28 @@ async function fixture(t) {
   return { root, parent };
 }
 
+async function convertFixture(root, prompts = []) {
+  const { createStagedChanges } = require('../electron/extensions/stagedChanges.cjs');
+  const { convertMarkdownVault } = await import('../extensions/migrator/vaultMigration.js');
+  const staged = createStagedChanges({
+    getVaultRoot: () => root,
+    authorize: async () => ({ name: 'Migrator' }),
+    confirm: async (options) => {
+      prompts.push(options);
+      return { response: 0 };
+    },
+  });
+  const snapshot = await staged.snapshot('migrator');
+  const result = await convertMarkdownVault(snapshot);
+  const committed = await staged.apply('migrator', {
+    token: snapshot.token,
+    title: 'Convert legacy documents to JSON',
+    description: result.summary,
+    changes: result.changes,
+  });
+  return { ...committed, reports: [result] };
+}
+
 test('config reads return copies and refresh after stat failures', async (t) => {
   const { parent } = await fixture(t);
   const profile = path.join(parent, 'Profile');
@@ -265,6 +287,20 @@ test('empty new vault is initialized without an upgrade prompt', async (t) => {
   assert.deepEqual(await fs.readdir(parent), ['Vault']);
 });
 
+test('vaults previously upgraded by the legacy extension remain openable', async (t) => {
+  const { root, parent } = await fixture(t);
+  await seed(root, 4);
+  assert.equal(
+    await prepareVault(root, {
+      showMessageBox: () => assert.fail('Unexpected prompt'),
+    }),
+    true
+  );
+  assert.equal((await readManifest(root)).version, 4);
+  assert.equal(await fs.readFile(path.join(root, 'Note.md'), 'utf8'), '# Original\n');
+  assert.deepEqual(await fs.readdir(parent), ['Vault']);
+});
+
 test('all missing upgrades run in order, supporting edits, additions, deletion, and rename', async (t) => {
   const { root } = await fixture(t);
   await seed(root, 1);
@@ -413,7 +449,7 @@ test('interrupted directory swap is recovered before opening', async (t) => {
   await fs.rename(root, `${root}.tagline-backup-${id}`);
   await prepareVault(root, { showMessageBox: async () => ({ response: 1 }) });
   assert.equal(await fs.readFile(path.join(root, 'Note.md'), 'utf8'), '# Original\n');
-  assert.equal((await readManifest(root)).version, 2);
+  assert.equal((await readManifest(root)).version, migrations.length);
   await assert.rejects(fs.stat(journalPath(root)), { code: 'ENOENT' });
 });
 
@@ -479,24 +515,16 @@ test('JSON wizard preserves originals, reports skipped content, and rewrites doc
   const invalidFlow = '{"version":99,"sheets":[["[[Note.md]]"]]}';
   await fs.writeFile(path.join(root, 'Unsupported.flow'), invalidFlow);
   const prompts = [];
-  assert.equal(
-    await prepareVault(root, {
-      showMessageBox: async (options) => {
-        prompts.push(options);
-        return { response: 0 };
-      },
-    }),
-    true
-  );
+  const committed = await convertFixture(root, prompts);
   assert.equal(prompts.length, 2);
   assert.match(prompts[1].detail, /5 converted, 2 kept as legacy Markdown/);
-  const { REPORT, validateMarkdownVault } = require('../extensions/migrator/vaultMigration.cjs');
+  const { REPORT } = await import('../extensions/migrator/vaultMigration.js');
   const report = JSON.parse(await fs.readFile(path.join(root, REPORT), 'utf8'));
   const { parseTagDocument } = await import('../src/lib/editor/tagDocument.js');
   const converted = parseTagDocument(await fs.readFile(path.join(root, 'Note.tagdoc'), 'utf8'));
   assert.match(JSON.stringify(converted), /Other\.tagdoc/);
   assert.match(JSON.stringify(converted), /Other\.tagdoc#heading/);
-  assert.equal(await fs.readFile(path.join(report.backup, 'Note.md'), 'utf8'), original);
+  assert.equal(await fs.readFile(path.join(committed.backup, 'Note.md'), 'utf8'), original);
   const entry = report.entries.find((item) => item.source === 'Note.md');
   assert.equal(await fs.readFile(path.join(root, entry.original), 'utf8'), original);
   await assert.rejects(fs.stat(path.join(root, 'Note.md')), { code: 'ENOENT' });
@@ -531,7 +559,6 @@ test('JSON wizard preserves originals, reports skipped content, and rewrites doc
   );
   assert.equal(await fs.readFile(path.join(root, 'Unsupported.flow'), 'utf8'), invalidFlow);
   assert.ok(report.warnings.some((warning) => warning.includes('Unsupported.flow')));
-  await validateMarkdownVault(root);
   await prepareVault(root, { showMessageBox: () => assert.fail('Unexpected second migration') });
 });
 
@@ -541,7 +568,7 @@ test('JSON migration skips case-insensitive collisions and non-UTF8 sources with
   await fs.writeFile(path.join(root, 'Note.TAGDOC'), 'existing draft');
   const invalid = Buffer.from([0xff, 0x80]);
   await fs.writeFile(path.join(root, 'Invalid.md'), invalid);
-  const { reports } = await migrateVault(root);
+  const { reports } = await convertFixture(root);
   const report = JSON.parse(await fs.readFile(path.join(root, reports[0].report), 'utf8'));
   assert.equal(report.summary.converted, 0);
   assert.equal(report.summary.skipped, 2);
@@ -559,7 +586,7 @@ test('failure to persist a JSON conversion report cannot commit a partial conver
     }
     return write(file, ...args);
   });
-  await assert.rejects(migrateVault(root), /original data is unchanged.*report disk full/);
+  await assert.rejects(convertFixture(root), /original data is unchanged.*report disk full/);
   assert.equal((await readManifest(root)).version, 2);
   assert.equal(await fs.readFile(path.join(root, 'Note.md'), 'utf8'), '# Original\n');
   await assert.rejects(fs.stat(path.join(root, 'Note.tagdoc')), { code: 'ENOENT' });
@@ -578,7 +605,10 @@ test('JSON output validation prevents committing changed conversion results', as
     }
     return write(file, value, ...args);
   });
-  await assert.rejects(migrateVault(root), /original data is unchanged.*changed before validation/);
+  await assert.rejects(
+    convertFixture(root),
+    /original data is unchanged.*changed before validation/
+  );
   assert.equal((await readManifest(root)).version, 2);
   assert.equal(await fs.readFile(path.join(root, 'Note.md'), 'utf8'), '# Original\n');
   assert.deepEqual(await fs.readdir(parent), ['Vault']);

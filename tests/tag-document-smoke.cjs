@@ -416,16 +416,45 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         assert.equal(newNote.type, 'tagline-document');
         assert.match(JSON.stringify(newNote.content), /New JSON evidence/);
         await assert.rejects(fs.stat(path.join(vault, 'Untitled.md')), { code: 'ENOENT' });
-        await js('document.querySelector(\'[aria-label="Note title"]\').focus()');
+        await js(`(() => {
+          window.renameEvents = [];
+          for (const name of ['focusin', 'focusout', 'input']) {
+            document.addEventListener(name, (event) => {
+              if (event.target.matches?.('[aria-label="Note title"]')) {
+                window.renameEvents.push({name, value:event.target.value, connected:event.target.isConnected});
+              }
+            });
+          }
+          document.querySelector('[aria-label="Note title"]').focus();
+        })()`);
         wc.sendInputEvent({ type: 'keyDown', keyCode: 'A', modifiers });
         wc.sendInputEvent({ type: 'keyUp', keyCode: 'A', modifiers });
         await wc.insertText('Renamed JSON');
+        await delay(150);
         await js('document.querySelector(\'[aria-label="Note title"]\').blur()');
         await wait(
           "document.querySelector('[aria-label=\"Note title\"]')?.value === 'Renamed JSON' && !document.querySelector('[aria-label=\"Note title\"]')?.disabled"
         );
-        await wait(
-          '!!document.querySelector(\'.tree-item[title="Renamed JSON.tagdoc"]\') || !!document.querySelector(".note-header .error-text")'
+        await require('./helpers/wait.cjs').waitFor(
+          () =>
+            js(
+              '!!document.querySelector(\'.tree-item[title="Renamed JSON.tagdoc"]\') || !!document.querySelector(".note-header .error-text")'
+            ),
+          {
+            message: 'Timed out waiting for JSON rename',
+            details: async () =>
+              JSON.stringify(
+                await js(`({
+              title: document.querySelector('[aria-label="Note title"]')?.value,
+              disabled: document.querySelector('[aria-label="Note title"]')?.disabled,
+              active: document.activeElement?.outerHTML?.slice(0, 400),
+              events: window.renameEvents,
+              tree: [...document.querySelectorAll('.tree-item')].map((item) => item.title),
+              error: document.querySelector('.note-header .error-text')?.textContent,
+              toast: document.querySelector('.toast')?.textContent
+            })`)
+              ),
+          }
         );
         assert.equal(
           await js('document.querySelector(".note-header .error-text")?.textContent || ""'),

@@ -153,7 +153,9 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.invoke('extensions:chooseVaultPath', id, kind),
   extensionReadFile: (id, relPath, encoding) =>
     ipcRenderer.invoke('extensions:readFile', id, relPath, encoding),
-  extensionMigrateVault: (id) => ipcRenderer.invoke('extensions:migrateVault', id),
+  extensionStagedSnapshot: (id) => ipcRenderer.invoke('extensions:stagedSnapshot', id),
+  extensionApplyStagedChanges: (id, request) =>
+    ipcRenderer.invoke('extensions:applyStagedChanges', id, request),
   extensionSecret: (id, action, key, value) =>
     ipcRenderer.invoke('extensions:secret', id, action, key, value),
   extensionStorage: (id, action, key, value) =>

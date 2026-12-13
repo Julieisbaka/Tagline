@@ -2,6 +2,7 @@ import globals from 'globals';
 import reactHooks from 'eslint-plugin-react-hooks';
 
 export default [
+  { ignores: ['extensions/migrator/bundle.js'] },
   {
     files: ['**/*.{js,jsx,cjs,mjs}'],
     languageOptions: {

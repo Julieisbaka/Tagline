@@ -240,6 +240,10 @@ if (primary) {
           getWindow: () => state.win,
           safeStorage,
           getVaultRoot: () => state.vaultRoot,
+          serializeVaultMutation: (operation) => state.serializeVaultMutation(operation),
+          onVaultReplaced: () => {
+            state.vaultRoot = null;
+          },
           assertMainFrameSender,
         });
       }

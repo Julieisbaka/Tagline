@@ -7,7 +7,7 @@ if (!process.versions.electron) {
   return;
 }
 
-const { app, shell } = require('electron');
+const { app, dialog, shell } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -553,11 +553,16 @@ tagline.commands.register('save-checks', async () => {
           'failed setup does not mark installation complete'
         );
         assert.ok(installed.enabledExtensions.includes('nosy'), 'failed setup remains retryable');
-        // Do not reload while demo's first install handler is still in flight: overlapping
-        // loads would both run its onInstall hook and increment installRuns twice. The
-        // storage flag is written by the handler itself, so it is a deterministic signal
-        // that does not depend on when the main process finishes writing config.json.
         await wait(extensionStorageWait('demo', 'data?.installComplete === true'));
+        await waitFor(
+          async () => {
+            const current = JSON.parse(
+              await fs.readFile(path.join(profile, 'config.json'), 'utf8')
+            );
+            return current.initializedExtensions?.includes('demo');
+          },
+          { message: 'Timed out: demo first-install completion' }
+        );
         await js(
           "[...document.querySelectorAll('.settings button')].find(el => el.textContent === 'Reload extensions').click()"
         );
@@ -573,6 +578,58 @@ tagline.commands.register('save-checks', async () => {
           'extension frames'
         );
         assert.equal((await extensionStorage('demo')).installRuns, 1);
+        const migratorCheck = await js(`(async () => {
+          const loaded = await window.api.loadExtension('migrator');
+          const frame = document.createElement('iframe');
+          frame.setAttribute('sandbox', 'allow-scripts');
+          frame.style.display = 'none';
+          frame.src = new URL('extension-sandbox.html', document.baseURI).href;
+          const channel = new MessageChannel();
+          let timer;
+          try {
+            return await new Promise((resolve, reject) => {
+              timer = setTimeout(() => reject(new Error('Migrator worker timed out')), 20000);
+              let imported = false;
+              channel.port1.onmessage = async ({data}) => {
+                try {
+                  if (data.type === 'failed' || data.type === 'error') throw new Error(data.message);
+                  if (data.type === 'call') {
+                    let value = true;
+                    if (data.method === 'vault.stagedSnapshot') value = await window.api.extensionStagedSnapshot('migrator');
+                    if (data.method === 'vault.applyStagedChanges') {
+                      const changes = data.args[0].changes;
+                      resolve({ imported, converted: changes.some(item => item.path === 'Legacy.tagdoc'),
+                        original: changes.some(item => item.path.endsWith('/markdown-originals/Legacy.md')),
+                        report: changes.some(item => item.path.endsWith('/markdown-to-json.json')) });
+                      value = {canceled: true};
+                    }
+                    channel.port1.postMessage({type:'result',id:data.id,value});
+                  } else if (data.type === 'ready') {
+                    channel.port1.postMessage({type:'import-call',id:9001,format:'markdown',source:'# Worker import\\n'});
+                  } else if (data.type === 'api-result') {
+                    if (data.error) throw new Error(data.error);
+                    imported = data.value.document.type === 'tagline-document';
+                    channel.port1.postMessage({type:'command',command:'convert-documents'});
+                  }
+                } catch (error) { reject(error); }
+              };
+              frame.onload = () => frame.contentWindow.postMessage({
+                type:'start',source:loaded.source,limits:loaded.limits,firstInstall:false
+              }, '*', [channel.port2]);
+              document.body.append(frame);
+            });
+          } finally {
+            clearTimeout(timer);
+            channel.port1.close();
+            frame.remove();
+          }
+        })()`);
+        assert.deepEqual(migratorCheck, {
+          imported: true,
+          converted: true,
+          original: true,
+          report: true,
+        });
         assert.equal((await extensionStorage('nosy')).installPermissionDenied, true);
         assert.equal(
           await js(
@@ -749,7 +806,6 @@ tagline.commands.register('save-checks', async () => {
           expandedYear: 2024,
           score: 999.4,
           template: 'Case',
-          html: '<p><strong>Safe</strong></p>\n',
           secondsRemaining: 10,
           language: 'es',
           shortcut: 'Ctrl+K',
@@ -1095,6 +1151,61 @@ tagline.commands.register('save-checks', async () => {
         await wait(
           `!document.querySelector('iframe[data-extension="demo"]')`,
           'flooding worker removed'
+        );
+        const originalMessageBox = dialog.showMessageBox;
+        let acceptMigration = false;
+        let lockedDuringConfirmation = false;
+        dialog.showMessageBox = async (...args) => {
+          const options = args.at(-1);
+          if (options.title === 'Staged vault changes') {
+            lockedDuringConfirmation = await js('document.body.inert');
+            return { response: acceptMigration ? 0 : 1 };
+          }
+          if (options.title === 'Staged vault changes complete') {
+            return { response: 0 };
+          }
+          return originalMessageBox(...args);
+        };
+        await palette('Migrator: Convert legacy documents to JSON');
+        await toast('Conversion canceled');
+        assert.equal(lockedDuringConfirmation, true);
+        assert.equal(await js('document.body.inert'), false);
+        assert.equal(
+          await fs.readFile(path.join(vault, 'Legacy.md'), 'utf8'),
+          '# Legacy content\n'
+        );
+        acceptMigration = true;
+        const reloaded = new Promise((resolve) => wc.once('did-finish-load', resolve));
+        await palette('Migrator: Convert legacy documents to JSON');
+        await reloaded;
+        await wait(
+          '!!document.querySelector(\'.tree-item[title="Legacy.tagdoc"]\')',
+          'converted vault reloaded'
+        );
+        dialog.showMessageBox = originalMessageBox;
+        const report = JSON.parse(
+          await fs.readFile(
+            path.join(vault, '.tagline', 'extensions', 'migrator', 'markdown-to-json.json'),
+            'utf8'
+          )
+        );
+        const legacy = report.entries.find((entry) => entry.source === 'Legacy.md');
+        assert.equal(legacy.status, 'converted');
+        assert.equal(
+          JSON.parse(await fs.readFile(path.join(vault, 'Legacy.tagdoc'), 'utf8')).type,
+          'tagline-document'
+        );
+        assert.equal(
+          await fs.readFile(path.join(vault, legacy.original), 'utf8'),
+          '# Legacy content\n'
+        );
+        const backups = (await fs.readdir(root)).filter((name) =>
+          name.startsWith('vault.tagline-backup-')
+        );
+        assert.equal(backups.length, 1);
+        assert.equal(
+          await fs.readFile(path.join(root, backups[0], 'Legacy.md'), 'utf8'),
+          '# Legacy content\n'
         );
         console.log('Extension smoke test passed');
         app.exit(0);

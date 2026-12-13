@@ -1,10 +1,6 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
-const {
-  convertMarkdownVault,
-  validateMarkdownVault,
-} = require('../extensions/migrator/vaultMigration.cjs');
 
 const MANIFEST = path.join('.tagline', 'vault.json');
 // Append one step for every persisted format change. Never edit released steps.
@@ -32,14 +28,34 @@ const migrations = [
   },
   {
     version: 3,
-    title: 'Convert Markdown notes to JSON documents',
+    title: 'Separate document formats from vault format tracking',
     description:
-      'Convert safely supported notes to .tagdoc. Keep unsafe notes as read-only Markdown. Preserve exact originals in the backup and .tagline/migrations/markdown-originals, and save a per-file conversion report.',
-    up: convertMarkdownVault,
-    validate: validateMarkdownVault,
+      'Track the vault container format only. Document conversions are optional extension operations and do not change this version.',
+    adopt: true,
+    async up() {},
+    async validate() {},
+  },
+  {
+    version: 4,
+    title: 'Adopt the legacy extension migration version',
+    description:
+      'Preserve compatibility with vaults upgraded by the earlier Migrator extension. Documents stay unchanged.',
+    adopt: true,
+    async up() {},
+    async validate() {},
   },
 ];
 const active = new Set();
+const staging = new Set();
+const vaultKey = (root) => {
+  const resolved = path.resolve(root);
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+};
+function assertVaultAvailable(root) {
+  if (staging.has(vaultKey(root))) {
+    throw new Error('A staged vault operation is in progress. Retry when it finishes.');
+  }
+}
 const journalPath = (root) => `${root}.tagline-migration.json`;
 
 async function exists(file) {
@@ -317,25 +333,8 @@ async function migrateVault(root, steps = migrations) {
   if (!plan.length) {
     return null;
   }
-  await assertTree(root);
-  const { id, stage, backup, journal } = await uniqueMigrationPaths(root);
-  const record = await fs.open(journal, 'wx');
-  const reports = [];
-  let moved = false;
-  try {
-    try {
-      await record.writeFile(JSON.stringify({ id, backup, stage }));
-      await record.sync();
-    } finally {
-      await record.close();
-    }
-    await fs.cp(root, stage, {
-      recursive: true,
-      preserveTimestamps: true,
-      errorOnExist: true,
-      force: false,
-      verbatimSymlinks: true,
-    });
+  return stageVault(root, async (stage, backup) => {
+    const reports = [];
     for (const step of plan) {
       const result = await step.up(stage, { backup });
       if (result?.report) {
@@ -345,29 +344,65 @@ async function migrateVault(root, steps = migrations) {
       await step.validate(stage);
       await writeManifest(stage, { ...(await readManifest(stage)), version: step.version });
     }
-    await fs.rename(root, backup);
-    moved = true;
-    await fs.rename(stage, root);
-  } catch (error) {
-    if (moved) {
+    return { version: steps.length, reports };
+  });
+}
+
+async function stageVault(root, operation, beforeCommit = async () => {}) {
+  root = path.resolve(root);
+  assertVaultAvailable(root);
+  const key = vaultKey(root);
+  staging.add(key);
+  try {
+    await recoverMigration(root);
+    await assertTree(root);
+    const { id, stage, backup, journal } = await uniqueMigrationPaths(root);
+    const record = await fs.open(journal, 'wx');
+    let result;
+    let moved = false;
+    try {
       try {
-        await fs.rename(backup, root);
-      } catch (restoreError) {
-        throw new Error(
-          `Migration failed: ${error.message}. Automatic recovery failed: ${restoreError.message}. Original vault is at ${backup}. Reopen to retry recovery.`,
-          { cause: error }
-        );
+        await record.writeFile(JSON.stringify({ id, backup, stage }));
+        await record.sync();
+      } finally {
+        await record.close();
       }
+      await fs.cp(root, stage, {
+        recursive: true,
+        preserveTimestamps: true,
+        errorOnExist: true,
+        force: false,
+        verbatimSymlinks: true,
+      });
+      result = await operation(stage, backup);
+      await assertTree(stage);
+      await beforeCommit();
+      await fs.rename(root, backup);
+      moved = true;
+      await fs.rename(stage, root);
+    } catch (error) {
+      if (moved) {
+        try {
+          await fs.rename(backup, root);
+        } catch (restoreError) {
+          throw new Error(
+            `Migration failed: ${error.message}. Automatic recovery failed: ${restoreError.message}. Original vault is at ${backup}. Reopen to retry recovery.`,
+            { cause: error }
+          );
+        }
+      }
+      await fs.rm(stage, { recursive: true, force: true }).catch(() => {});
+      await fs.unlink(journal).catch(() => {});
+      throw new Error(`Vault upgrade failed; original data is unchanged. ${error.message}`, {
+        cause: error,
+      });
     }
-    await fs.rm(stage, { recursive: true, force: true }).catch(() => {});
+    // Once committed, cleanup failure must not report a failed migration.
     await fs.unlink(journal).catch(() => {});
-    throw new Error(`Vault upgrade failed; original data is unchanged. ${error.message}`, {
-      cause: error,
-    });
+    return { ...result, backup };
+  } finally {
+    staging.delete(key);
   }
-  // Once committed, cleanup failure must not report a failed migration.
-  await fs.unlink(journal).catch(() => {});
-  return { backup, version: steps.length, reports };
 }
 
 // Metadata-only steps record the vault format without touching user documents,
@@ -384,6 +419,7 @@ async function adoptSteps(root, steps) {
 
 async function prepareVault(root, { showMessageBox, steps = migrations } = {}) {
   root = path.resolve(root);
+  assertVaultAvailable(root);
   const key = process.platform === 'win32' ? root.toLowerCase() : root;
   if (active.has(key)) {
     throw new Error('A vault upgrade is already in progress.');
@@ -456,4 +492,6 @@ module.exports = {
   journalPath,
   listMigrationArtifacts,
   cleanupMigrationArtifacts,
+  stageVault,
+  assertVaultAvailable,
 };

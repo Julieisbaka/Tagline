@@ -73,6 +73,13 @@ const assert = require('node:assert/strict');
   ]) {
     await fs.copyFile(path.join(root, 'electron', file), path.join(stage, 'electron', file));
   }
+  await fs.cp(
+    path.join(root, 'electron', 'extensions'),
+    path.join(stage, 'electron', 'extensions'),
+    {
+      recursive: true,
+    }
+  );
   await fs.cp(path.join(root, 'electron', 'mcp'), path.join(stage, 'electron', 'mcp'), {
     recursive: true,
   });
@@ -95,6 +102,7 @@ const assert = require('node:assert/strict');
   }
   assert.ok(config.build.files.includes('src/lib/evidence/citationExtraction/**/*'));
   assert.ok(config.build.files.includes('extensions/migrator/**/*'));
+  await require('../scripts/build-extensions.cjs').buildExtensions();
   await fs.mkdir(path.join(stage, 'extensions'), { recursive: true });
   await fs.cp(
     path.join(root, 'extensions', 'migrator'),
@@ -162,16 +170,54 @@ const assert = require('node:assert/strict');
   const migrationVault = path.join(temp, 'migration-vault');
   await fs.mkdir(migrationVault);
   await fs.writeFile(path.join(migrationVault, 'Note.md'), '# Original\n');
-  const { migrateVault } = require(path.join(archive, 'electron', 'vaultMigrations.cjs'));
-  const migrated = await migrateVault(migrationVault);
+  const { createStagedChanges } = require(
+    path.join(archive, 'electron', 'extensions', 'stagedChanges.cjs')
+  );
+  const source = await fs.readFile(
+    path.join(archive, 'extensions', 'migrator', 'bundle.js'),
+    'utf8'
+  );
+  const commands = new Map();
+  const staged = createStagedChanges({
+    getVaultRoot: () => migrationVault,
+    authorize: async () => ({ name: 'Migrator' }),
+    confirm: async () => ({ response: 0 }),
+  });
+  let migrated;
+  const context = require('node:vm').createContext({
+    TextEncoder,
+    TextDecoder,
+    URL,
+    Uint8Array,
+    crypto: require('node:crypto').webcrypto,
+    atob,
+    btoa,
+    setTimeout,
+    clearTimeout,
+    console,
+    tagline: {
+      documents: { registerImporter: async () => {} },
+      commands: { register: async (id, handler) => commands.set(id, handler) },
+      vault: {
+        stagedSnapshot: () => staged.snapshot('migrator'),
+        applyStagedChanges: async (request) => (migrated = await staged.apply('migrator', request)),
+      },
+    },
+  });
+  await require('node:vm').runInContext(`(async () => { ${source}\n })()`, context);
+  await commands.get('convert-documents')();
   assert.equal(
     JSON.parse(await fs.readFile(path.join(migrationVault, 'Note.tagdoc'), 'utf8')).type,
     'tagline-document'
   );
   assert.equal(await fs.readFile(path.join(migrated.backup, 'Note.md'), 'utf8'), '# Original\n');
   assert.equal(
-    JSON.parse(await fs.readFile(path.join(migrationVault, migrated.reports[0].report), 'utf8'))
-      .summary.converted,
+    JSON.parse(
+      await fs.readFile(
+        path.join(migrationVault, '.tagline/extensions/migrator/markdown-to-json.json'),
+        'utf8'
+      )
+    ).summary.converted,
     1
   );
   const service = createMcpService({ getVaultRoot: () => vault, getAllowWrites: () => false });

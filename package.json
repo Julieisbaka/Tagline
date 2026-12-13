@@ -9,14 +9,17 @@
     "name": "JulieISBaka"
   },
   "scripts": {
+    "predev": "node scripts/build-extensions.cjs",
+    "prebuild": "node scripts/build-extensions.cjs",
+    "pretest": "node scripts/build-extensions.cjs",
     "dev": "concurrently -k \"vite\" \"wait-on tcp:5173 && electron . --dev\"",
     "build": "vite build",
     "build:website": "node scripts/build-website.cjs",
     "sync:docs": "node scripts/sync-doc-values.cjs",
     "release:start": "node scripts/bump-dev-version.cjs",
     "release:prepare": "node scripts/prepare-release.cjs",
-    "package": "vite build && electron-builder",
-    "start": "vite build && electron .",
+    "package": "npm run build && electron-builder",
+    "start": "npm run build && electron .",
     "test": "node --test --test-reporter=tap tests/*.test.cjs",
     "test:all": "node scripts/run-all-tests.cjs",
     "test:smoke": "node scripts/run-smoke.cjs",
@@ -184,6 +187,7 @@
   },
   "devDependencies": {
     "@electron/asar": "^4.3.4",
+    "@noble/hashes": "1.8.0",
     "@vitejs/plugin-react": "^6.3.1",
     "ajv": "^8.20.0",
     "app-builder-lib": "26.18.1",
