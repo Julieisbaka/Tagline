@@ -8,6 +8,8 @@ test('card links preserve cell text and resolve to the selected duplicate filena
   assert.equal(cell, 'Argument\n[[Evidence/Card.md|Card]]');
   assert.equal(linkCardInCell('Argument\n', 'Evidence/Card.md'), cell);
   assert.equal(linkCardInCell('', 'Evidence/Card.md'), '[[Evidence/Card.md|Card]]');
+  assert.equal(linkCardInCell('', 'Evidence/Card.tagdoc'), '[[Evidence/Card.tagdoc|Card]]');
+  assert.throws(() => linkCardInCell('', 'Bad#name.tagdoc'), /cannot be represented/);
   assert.throws(() => linkCardInCell('', 'Bad#name.md'), /cannot be represented/);
   const flow = JSON.stringify({
     version: 1,

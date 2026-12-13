@@ -178,6 +178,37 @@ test('JSON document search text preserves inline formatting boundaries and visib
   assert.throws(() => tagDocumentText('{'), /Invalid document JSON/);
 });
 
+test('JSON outlines include nested structured headings with editor positions', async () => {
+  const { createTagDocument, serializeTagDocument, tagDocumentOutline } =
+    await import('../src/lib/editor/tagDocument.js');
+  const source = serializeTagDocument(
+    createTagDocument({
+      type: 'doc',
+      content: [
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Plan' }] },
+        {
+          type: 'card',
+          content: [
+            {
+              type: 'heading',
+              attrs: { level: 4 },
+              content: [
+                { type: 'text', text: 'See ' },
+                { type: 'wikiLink', attrs: { target: 'Evidence', alias: 'source' } },
+              ],
+            },
+          ],
+        },
+      ],
+    })
+  );
+  assert.deepEqual(tagDocumentOutline(source), [
+    { level: 2, text: 'Plan', position: 0 },
+    { level: 4, text: 'See source', position: 7 },
+  ]);
+  assert.throws(() => tagDocumentOutline('{'), /Invalid document JSON/);
+});
+
 test('structured card and selection text use document nodes rather than Markdown serialization', async () => {
   const { getSchema } = await import('@tiptap/core');
   const { TextSelection, NodeSelection } = await import('@tiptap/pm/state');
@@ -220,6 +251,7 @@ test('Tagline documents participate in vault indexing and preserve structured li
   const { createTagDocument, parseTagDocument, serializeTagDocument } =
     await import('../src/lib/editor/tagDocument.js');
   const {
+    backlinkSnippets,
     buildIndex,
     displayName,
     isDocument,
@@ -250,6 +282,8 @@ test('Tagline documents participate in vault indexing and preserve structured li
   assert.equal(displayName(paths[0]), 'Source');
   assert.equal(resolveLink('Other', paths), 'Folder/Other.tagdoc');
   assert.deepEqual(index.links['Folder/Source.tagdoc'], ['Folder/Other.tagdoc']);
+  assert.deepEqual(backlinkSnippets(source, paths[0], paths[1], paths), ['another file']);
+  assert.deepEqual(backlinkSnippets(source, paths[0], paths[0], paths), []);
   assert.deepEqual(index.tags.policy, ['Folder/Source.tagdoc']);
 
   const rewritten = rewriteTagDocumentLinks(

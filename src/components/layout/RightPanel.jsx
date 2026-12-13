@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useI18n } from '../../lib/i18n/i18n.js';
 import { flowsUsingCard } from '../../lib/flow/flowCardLinks.js';
+import { tagDocumentOutline, tagDocumentText } from '../../lib/editor/tagDocument.js';
 import { headingText } from '../../lib/markdown/markdown.js';
 import {
   backlinkSnippets,
@@ -8,6 +9,7 @@ import {
   displayName,
   isFlow,
   isMarkdown,
+  isTagDocument,
   outline,
 } from '../../lib/vault/vault.js';
 import Icon from '../Icon.jsx';
@@ -38,23 +40,36 @@ function Backlinks({ activePath, index, contents, onOpen, settings }) {
     [activePath, index.backlinks]
   );
   const usedInRounds = useMemo(
-    () => (activePath && isMarkdown(activePath) ? flowsUsingCard(index, activePath) : []),
+    () =>
+      activePath && (isMarkdown(activePath) || isTagDocument(activePath))
+        ? flowsUsingCard(index, activePath)
+        : [],
     [activePath, index]
   );
   const otherLinked =
-    activePath && isMarkdown(activePath) ? linked.filter((p) => !isFlow(p)) : linked;
+    activePath && (isMarkdown(activePath) || isTagDocument(activePath))
+      ? linked.filter((p) => !isFlow(p))
+      : linked;
   const unlinked = useMemo(() => {
     if (!name || name.length < 3) {
       return [];
     }
     const lower = name.toLowerCase();
-    return Object.keys(contents).filter(
-      (p) =>
-        p !== activePath &&
-        isMarkdown(p) &&
-        !linked.includes(p) &&
-        contents[p].toLowerCase().includes(lower)
-    );
+    return Object.keys(contents).flatMap((p) => {
+      if (p === activePath || linked.includes(p) || (!isMarkdown(p) && !isTagDocument(p))) {
+        return [];
+      }
+      let text = contents[p];
+      if (isTagDocument(p)) {
+        try {
+          text = tagDocumentText(text);
+        } catch (error) {
+          console.warn(`Could not read mentions in ${p}: ${error.message}`);
+          return [];
+        }
+      }
+      return text.toLowerCase().includes(lower) ? [{ path: p, text }] : [];
+    });
   }, [contents, name, activePath, linked]);
 
   if (!activePath) {
@@ -62,7 +77,7 @@ function Backlinks({ activePath, index, contents, onOpen, settings }) {
   }
   return (
     <div>
-      {isMarkdown(activePath) && (
+      {(isMarkdown(activePath) || isTagDocument(activePath)) && (
         <>
           <div className='panel-section-title'>
             {t('Used in flows ({count})', { count: usedInRounds.length })}
@@ -102,12 +117,12 @@ function Backlinks({ activePath, index, contents, onOpen, settings }) {
       <div className='panel-section-title'>
         {t('Unlinked mentions ({count})', { count: unlinked.length })}
       </div>
-      {unlinked.map((p) => (
+      {unlinked.map(({ path: p, text }) => (
         <div key={p} className='backlink' onClick={(e) => onOpen(p, e.ctrlKey || e.metaKey)}>
           <div className='backlink-title'>
             {displayName(p, settings.hideFlowExtension, settings.showMarkdownExtension)}
           </div>
-          {snippetsFor(contents[p] || '', name).map((s, i) => (
+          {snippetsFor(text, name).map((s, i) => (
             <div key={i} className='backlink-snippet'>
               {s}
             </div>
@@ -118,9 +133,19 @@ function Backlinks({ activePath, index, contents, onOpen, settings }) {
   );
 }
 
-function Outline({ content, onJump }) {
+function Outline({ activePath, content, onJump }) {
   const { t } = useI18n();
-  const items = useMemo(() => outline(content || ''), [content]);
+  const items = useMemo(() => {
+    if (!activePath || !isTagDocument(activePath)) {
+      return outline(content || '');
+    }
+    try {
+      return tagDocumentOutline(content);
+    } catch (error) {
+      console.warn(`Could not read outline for ${activePath}: ${error.message}`);
+      return [];
+    }
+  }, [activePath, content]);
   if (!items.length) {
     return (
       <div className='empty-hint'>
@@ -139,7 +164,7 @@ function Outline({ content, onJump }) {
           onClick={() => onJump(h)}
           title={t(labels[h.level])}
         >
-          {headingText(h.text, content)}
+          {isTagDocument(activePath) ? h.text : headingText(h.text, content)}
         </div>
       ))}
     </div>
@@ -209,7 +234,9 @@ export default function RightPanel(props) {
           mode={props.mode}
         />
         {tab === 'backlinks' && <Backlinks {...props} />}
-        {tab === 'outline' && <Outline content={props.content} onJump={props.onJump} />}
+        {tab === 'outline' && (
+          <Outline activePath={props.activePath} content={props.content} onJump={props.onJump} />
+        )}
         {tab === 'tags' && <Tags index={props.index} onTagClick={props.onTagClick} />}
         {/* Timer stays mounted so it keeps running while other tabs are shown. */}
         <div style={{ display: tab === 'timer' ? 'block' : 'none' }}>

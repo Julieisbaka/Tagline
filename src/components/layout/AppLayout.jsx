@@ -363,11 +363,15 @@ function AppLayoutContent({ app }) {
           key={tab.path}
           path={tab.path}
           content={activeContent}
+          jump={jump?.path === tab.path ? jump : null}
           mode={mode}
           setMode={setMode}
+          highlightOnly={highlightOnly}
+          setHighlightOnly={setHighlightOnly}
           noteNames={noteNames}
           notify={notify}
           onChange={(text) => v.updateContent(tab.path, text)}
+          onCursorStats={setStats}
           visualRef={visualRef}
           onVisualEditorReady={setVisualEditor}
           paths={paths}
@@ -606,7 +610,13 @@ function AppLayoutContent({ app }) {
           contents={v.contents}
           onOpen={open}
           onJump={(heading) =>
-            setJump({ path: activePath, line: heading.line, heading: heading.text, n: Date.now() })
+            setJump({
+              path: activePath,
+              line: heading.line,
+              position: heading.position,
+              heading: heading.text,
+              n: Date.now(),
+            })
           }
           onTagClick={(tag) => setModal({ type: 'search', query: `tag:${tag} ` })}
           settings={settings}

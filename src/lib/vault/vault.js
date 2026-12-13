@@ -173,6 +173,54 @@ export function extractMarkdownLinks(content) {
 }
 
 export function backlinkSnippets(content, sourcePath, targetPath, paths) {
+  if (isTagDocument(sourcePath)) {
+    try {
+      const document = JSON.parse(content);
+      if (
+        document?.type !== 'tagline-document' ||
+        document.version !== 1 ||
+        document.content?.type !== 'doc'
+      ) {
+        throw new Error('Unsupported Tagline document structure.');
+      }
+      const snippets = [];
+      const visit = (node) => {
+        if (!node || typeof node !== 'object' || snippets.length >= 3) {
+          return;
+        }
+        if (['paragraph', 'heading', 'citation'].includes(node.type)) {
+          let matches = false;
+          const text = (part) => {
+            if (part.type === 'text') {
+              return part.text || '';
+            }
+            if (part.type === 'wikiLink') {
+              const target = part.attrs?.target;
+              if (typeof target === 'string') {
+                matches ||= resolveDocumentTarget(target, sourcePath, paths) === targetPath;
+              }
+              return part.attrs?.alias || target || '';
+            }
+            if (part.type === 'hardBreak') {
+              return '\n';
+            }
+            return (part.content || []).map(text).join('');
+          };
+          const snippet = text(node).trim().slice(0, 160);
+          if (matches) {
+            snippets.push(snippet);
+          }
+          return;
+        }
+        (node.content || []).forEach(visit);
+      };
+      visit(document.content);
+      return snippets;
+    } catch (error) {
+      console.warn(`Could not read backlinks in ${sourcePath}: ${error.message}`);
+      return [];
+    }
+  }
   const lines = content.split('\n');
   const matched = new Set();
   const addLine = (index) => {

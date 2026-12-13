@@ -224,6 +224,7 @@ const CanvasNode = memo(function CanvasNode({
               contents={contents}
               paths={paths}
               onOpenLink={onOpenLink}
+              onOpenUrl={onOpenUrl}
             />
           </>
         )}

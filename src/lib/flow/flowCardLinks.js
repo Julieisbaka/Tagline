@@ -1,7 +1,11 @@
-import { baseName, isFlow, isMarkdown } from '../vault/vault.js';
+import { baseName, isFlow, isMarkdown, isTagDocument } from '../vault/vault.js';
 
 export function canLinkCard(path) {
-  return typeof path === 'string' && isMarkdown(path) && !/[\[\]#|\r\n]/.test(path);
+  return (
+    typeof path === 'string' &&
+    (isTagDocument(path) || isMarkdown(path)) &&
+    !/[\[\]#|\r\n]/.test(path)
+  );
 }
 
 /** Create a wikilink to the exact vault path, preserving an existing cell's text. */

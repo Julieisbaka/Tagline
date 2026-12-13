@@ -83,7 +83,7 @@ export function buildCommands(ctx, overrides = {}) {
     run,
     hotkey: displayBinding(binding(id, overrides)),
   });
-  const retiredMarkdownCommands = ['highlight-only', 'insert-template', 'apply-template'];
+  const retiredMarkdownCommands = ['insert-template', 'apply-template'];
   const list = [
     c('switcher', 'Quick switcher: open file', ctx.openSwitcher),
     c('search', 'Search vault', ctx.openSearch),
@@ -142,6 +142,7 @@ export function buildCommands(ctx, overrides = {}) {
       !ctx.retiredCommands?.includes(item.id) &&
       !retiredMarkdownCommands.includes(item.id) &&
       (item.id !== 'export-note' || ctx.canExport) &&
+      (item.id !== 'highlight-only' || ctx.isTagDocument) &&
       (item.id !== 'test-hypothesis' || ctx.isTagDocument)
   );
   for (const item of KEYBINDINGS) {

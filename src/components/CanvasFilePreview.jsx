@@ -1,12 +1,27 @@
 import { memo, useCallback, useMemo } from 'react';
 import { parseFlow } from '../../electron/flow.mjs';
 import { parseCanvas } from '../lib/canvas/canvas.js';
+import { renderTagDocumentHtml } from '../lib/editor/renderTagDocument.js';
 import { useI18n } from '../lib/i18n/i18n.js';
 import { slugify } from '../lib/markdown/markdown.js';
-import { isCanvas, isFlow, isMarkdown, outline, resolveLink } from '../lib/vault/vault.js';
+import {
+  isCanvas,
+  isFlow,
+  isMarkdown,
+  isTagDocument,
+  outline,
+  resolveLink,
+} from '../lib/vault/vault.js';
 import Preview from './Preview.jsx';
 
-export default memo(function CanvasFilePreview({ path, subpath, contents, paths, onOpenLink }) {
+export default memo(function CanvasFilePreview({
+  path,
+  subpath,
+  contents,
+  paths,
+  onOpenLink,
+  onOpenUrl,
+}) {
   const { t } = useI18n();
   const content = path ? contents[path] : undefined;
   const resolve = useCallback((target) => resolveLink(target, paths), [paths]);
@@ -20,6 +35,36 @@ export default memo(function CanvasFilePreview({ path, subpath, contents, paths,
       }
       if (isCanvas(path)) {
         return { canvas: parseCanvas(content) };
+      }
+      if (isTagDocument(path)) {
+        const html = renderTagDocumentHtml(content);
+        if (!subpath?.startsWith('#')) {
+          return { html };
+        }
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const headings = [...doc.body.querySelectorAll('h1,h2,h3,h4,h5,h6')];
+        const start = headings.findIndex(
+          (node) => slugify(node.textContent) === slugify(subpath.slice(1))
+        );
+        if (start < 0) {
+          return { html };
+        }
+        const end = headings
+          .slice(start + 1)
+          .find(
+            (heading) =>
+              Number(heading.tagName.slice(1)) <= Number(headings[start].tagName.slice(1))
+          );
+        const range = doc.createRange();
+        range.setStartBefore(headings[start]);
+        if (end) {
+          range.setEndBefore(end);
+        } else {
+          range.setEndAfter(doc.body.lastChild);
+        }
+        const wrapper = doc.createElement('div');
+        wrapper.append(range.cloneContents());
+        return { html: wrapper.innerHTML };
       }
       let text = content;
       if (subpath?.startsWith('#')) {
@@ -54,6 +99,27 @@ export default memo(function CanvasFilePreview({ path, subpath, contents, paths,
       <p className='error-text' role='alert'>
         {parsed.error}
       </p>
+    );
+  }
+  if (isTagDocument(path)) {
+    return (
+      <div
+        className='canvas-node-preview markdown-body'
+        onClick={(event) => {
+          const link = event.target.closest('[data-wiki-link]');
+          if (link) {
+            event.preventDefault();
+            onOpenLink(link.dataset.target, link.dataset.heading, event.ctrlKey || event.metaKey);
+            return;
+          }
+          const anchor = event.target.closest('a[href]');
+          if (anchor) {
+            event.preventDefault();
+            onOpenUrl(anchor.getAttribute('href'));
+          }
+        }}
+        dangerouslySetInnerHTML={{ __html: parsed.html }}
+      />
     );
   }
   if (isMarkdown(path)) {

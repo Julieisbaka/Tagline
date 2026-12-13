@@ -1,30 +1,9 @@
 import { useEffect, useState } from 'react';
-import { generateHTML } from '@tiptap/core';
-import DOMPurify from 'dompurify';
-import {
-  Card,
-  Citation,
-  CITATION_ATTRIBUTES,
-  citationLabel,
-} from '../../lib/editor/debateNodes.js';
-import { parseTagDocument } from '../../lib/editor/tagDocument.js';
-import { visualExtensions } from '../../lib/editor/visualExtensions.js';
+import { CITATION_ATTRIBUTES, citationLabel } from '../../lib/editor/debateNodes.js';
+import { renderTagDocumentHtml } from '../../lib/editor/renderTagDocument.js';
 import { useI18n } from '../../lib/i18n/i18n.js';
 import ModalBackdrop from './ModalBackdrop.jsx';
 
-const UNSAFE_EXPORT_TAGS = [
-  'style',
-  'form',
-  'input',
-  'button',
-  'textarea',
-  'select',
-  'img',
-  'audio',
-  'video',
-  'source',
-  'track',
-];
 const FORMATS = [
   ['google-docs', 'Google Docs'],
   ['docx', 'Word (.docx)'],
@@ -37,10 +16,7 @@ const FORMATS = [
 
 export function exportHtml(content, isTagDocument = false) {
   const html = isTagDocument
-    ? DOMPurify.sanitize(
-        generateHTML(parseTagDocument(content).content, [...visualExtensions(), Card, Citation]),
-        { FORBID_TAGS: UNSAFE_EXPORT_TAGS }
-      )
+    ? renderTagDocumentHtml(content)
     : `<pre>${String(content || '').replace(
         /[&<>"']/g,
         (character) =>

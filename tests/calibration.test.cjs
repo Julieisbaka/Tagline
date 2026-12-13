@@ -163,7 +163,8 @@ test('readability remains standard while personal effort adapts to sample comple
 });
 
 test('JSON calibration reads document text or highlighted evidence and citation leads', async () => {
-  const { tagDocumentSpeechText } = await import('../src/lib/speech/tagDocumentSpeech.js');
+  const { tagDocumentSpeechText, tagDocumentStats } =
+    await import('../src/lib/speech/tagDocumentSpeech.js');
   const { createTagDocument, serializeTagDocument } =
     await import('../src/lib/editor/tagDocument.js');
   const source = serializeTagDocument({
@@ -200,6 +201,10 @@ test('JSON calibration reads document text or highlighted evidence and citation 
   assert.match(tagDocumentSpeechText(source, 'full'), /Not read/);
   assert.doesNotMatch(tagDocumentSpeechText(source, 'full'), /not spoken/);
   assert.equal(tagDocumentSpeechText(source, 'evidence'), 'Smith 2024\n\ninternational agreement');
+  const stats = tagDocumentStats(source);
+  assert.equal(stats.cards, 1);
+  assert.equal(stats.words, 8);
+  assert.equal(stats.highlighted, 2);
   assert.throws(() => tagDocumentSpeechText('{', 'evidence'), /Invalid document JSON/);
   assert.throws(() => tagDocumentSpeechText(source, 'unknown'), /Unknown reading scope/);
 });

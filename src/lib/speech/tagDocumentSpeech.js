@@ -1,5 +1,6 @@
 import { spokenCitations } from '../evidence/citation.js';
 import { parseTagDocument, serializeTagDocument } from '../editor/tagDocument.js';
+import { speechStats } from './readTime.js';
 
 export function appendSpeechCard(source, card, sourcePath) {
   if (!sourcePath || typeof sourcePath !== 'string' || card?.type !== 'card') {
@@ -21,6 +22,7 @@ export function tagDocumentSpeechText(source, scope) {
   if (scope !== 'full' && scope !== 'evidence') {
     throw new Error('Unknown reading scope.');
   }
+
   const document = parseTagDocument(source);
   function text(node) {
     if (node.type === 'text') {
@@ -67,4 +69,42 @@ export function tagDocumentSpeechText(source, scope) {
     .replace(/[ \t]+/g, ' ')
     .replace(/ *\n */g, '\n')
     .trim();
+}
+
+export function tagDocumentStats(source) {
+  const document = parseTagDocument(source);
+  let cards = 0;
+  const text = (node, highlightsOnly = false) => {
+    if (['evidenceCheckupComment', 'cardMarker'].includes(node.type)) {
+      return '';
+    }
+    if (node.type === 'card' && !highlightsOnly) {
+      cards++;
+    }
+    if (node.type === 'heading' || (highlightsOnly && node.type === 'citation')) {
+      return '';
+    }
+    if (node.type === 'text') {
+      return !highlightsOnly || node.marks?.some((mark) => mark.type === 'highlight')
+        ? node.text
+        : ' ';
+    }
+    if (node.type === 'wikiLink') {
+      return highlightsOnly ? ' ' : node.attrs?.alias || node.attrs?.target || '';
+    }
+    if (node.type === 'hardBreak') {
+      return '\n';
+    }
+    const children = (node.content || []).map((child) => text(child, highlightsOnly)).join('');
+    return ['paragraph', 'citation', 'codeBlock'].includes(node.type) ? `${children}\n` : children;
+  };
+  const body = text(document.content);
+  const highlighted = text(document.content, true);
+  const count = (value) => (value.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) || []).length;
+  return {
+    ...speechStats(tagDocumentSpeechText(source, 'evidence')),
+    cards,
+    words: count(body),
+    highlighted: count(highlighted),
+  };
 }

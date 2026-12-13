@@ -305,7 +305,9 @@ export function useAppCommandContext({
       if (
         command &&
         (!command.note || c.hasNote) &&
-        (!command.markdown || c.isMarkdown) &&
+        (!command.markdown ||
+          c.isMarkdown ||
+          (command.id === 'highlight-only' && c.isTagDocument)) &&
         (v.vault || ['settings', 'citation', 'vault-open'].includes(command.id))
       ) {
         e.preventDefault();

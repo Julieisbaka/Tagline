@@ -221,3 +221,20 @@
   font-size: 0.8em;
   color: var(--text-muted);
 }
+
+.highlighted-reading .visual-document p {
+  font-size: 0;
+}
+
+.highlighted-reading .visual-document p mark {
+  font-size: var(--editor-font-size);
+  margin-right: 0.3em;
+}
+
+.highlighted-reading .visual-document p mark * {
+  font-size: inherit;
+}
+
+.highlighted-reading .visual-document pre {
+  display: none;
+}

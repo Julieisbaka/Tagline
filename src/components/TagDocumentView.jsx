@@ -2,13 +2,23 @@ import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { binding, KEYBINDINGS, matchesBinding } from '../lib/commands/keybindings.js';
 import { Card, Citation, citationLabel, selectedCard } from '../lib/editor/debateNodes.js';
-import { parseTagDocument, serializeTagDocument } from '../lib/editor/tagDocument.js';
+import { formatDuration } from '../lib/evidence/card.js';
+import {
+  parseTagDocument,
+  serializeTagDocument,
+  tagDocumentOutline,
+} from '../lib/editor/tagDocument.js';
 import { visualExtensions } from '../lib/editor/visualExtensions.js';
+import { slugify } from '../lib/markdown/markdown.js';
+import { calibrateReading, readingAssessment } from '../lib/speech/readTime.js';
+import { tagDocumentStats } from '../lib/speech/tagDocumentSpeech.js';
 import { baseName, isTagDocument } from '../lib/vault/vault.js';
+import { draggedNoteLink, draggedNotePath, hasNoteDrag } from '../lib/vault/noteDrag.js';
 import { useI18n } from '../lib/i18n/i18n.js';
 import { deferred } from './Deferred.jsx';
 import EditorLinkForm from './EditorLinkForm.jsx';
 import EditorToolbar from './EditorToolbar.jsx';
+import Icon from './Icon.jsx';
 import JsonEditor from './JsonEditor.jsx';
 import NoteProperties from './NoteProperties.jsx';
 import VisualFindReplace from './VisualFindReplace.jsx';
@@ -33,10 +43,14 @@ const toolbarItems = [
 export default function TagDocumentView({
   path,
   content,
+  jump,
   mode,
   setMode,
+  highlightOnly,
+  setHighlightOnly,
   noteNames,
   onChange,
+  onCursorStats,
   onOpenLink,
   onOpenHistory,
   onExport,
@@ -70,6 +84,8 @@ export default function TagDocumentView({
     }
   }, [content]);
   const extensions = useMemo(() => [...visualExtensions(), Card, Citation], []);
+  const live = useRef({ paths, notify, t });
+  live.current = { paths, notify, t };
   const editor = useEditor(
     {
       extensions,
@@ -96,6 +112,46 @@ export default function TagDocumentView({
           'aria-multiline': 'true',
           'aria-label': t('Visual document editor'),
           spellcheck: String(settings.visualSpellcheck),
+        },
+        handleDOMEvents: {
+          dragover(_view, event) {
+            if (!hasNoteDrag(event.dataTransfer)) {
+              return false;
+            }
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'copy';
+            return true;
+          },
+        },
+        handleDrop(view, event) {
+          const target = draggedNotePath(event.dataTransfer, live.current.paths);
+          if (!target) {
+            return false;
+          }
+          event.preventDefault();
+          const position = view.posAtCoords({ left: event.clientX, top: event.clientY });
+          if (!position) {
+            live.current.notify(live.current.t('Could not insert a link at the drop position.'));
+            return true;
+          }
+          try {
+            draggedNoteLink(target);
+          } catch (error) {
+            live.current.notify(live.current.t(error.message));
+            return true;
+          }
+          const inserted = editorRef.current
+            ?.chain()
+            .insertContentAt(position.pos, {
+              type: 'wikiLink',
+              attrs: { target, heading: '', alias: '', embed: false },
+            })
+            .focus()
+            .run();
+          if (!inserted) {
+            live.current.notify(live.current.t('Could not insert a link at the drop position.'));
+          }
+          return true;
         },
         handleClick(_view, _position, event) {
           const link = event.target.closest('[data-wiki-link]');
@@ -175,6 +231,10 @@ export default function TagDocumentView({
           ]
         : [],
   });
+  const selectionPosition = useEditorState({
+    editor,
+    selector: ({ editor: current }) => current?.state.selection.from ?? null,
+  });
   useEffect(() => {
     if (!editor || !parsed.document || content === lastSaved.current) {
       return;
@@ -182,6 +242,99 @@ export default function TagDocumentView({
     editor.commands.setContent(parsed.document.content, { emitUpdate: false });
     lastSaved.current = content;
   }, [content, editor, parsed]);
+  useEffect(() => {
+    if (!parsed.document) {
+      onCursorStats(null);
+      return;
+    }
+    try {
+      const stats = tagDocumentStats(content);
+      let profile = null;
+      let calibrationError = '';
+      try {
+        profile = calibrateReading(settings.readingSamples);
+      } catch (error) {
+        calibrationError = error.message;
+      }
+      const assessment = readingAssessment(stats, settings.syllablesPerMinute || 375, profile);
+      const parts = {
+        cards: t('{count} cards', { count: stats.cards }),
+        words: t('{count} words', { count: stats.words }),
+        highlighted: t('{count} highlighted (~{time} read)', {
+          count: stats.highlighted,
+          time: formatDuration(assessment.seconds),
+        }),
+        estimate: t(profile ? 'Personal speech estimate' : 'Default speech estimate'),
+      };
+      if (assessment.readingEase !== null) {
+        parts.readability = t('Readability {score} / effort {effort}', {
+          score: assessment.readingEase.toFixed(0),
+          effort: assessment.effort.toFixed(0),
+        });
+      }
+      if (calibrationError) {
+        parts.error = calibrationError;
+      }
+      if (mode === 'visual' && editor && selectionPosition !== null) {
+        const card = selectedCard(editor.state.selection);
+        if (card) {
+          const cardSource = serializeTagDocument({
+            ...parsed.document,
+            content: { type: 'doc', content: [card.toJSON()] },
+          });
+          const cardStats = tagDocumentStats(cardSource);
+          const heading = card.content.content.find((node) => node.type.name === 'heading');
+          parts.section = t('“{title}”: {count} hl / ~{time}', {
+            title: heading?.textContent.slice(0, 30) || t('Card'),
+            count: cardStats.highlighted,
+            time: formatDuration(
+              readingAssessment(cardStats, settings.syllablesPerMinute || 375, profile).seconds
+            ),
+          });
+        }
+      }
+      onCursorStats(parts);
+    } catch (error) {
+      onCursorStats({ error: error.message });
+    }
+  }, [
+    content,
+    editor,
+    mode,
+    onCursorStats,
+    parsed.document,
+    selectionPosition,
+    settings.readingSamples,
+    settings.syllablesPerMinute,
+    t,
+  ]);
+  useEffect(() => () => onCursorStats(null), [onCursorStats]);
+  const completedJump = useRef(null);
+  useEffect(() => {
+    if (!jump || completedJump.current === jump || !parsed.document) {
+      return;
+    }
+    if (mode === 'edit') {
+      setMode('visual');
+      return;
+    }
+    if (!editor) {
+      return;
+    }
+    const headings = tagDocumentOutline(content);
+    const target =
+      headings.find((item) => item.position === jump.position && item.text === jump.heading) ||
+      headings.find((item) => slugify(item.text) === slugify(jump.heading || ''));
+    completedJump.current = jump;
+    if (target) {
+      editor
+        .chain()
+        .focus()
+        .setTextSelection(target.position + 1)
+        .scrollIntoView()
+        .run();
+    }
+  }, [jump, content, editor, mode, parsed.document, setMode]);
   const commitTitle = () => {
     const next = title.trim();
     if (!next || next === baseName(path) || renameSubmitting) {
@@ -262,6 +415,17 @@ export default function TagDocumentView({
             <option value='read'>{t('Read')}</option>
           </select>
           <button onClick={onExport}>{t('Export')}</button>
+          {mode === 'read' && (
+            <button
+              className={`icon-btn${highlightOnly ? ' active' : ''}`}
+              aria-label={t('Show highlighted text only')}
+              aria-pressed={highlightOnly}
+              title={t('Show highlighted text only')}
+              onClick={() => setHighlightOnly(!highlightOnly)}
+            >
+              <Icon name='highlighter' />
+            </button>
+          )}
           {mode === 'visual' && parsed.document && (
             <>
               <button
@@ -409,7 +573,9 @@ export default function TagDocumentView({
                 {t('Could not save document edits: {error}', { error: saveError })}
               </div>
             )}
-            <div className='visual-editor'>
+            <div
+              className={`visual-editor${mode === 'read' && highlightOnly ? ' highlighted-reading' : ''}`}
+            >
               {mode === 'visual' && editor && settings.visualToolbar && (
                 <EditorToolbar
                   items={toolbarItems}

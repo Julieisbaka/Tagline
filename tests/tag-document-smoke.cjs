@@ -29,7 +29,17 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     metadata: { tags: ['policy'] },
     content: {
       type: 'doc',
-      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Original evidence' }] }],
+      content: [
+        { type: 'paragraph', content: [{ type: 'text', text: 'Original evidence' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Plan A' }] },
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'Hidden ' },
+            { type: 'text', text: 'Visible', marks: [{ type: 'highlight' }] },
+          ],
+        },
+      ],
     },
   };
   await fs.writeFile(path.join(vault, 'Evidence.tagdoc'), JSON.stringify(original));
@@ -92,6 +102,13 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         await wait('!!document.querySelector(\'.tree-item[title="Evidence.tagdoc"]\')');
         await js('document.querySelector(\'.tree-item[title="Evidence.tagdoc"]\').click()');
         await wait("!!document.querySelector('.visual-document p')");
+        await wait("document.querySelector('.status-bar')?.textContent.includes('4 words')");
+        await js("document.querySelector('.panel-tabs [title=Outline]').click()");
+        await wait("document.querySelector('.outline-item')?.textContent === 'Plan A'");
+        await js("document.querySelector('.outline-item').click()");
+        await wait(
+          "window.getSelection()?.anchorNode?.parentElement?.closest('h2')?.textContent === 'Plan A'"
+        );
         await wait('!!document.querySelector(\'[data-editor-action="cite"]\')');
         await js(`(() => {
           document.querySelector('.visual-document').focus();
@@ -159,6 +176,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           (button) => button.textContent.trim() === 'Insert card'
         )).click()`);
         await wait('!!document.querySelector(".visual-document [data-tagline-card]")');
+        await wait("document.querySelector('.status-bar')?.textContent.includes('1 cards')");
         await js(`([...document.querySelectorAll('.note-actions button')].find(
           (button) => button.textContent.trim() === 'Insert citation'
         )).click()`);
@@ -368,6 +386,32 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           await js("document.querySelector('.visual-document strong').textContent"),
           'Original evidence'
         );
+        await js('document.querySelector(\'[aria-label="Show highlighted text only"]\').click()');
+        await wait("!!document.querySelector('.highlighted-reading .visual-document mark')");
+        assert.equal(
+          await js(
+            "getComputedStyle(document.querySelector('.highlighted-reading .visual-document p:has(mark)')).fontSize"
+          ),
+          '0px'
+        );
+        assert.notEqual(
+          await js(
+            "getComputedStyle(document.querySelector('.highlighted-reading .visual-document mark')).fontSize"
+          ),
+          '0px'
+        );
+        await js('document.querySelector(\'[aria-label="Show highlighted text only"]\').click()');
+        await wait(
+          "document.querySelector('[aria-label=\"Show highlighted text only\"]')?.getAttribute('aria-pressed') === 'false'"
+        );
+        await js('document.querySelector(\'[aria-label="Show highlighted text only"]\').focus()');
+        const highlightModifiers = [process.platform === 'darwin' ? 'meta' : 'control', 'shift'];
+        wc.sendInputEvent({ type: 'keyDown', keyCode: 'H', modifiers: highlightModifiers });
+        wc.sendInputEvent({ type: 'keyUp', keyCode: 'H', modifiers: highlightModifiers });
+        await wait(
+          "document.querySelector('[aria-label=\"Show highlighted text only\"]')?.getAttribute('aria-pressed') === 'true'"
+        );
+        await js('document.querySelector(\'[aria-label="Show highlighted text only"]\').click()');
 
         await js(`(() => {
           const select = document.querySelector('[aria-label="Editor mode"]');

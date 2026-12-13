@@ -203,3 +203,18 @@ export function tagDocumentSearchData(source) {
 export function tagDocumentText(source) {
   return tagDocumentSearchData(source).text;
 }
+
+export function tagDocumentOutline(source) {
+  const document = schema.nodeFromJSON(parseTagDocument(source).content);
+  const headings = [];
+  document.descendants((node, position) => {
+    if (node.type.name === 'heading') {
+      headings.push({
+        level: node.attrs.level,
+        text: tagDocumentNodeText(node),
+        position,
+      });
+    }
+  });
+  return headings;
+}

@@ -89,6 +89,7 @@ test('JSON document export is available without re-enabling Markdown-only comman
   });
   assert.ok(list.some((item) => item.id === 'export-note'));
   assert.ok(list.some((item) => item.id === 'test-hypothesis'));
+  assert.ok(list.some((item) => item.id === 'highlight-only'));
   assert.ok(list.some((item) => item.id === 'read-mode'));
   assert.equal(
     buildCommands({
@@ -96,9 +97,7 @@ test('JSON document export is available without re-enabling Markdown-only comman
       isMarkdown: false,
       isTagDocument: false,
       canExport: false,
-    }).some(
-      (item) => item.id === 'export-note'
-    ),
+    }).some((item) => item.id === 'export-note'),
     false
   );
 });

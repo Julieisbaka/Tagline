@@ -80,6 +80,16 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           file: 'Climate.md',
           subpath: '#Missing',
         },
+        {
+          id: 'structured',
+          type: 'file',
+          x: 660,
+          y: 0,
+          width: 200,
+          height: 160,
+          file: 'Climate.tagdoc',
+          subpath: '#Evidence',
+        },
       ],
       edges: [],
     })
@@ -87,6 +97,35 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   await fs.writeFile(
     path.join(vault, 'Climate.md'),
     '# Before\n\n> ## Quote\n> Quote body\n\n- ## List\n  List body\n\n- ## End\n  End body\n\n# Quote\nLater duplicate\n'
+  );
+  await fs.writeFile(
+    path.join(vault, 'Climate.tagdoc'),
+    JSON.stringify({
+      type: 'tagline-document',
+      version: 1,
+      metadata: {},
+      content: {
+        type: 'doc',
+        content: [
+          { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Before' }] },
+          {
+            type: 'card',
+            content: [
+              {
+                type: 'heading',
+                attrs: { level: 2 },
+                content: [{ type: 'text', text: 'Evidence' }],
+              },
+              {
+                type: 'paragraph',
+                content: [{ type: 'text', text: 'Structured evidence', marks: [{ type: 'bold' }] }],
+              },
+            ],
+          },
+          { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'After' }] },
+        ],
+      },
+    })
   );
   await fs.writeFile(
     path.join(profile, 'config.json'),
@@ -171,7 +210,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         win.show({ focus: false });
         await wait("!!document.querySelector('.onboarding-skip')");
         await js("document.querySelector('.onboarding-skip').click()");
-        await wait("document.querySelectorAll('.tree-item').length === 3");
+        await wait("document.querySelectorAll('.tree-item').length === 4");
         await click('.tree-item', 'Sections');
         await wait(
           "document.querySelector('[data-node-id=\"list\"] .canvas-node-preview')?.textContent.includes('List body')"
@@ -184,6 +223,18 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         assert.doesNotMatch(previews[1], /Quote body|End body|Later duplicate/);
         assert.match(previews[2], /Before/);
         assert.match(previews[2], /Later duplicate/);
+        assert.equal(
+          await js(
+            'document.querySelector(\'[data-node-id="structured"] .canvas-node-preview strong\')?.textContent'
+          ),
+          'Structured evidence'
+        );
+        assert.doesNotMatch(
+          await js(
+            'document.querySelector(\'[data-node-id="structured"] .canvas-node-preview\').textContent'
+          ),
+          /Before|After/
+        );
         const refresh = async (duration) => {
           reloadDelay = duration;
           const calls = refreshCalls;
