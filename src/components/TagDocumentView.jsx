@@ -321,6 +321,13 @@ export default function TagDocumentView({
     if (!editor) {
       return;
     }
+    if (Number.isInteger(jump.position) && !jump.heading) {
+      completedJump.current = jump;
+      if (jump.position >= 0 && jump.position <= editor.state.doc.content.size) {
+        editor.chain().focus().setTextSelection(jump.position).scrollIntoView().run();
+      }
+      return;
+    }
     const headings = tagDocumentOutline(content);
     const target =
       headings.find((item) => item.position === jump.position && item.text === jump.heading) ||

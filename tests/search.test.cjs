@@ -29,6 +29,18 @@ test('search reads JSON document text rather than serialized markup and reports 
   const index = { tags: {} };
   assert.equal(searchVault(contents, index, '"grid resilience"')[0].path, 'Energy.tagdoc');
   assert.equal(searchVault(contents, index, 'smith')[0].matches[0].line, undefined);
+  const first = searchVault(contents, index, 'smith')[0].matches[0];
+  const second = searchVault(contents, index, 'resilience')[0].matches[0];
+  assert.ok(Number.isInteger(first.position));
+  assert.ok(second.position > first.position);
+  const { makeJump } = await import('../src/lib/search/jump.js');
+  assert.equal(makeJump('Energy.tagdoc', second, 1).position, second.position);
+  const { mergeHybridResults } = await import('../src/lib/search/search.js');
+  const hybrid = mergeHybridResults(
+    [],
+    [{ path: 'Energy.tagdoc', line: 1, position: second.position, text: second.text, score: 0.8 }]
+  );
+  assert.equal(hybrid[0].matches[0].position, second.position);
   assert.equal(searchVault(contents, index, 'tag:policy grid')[0].path, 'Energy.tagdoc');
   assert.deepEqual(searchVault(contents, index, '-tag:policy grid'), []);
   assert.deepEqual(filterSearchDocuments(contents, index, '"grid resilience"'), {

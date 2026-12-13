@@ -200,6 +200,32 @@ export function tagDocumentSearchData(source) {
   return { text, tags: document.metadata.tags, links };
 }
 
+export function tagDocumentSearchPositions(source) {
+  const document = schema.nodeFromJSON(parseTagDocument(source).content);
+  const text = tagDocumentNodeText(document);
+  const positions = new Map();
+  let offset = 0;
+  let line = 0;
+  document.descendants((node, position) => {
+    if (!node.isTextblock) {
+      return;
+    }
+    const block = tagDocumentNodeText(node);
+    if (!block) {
+      return false;
+    }
+    const start = text.indexOf(block, offset);
+    if (start >= 0) {
+      line += (text.slice(offset, start).match(/\n/g) || []).length;
+      block.split('\n').forEach((_, index) => positions.set(line + index, position + 1));
+      line += (block.match(/\n/g) || []).length;
+      offset = start + block.length;
+    }
+    return false;
+  });
+  return positions;
+}
+
 export function tagDocumentText(source) {
   return tagDocumentSearchData(source).text;
 }

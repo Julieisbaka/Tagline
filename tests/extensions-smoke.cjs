@@ -41,6 +41,8 @@ tagline.commands.register('capabilities', async () => {
   await tagline.storage.set('selectionCheck', (await tagline.editor.tiptap.getSnapshot()).selection);
   await tagline.storage.set('helperCheck', await tagline.helpers.path.join('Folder', '..', 'Card.tagdoc'));
   await tagline.storage.set('tagdocHelperCheck', await tagline.helpers.vault.isTagDocument('Card.tagdoc'));
+  const documentSource = JSON.stringify({ type: 'tagline-document', version: 1, metadata: {}, content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Structured evidence' }] }] } });
+  await tagline.storage.set('documentHelperCheck', await tagline.helpers.document.text(documentSource));
   await tagline.storage.set('textCheck', await tagline.helpers.markdown.toText('**Evidence**'));
   await tagline.storage.set('helperLibraryCheck', {
     slug: await tagline.helpers.markdown.slugify('Climate Impact'),
@@ -788,6 +790,7 @@ tagline.commands.register('save-checks', async () => {
         assert.deepEqual(capabilities.selectionEvent.selection, capabilities.selectionCheck);
         assert.equal(capabilities.helperCheck, 'Card.tagdoc');
         assert.equal(capabilities.tagdocHelperCheck, true);
+        assert.equal(capabilities.documentHelperCheck, 'Structured evidence');
         assert.equal(capabilities.textCheck, 'Evidence');
         assert.deepEqual(capabilities.helperLibraryCheck, {
           slug: 'climate-impact',

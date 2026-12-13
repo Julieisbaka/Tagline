@@ -10,7 +10,7 @@ import {
 import { flowDocument } from '../flow/flowText.js';
 import { parseCanvas } from '../canvas/canvas.js';
 import { headingText } from '../markdown/markdown.js';
-import { tagDocumentSearchData } from '../editor/tagDocument.js';
+import { tagDocumentSearchData, tagDocumentSearchPositions } from '../editor/tagDocument.js';
 
 /**
  * Fold accents and case for locale-independent search matching.
@@ -161,7 +161,7 @@ function searchDocuments(contents) {
     }
     try {
       const { text, tags } = tagDocumentSearchData(raw);
-      return [[path, text, normalizeMetadataTags(tags)]];
+      return [[path, text, normalizeMetadataTags(tags), tagDocumentSearchPositions(raw)]];
     } catch (error) {
       console.warn(`Could not index ${path}: ${error.message}`);
       return [];
@@ -214,7 +214,7 @@ function matchesConstraints(
 /** Prepare a snapshot once per vault-content change, not once per keystroke. */
 export function createSearchEngine(contents, index) {
   const prepared = new Map(
-    searchDocuments(contents).map(([path, content, tags]) => {
+    searchDocuments(contents).map(([path, content, tags, positions]) => {
       const labels = headingLabels(path, content);
       const searchable = `${content}\n${[...labels.values()].join('\n')}`;
       const tokens = words(searchable);
@@ -226,6 +226,7 @@ export function createSearchEngine(contents, index) {
       const lines = content.split('\n').map((text, line) => ({
         text: labels.get(line) ?? text,
         line,
+        position: positions?.get(line),
         heading: labels.has(line) || /^#{1,6}\s/.test(text),
         normalized: fold(`${text} ${labels.get(line) ?? ''}`),
       }));
@@ -349,7 +350,7 @@ function rankDocuments(documents, alternatives, maxResults, matchAll) {
       }
       const headingTerms = new Set();
       const passages = lines
-        .map(({ text, line, normalized, heading }) => {
+        .map(({ text, line, position, normalized, heading }) => {
           const found = matchedTerms.filter((term) => normalized.includes(term));
           const count = found.length;
           if (heading) {
@@ -358,13 +359,20 @@ function rankDocuments(documents, alternatives, maxResults, matchAll) {
           const positions = found.map((term) => normalized.indexOf(term));
           const span = count > 1 ? Math.max(...positions) - Math.min(...positions) : 0;
           const proximity = count > 1 ? count / (1 + span / 80) : 0;
-          return { line, text, weight: count + proximity + (heading ? 0.5 : 0), proximity };
+          return {
+            line,
+            position,
+            text,
+            weight: count + proximity + (heading ? 0.5 : 0),
+            proximity,
+          };
         })
         .filter((m) => m.weight >= 1)
         .sort((a, b) => b.weight - a.weight || a.line - b.line);
       rank += (passages[0]?.proximity || 0) * 2;
-      const matches = passages.slice(0, 4).map(({ line, text }) => ({
+      const matches = passages.slice(0, 4).map(({ line, position, text }) => ({
         line: isTagDocument(path) ? undefined : line,
+        ...(position === undefined ? {} : { position }),
         text,
       }));
       rank += headingTerms.size * 2;
@@ -491,7 +499,13 @@ export function mergeHybridResults(
       const matches =
         source === 'keyword'
           ? result.matches
-          : [{ line: isTagDocument(result.path) ? undefined : result.line, text: result.text }];
+          : [
+              {
+                line: isTagDocument(result.path) ? undefined : result.line,
+                ...(result.position === undefined ? {} : { position: result.position }),
+                text: result.text,
+              },
+            ];
       for (const match of matches) {
         if (
           item.matches.length < 4 &&

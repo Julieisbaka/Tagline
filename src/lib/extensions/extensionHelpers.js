@@ -25,6 +25,13 @@ import {
   suggestCanvasFiles,
 } from '../canvas/canvas.js';
 import { cardStats, formatDuration, getSectionAt, spokenEvidence } from '../evidence/card.js';
+import {
+  parseTagDocument,
+  serializeTagDocument,
+  tagDocumentOutline,
+  tagDocumentSearchData,
+} from '../editor/tagDocument.js';
+import { tagDocumentSpeechText, tagDocumentStats } from '../speech/tagDocumentSpeech.js';
 import { createCitation, spokenCitations } from '../evidence/citation.js';
 import {
   expandTwoDigitYear,
@@ -77,6 +84,20 @@ import { extensionUtilityHelper } from './extensionUtilityHelpers.js';
  */
 export function extensionHelper(method, args) {
   switch (method) {
+    case 'helpers.document.parse':
+      return parseTagDocument(requireHelperText(args[0], 'Document'));
+    case 'helpers.document.serialize':
+      return requireHelperText(serializeTagDocument(args[0]), 'Document');
+    case 'helpers.document.text':
+      return tagDocumentSearchData(requireHelperText(args[0], 'Document')).text;
+    case 'helpers.document.outline':
+      return tagDocumentOutline(requireHelperText(args[0], 'Document'));
+    case 'helpers.document.links':
+      return tagDocumentSearchData(requireHelperText(args[0], 'Document')).links;
+    case 'helpers.document.stats':
+      return tagDocumentStats(requireHelperText(args[0], 'Document'));
+    case 'helpers.document.spokenText':
+      return tagDocumentSpeechText(requireHelperText(args[0], 'Document'), args[1]);
     case 'helpers.countdown.remainingAt':
       if (!Number.isFinite(args[0]) || !Number.isFinite(args[1] ?? Date.now())) {
         throw new Error('Deadline and current time must be finite timestamps.');

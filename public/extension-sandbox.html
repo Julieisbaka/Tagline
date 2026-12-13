@@ -426,6 +426,15 @@
             fuzzyScore: (query, text) => call('helpers.vault.fuzzyScore', query, text),
           }),
           path: paths,
+          document: Object.freeze({
+            parse: (source) => call('helpers.document.parse', source),
+            serialize: (document) => call('helpers.document.serialize', document),
+            text: (source) => call('helpers.document.text', source),
+            outline: (source) => call('helpers.document.outline', source),
+            links: (source) => call('helpers.document.links', source),
+            stats: (source) => call('helpers.document.stats', source),
+            spokenText: (source, scope) => call('helpers.document.spokenText', source, scope),
+          }),
           markdown: Object.freeze({
             /** Convert Markdown to readable plain text. @returns {Promise<string>} */
             toText: (markdown) => call('helpers.markdown.toText', markdown),

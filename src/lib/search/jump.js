@@ -13,5 +13,11 @@
  */
 export function makeJump(path, line, now = Date.now()) {
   const payload = line && typeof line === 'object' ? line : { line };
-  return { path, line: payload.line, cellMap: payload.cellMap, n: now };
+  return {
+    path,
+    line: payload.line,
+    cellMap: payload.cellMap,
+    ...(payload.position === undefined ? {} : { position: payload.position }),
+    n: now,
+  };
 }

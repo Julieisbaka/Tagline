@@ -103,6 +103,23 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         await js('document.querySelector(\'.tree-item[title="Evidence.tagdoc"]\').click()');
         await wait("!!document.querySelector('.visual-document p')");
         await wait("document.querySelector('.status-bar')?.textContent.includes('4 words')");
+        await js(`window.dispatchEvent(new KeyboardEvent('keydown', {
+          key: 'F', shiftKey: true, ctrlKey: ${process.platform !== 'darwin'},
+          metaKey: ${process.platform === 'darwin'}, bubbles: true
+        }))`);
+        await wait("!!document.querySelector('.search .palette-input')");
+        await js(`(() => {
+          const input = document.querySelector('.search .palette-input');
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Visible');
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        })()`);
+        await wait("document.querySelector('.search-line')?.textContent.includes('Visible')");
+        await js("document.querySelector('.search-line').click()");
+        await wait(`(() => {
+          const node = window.getSelection()?.anchorNode;
+          return (node?.nodeType === 1 ? node : node?.parentElement)
+            ?.closest('p')?.textContent.includes('Visible');
+        })()`);
         await js("document.querySelector('.panel-tabs [title=Outline]').click()");
         await wait("document.querySelector('.outline-item')?.textContent === 'Plan A'");
         await js("document.querySelector('.outline-item').click()");

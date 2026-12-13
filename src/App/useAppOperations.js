@@ -64,7 +64,11 @@ export function useAppOperations({
         // the preview can scroll to the target line.
         setModes((s) => ({
           ...s,
-          [path]: isMarkdown(path) ? 'read' : isFlow(path) ? 'visual' : 'edit',
+          [path]: isMarkdown(path)
+            ? 'read'
+            : isFlow(path) || isTagDocument(path)
+              ? 'visual'
+              : 'edit',
         }));
         setJump(makeJump(path, line));
       }

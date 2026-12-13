@@ -9,8 +9,9 @@ import {
   parseQuery,
   searchExcerpt,
 } from '../../lib/search/search.js';
-import { displayName, isFlow } from '../../lib/vault/vault.js';
+import { displayName, isFlow, isTagDocument } from '../../lib/vault/vault.js';
 import { flowDocument } from '../../lib/flow/flowText.js';
+import { tagDocumentSearchPositions } from '../../lib/editor/tagDocument.js';
 import ModalBackdrop from './ModalBackdrop.jsx';
 import ExtensionSurface from '../ExtensionSurface.jsx';
 
@@ -92,7 +93,16 @@ export default function SearchModal({
         maxResults: HYBRID_CANDIDATE_LIMIT,
       });
       if (id === requestId.current) {
-        setSemanticResults(results);
+        setSemanticResults(
+          results.map((result) =>
+            isTagDocument(result.path)
+              ? {
+                  ...result,
+                  position: tagDocumentSearchPositions(contents[result.path]).get(result.line),
+                }
+              : result
+          )
+        );
       }
     } catch (e) {
       if (id === requestId.current) {
@@ -155,11 +165,15 @@ export default function SearchModal({
   }, [mode, results, semanticResults, maxResults]);
   const terms = parseQuery(query).terms;
 
-  const openResult = (event, path, line) => {
+  const openResult = (event, path, match) => {
     // For flow documents the synthetic search line maps back to a cell; pass
     // that map so FlowEditor can focus the cell instead of just opening the file.
     const cellMap = isFlow(path) ? flowDocument(contents[path] || '').cellMap : undefined;
-    onOpen(path, event.ctrlKey || event.metaKey, { line, cellMap });
+    onOpen(path, event.ctrlKey || event.metaKey, {
+      line: match?.line,
+      position: match?.position,
+      cellMap,
+    });
     onClose();
   };
   const navigate = (event) => {
@@ -208,7 +222,7 @@ export default function SearchModal({
                 runSemantic();
               }
               if (e.key === 'Enter' && mode === 'text' && displayed.length) {
-                openResult(e, displayed[0].path, displayed[0].matches[0]?.line);
+                openResult(e, displayed[0].path, displayed[0].matches[0]);
               }
             }}
           />
@@ -285,7 +299,7 @@ export default function SearchModal({
                   <button
                     type='button'
                     className='search-file'
-                    onClick={(e) => openResult(e, r.path, r.matches[0]?.line)}
+                    onClick={(e) => openResult(e, r.path, r.matches[0])}
                   >
                     {displayName(r.path, true, showMarkdownExtension)}{' '}
                     <span className='palette-detail'>{r.path}</span>
@@ -309,12 +323,12 @@ export default function SearchModal({
                       </span>
                     )}
                   </button>
-                  {r.matches.map((m) => (
+                  {r.matches.map((m, index) => (
                     <button
                       type='button'
-                      key={m.line}
+                      key={m.line ?? m.position ?? index}
                       className='search-line'
-                      onClick={(e) => openResult(e, r.path, m.line)}
+                      onClick={(e) => openResult(e, r.path, m)}
                     >
                       {searchExcerpt(m.text.trim(), r.matchedTerms || terms).map((part, i) =>
                         part.match ? <mark key={i}>{part.text}</mark> : part.text

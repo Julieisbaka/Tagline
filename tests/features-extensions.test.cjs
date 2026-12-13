@@ -91,6 +91,45 @@ test('extension capabilities validate selection, command, helper, event and UI c
     requirePayload,
   } = await import('../src/lib/extensions/extensionCapabilities.js');
   const cardMarkdown = '#### Climate impact\n\n**Smith 2024**\n\n==The impact is significant.==';
+  const source = JSON.stringify({
+    type: 'tagline-document',
+    version: 1,
+    metadata: {},
+    content: {
+      type: 'doc',
+      content: [
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Climate' }] },
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: 'Evidence', marks: [{ type: 'highlight' }] }],
+        },
+      ],
+    },
+  });
+  assert.equal(extensionHelper('helpers.document.parse', [source]).type, 'tagline-document');
+  assert.equal(extensionHelper('helpers.document.text', [source]), 'Climate\nEvidence');
+  assert.equal(extensionHelper('helpers.document.outline', [source])[0].text, 'Climate');
+  assert.equal(extensionHelper('helpers.document.spokenText', [source, 'evidence']), 'Evidence');
+  assert.equal(extensionHelper('helpers.document.stats', [source]).highlighted, 1);
+  assert.throws(() => extensionHelper('helpers.document.parse', ['{}']), /document type/i);
+  const documentHost = new ExtensionHost({ permissions: [] }, '', {});
+  assert.equal(await documentHost.handle('helpers.document.text', [source]), 'Climate\nEvidence');
+  const templateHost = new ExtensionHost({ permissions: ['vault:read'] }, '', {
+    list: async () => ['Templates/Case.tagdoc', 'Templates/Old.md', 'Other/Case.tagdoc'],
+    read: async (path) => path,
+  });
+  assert.deepEqual(await templateHost.handle('helpers.templates.list', ['Templates']), [
+    'Templates/Case.tagdoc',
+    'Templates/Old.md',
+  ]);
+  assert.equal(
+    await templateHost.handle('helpers.templates.read', ['Templates/Case.tagdoc']),
+    'Templates/Case.tagdoc'
+  );
+  await assert.rejects(
+    documentHost.handle('helpers.templates.read', ['Templates/Case.tagdoc']),
+    /Permission/
+  );
   assert.equal(extensionHelper('helpers.markdown.slugify', ['Climate Impact']), 'climate-impact');
   assert.equal(extensionHelper('helpers.countdown.remainingAt', [20_000, 10_000]), 10);
   assert.equal(extensionHelper('helpers.language.system', [['es-MX', 'en']]), 'es');

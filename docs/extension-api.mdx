@@ -459,6 +459,9 @@ Pure helpers require no permission. Path helpers normalize vault-relative paths 
 
 ```js
 const path = await tagline.helpers.path.join('Research', 'Energy.tagdoc');
+const document = await tagline.helpers.document.parse(source);
+const headings = await tagline.helpers.document.outline(source);
+const evidence = await tagline.helpers.document.spokenText(source, 'evidence');
 const text = await tagline.helpers.markdown.toText('**Evidence**');
 const outline = await tagline.helpers.markdown.outline('# Case\n\n#### Card');
 const metadata = await tagline.helpers.markdown.frontmatter(markdown);
@@ -474,6 +477,7 @@ const templateText = await tagline.helpers.templates.read(templatePaths[0]);
 ```
 
 - **Markdown:** `toText`, `frontmatter`, `slugify`, `outline`, `extractLinks`, and `resolveLink(target, paths)`. Frontmatter returns `{ data, body, prefix }`; invalid YAML rejects. Outline line numbers are zero-based and include frontmatter lines.
+- **Tagline documents:** `document.parse`, `serialize`, `text`, `outline`, `links`, `stats`, and `spokenText(source, scope)` operate on validated `.tagdoc` JSON. Scope is `full` or `evidence`; outline positions are ProseMirror positions, not JSON line numbers.
 - **Cards and speech:** `cards.getAt`, `cards.stats`, `cards.spokenEvidence`, `cards.formatDuration`, `speech.analyze`, and `speech.estimate(text, wordsPerMinute = 250)`.
 - **Other helpers:** `templates.fill`, `citations.create`, `search.fuzzyScore`, `countdown.remainingAt`, `language.system`/`initial`, `keybindings.valid`/`display`, and layout normalization/movement helpers.
 - **Structured data:** canvas and flow parse/serialize/create helpers; folder path normalization; frontmatter helpers; calendar date/grid helpers; vault path/index/link helpers; and NLI premise, hypothesis, and label helpers.
@@ -491,7 +495,7 @@ const templateText = await tagline.helpers.templates.read(templatePaths[0]);
 | `countdown`, `language`, `keybindings`, `layout` | Deadline countdown; built-in and extension-contributed language selection; shortcut validation/display; ribbon and workspace item normalization/movement.                                                                                                         |
 | `nli`                                            | `premise`, `hypotheses`, `label` for preparing text and mapping probabilities to Tagline entailment labels.                                                                                                                                                       |
 
-`templates.fill(template, title, context)` recognizes `{{date}}`, `{{time}}` (both local time, with optional formats such as `{{date:dddd, MMMM D}}` or `{{time:hh:mm A}}`), `{{title}}`, `{{path}}`, `{{content}}`, and `{{properties}}`. Pass a target vault-relative path and full Markdown content in `context`; content expands to the body without frontmatter and properties to the original YAML without delimiter lines. Pass `context.vars`, an object of string values (at most 100), to fill custom placeholders such as `{{author}}`; built-in names cannot be overridden. Values substitute literally in one pass, omitted values become empty strings, and unknown placeholders remain unchanged. `templates.list(folder?)` returns Markdown template paths from the configured template folder (or `folder`), and `templates.read(path)` returns a template's text; both require the `vault:read` permission.
+`templates.fill(template, title, context)` recognizes `{{date}}`, `{{time}}` (both local time, with optional formats such as `{{date:dddd, MMMM D}}` or `{{time:hh:mm A}}`), `{{title}}`, `{{path}}`, `{{content}}`, and `{{properties}}`. Pass a target vault-relative path and full Markdown content in `context`; content expands to the body without frontmatter and properties to the original YAML without delimiter lines. Pass `context.vars`, an object of string values (at most 100), to fill custom placeholders such as `{{author}}`; built-in names cannot be overridden. Values substitute literally in one pass, omitted values become empty strings, and unknown placeholders remain unchanged. `templates.list(folder?)` returns Markdown and `.tagdoc` paths from the configured template folder (or `folder`), and `templates.read(path)` returns the file contents; both require the `vault:read` permission. `fill` remains a text helper and does not safely substitute values into serialized JSON.
 
 Additional bounds include 10,000 supplied paths for link resolution; 10,000 document paths and 1,000,000 total text characters; 1,000 entries for layout catalogs and ID arrays; 10,000 folder-tree nodes and 100 levels; and 100,000 flow cells. Speech estimates accept 50 - 1,000 words per minute, and calibration accepts up to 100 validated samples.
 

@@ -108,14 +108,16 @@ export function templateFolderName(settings) {
 }
 
 /**
- * Filter vault paths down to Markdown templates in the template folder.
+ * Filter vault paths down to document templates in the template folder.
  * @param {string[]} paths
  * @param {string} folder
  * @returns {string[]}
  */
 export function templatePaths(paths, folder) {
   const prefix = `${folder.toLowerCase()}/`;
-  return paths.filter((p) => p.toLowerCase().startsWith(prefix) && /\.md$/i.test(p)).sort();
+  return paths
+    .filter((p) => p.toLowerCase().startsWith(prefix) && /\.(md|tagdoc)$/i.test(p))
+    .sort();
 }
 
 /**

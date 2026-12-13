@@ -474,6 +474,13 @@ export class ExtensionHost {
       case 'helpers.nli.hypotheses':
       case 'helpers.nli.label':
       case 'helpers.markdown.toText':
+      case 'helpers.document.parse':
+      case 'helpers.document.serialize':
+      case 'helpers.document.text':
+      case 'helpers.document.outline':
+      case 'helpers.document.links':
+      case 'helpers.document.stats':
+      case 'helpers.document.spokenText':
       case 'helpers.markdown.frontmatter':
       case 'helpers.markdown.slugify':
       case 'helpers.markdown.outline':
@@ -683,8 +690,8 @@ export class ExtensionHost {
       case 'helpers.templates.read': {
         this.require('vault:read');
         const path = requireText(args[0], 'Path', 1000);
-        if (!/\.md$/i.test(path)) {
-          throw new Error('Templates must be Markdown files.');
+        if (!/\.(md|tagdoc)$/i.test(path)) {
+          throw new Error('Templates must be Markdown or Tagline document files.');
         }
         return b.read(path);
       }
