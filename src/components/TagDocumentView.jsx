@@ -9,6 +9,7 @@ import {
   tagDocumentOutline,
 } from '../lib/editor/tagDocument.js';
 import { visualExtensions } from '../lib/editor/visualExtensions.js';
+import { renderTagDocumentHtml } from '../lib/editor/renderTagDocument.js';
 import { slugify } from '../lib/markdown/markdown.js';
 import { calibrateReading, readingAssessment } from '../lib/speech/readTime.js';
 import { tagDocumentStats } from '../lib/speech/tagDocumentSpeech.js';
@@ -21,6 +22,7 @@ import EditorToolbar from './EditorToolbar.jsx';
 import Icon from './Icon.jsx';
 import JsonEditor from './JsonEditor.jsx';
 import NoteProperties from './NoteProperties.jsx';
+import NoteSplitter from './NoteSplitter.jsx';
 import VisualFindReplace from './VisualFindReplace.jsx';
 import ModalBackdrop from './dialogs/ModalBackdrop.jsx';
 
@@ -61,6 +63,9 @@ export default function TagDocumentView({
   paths,
   onSendCard,
   onVisualEditorReady,
+  tabId,
+  tabLayout,
+  onTabLayoutChange,
 }) {
   const { t } = useI18n();
   const [title, setTitle] = useState(() => baseName(path));
@@ -73,6 +78,25 @@ export default function TagDocumentView({
   const [speechCard, setSpeechCard] = useState(null);
   const [speechTarget, setSpeechTarget] = useState('');
   const [speechError, setSpeechError] = useState('');
+  const split = tabLayout?.split === true && mode !== 'read';
+  const splitPosition = Math.max(20, Math.min(80, tabLayout?.splitPosition ?? 50));
+  const previewRef = useRef(null);
+  const savedPreviewScroll = useRef(tabLayout?.previewScrollTop);
+  const previewTimer = useRef(null);
+  const pendingScroll = useRef(null);
+  savedPreviewScroll.current = tabLayout?.previewScrollTop;
+  useEffect(() => {
+    if (split && previewRef.current && Number.isFinite(savedPreviewScroll.current)) {
+      previewRef.current.scrollTop = savedPreviewScroll.current;
+    }
+    return () => {
+      clearTimeout(previewTimer.current);
+      if (pendingScroll.current !== null) {
+        onTabLayoutChange?.(tabId, { previewScrollTop: pendingScroll.current });
+        pendingScroll.current = null;
+      }
+    };
+  }, [split, tabId, onTabLayoutChange]);
   const lastSaved = useRef(content);
   const contentRef = useRef(content);
   contentRef.current = content;
@@ -83,6 +107,16 @@ export default function TagDocumentView({
       return { document: null, error: error.message };
     }
   }, [content]);
+  const preview = useMemo(() => {
+    if (!split || !parsed.document) {
+      return null;
+    }
+    try {
+      return { html: renderTagDocumentHtml(content) };
+    } catch (error) {
+      return { error: error.message };
+    }
+  }, [content, parsed.document, split]);
   const extensions = useMemo(() => [...visualExtensions(), Card, Citation], []);
   const live = useRef({ paths, notify, t });
   live.current = { paths, notify, t };
@@ -421,6 +455,14 @@ export default function TagDocumentView({
             <option value='edit'>{t('JSON source')}</option>
             <option value='read'>{t('Read')}</option>
           </select>
+          {mode !== 'read' && (
+            <button
+              aria-pressed={split}
+              onClick={() => onTabLayoutChange?.(tabId, { split: !split })}
+            >
+              {t('Split view')}
+            </button>
+          )}
           <button onClick={onExport}>{t('Export')}</button>
           {mode === 'read' && (
             <button
@@ -540,102 +582,161 @@ export default function TagDocumentView({
           </ModalBackdrop>
         )}
       </div>
-      <div className='note-body'>
-        {mode === 'edit' ? (
-          <>
-            {parsed.error && (
-              <div className='editor-notice error-text' role='alert'>
-                {t('This JSON document is invalid: {error}', { error: parsed.error })}
+      <div
+        className={`note-body${split ? ' split-view' : ''}`}
+        style={split ? { '--note-split': `${splitPosition}%` } : undefined}
+      >
+        <div className='note-edit-pane'>
+          {mode === 'edit' ? (
+            <>
+              {parsed.error && (
+                <div className='editor-notice error-text' role='alert'>
+                  {t('This JSON document is invalid: {error}', { error: parsed.error })}
+                </div>
+              )}
+              <JsonEditor
+                label={t('Tagline document JSON source')}
+                settings={settings}
+                value={content}
+                onChange={onChange}
+              />
+            </>
+          ) : parsed.error ? (
+            <div className='editor-notice error-text' role='alert'>
+              {t('This JSON document cannot be rendered safely: {error}', { error: parsed.error })}
+              <button onClick={() => setMode('edit')}>{t('Open JSON source')}</button>
+            </div>
+          ) : (
+            <>
+              <NoteProperties
+                content={content}
+                getContent={() => contentRef.current}
+                tagDocument
+                editable={mode === 'visual'}
+                notify={notify}
+                onChange={(next) => {
+                  contentRef.current = next;
+                  lastSaved.current = next;
+                  onChange(next);
+                }}
+                onEditSource={() => setMode('edit')}
+              />
+              {saveError && (
+                <div className='editor-notice error-text' role='alert'>
+                  {t('Could not save document edits: {error}', { error: saveError })}
+                </div>
+              )}
+              <div
+                className={`visual-editor${mode === 'read' && highlightOnly ? ' highlighted-reading' : ''}`}
+              >
+                {mode === 'visual' && editor && settings.visualToolbar && (
+                  <EditorToolbar
+                    items={toolbarItems}
+                    keybindings={settings.keybindings}
+                    active={{
+                      ...Object.fromEntries(
+                        ['pocket', 'hat', 'block', 'tag'].map((id, index) => [
+                          id,
+                          editor.isActive('heading', { level: index + 1 }),
+                        ])
+                      ),
+                      cite: editor.isActive('bold'),
+                      underline: editor.isActive('underline'),
+                      highlight: editor.isActive('highlight'),
+                      link: linkOpen,
+                      find: findOpen,
+                    }}
+                    actions={{
+                      ...Object.fromEntries(
+                        ['pocket', 'hat', 'block', 'tag'].map((id, index) => [
+                          id,
+                          () =>
+                            editor
+                              .chain()
+                              .focus()
+                              .toggleHeading({ level: index + 1 })
+                              .run(),
+                        ])
+                      ),
+                      cite: () => editor.chain().focus().toggleBold().run(),
+                      underline: () => editor.chain().focus().toggleUnderline().run(),
+                      emphasis: () => editor.chain().focus().toggleBold().toggleUnderline().run(),
+                      highlight: () => editor.chain().focus().toggleHighlight().run(),
+                      'clear-format': () => editor.chain().focus().unsetAllMarks().run(),
+                      link: () => setLinkOpen((open) => !open),
+                      find: () => setFindOpen((open) => !open),
+                    }}
+                  />
+                )}
+                {mode === 'visual' && editor && findOpen && (
+                  <VisualFindReplace editor={editor} onClose={() => setFindOpen(false)} />
+                )}
+                {mode === 'visual' && editor && linkOpen && (
+                  <EditorLinkForm
+                    noteNames={noteNames}
+                    onInsert={insertLink}
+                    onClose={() => {
+                      setLinkOpen(false);
+                      editor.view.focus();
+                    }}
+                  />
+                )}
+                <EditorContent editor={editor} />
               </div>
-            )}
-            <JsonEditor
-              label={t('Tagline document JSON source')}
-              settings={settings}
-              value={content}
-              onChange={onChange}
-            />
-          </>
-        ) : parsed.error ? (
-          <div className='editor-notice error-text' role='alert'>
-            {t('This JSON document cannot be rendered safely: {error}', { error: parsed.error })}
-            <button onClick={() => setMode('edit')}>{t('Open JSON source')}</button>
-          </div>
-        ) : (
+            </>
+          )}
+        </div>
+        {split && (
           <>
-            <NoteProperties
-              content={content}
-              getContent={() => contentRef.current}
-              tagDocument
-              editable={mode === 'visual'}
-              notify={notify}
-              onChange={(next) => {
-                contentRef.current = next;
-                lastSaved.current = next;
-                onChange(next);
-              }}
-              onEditSource={() => setMode('edit')}
+            <NoteSplitter
+              position={splitPosition}
+              onChange={(position) => onTabLayoutChange?.(tabId, { splitPosition: position })}
             />
-            {saveError && (
-              <div className='editor-notice error-text' role='alert'>
-                {t('Could not save document edits: {error}', { error: saveError })}
-              </div>
-            )}
             <div
-              className={`visual-editor${mode === 'read' && highlightOnly ? ' highlighted-reading' : ''}`}
+              ref={previewRef}
+              className='note-preview-pane'
+              role='region'
+              aria-label={t('Live preview')}
+              onScroll={(event) => {
+                pendingScroll.current = event.currentTarget.scrollTop;
+                clearTimeout(previewTimer.current);
+                previewTimer.current = setTimeout(() => {
+                  onTabLayoutChange?.(tabId, { previewScrollTop: pendingScroll.current });
+                  pendingScroll.current = null;
+                }, 250);
+              }}
             >
-              {mode === 'visual' && editor && settings.visualToolbar && (
-                <EditorToolbar
-                  items={toolbarItems}
-                  keybindings={settings.keybindings}
-                  active={{
-                    ...Object.fromEntries(
-                      ['pocket', 'hat', 'block', 'tag'].map((id, index) => [
-                        id,
-                        editor.isActive('heading', { level: index + 1 }),
-                      ])
-                    ),
-                    cite: editor.isActive('bold'),
-                    underline: editor.isActive('underline'),
-                    highlight: editor.isActive('highlight'),
-                    link: linkOpen,
-                    find: findOpen,
+              {parsed.error || preview?.error ? (
+                <p className='editor-notice error-text' role='alert'>
+                  {t('This JSON document cannot be rendered safely: {error}', {
+                    error: parsed.error || preview.error,
+                  })}
+                </p>
+              ) : (
+                <div
+                  className='preview markdown-body'
+                  onClick={(event) => {
+                    const link = event.target.closest('[data-wiki-link]');
+                    if (link) {
+                      event.preventDefault();
+                      onOpenLink(
+                        link.dataset.target,
+                        link.dataset.heading,
+                        event.ctrlKey || event.metaKey
+                      );
+                    } else {
+                      const anchor = event.target.closest('a[href]');
+                      if (anchor) {
+                        event.preventDefault();
+                        window.api
+                          .websiteAction('external', anchor.getAttribute('href'))
+                          .catch((error) => notify(error.message));
+                      }
+                    }
                   }}
-                  actions={{
-                    ...Object.fromEntries(
-                      ['pocket', 'hat', 'block', 'tag'].map((id, index) => [
-                        id,
-                        () =>
-                          editor
-                            .chain()
-                            .focus()
-                            .toggleHeading({ level: index + 1 })
-                            .run(),
-                      ])
-                    ),
-                    cite: () => editor.chain().focus().toggleBold().run(),
-                    underline: () => editor.chain().focus().toggleUnderline().run(),
-                    emphasis: () => editor.chain().focus().toggleBold().toggleUnderline().run(),
-                    highlight: () => editor.chain().focus().toggleHighlight().run(),
-                    'clear-format': () => editor.chain().focus().unsetAllMarks().run(),
-                    link: () => setLinkOpen((open) => !open),
-                    find: () => setFindOpen((open) => !open),
-                  }}
+                  dangerouslySetInnerHTML={{ __html: preview?.html || '' }}
                 />
               )}
-              {mode === 'visual' && editor && findOpen && (
-                <VisualFindReplace editor={editor} onClose={() => setFindOpen(false)} />
-              )}
-              {mode === 'visual' && editor && linkOpen && (
-                <EditorLinkForm
-                  noteNames={noteNames}
-                  onInsert={insertLink}
-                  onClose={() => {
-                    setLinkOpen(false);
-                    editor.view.focus();
-                  }}
-                />
-              )}
-              <EditorContent editor={editor} />
             </div>
           </>
         )}

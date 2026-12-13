@@ -27,11 +27,11 @@ Work directly with the versioned JSON envelope, metadata, and Tiptap document tr
 
 Review the rendered note without editing its text.
 
-Switch modes from the document header. Visual mode provides headings, text formatting, wiki links, find and replace, and buttons to insert structured cards and citations. Use **Properties** to edit metadata and tags. JSON source mode edits the document directly; invalid source stays available for correction instead of being rendered. Tags belong in `metadata.tags`.
+Switch modes from the document header. Visual mode provides headings, text formatting, wiki links, find and replace, and buttons to insert structured cards and citations. Use **Properties** to edit metadata and tags as fields or YAML. Invalid YAML is not applied. JSON source mode edits the document directly; invalid source stays available for correction instead of being rendered. Tags belong in `metadata.tags`. Use **Split view** in Visual or Source mode to see a live preview alongside the editor.
 
 In Read mode, use **Show highlighted text only** to show highlighted passages while keeping headings and structured citations visible. The status bar reports card and word counts and an estimated reading time for highlighted evidence and citation leads.
 
-Older vaults offer a staged, backup-preserving conversion wizard and a per-file report. Unsafe conversions remain as read-only plain text. Legacy Markdown editing, YAML Properties editing, and split preview are retired. See [conversion and recovery](/vaults-and-backups#migration).
+Older vaults offer a staged, backup-preserving conversion wizard and a per-file report. Unsafe conversions remain as read-only plain text. Legacy Markdown editing is retired. See [conversion and recovery](/vaults-and-backups#migration).
 
 Spellcheck is optional and configured separately for Visual, Source, and Flow editors in **Settings \> Editors**. Electron's Hunspell dictionaries are used on Windows and Linux; Electron uses the macOS system spellchecker on macOS. Right-click an underlined word to choose a suggestion or add it to the dictionary. Manage custom words in the **Custom dictionary** section of Editors settings.
 

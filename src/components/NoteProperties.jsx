@@ -265,6 +265,7 @@ export default function NoteProperties({
   contentRef.current = content;
   const [newKey, setNewKey] = useState('');
   const [newType, setNewType] = useState('text');
+  const [yamlMode, setYamlMode] = useState(false);
   const properties = Object.entries(metadata.data).filter(([key]) => key !== 'tags');
   const hasTags = Object.hasOwn(metadata.data, 'tags');
 
@@ -355,104 +356,135 @@ export default function NoteProperties({
         </p>
       ) : (
         <div className='note-properties-editor'>
-          <div className='note-property-list'>
-            <div className='note-property'>
-              <span className='note-property-name'>{t('Tags')}</span>
-              {tagDocument &&
-              metadata.data.tags !== undefined &&
-              !(
-                (typeof metadata.data.tags === 'string' &&
-                  /^[a-z][\w/-]*$/.test(metadata.data.tags)) ||
-                (Array.isArray(metadata.data.tags) &&
-                  metadata.data.tags.every(
-                    (tag) => typeof tag === 'string' && /^[a-z][\w/-]*$/.test(tag)
-                  ) &&
-                  new Set(metadata.data.tags).size === metadata.data.tags.length)
-              ) ? (
-                <YamlValue
-                  property='tags'
-                  value={metadata.data.tags}
-                  onSave={(next) => save('tags', next)}
-                  t={t}
-                />
-              ) : (
-                <PropertyValue
-                  property='tags'
-                  value={metadata.data.tags ?? []}
-                  onSave={(next) => save('tags', next)}
-                  t={t}
-                />
-              )}
-              {hasTags ? (
-                <button
-                  type='button'
-                  className='icon-btn'
-                  aria-label={t('Remove property {property}', { property: 'tags' })}
-                  title={t('Remove property')}
-                  onClick={() => remove('tags')}
-                >
-                  &times;
-                </button>
-              ) : (
-                <span />
-              )}
-            </div>
-            {properties.map(([key, value]) => (
-              <div className='note-property' key={key}>
-                <span className='note-property-name'>{key}</span>
-                <PropertyValue
-                  property={key}
-                  value={value}
-                  onSave={(next) => {
-                    if (
-                      Object.hasOwn(
-                        tagDocument
-                          ? parseTagDocument(getContent?.() ?? contentRef.current).metadata
-                          : readFrontmatter(getContent?.() ?? contentRef.current).data,
-                        key
-                      )
-                    ) {
-                      return save(key, next);
-                    }
-                    return true;
-                  }}
-                  t={t}
-                />
-                <button
-                  type='button'
-                  className='icon-btn'
-                  aria-label={t('Remove property {property}', { property: key })}
-                  title={t('Remove property')}
-                  onClick={() => remove(key)}
-                >
-                  &times;
-                </button>
-              </div>
-            ))}
-          </div>
-          {!properties.length && <p>{t('No additional properties yet.')}</p>}
-          <form className='note-property-add' onSubmit={add}>
-            <input
-              aria-label={t('Property name')}
-              placeholder={t('Property name')}
-              value={newKey}
-              onChange={(event) => setNewKey(event.target.value)}
-            />
-            <select
-              aria-label={t('Property type')}
-              value={newType}
-              onChange={(event) => setNewType(event.target.value)}
-            >
-              <option value='text'>{t('Text')}</option>
-              <option value='boolean'>{t('Boolean')}</option>
-            </select>
+          {tagDocument && (
             <button
-              type='submit'
-              disabled={!newKey.trim() || Object.hasOwn(metadata.data, newKey.trim())}
+              type='button'
+              aria-pressed={yamlMode}
+              onClick={() => {
+                if (flushPendingEdits()) {
+                  setYamlMode(!yamlMode);
+                }
+              }}
             >
-              {t('Add property')}
+              {t(yamlMode ? 'Edit properties as fields' : 'Edit properties as YAML')}
             </button>
-          </form>
+          )}
+          {tagDocument && yamlMode ? (
+            <YamlValue
+              property={t('Properties')}
+              value={metadata.data}
+              onSave={(next) => {
+                const current = getContent?.() ?? contentRef.current;
+                const document = parseTagDocument(current);
+                const updated = serializeTagDocument({ ...document, metadata: next });
+                contentRef.current = updated;
+                onChange(updated);
+                return true;
+              }}
+              t={t}
+            />
+          ) : (
+            <>
+              <div className='note-property-list'>
+                <div className='note-property'>
+                  <span className='note-property-name'>{t('Tags')}</span>
+                  {tagDocument &&
+                  metadata.data.tags !== undefined &&
+                  !(
+                    (typeof metadata.data.tags === 'string' &&
+                      /^[a-z][\w/-]*$/.test(metadata.data.tags)) ||
+                    (Array.isArray(metadata.data.tags) &&
+                      metadata.data.tags.every(
+                        (tag) => typeof tag === 'string' && /^[a-z][\w/-]*$/.test(tag)
+                      ) &&
+                      new Set(metadata.data.tags).size === metadata.data.tags.length)
+                  ) ? (
+                    <YamlValue
+                      property='tags'
+                      value={metadata.data.tags}
+                      onSave={(next) => save('tags', next)}
+                      t={t}
+                    />
+                  ) : (
+                    <PropertyValue
+                      property='tags'
+                      value={metadata.data.tags ?? []}
+                      onSave={(next) => save('tags', next)}
+                      t={t}
+                    />
+                  )}
+                  {hasTags ? (
+                    <button
+                      type='button'
+                      className='icon-btn'
+                      aria-label={t('Remove property {property}', { property: 'tags' })}
+                      title={t('Remove property')}
+                      onClick={() => remove('tags')}
+                    >
+                      &times;
+                    </button>
+                  ) : (
+                    <span />
+                  )}
+                </div>
+                {properties.map(([key, value]) => (
+                  <div className='note-property' key={key}>
+                    <span className='note-property-name'>{key}</span>
+                    <PropertyValue
+                      property={key}
+                      value={value}
+                      onSave={(next) => {
+                        if (
+                          Object.hasOwn(
+                            tagDocument
+                              ? parseTagDocument(getContent?.() ?? contentRef.current).metadata
+                              : readFrontmatter(getContent?.() ?? contentRef.current).data,
+                            key
+                          )
+                        ) {
+                          return save(key, next);
+                        }
+                        return true;
+                      }}
+                      t={t}
+                    />
+                    <button
+                      type='button'
+                      className='icon-btn'
+                      aria-label={t('Remove property {property}', { property: key })}
+                      title={t('Remove property')}
+                      onClick={() => remove(key)}
+                    >
+                      &times;
+                    </button>
+                  </div>
+                ))}
+              </div>
+              {!properties.length && <p>{t('No additional properties yet.')}</p>}
+              <form className='note-property-add' onSubmit={add}>
+                <input
+                  aria-label={t('Property name')}
+                  placeholder={t('Property name')}
+                  value={newKey}
+                  onChange={(event) => setNewKey(event.target.value)}
+                />
+                <select
+                  aria-label={t('Property type')}
+                  value={newType}
+                  onChange={(event) => setNewType(event.target.value)}
+                >
+                  <option value='text'>{t('Text')}</option>
+                  <option value='boolean'>{t('Boolean')}</option>
+                </select>
+                <button
+                  type='submit'
+                  disabled={!newKey.trim() || Object.hasOwn(metadata.data, newKey.trim())}
+                >
+                  {t('Add property')}
+                </button>
+              </form>
+            </>
+          )}
         </div>
       )}
     </details>

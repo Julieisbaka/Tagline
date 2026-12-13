@@ -393,6 +393,9 @@ function AppLayoutContent({ app }) {
           onOpenLink={openLink}
           onOpenHistory={() => openHistory(tab.path)}
           onExport={ctx.exportNote}
+          tabId={tab.id}
+          tabLayout={tab}
+          onTabLayoutChange={tabs.updateTab}
           onRename={(path, title, callback) =>
             doRename(path, renameTarget({ type: 'file', path }, title), callback)
           }
