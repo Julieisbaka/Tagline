@@ -11,6 +11,7 @@ import {
 } from '../lib/commands/keybindings.js';
 import { slugify } from '../lib/markdown/markdown.js';
 import { baseName, isCanvas, isFlow, isTagDocument, outline } from '../lib/vault/vault.js';
+import { documentTemplateCommands } from './documentTemplates.js';
 
 export function useAppCommandContext({
   t,
@@ -25,6 +26,7 @@ export function useAppCommandContext({
   v,
   tabs,
   actions,
+  createAndOpen,
   favorites,
   paths,
   visualRef,
@@ -37,8 +39,24 @@ export function useAppCommandContext({
   setHighlightOnly,
 }) {
   const retiredMarkdown = () => notify(t('This Markdown workflow is retired. Use JSON documents.'));
+  const templateContext = useRef(null);
+  templateContext.current = { root: v.vault?.root, activePath, mode };
+  const templates = documentTemplateCommands({
+    settings,
+    ext,
+    paths,
+    v,
+    activePath,
+    mode,
+    visualRef,
+    createAndOpen,
+    setModal,
+    notify,
+    t,
+    templateContext,
+  });
   const ctx = {
-    retiredCommands: ['from-template', 'speech-open', 'speech-new'],
+    retiredCommands: ['speech-open', 'speech-new'],
     createCitation: () => setModal({ type: 'citation' }),
     evidenceCheckup: () => setModal({ type: 'evidence' }),
     quoteVerification: () => setModal({ type: 'quote-verification' }),
@@ -81,9 +99,7 @@ export function useAppCommandContext({
     newFlow: () => actions.newFlow(),
     newCanvas: () => actions.newCanvas(),
     newFolder: () => actions.newFolder(),
-    newFromTemplate: retiredMarkdown,
-    applyTemplate: retiredMarkdown,
-    insertTemplate: retiredMarkdown,
+    ...templates,
     formatMarkup: retiredMarkdown,
     openGraph: tabs.openGraph,
     openSettings: actions.settings,
@@ -307,7 +323,8 @@ export function useAppCommandContext({
         (!command.note || c.hasNote) &&
         (!command.markdown ||
           c.isMarkdown ||
-          (command.id === 'highlight-only' && c.isTagDocument)) &&
+          (['highlight-only', 'insert-template', 'apply-template'].includes(command.id) &&
+            c.isTagDocument)) &&
         (v.vault || ['settings', 'citation', 'vault-open'].includes(command.id))
       ) {
         e.preventDefault();

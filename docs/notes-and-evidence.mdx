@@ -31,7 +31,7 @@ Switch modes from the document header. Visual mode provides headings, text forma
 
 In Read mode, use **Show highlighted text only** to show highlighted passages while keeping headings and structured citations visible. The status bar reports card and word counts and an estimated reading time for highlighted evidence and citation leads.
 
-Older vaults offer a staged, backup-preserving conversion wizard and a per-file report. Unsafe conversions remain as read-only plain text. Legacy Markdown editing, YAML Properties editing, split preview, and template commands are retired. See [conversion and recovery](/vaults-and-backups#migration).
+Older vaults offer a staged, backup-preserving conversion wizard and a per-file report. Unsafe conversions remain as read-only plain text. Legacy Markdown editing, YAML Properties editing, and split preview are retired. See [conversion and recovery](/vaults-and-backups#migration).
 
 Spellcheck is optional and configured separately for Visual, Source, and Flow editors in **Settings \> Editors**. Electron's Hunspell dictionaries are used on Windows and Linux; Electron uses the macOS system spellchecker on macOS. Right-click an underlined word to choose a suggestion or add it to the dictionary. Manage custom words in the **Custom dictionary** section of Editors settings.
 
@@ -81,9 +81,11 @@ Use backlinks, mentions, tags, an outline, and graph view to find connected mate
 
 To link to a note from outside Tagline, right-click its file in the explorer and choose **Copy Tagline link**. A link such as `tagline://note/Cases/Round%201.tagdoc#Plan%20A` opens the note and jumps to its “Plan A” heading. Links only open notes in the vault already open; they never switch vaults or create files. See the [Tagline URI format and rules](/integrations#tagline-links).
 
-## Revision history {#templates-history}
+## Templates and revision history {#templates-history}
 
-Markdown template commands are retired. Existing template files are handled like other Markdown notes during vault conversion; exact originals remain in the migration archive and backup.
+Place `.tagdoc` templates in the configured template folder. Use the command palette to create a note from a template, insert its body at the visual cursor, or apply its properties and keep, append, or replace the current body. Existing properties take precedence; insertion does not change properties. Legacy Markdown templates require an enabled Markdown import provider and are converted through that extension.
+
+Template text and string attributes support `{{title}}`, `{{path}}`, `{{date}}`, `{{time}}`, `{{content}}`, and `{{properties}}`. Date and time accept formats such as `{{date:YYYY-MM-DD}}`. A paragraph containing only `{{content}}` inserts the current document's structured blocks; elsewhere it inserts plain text. `{{properties}}` inserts JSON text. A `{{cursor}}` marker is removed; automatic cursor placement is not yet supported.
 
 Revision history is available from the note header. See [file recovery and independent backups](/vaults-and-backups#history) for restoring a version and protecting your work.
 

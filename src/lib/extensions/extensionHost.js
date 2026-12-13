@@ -492,6 +492,7 @@ export class ExtensionHost {
       case 'helpers.cards.formatDuration':
       case 'helpers.search.fuzzyScore':
       case 'helpers.templates.fill':
+      case 'helpers.templates.fillDocument':
       case 'helpers.citations.create':
       case 'helpers.speech.analyze':
       case 'helpers.speech.estimate':

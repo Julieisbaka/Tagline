@@ -1,5 +1,5 @@
 import { useI18n } from '../../lib/i18n/i18n.js';
-import { isMarkdown } from '../../lib/vault/vault.js';
+import { isMarkdown, isTagDocument } from '../../lib/vault/vault.js';
 import { templateBody } from '../../lib/markdown/template.js';
 import SettingsGroup from './SettingsGroup.jsx';
 
@@ -8,7 +8,7 @@ export default function TemplateSettings({ settings, update, contents = {}, exte
   const folder = (settings.templateFolder || 'Templates').replace(/^\/+|\/+$/g, '');
   const prefix = `${folder.toLowerCase()}/`;
   const templates = Object.keys(contents)
-    .filter((p) => p.toLowerCase().startsWith(prefix) && isMarkdown(p))
+    .filter((p) => p.toLowerCase().startsWith(prefix) && (isMarkdown(p) || isTagDocument(p)))
     .sort();
   const extensionTemplates = extensions?.templates ?? [];
   return (
@@ -28,13 +28,15 @@ export default function TemplateSettings({ settings, update, contents = {}, exte
           {templates.map((p) => (
             <li key={p}>
               {p}
-              {templateBody(contents[p] || '').hasFrontmatter ? ` (${t('has properties')})` : ''}
+              {isMarkdown(p) && templateBody(contents[p] || '').hasFrontmatter
+                ? ` (${t('has properties')})`
+                : ''}
             </li>
           ))}
           {extensionTemplates.map((template) => (
             <li key={template.id}>
               {template.extensionName}: {template.title}
-              {templateBody(template.content || '').hasFrontmatter
+              {isMarkdown(template.file) && templateBody(template.content || '').hasFrontmatter
                 ? ` (${t('has properties')})`
                 : ''}
             </li>
@@ -45,7 +47,7 @@ export default function TemplateSettings({ settings, update, contents = {}, exte
       )}
       <p className='settings-help'>
         {t(
-          'Placeholders: {{date}}, {{time}}, {{title}}, {{path}}, {{content}}, {{properties}}. Use {{date:YYYY-MM-DD}} or {{time:hh:mm A}} for custom formats; wrap literal text in [brackets].'
+          'Document templates support {{date}}, {{time}}, {{title}}, {{path}}, {{content}}, and {{properties}}. Put {{content}} alone in a paragraph to preserve the original document structure.'
         )}
       </p>
       {extensionTemplates.length > 0 && (

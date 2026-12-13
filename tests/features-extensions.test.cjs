@@ -111,6 +111,8 @@ test('extension capabilities validate selection, command, helper, event and UI c
   assert.equal(extensionHelper('helpers.document.outline', [source])[0].text, 'Climate');
   assert.equal(extensionHelper('helpers.document.spokenText', [source, 'evidence']), 'Evidence');
   assert.equal(extensionHelper('helpers.document.stats', [source]).highlighted, 1);
+  const filled = extensionHelper('helpers.templates.fillDocument', [source, 'Case']);
+  assert.equal(JSON.parse(filled).type, 'tagline-document');
   assert.throws(() => extensionHelper('helpers.document.parse', ['{}']), /document type/i);
   const documentHost = new ExtensionHost({ permissions: [] }, '', {});
   assert.equal(await documentHost.handle('helpers.document.text', [source]), 'Climate\nEvidence');

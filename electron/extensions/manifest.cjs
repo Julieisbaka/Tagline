@@ -301,7 +301,12 @@ function validateManifest(value, root, limits = DEFAULT_LIMITS, options = {}) {
       fail('each template needs a unique id and a title of up to 80 characters.');
     }
     templateIds.add(template.id);
-    relativeFile(root, template.file, '.md');
+    const extension =
+      typeof template.file === 'string' ? path.extname(template.file).toLowerCase() : '';
+    if (!['.md', '.tagdoc'].includes(extension)) {
+      fail('template files must be Markdown or Tagline documents.');
+    }
+    relativeFile(root, template.file, extension);
     return { id: template.id, title: template.title.trim(), file: template.file };
   });
   const settings = validateSettingDefinitions(contributes.settings, limits);

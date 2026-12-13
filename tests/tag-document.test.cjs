@@ -315,3 +315,147 @@ test('sample vault contains editable JSON notes with structured debate evidence'
     documents.some((document) => document.content.content.some((node) => node.type === 'card'))
   );
 });
+
+test('structured templates preserve document content and merge metadata without overwriting', async () => {
+  const { createTagDocument, serializeTagDocument, parseTagDocument } =
+    await import('../src/lib/editor/tagDocument.js');
+  const { fillDocumentTemplate, applyDocumentTemplate } =
+    await import('../src/lib/editor/documentTemplate.js');
+  const current = createTagDocument({
+    type: 'doc',
+    content: [
+      {
+        type: 'paragraph',
+        content: [{ type: 'text', text: 'Original', marks: [{ type: 'bold' }] }],
+      },
+    ],
+  });
+
+  await test('template commands create, insert, apply and reject a changed vault', async () => {
+    const { createTagDocument, serializeTagDocument, parseTagDocument } =
+      await import('../src/lib/editor/tagDocument.js');
+    const { documentTemplateCommands } = await import('../src/App/documentTemplates.js');
+    const source = serializeTagDocument({
+      ...createTagDocument({
+        type: 'doc',
+        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hello {{title}}' }] }],
+      }),
+      metadata: { topic: '{{title}}' },
+    });
+    let content = serializeTagDocument(createTagDocument());
+    let modal;
+    let inserted;
+    let created;
+    const messages = [];
+    const current = { current: { root: 'vault', activePath: 'Note.tagdoc', mode: 'visual' } };
+    const commands = documentTemplateCommands({
+      settings: {},
+      ext: { templates: [] },
+      paths: ['Templates/Case.tagdoc'],
+      v: {
+        vault: { root: 'vault' },
+        contents: { 'Templates/Case.tagdoc': source },
+        tree: [],
+        getContent: () => content,
+        updateContent: (_path, next) => {
+          content = next;
+        },
+      },
+      activePath: 'Note.tagdoc',
+      mode: 'visual',
+      visualRef: {
+        current: {
+          chain: () => ({
+            focus() {
+              return this;
+            },
+            insertContent(value) {
+              inserted = value;
+              return this;
+            },
+            run() {
+              return true;
+            },
+          }),
+        },
+      },
+      createAndOpen: async (path, value) => {
+        created = { path, value };
+        return path;
+      },
+      setModal: (next) => {
+        modal = next;
+      },
+      notify: (message) => messages.push(message),
+      t: (message, vars = {}) => message.replace(/{(\w+)}/g, (_match, key) => vars[key] ?? ''),
+      templateContext: current,
+    });
+    const tick = () => new Promise((resolve) => setImmediate(resolve));
+    commands.insertTemplate();
+    await tick();
+    modal.onSelect(modal.items[0]);
+    await tick();
+    assert.equal(inserted[0].content[0].text, 'Hello Note');
+    commands.applyTemplate();
+    await tick();
+    modal.onSelect(modal.items[0]);
+    modal.onSelect(modal.items.find((item) => item.id === 'append'));
+    await tick();
+    assert.equal(parseTagDocument(content).metadata.topic, 'Note');
+    assert.equal(parseTagDocument(content).content.content.at(-1).content[0].text, 'Hello Note');
+    commands.newFromTemplate();
+    modal.onSelect(modal.items[0]);
+    modal.onSubmit('Fresh');
+    await tick();
+    assert.equal(created.path, 'Fresh.tagdoc');
+    assert.equal(parseTagDocument(created.value).metadata.topic, 'Fresh');
+    current.current.root = 'other-vault';
+    commands.applyTemplate();
+    await tick();
+    assert.match(messages.at(-1), /active vault changed/i);
+  });
+  current.metadata = { status: 'current' };
+  const template = createTagDocument({
+    type: 'doc',
+    content: [
+      { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: '{{title}}' }] },
+      { type: 'paragraph', content: [{ type: 'text', text: '{{content}}' }] },
+      { type: 'paragraph', content: [{ type: 'text', text: '{{path}} {{custom}}' }] },
+    ],
+  });
+  template.metadata = {
+    status: 'template',
+    topic: '{{title}}',
+    data: [
+      { type: 'text', text: '' },
+      { type: 'paragraph', content: [{ type: 'text', text: '{{content}}' }] },
+    ],
+  };
+  const currentSource = serializeTagDocument(current);
+  const filled = fillDocumentTemplate(serializeTagDocument(template), 'Case', {
+    path: 'Folder/Case.tagdoc',
+    content: currentSource,
+    vars: { custom: 'quoted "value"' },
+  });
+  assert.deepEqual(filled.content.content[1], current.content.content[0]);
+  assert.equal(filled.content.content[2].content[0].text, 'Folder/Case.tagdoc quoted "value"');
+  const keep = parseTagDocument(applyDocumentTemplate(currentSource, filled, 'keep'));
+  assert.deepEqual(keep.metadata, {
+    status: 'current',
+    topic: 'Case',
+    data: [
+      { type: 'text', text: '' },
+      { type: 'paragraph', content: [{ type: 'text', text: 'Original' }] },
+    ],
+  });
+  assert.deepEqual(keep.content, current.content);
+  assert.equal(
+    parseTagDocument(applyDocumentTemplate(currentSource, filled, 'append')).content.content.length,
+    4
+  );
+  assert.deepEqual(
+    parseTagDocument(applyDocumentTemplate(currentSource, filled, 'replace')).content,
+    filled.content
+  );
+  assert.throws(() => applyDocumentTemplate(currentSource, filled, 'invalid'), /Unknown/);
+});

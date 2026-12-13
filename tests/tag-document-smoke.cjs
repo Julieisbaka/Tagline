@@ -18,6 +18,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const vault = path.join(root, 'vault');
   const profile = path.join(root, 'profile');
   await fs.mkdir(path.join(vault, '.tagline'), { recursive: true });
+  await fs.mkdir(path.join(vault, 'Templates'));
   await fs.mkdir(profile);
   await fs.writeFile(
     path.join(vault, '.tagline', 'vault.json'),
@@ -43,6 +44,20 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     },
   };
   await fs.writeFile(path.join(vault, 'Evidence.tagdoc'), JSON.stringify(original));
+  await fs.writeFile(
+    path.join(vault, 'Templates', 'Case.tagdoc'),
+    JSON.stringify({
+      type: 'tagline-document',
+      version: 1,
+      metadata: { topic: '{{title}}' },
+      content: {
+        type: 'doc',
+        content: [
+          { type: 'paragraph', content: [{ type: 'text', text: 'Template for {{title}}' }] },
+        ],
+      },
+    })
+  );
   await fs.writeFile(
     path.join(vault, 'Quote.tagdoc'),
     JSON.stringify({
@@ -526,6 +541,64 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           newNote
         );
         assert.equal(await fs.readFile(path.join(vault, 'Other.md'), 'utf8'), '# Other\n');
+        const choose = async (label) => {
+          await wait(
+            `!![...document.querySelectorAll('.palette-item')].find(el => el.textContent.includes(${JSON.stringify(label)}))`
+          );
+          await js(
+            `([...document.querySelectorAll('.palette-item')].find(el => el.textContent.includes(${JSON.stringify(label)}))).click()`
+          );
+        };
+        const command = async (label) => {
+          await js(`window.dispatchEvent(new KeyboardEvent('keydown', {
+            key: 'p', ctrlKey: ${process.platform !== 'darwin'},
+            metaKey: ${process.platform === 'darwin'}, bubbles: true
+          }))`);
+          await wait("!!document.querySelector('.palette-input')");
+          await choose(label);
+        };
+        await command('Insert template at cursor');
+        await choose('Case');
+        await wait(
+          "document.querySelector('.visual-document')?.textContent.includes('Template for Renamed JSON')"
+        );
+        await command('Apply template to current note');
+        await choose('Case');
+        await choose('Merge properties only');
+        await wait("document.querySelector('.note-properties')?.textContent.includes('topic')");
+        await command('Apply template to current note');
+        await choose('Case');
+        await choose('Merge properties and append');
+        await wait(
+          "(document.querySelector('.visual-document')?.textContent.match(/Template for Renamed JSON/g) || []).length === 2"
+        );
+        await command('Apply template to current note');
+        await choose('Case');
+        await choose('Merge properties and replace');
+        await wait(
+          "document.querySelector('.visual-document')?.textContent === 'Template for Renamed JSON'"
+        );
+        await command('Create new note from template');
+        await choose('Case');
+        await wait("!!document.querySelector('.dialog input')");
+        await js(`(() => {
+          const input = document.querySelector('.dialog input');
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Template Result');
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          document.querySelector('.dialog button.primary').click();
+        })()`);
+        await choose('Vault root');
+        await wait(
+          "document.querySelector('.tab.active')?.getAttribute('title') === 'Template Result.tagdoc'"
+        );
+        const templateResult = JSON.parse(
+          await fs.readFile(path.join(vault, 'Template Result.tagdoc'), 'utf8')
+        );
+        assert.equal(templateResult.metadata.topic, 'Template Result');
+        assert.equal(
+          templateResult.content.content[0].content[0].text,
+          'Template for Template Result'
+        );
         console.log(
           'PASS: JSON editing and creation, invalid source preservation, and read-only legacy Markdown.'
         );

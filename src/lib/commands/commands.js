@@ -83,7 +83,6 @@ export function buildCommands(ctx, overrides = {}) {
     run,
     hotkey: displayBinding(binding(id, overrides)),
   });
-  const retiredMarkdownCommands = ['insert-template', 'apply-template'];
   const list = [
     c('switcher', 'Quick switcher: open file', ctx.openSwitcher),
     c('search', 'Search vault', ctx.openSearch),
@@ -140,22 +139,23 @@ export function buildCommands(ctx, overrides = {}) {
   const available = list.filter(
     (item) =>
       !ctx.retiredCommands?.includes(item.id) &&
-      !retiredMarkdownCommands.includes(item.id) &&
       (item.id !== 'export-note' || ctx.canExport) &&
       (item.id !== 'highlight-only' || ctx.isTagDocument) &&
+      (!['insert-template', 'apply-template'].includes(item.id) || ctx.isTagDocument) &&
       (item.id !== 'test-hypothesis' || ctx.isTagDocument)
   );
   for (const item of KEYBINDINGS) {
     if (ctx.retiredCommands?.includes(item.id)) {
       continue;
     }
-    if (retiredMarkdownCommands.includes(item.id)) {
-      continue;
-    }
     if (available.some((command) => command.id === item.id)) {
       continue;
     }
-    if (item.markdown && !ctx.isMarkdown) {
+    if (
+      item.markdown &&
+      !ctx.isMarkdown &&
+      !(['insert-template', 'apply-template'].includes(item.id) && ctx.isTagDocument)
+    ) {
       continue;
     }
     if (item.id === 'test-hypothesis' && !ctx.isTagDocument) {

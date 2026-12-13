@@ -32,6 +32,7 @@ import {
   tagDocumentSearchData,
 } from '../editor/tagDocument.js';
 import { tagDocumentSpeechText, tagDocumentStats } from '../speech/tagDocumentSpeech.js';
+import { fillDocumentTemplate } from '../editor/documentTemplate.js';
 import { createCitation, spokenCitations } from '../evidence/citation.js';
 import {
   expandTwoDigitYear,
@@ -419,7 +420,8 @@ export function extensionHelper(method, args) {
     }
     case 'helpers.search.fuzzyScore':
       return fuzzyScore(requireHelperText(args[0], 'Query'), requireHelperText(args[1], 'Text'));
-    case 'helpers.templates.fill': {
+    case 'helpers.templates.fill':
+    case 'helpers.templates.fillDocument': {
       const context = args[2] === undefined ? {} : args[2];
       if (!context || typeof context !== 'object' || Array.isArray(context)) {
         throw new Error('Template context must be an object.');
@@ -435,18 +437,19 @@ export function extensionHelper(method, args) {
       for (const [name, value] of entries) {
         requireHelperText(value, `Template var "${name}"`);
       }
-      return fillTemplate(
-        requireHelperText(args[0], 'Template'),
-        requireHelperText(args[1], 'Title'),
-        {
-          path: requireHelperText(context.path === undefined ? '' : context.path, 'Path'),
-          content: requireHelperText(
-            context.content === undefined ? '' : context.content,
-            'Content'
-          ),
-          vars: Object.fromEntries(entries),
-        }
-      );
+      const source = requireHelperText(args[0], 'Template');
+      const title = requireHelperText(args[1], 'Title');
+      const options = {
+        path: requireHelperText(context.path === undefined ? '' : context.path, 'Path'),
+        content: requireHelperText(context.content === undefined ? '' : context.content, 'Content'),
+        vars: Object.fromEntries(entries),
+      };
+      return method === 'helpers.templates.fillDocument'
+        ? requireHelperText(
+            serializeTagDocument(fillDocumentTemplate(source, title, options)),
+            'Document'
+          )
+        : fillTemplate(source, title, options);
     }
     case 'helpers.citations.create': {
       const input = args[0];

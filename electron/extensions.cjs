@@ -381,7 +381,11 @@ function registerExtensions({
       });
     }
     for (const template of item.contributes.templates ?? []) {
-      const file = await containedFile(item.root, template.file, '.md');
+      const file = await containedFile(
+        item.root,
+        template.file,
+        path.extname(template.file).toLowerCase()
+      );
       const size = (await fs.stat(file)).size;
       if (size > MAX_TEMPLATE_BYTES) {
         throw new Error(`Extension template exceeds ${MAX_TEMPLATE_BYTES} bytes.`);
@@ -393,6 +397,7 @@ function registerExtensions({
       templates.push({
         id: template.id,
         title: template.title,
+        file: template.file,
         content: await fs.readFile(file, 'utf8'),
       });
     }

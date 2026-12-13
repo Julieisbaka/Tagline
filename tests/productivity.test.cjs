@@ -591,7 +591,10 @@ test('platform: extension manifests validate ids, permissions, commands and cont
         commands: [{ id: 'count', title: 'Count' }],
         translations: { en: 'locales/en.json' },
         fonts: [{ family: 'Debate Sans', file: 'fonts/debate.woff2', license: 'OFL-1.1' }],
-        templates: [{ id: 'case-note', title: 'Case note', file: 'templates/case.md' }],
+        templates: [
+          { id: 'case-note', title: 'Case note', file: 'templates/case.md' },
+          { id: 'json-note', title: 'JSON note', file: 'templates/case.tagdoc' },
+        ],
       },
     },
     {
@@ -599,6 +602,7 @@ test('platform: extension manifests validate ids, permissions, commands and cont
       'locales/en.json': JSON.stringify({ hello: 'Hello {name}' }),
       'fonts/debate.woff2': 'font-bytes',
       'templates/case.md': '# {{title}}\n\nClaim: ',
+      'templates/case.tagdoc': '{"type":"tagline-document"}',
     }
   );
   await write('b', base);
@@ -650,7 +654,20 @@ test('platform: extension manifests validate ids, permissions, commands and cont
         data: Buffer.from('font-bytes').toString('base64'),
       },
     ],
-    templates: [{ id: 'case-note', title: 'Case note', content: '# {{title}}\n\nClaim: ' }],
+    templates: [
+      {
+        id: 'case-note',
+        title: 'Case note',
+        file: 'templates/case.md',
+        content: '# {{title}}\n\nClaim: ',
+      },
+      {
+        id: 'json-note',
+        title: 'JSON note',
+        file: 'templates/case.tagdoc',
+        content: '{"type":"tagline-document"}',
+      },
+    ],
     limits: (await import('../electron/customization.mjs')).DEFAULT_LIMITS,
     firstInstall: true,
     installToken: loaded.installToken,

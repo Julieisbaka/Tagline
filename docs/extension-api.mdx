@@ -129,7 +129,7 @@ debate-kit/
   manifest.json
   locales/en.json
   fonts/debate-sans.woff2
-  templates/case-note.md
+  templates/case-note.tagdoc
 ```
 
 ```json manifest.json
@@ -148,12 +148,12 @@ debate-kit/
         "source": "https://example.com/debate-sans"
       }
     ],
-    "templates": [{ "id": "case-note", "title": "Case note", "file": "templates/case-note.md" }]
+    "templates": [{ "id": "case-note", "title": "Case note", "file": "templates/case-note.tagdoc" }]
   }
 }
 ```
 
-Catalogs are flat JSON string maps, such as `{ "welcome": "Welcome, {name}" }`. Keys are isolated under `ext.debate-kit`; an entry script can call `await tagline.i18n.t('welcome', { name: 'Kim' })`. Add a `main` script to the manifest to use that API. Template contributions are legacy Markdown assets; template commands are currently retired and do not create JSON documents. Extensions can add a catalog for an existing locale or declare a new language with `contributes.languages`:
+Catalogs are flat JSON string maps, such as `{ "welcome": "Welcome, {name}" }`. Keys are isolated under `ext.debate-kit`; an entry script can call `await tagline.i18n.t('welcome', { name: 'Kim' })`. Add a `main` script to the manifest to use that API. Templates can be `.tagdoc` documents or legacy Markdown assets; Markdown templates require an enabled Markdown import provider. Extensions can add a catalog for an existing locale or declare a new language with `contributes.languages`:
 
 ```json manifest.json
 {
@@ -186,7 +186,7 @@ The new locale becomes available in **Settings \> Appearance \> Language** while
 | `contributes.translations`                   | Optional locale-to-file map such as `{ "en": "locales/en.json", "de": "locales/de.json" }`. Keys use lowercase BCP 47-style locale IDs. Each file is a flat JSON map of string keys to translations; keys are isolated by extension ID. Use `tagline.i18n.t(key, values)` in the extension script.                                                  |
 | `contributes.languages`                      | Optional list of up to 32 wholly new languages, each as `{ "id": "de", "name": "Deutsch", "file": "locales/de.json" }`. The locale ID must be new and lowercase; it cannot duplicate a built-in language or use the same file as `contributes.translations`. New languages appear in the app Language setting and make the matching catalog active. |
 | `contributes.fonts`                          | Up to 20 `{ family, file, license, source?, weight?, style? }` entries for bundled `.woff2`, `.woff`, `.ttf`, or `.otf` files. License is required; HTTPS source URL is optional. Families appear in the font-family setting while enabled.                                                                                                         |
-| `contributes.templates`                      | Up to 50 `{ id, title, file }` legacy Markdown assets. Template commands are retired.                                                                                                                                                                                              |
+| `contributes.templates`                      | Up to 50 `{ id, title, file }` `.tagdoc` or legacy Markdown assets.                                                                                                                                                                                                              |
 | `contributes.settings`                       | Up to {/* TAGLINE:LIMIT:extensionSettings */}32{/* /TAGLINE */} typed settings; requires `settings` permission.                                                                                                                                                                                                                                     |
 | `contributes.panels`, `contributes.webviews` | Up to 10 `{ id, title }` declarations each; require `ui` permission and `main`. Panels may set `placement` to `right-panel` (default), `sidebar-bottom`, or `editor-side`, `persistVisibility: true`, and a simple `when` filter using `extensions` and/or `mode`.                                                                                  |
 | `contributes.ribbonItems`                    | Up to 10 `{ id, title, icon, command }` shortcuts; requires `ui` and a declared command. Unknown icon names use the file icon.                                                                                                                                                                                                                      |
@@ -474,6 +474,7 @@ const filled = await tagline.helpers.templates.fill('Case: {{title}} by {{author
 });
 const templatePaths = await tagline.helpers.templates.list();
 const templateText = await tagline.helpers.templates.read(templatePaths[0]);
+const filledDocument = await tagline.helpers.templates.fillDocument(templateText, 'Energy');
 ```
 
 - **Markdown:** `toText`, `frontmatter`, `slugify`, `outline`, `extractLinks`, and `resolveLink(target, paths)`. Frontmatter returns `{ data, body, prefix }`; invalid YAML rejects. Outline line numbers are zero-based and include frontmatter lines.
@@ -496,6 +497,8 @@ const templateText = await tagline.helpers.templates.read(templatePaths[0]);
 | `nli`                                            | `premise`, `hypotheses`, `label` for preparing text and mapping probabilities to Tagline entailment labels.                                                                                                                                                       |
 
 `templates.fill(template, title, context)` recognizes `{{date}}`, `{{time}}` (both local time, with optional formats such as `{{date:dddd, MMMM D}}` or `{{time:hh:mm A}}`), `{{title}}`, `{{path}}`, `{{content}}`, and `{{properties}}`. Pass a target vault-relative path and full Markdown content in `context`; content expands to the body without frontmatter and properties to the original YAML without delimiter lines. Pass `context.vars`, an object of string values (at most 100), to fill custom placeholders such as `{{author}}`; built-in names cannot be overridden. Values substitute literally in one pass, omitted values become empty strings, and unknown placeholders remain unchanged. `templates.list(folder?)` returns Markdown and `.tagdoc` paths from the configured template folder (or `folder`), and `templates.read(path)` returns the file contents; both require the `vault:read` permission. `fill` remains a text helper and does not safely substitute values into serialized JSON.
+
+`templates.fillDocument(template, title, context)` validates `.tagdoc` JSON and returns filled `.tagdoc` JSON. A standalone `{{content}}` paragraph inserts structured blocks from `context.content`; other occurrences expand to plain document text. `{{properties}}` expands to metadata as JSON text. Use `context.vars` for additional string values.
 
 Additional bounds include 10,000 supplied paths for link resolution; 10,000 document paths and 1,000,000 total text characters; 1,000 entries for layout catalogs and ID arrays; 10,000 folder-tree nodes and 100 levels; and 100,000 flow cells. Speech estimates accept 50 - 1,000 words per minute, and calibration accepts up to 100 validated samples.
 

@@ -405,6 +405,7 @@ export function useExtensions({ bridgeRef, notify }) {
               extensionId: item.id,
               extensionName: item.name,
               title: template.title,
+              file: template.file,
               content: template.content,
             }))
           );

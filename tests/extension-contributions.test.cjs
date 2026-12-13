@@ -283,9 +283,11 @@ test('manifest schema covers UI and packaged asset contribution declarations', (
   const tagdoc = rawManifest();
   tagdoc.contributes.panels[0].when = { extensions: ['.tagdoc'], mode: 'visual' };
   tagdoc.contributes.fileHandlers[0].extensions = ['.tagdoc', '.md', '.flow', '.canvas'];
+  tagdoc.contributes.templates[0].file = 'templates/case.tagdoc';
   assert.equal(validate(tagdoc), true, JSON.stringify(validate.errors));
   const normalized = validateManifest(tagdoc, root);
   assert.deepEqual(normalized.contributes.panels[0].when, tagdoc.contributes.panels[0].when);
+  assert.equal(normalized.contributes.templates[0].file, 'templates/case.tagdoc');
   assert.deepEqual(
     normalized.contributes.fileHandlers[0].extensions,
     tagdoc.contributes.fileHandlers[0].extensions

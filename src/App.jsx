@@ -316,6 +316,7 @@ export default function App() {
     v,
     tabs,
     actions,
+    createAndOpen,
     favorites,
     paths,
     editorRef,
