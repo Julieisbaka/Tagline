@@ -97,7 +97,6 @@ contextBridge.exposeInMainWorld('api', {
     };
   },
   closeReady: (success) => ipcRenderer.send('app:closeReady', success),
-  installPandoc: () => ipcRenderer.invoke('pandoc:install'),
   openWebsite: (url, bounds, options) => ipcRenderer.invoke('browser:open', url, bounds, options),
   resizeWebsite: (bounds) => ipcRenderer.invoke('browser:bounds', bounds),
   onWebsiteResize: (callback) => {
@@ -225,12 +224,8 @@ contextBridge.exposeInMainWorld('api', {
   rename: (a, b) => ipcRenderer.invoke('fs:rename', a, b),
   remove: (p) => ipcRenderer.invoke('fs:delete', p),
   reveal: (p) => ipcRenderer.invoke('shell:reveal', p),
-  pandocStatus: () => ipcRenderer.invoke('pandoc:status'),
-  choosePandoc: () => ipcRenderer.invoke('pandoc:choose'),
-  chooseReferenceDoc: (format) => ipcRenderer.invoke('pandoc:chooseReference', format),
-  exportDocument: (document) => ipcRenderer.invoke('pandoc:export', document),
   exportHtml: (document) => ipcRenderer.invoke('documents:html', document),
-  importDocument: (options) => ipcRenderer.invoke('documents:import', options),
+  importDocument: () => ipcRenderer.invoke('documents:import'),
   listHistory: (p) => ipcRenderer.invoke('history:list', p),
   readHistory: (p, id) => ipcRenderer.invoke('history:read', p, id),
   latestWorkingHistory: (p) => ipcRenderer.invoke('history:latest-working', p),

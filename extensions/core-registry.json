@@ -2,6 +2,11 @@
   "version": 1,
   "plugins": [
     {
+      "id": "imported",
+      "folder": "imported",
+      "reviewToken": "238a4157b931d2f3b6b01603193a1b215f5cda54a6ea346ecdba88b1771f6657"
+    },
+    {
       "id": "scholarly-search",
       "folder": "scholarly-search",
       "reviewToken": "0c201d5271363783436cfb2e9974088664eba9f7c6e3bd2ef64f398fde0c9c20"

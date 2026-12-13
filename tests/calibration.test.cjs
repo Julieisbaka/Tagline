@@ -441,7 +441,7 @@ test('configured watch and storage limits are enforced by the extension host', a
   assert.equal(storage.size, 0);
 });
 
-test('platform: reading imports support multiple plain documents without requiring Pandoc', async (t) => {
+test('platform: reading imports support multiple plain documents', async (t) => {
   const { registerDocuments } = require('../electron/documents.cjs');
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-reading-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
@@ -465,7 +465,7 @@ test('platform: reading imports support multiple plain documents without requiri
   });
   const result = await handlers['documents:readingSamples']();
   assert.equal(result.documents.length, 2);
-  assert.ok(result.documents.every((document) => document.markdown === 'Full document.'));
+  assert.ok(result.documents.every((document) => document.text === 'Full document.'));
   await fs.writeFile(files[0], Buffer.alloc(5 * 1024 * 1024 + 1));
   await assert.rejects(handlers['documents:readingSamples'](), /5 MB per document/);
 });

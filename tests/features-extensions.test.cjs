@@ -1352,6 +1352,16 @@ test('sandbox import providers require api grants and route bounded results back
     },
   });
   assert.equal((await imported).document.type, 'tagline-document');
+  await host.handle('documents.registerImporter', ['pdf']);
+  const bytes = new Uint8Array([37, 80, 68, 70]);
+  const binaryImport = host.importDocument('pdf', bytes);
+  assert.deepEqual(messages[1].source, bytes);
+  await host.onMessage({
+    data: { type: 'api-result', id: messages[1].id, value: { document: {}, warnings: [] } },
+  });
+  await binaryImport;
+  assert.throws(() => host.importDocument('pdf', new Uint8Array(20 * 1024 * 1024 + 1)), /20 MB/);
+  assert.throws(() => host.importDocument('pdf', { path: 'file.pdf' }), /Import source/);
   await assert.rejects(host.importDocument('unknown', 'text'), /unavailable/);
   assert.throws(() => host.importDocument('markdown', 'x'.repeat(5_000_001)), /Import source/);
   host.allowedPermissions = [];

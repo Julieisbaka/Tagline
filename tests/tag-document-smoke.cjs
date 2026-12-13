@@ -396,13 +396,11 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         assert.deepEqual(tagged.metadata.tags, ['policy', 'climate']);
         assert.deepEqual(tagged.content, created.content);
 
-        let exportRequest;
-        ipcMain.removeHandler('pandoc:status');
-        ipcMain.handle('pandoc:status', () => ({ available: true, version: 'Test Pandoc' }));
-        ipcMain.removeHandler('pandoc:export');
-        ipcMain.handle('pandoc:export', (_event, request) => {
-          exportRequest = request;
-          return { path: 'test.docx' };
+        let htmlExport;
+        ipcMain.removeHandler('documents:html');
+        ipcMain.handle('documents:html', (_event, request) => {
+          htmlExport = request;
+          return { path: 'test.html' };
         });
         wc.sendInputEvent({ type: 'keyDown', keyCode: 'P', modifiers: [primary] });
         wc.sendInputEvent({ type: 'keyUp', keyCode: 'P', modifiers: [primary] });
@@ -417,45 +415,15 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           await js(
             "[...document.querySelectorAll('.export-dialog select option')].map(option => option.value)"
           ),
-          ['google-docs', 'docx', 'odt', 'rtf', 'html', 'epub', 'pdf']
+          ['google-docs', 'html']
         );
         await wait("document.querySelector('.export-dialog button.primary')?.disabled === false");
-        await js("document.querySelector('.export-dialog button.primary').click()");
-        await wait(
-          "document.querySelector('.export-dialog [role=status]')?.textContent.includes('test.docx')"
-        );
-        assert.equal(exportRequest.format, 'docx');
-        assert.match(exportRequest.html, /<strong>Original evidence<\/strong>/);
-        assert.match(exportRequest.html, /Source/);
-        const { convert, detectPandoc } = require('../electron/pandoc.cjs');
-        const pandoc = await detectPandoc();
-        if (pandoc.available) {
-          const outputPath = path.join(root, 'export.docx');
-          await convert({ ...exportRequest, executable: pandoc.executable, outputPath });
-          const plain = require('node:child_process').execFileSync(
-            pandoc.executable,
-            [outputPath, '--to=plain'],
-            { encoding: 'utf8' }
-          );
-          assert.match(plain, /Original evidence/);
-          assert.match(plain, /Source/);
-        }
-        let htmlExport;
-        ipcMain.removeHandler('documents:html');
-        ipcMain.handle('documents:html', (_event, request) => {
-          htmlExport = request;
-          return { path: 'test.html' };
-        });
-        await js(`(() => {
-          const select = document.querySelector('.export-dialog select');
-          select.value = 'html';
-          select.dispatchEvent(new Event('change', { bubbles: true }));
-        })()`);
         await js("document.querySelector('.export-dialog button.primary').click()");
         await wait(
           "document.querySelector('.export-dialog [role=status]')?.textContent.includes('test.html')"
         );
         assert.match(htmlExport.html, /<strong>Original evidence<\/strong>/);
+        assert.match(htmlExport.html, /Source/);
         await js(`([...document.querySelectorAll('.export-dialog button')].find(
           el => el.textContent.trim() === 'Close'
         )).click()`);

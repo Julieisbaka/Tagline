@@ -9,7 +9,7 @@ const { reviewTokenFor } = require('./update-core-registry.cjs');
 
 const DEV_SUFFIX = '-dev';
 const STATUS = 'In development';
-const EXTENSIONS = ['migrator', 'scholarly-search', 'tagline-spanish'];
+const EXTENSIONS = ['migrator', 'scholarly-search', 'tagline-spanish', 'imported'];
 
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

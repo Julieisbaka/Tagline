@@ -2,21 +2,24 @@ const path = require('node:path');
 
 async function buildExtensions() {
   const { build } = await import('vite');
-  await build({
-    configFile: false,
-    publicDir: false,
-    build: {
-      outDir: path.join(__dirname, '..', 'extensions', 'migrator'),
-      emptyOutDir: false,
-      lib: {
-        entry: path.join(__dirname, '..', 'extensions', 'migrator', 'main.js'),
-        formats: ['es'],
-        fileName: () => 'bundle.js',
+  for (const folder of ['migrator', 'imported']) {
+    await build({
+      configFile: false,
+      publicDir: false,
+      define: { 'import.meta.url': 'globalThis.location.href' },
+      build: {
+        outDir: path.join(__dirname, '..', 'extensions', folder),
+        emptyOutDir: false,
+        lib: {
+          entry: path.join(__dirname, '..', 'extensions', folder, 'main.js'),
+          formats: ['es'],
+          fileName: () => 'bundle.js',
+        },
+        target: 'es2022',
+        minify: true,
       },
-      target: 'es2022',
-      minify: true,
-    },
-  });
+    });
+  }
 }
 
 if (require.main === module) {

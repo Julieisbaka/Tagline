@@ -52,9 +52,9 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
   app.setPath('userData', profile);
   app.setPath('sessionData', profile);
   const output = path.join(root, 'export.html');
-  dialog.showSaveDialog = async (_window, options) => ({
+  dialog.showSaveDialog = async () => ({
     canceled: false,
-    filePath: options.defaultPath.endsWith('.docx') ? path.join(root, 'converted.docx') : output,
+    filePath: output,
   });
   dialog.showMessageBox = async () => ({ response: 0 });
   const font =
@@ -125,22 +125,6 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
         assert.match(exported, /<details open/);
         assert.match(exported, /<sub>2<\/sub>/);
         assert.doesNotMatch(exported, /<script|onerror/);
-        const pandoc = await js('window.api.pandocStatus()');
-        if (pandoc.available) {
-          await js(
-            `window.api.exportDocument({ title: 'HTML', format: 'docx', html: ${JSON.stringify(exported)} })`
-          );
-          const { importDocument } = require('../electron/documents.cjs');
-          const imported = await importDocument(
-            pandoc.executable,
-            path.join(root, 'converted.docx')
-          );
-          assert.match(imported.markdown, /CO/);
-          assert.match(imported.markdown, /Extra detail/);
-          console.log('PASS: real Pandoc HTML -> DOCX -> Markdown conversion.');
-        } else {
-          console.log('NOT TESTED: real Pandoc conversion (Pandoc is not installed).');
-        }
         await js("document.querySelector('.modal-backdrop').click()");
 
         await click('.tree-item', 'Card');

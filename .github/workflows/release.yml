@@ -115,11 +115,6 @@ jobs:
         if: matrix.platform == 'linux'
       - name: Package without publishing or signing
         run: npx --no-install electron-builder --${{ matrix.platform }} --${{ matrix.arch }} --publish never
-      - name: Test packaged Pandoc filter
-        if: matrix.platform == 'mac'
-        run: |
-          brew install pandoc
-          node tests/packaged-pandoc-smoke.cjs "${{ matrix.app_path }}/Tagline.app"
       - uses: actions/upload-artifact@v4
         with:
           name: release-${{ matrix.platform }}-${{ matrix.arch }}

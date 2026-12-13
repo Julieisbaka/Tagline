@@ -54,6 +54,7 @@
       "extensions/scholarly-search/**/*",
       "extensions/tagline-spanish/**/*",
       "extensions/migrator/**/*",
+      "extensions/imported/**/*",
       "schemas/**/*",
       "src/lib/commands/keybindings.json",
       "src/lib/settings/defaultSettings.json",
@@ -85,8 +86,7 @@
       "!node_modules/onnxruntime-node/bin/napi-v*/*/!(${arch})/**/*"
     ],
     "asarUnpack": [
-      "node_modules/onnxruntime-node/**/*",
-      "electron/highlightRoundTrip.lua"
+      "node_modules/onnxruntime-node/**/*"
     ],
     "protocols": [
       {
@@ -196,8 +196,10 @@
     "electron-builder": "^26.18.0",
     "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "^7.1.1",
+    "fflate": "^0.8.2",
     "globals": "17.15.0",
     "js-yaml": "5.5.1",
+    "pdfjs-dist": "^6.5.438",
     "prettier": "^3.10.2",
     "vite": "^8.4.2",
     "wait-on": "^9.5.1"

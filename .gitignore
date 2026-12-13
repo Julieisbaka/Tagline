@@ -1,6 +1,7 @@
 ﻿node_modules/
 dist/
 extensions/migrator/bundle.js
+extensions/imported/bundle.js
 website-build/
 *.log
 .playwright-mcp/

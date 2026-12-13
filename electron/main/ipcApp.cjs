@@ -146,10 +146,6 @@ function registerAppIpc(
     getVaultRoot: () => state.vaultRoot,
     resolveInVault,
   });
-  ipcMain.handle('pandoc:install', (event) => {
-    assertMainFrameSender(event, 'Installing Pandoc');
-    return shell.openExternal('https://pandoc.org/installing.html');
-  });
   ipcMain.handle('citation:extract', (event, url) => {
     assertMainFrameSender(event, 'Citation lookup');
     return extractCitation(url);

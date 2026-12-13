@@ -10,6 +10,7 @@ const EXTENSIONS = [
   { folder: 'migrator', id: 'migrator', placeholder: 'a'.repeat(64) },
   { folder: 'scholarly-search', id: 'scholarly-search', placeholder: 'b'.repeat(64) },
   { folder: 'tagline-spanish', id: 'tagline-spanish', placeholder: 'c'.repeat(64) },
+  { folder: 'imported', id: 'imported', placeholder: 'd'.repeat(64) },
 ];
 
 function makeRoot(t, options = {}) {

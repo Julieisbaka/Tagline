@@ -368,9 +368,6 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
           assert.equal((await js('window.api.embeddingStatus()')).downloaded, false);
         }
         await click('.settings button', 'Done');
-        // Optional integrations and token storage do not require Pandoc or a real token.
-        const available = await js('window.api.pandocStatus()');
-        assert.equal(typeof available.available, 'boolean');
         await js("window.api.saveHfToken('hf_DebateTestToken123')");
         const status = await js('window.api.embeddingStatus()');
         assert.equal(status.tokenConfigured, true);
@@ -547,7 +544,7 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
         );
         assert.deepEqual(errors, []);
         console.log(
-          'PASS: Tiptap rendering, real visual edits, Markdown round trips, card sending, visual frontmatter properties, Pandoc detection, encrypted token storage.'
+          'PASS: Tiptap rendering, real visual edits, Markdown round trips, card sending, visual frontmatter properties, encrypted token storage.'
         );
       } catch (e) {
         console.error('Renderer errors:', errors);

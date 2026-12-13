@@ -25,7 +25,7 @@ any public disclosure.
 
 ## Out of scope
 
-- Issues in the user's vault files or third-party tools (Pandoc, Google Docs) [^1]
+- Issues in the user's vault files or third-party services (Google Docs) [^1]
 - Social engineering or physical-access attacks [^2]
 - Issues in unsupported Electron/Node versions
 

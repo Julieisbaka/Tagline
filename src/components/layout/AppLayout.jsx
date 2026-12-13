@@ -293,7 +293,7 @@ function AppLayoutContent({ app }) {
             {t('Command palette')} {displayBinding(binding('commands', settings.keybindings))}
           </button>
           <button className='link-btn' onClick={ctx.importDocument}>
-            {t('Import document with Pandoc')}
+            {t('Import document')}
           </button>
         </div>
       );
@@ -711,7 +711,7 @@ function AppLayoutContent({ app }) {
         />
       )}
       {modal?.type === 'import' && (
-        <ImportDialog onImport={createAndOpen} onClose={() => setModal(null)} />
+        <ImportDialog extensions={ext} onImport={createAndOpen} onClose={() => setModal(null)} />
       )}
       {modal?.type === 'hypothesis' && (
         <HypothesisDialog sources={modal.sources} onClose={() => setModal(null)} />

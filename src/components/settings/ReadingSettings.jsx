@@ -49,7 +49,11 @@ export default function ReadingSettings({ settings, update, contents = {} }) {
         ...imported.documents.map((document) => ({
           id: crypto.randomUUID(),
           name: document.name.slice(0, 200),
-          text: document.markdown,
+          text:
+            document.format === 'tagdoc'
+              ? tagDocumentSpeechText(document.text, 'full')
+              : document.text,
+          document: document.format === 'tagdoc' ? document.text : null,
           scope: 'full',
           seconds: '',
           warnings: document.warnings,
@@ -63,7 +67,11 @@ export default function ReadingSettings({ settings, update, contents = {} }) {
   };
   const save = (draft) => {
     try {
-      const text = draft.scope === 'evidence' ? spokenEvidence(draft.text) : draft.text;
+      const text = draft.document
+        ? tagDocumentSpeechText(draft.document, draft.scope)
+        : draft.scope === 'evidence'
+          ? spokenEvidence(draft.text)
+          : draft.text;
       const sample = validateReadingSample({
         id: draft.id,
         name: draft.name,

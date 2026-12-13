@@ -7,7 +7,7 @@ if (!process.versions.electron) {
   return;
 }
 
-const { app, shell, dialog, ipcMain } = require('electron');
+const { app, shell, dialog } = require('electron');
 const http = require('node:http');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -556,11 +556,7 @@ app.getAppPath = () => path.resolve(__dirname, '..');
         await done();
         await wait('!!document.querySelector(\'[aria-label="Dismiss visual editor notice"]\')');
 
-        ipcMain.removeHandler('pandoc:status');
-        ipcMain.handle('pandoc:status', () => ({ available: false }));
         await settings('integrations');
-        await button('.integration-settings button', 'Install Pandoc');
-        assert.equal(externalUrls.pop(), 'https://pandoc.org/installing.html');
         assert.equal(await js("!!document.querySelector('[data-tournament-provider]')"), false);
         assert.equal(
           await js(

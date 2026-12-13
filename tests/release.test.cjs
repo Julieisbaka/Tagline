@@ -33,9 +33,9 @@ function containsUrl(text, expectedUrl) {
   });
 }
 
-test('packaging unpacks the Pandoc Lua filter for external document conversion', () => {
+test('packaging includes the sandboxed document importer', () => {
   const { build } = require('../package.json');
-  assert.ok(build.asarUnpack.includes('electron/highlightRoundTrip.lua'));
+  assert.ok(build.files.includes('extensions/imported/**/*'));
 });
 
 test('packaging retains only English and Spanish Electron locales', () => {
@@ -87,6 +87,8 @@ test('packaging includes the bundled core plugin and its registry', () => {
     'extensions/scholarly-search/view.html',
     'extensions/tagline-spanish/manifest.json',
     'extensions/tagline-spanish/es.json',
+    'extensions/imported/manifest.json',
+    'extensions/imported/bundle.js',
   ]) {
     assert.equal(accepts(path.join(root, relative), fileStat), true, relative);
   }
@@ -212,13 +214,6 @@ test('release workflow runs only manually, packages all architectures and publis
   );
   assert.equal(linuxInstallation.if, "matrix.platform == 'linux'");
   assert.match(linuxInstallation.run, /^xvfb-run\b.*npm run test:installation$/);
-  const packagedPandocTest = workflow.jobs.build.steps.find(
-    (step) => step.name === 'Test packaged Pandoc filter'
-  );
-  assert.equal(packagedPandocTest.if, "matrix.platform == 'mac'");
-  assert.match(packagedPandocTest.run, /brew install pandoc/);
-  assert.match(packagedPandocTest.run, /tests\/packaged-pandoc-smoke\.cjs/);
-  assert.match(packagedPandocTest.run, /"\$\{\{ matrix\.app_path \}\}\/Tagline\.app"/);
 });
 
 test('release tests shared logic once and gates every platform build on it', () => {
@@ -270,11 +265,6 @@ test('release tests shared logic once and gates every platform build on it', () 
     builds.indexOf('npm run test:installation') <
       builds.findIndex((run) => run.includes('electron-builder'))
   );
-  const packageIndex = builds.findIndex((run) => run.includes('electron-builder'));
-  const pandocTestIndex = workflow.jobs.build.steps.findIndex(
-    (step) => step.name === 'Test packaged Pandoc filter'
-  );
-  assert.ok(pandocTestIndex > packageIndex);
 });
 
 test('full test runner builds the renderer once and standalone smoke scripts prepare it', () => {

@@ -96,7 +96,7 @@
       });
       const tagline = Object.freeze({
         documents: Object.freeze({
-          /** Register a pure source-to-JSON document importer during initialization. Requires api. All enabled providers are treated equally. */
+          /** Register a source-to-JSON importer during initialization. Source is text or Uint8Array bytes from a user-selected file. Requires api; no filesystem access is granted. */
           async registerImporter(format, handler) {
             if (!registering || typeof handler !== 'function') throw new Error('Register document importers during initialization.');
             await call('documents.registerImporter', format);

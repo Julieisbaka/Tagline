@@ -188,7 +188,7 @@
   },
   {
     "id": "import-document",
-    "label": "Import document with Pandoc",
+    "label": "Import document",
     "action": "importDocument",
     "scope": "app",
     "key": ""

@@ -1,37 +1,56 @@
 ---
 title: "Import and export"
-description: "Import documents into Tagline and export notes to HTML, Google Docs, and Pandoc formats."
+description: "Import DOCX and PDF files directly into Tagline JSON documents, and export notes to HTML or Google Docs."
 ---
 
 ## Choose a format {#requirements}
 
-Tagline imports DOCX, ODT, RTF, HTML, and EPUB documents through an intermediate Pandoc Markdown preview, then converts safely supported content to a new `.tagdoc` JSON document. If the intermediate content cannot be preserved safely, saving fails explicitly rather than creating a Markdown note. Review conversion warnings before relying on imported evidence.
+The **Imported** core extension imports DOCX and text-based PDF files directly into
+`.tagdoc` JSON documents. No intermediate Markdown or external converter is used.
+Markdown, ODT, RTF, HTML, and EPUB file import are not provided by Imported.
 
-Conversion requires an enabled extension that registers a `markdown` import provider, such as Migrator.
-Its `api` permission must be allowed. If no provider is available, or multiple providers are enabled,
-Tagline reports the problem instead of falling back to application-owned conversion.
+Import creates a new note without changing the source file. Export creates a separate
+output, not a live synchronization. Keep original files and independent backups.
 
-JSON documents can be exported to HTML or Google Docs, and to Word, OpenDocument, RTF, EPUB, or PDF using Pandoc. Legacy Markdown notes remain read-only.
+## Enable Imported {#imported}
 
-Import creates a new note rather than editing the source document. Export creates a separate output; it is not a live synchronization between the note and the exported document.
-
-## Set up Pandoc {#pandoc}
-
-Open **Settings &gt; Integrations &gt; Document import / export**. If Pandoc is unavailable, use **Install Pandoc** or **Locate Pandoc** to select an existing installation. Use **Check again** after installing. For PDF, also install a compatible LaTeX engine and ensure it is available on PATH.
+Imported is bundled and enabled by default. Manage it in **Settings &gt; Extensions**.
+Its ordinary `api` permission must be allowed. Like any extension, it runs in the sandbox
+without filesystem or network access. The app passes only the selected file's bytes to
+the enabled provider. Missing or ambiguous providers produce an explicit error; there
+is no special first-party fallback.
 
 ## Import a document {#import}
 
-1. Open the command palette and choose **Import document with Pandoc**.
-2. Choose a supported file. Read the Markdown preview and any conversion warnings.
-3. Choose a note name and select **Add to vault**. Open the resulting note and check its contents against the source.
+1. Choose **Import document** from the command palette or ribbon.
+2. Select a DOCX or PDF file up to 20 MB.
+3. Review the JSON preview and conversion warnings.
+4. Choose a note name and select **Add to vault**. Check the resulting note against the original.
 
-Complex formatting and images may prevent safe conversion. DOCX tracked changes are imported in their accepted/final state. Optional experimental cleanup can help, but review its changes rather than assuming an exact conversion.
+DOCX import preserves paragraphs, headings, common text formatting, hyperlinks, lists,
+and tables. Tracked changes use the accepted/final state. Footnotes and endnotes are
+appended as numbered ordinary text. Images, comments, headers, footers, page layout,
+and advanced Word formatting are not preserved. Review custom numbering and merged cells.
+
+PDF import extracts text in file reading order. Columns, line breaks, tables, links,
+images, and formatting may not match the page. Image-only PDFs are rejected; pages
+without extractable text are reported. Scanned documents need OCR outside Tagline.
+Password-protected PDFs are not supported. PDF imports allow up to 1,000 pages and
+1,000,000 extracted text characters; extension execution and result-size limits also apply.
+
+For reading-time calibration, import DOCX/PDF into the vault first and select the
+resulting note in Reading settings. Direct sample-file selection supports plain text,
+legacy Markdown, and `.tagdoc`.
 
 ## Export the current note {#export}
 
-Open a JSON document and choose **Export** in its header or **Export note** from the command palette. Choose a Word reference document if needed, then save the export. Copy the `.tagdoc` file separately to preserve its complete structured data.
+Choose **Export** in the document header or **Export note** from the command palette.
+Export to standalone HTML or send to Google Docs through a configured connection.
+Word, OpenDocument, RTF, EPUB, and PDF export are no longer available.
+Copy the `.tagdoc` file separately to preserve all structured data.
 
 ## Review before sharing {#review}
 
-Conversion is not a lossless round trip. Wiki links become labels in exported documents, images are omitted, and formatting support varies by format. Compare citations, headings, highlights, and other important content in the output with the original. Keep your original vault and [independent backups](/vaults-and-backups).
-
+Conversion is not a lossless round trip. Wiki links become labels in exported
+documents and images are omitted. Compare citations, headings, highlights, and
+quotations with the original. Keep your original vault and [independent backups](/vaults-and-backups).

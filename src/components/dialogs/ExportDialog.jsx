@@ -6,12 +6,7 @@ import ModalBackdrop from './ModalBackdrop.jsx';
 
 const FORMATS = [
   ['google-docs', 'Google Docs'],
-  ['docx', 'Word (.docx)'],
-  ['odt', 'OpenDocument (.odt)'],
-  ['rtf', 'Rich text (.rtf)'],
   ['html', 'HTML (.html)'],
-  ['epub', 'EPUB (.epub)'],
-  ['pdf', 'PDF (requires a PDF engine)'],
 ];
 
 export function exportHtml(content, isTagDocument = false) {
@@ -41,7 +36,6 @@ export function exportHtml(content, isTagDocument = false) {
       );
     }
   });
-  // Pandoc must never fetch remote resources or interpret raw note HTML as code.
   doc.querySelectorAll('img, script, style, iframe, object, embed').forEach((el) => el.remove());
   doc.querySelectorAll('a.internal-link').forEach((el) => {
     el.replaceWith(doc.createTextNode(el.textContent));
@@ -78,27 +72,13 @@ export function standaloneHtml(title, content, isTagDocument = false, language =
 
 export default function ExportDialog({ title, content, isTagDocument = false, onClose }) {
   const { t, locale } = useI18n();
-  const [format, setFormat] = useState(isTagDocument ? 'docx' : 'html');
-  const [pandoc, setPandoc] = useState(null);
+  const [format, setFormat] = useState('html');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
   const [connections, setConnections] = useState([]);
   const [connectionId, setConnectionId] = useState('');
-  const [author, setAuthor] = useState('');
-  const [date, setDate] = useState('');
-  const [toc, setToc] = useState(false);
-  const [referenceDoc, setReferenceDoc] = useState('');
   const googleDocs = format === 'google-docs';
-  const pandocFormat = !googleDocs && format !== 'html';
-  const referenceFormat = format === 'docx' || format === 'odt';
-
-  useEffect(() => {
-    window.api
-      .pandocStatus()
-      .then(setPandoc)
-      .catch((e) => setError(e.message));
-  }, []);
   useEffect(() => {
     if (!googleDocs) {
       return;
@@ -135,20 +115,10 @@ export default function ExportDialog({ title, content, isTagDocument = false, on
             html: standaloneHtml(title, content, isTagDocument, locale),
             connectionId,
           })
-        : format === 'html'
-          ? await window.api.exportHtml({
-              title,
-              html: standaloneHtml(title, content, isTagDocument, locale),
-            })
-          : await window.api.exportDocument({
-              title,
-              format,
-              html: exportHtml(content, isTagDocument),
-              author,
-              date,
-              toc,
-              referenceDoc: referenceFormat ? referenceDoc : undefined,
-            });
+        : await window.api.exportHtml({
+            title,
+            html: standaloneHtml(title, content, isTagDocument, locale),
+          });
       if (!result.canceled) {
         setResult(result);
       }
@@ -174,11 +144,7 @@ export default function ExportDialog({ title, content, isTagDocument = false, on
             ? t(
                 'Creates a new Google Doc using the selected Google sign-in or Apps Script connection. Set it up in Settings > Integrations.'
               )
-            : format === 'html'
-              ? t('Built-in HTML export.')
-              : pandoc?.available
-                ? pandoc.version
-                : t('Pandoc is required for this format. Locate it in Settings.')}
+            : t('Built-in HTML export.')}
         </p>
         <label className='setting-row'>
           <span>{t('Format')}</span>
@@ -187,9 +153,6 @@ export default function ExportDialog({ title, content, isTagDocument = false, on
             disabled={busy}
             onChange={(e) => {
               setFormat(e.target.value);
-              if (e.target.value !== 'docx' && e.target.value !== 'odt') {
-                setReferenceDoc('');
-              }
               setResult(null);
               setError('');
             }}
@@ -226,75 +189,11 @@ export default function ExportDialog({ title, content, isTagDocument = false, on
             </select>
           </label>
         )}
-        {pandocFormat && (
-          <>
-            <label className='setting-row'>
-              <span>{t('Author')}</span>
-              <input
-                value={author}
-                disabled={busy}
-                placeholder={t('Optional')}
-                onChange={(event) => setAuthor(event.target.value)}
-              />
-            </label>
-            <label className='setting-row'>
-              <span>{t('Date')}</span>
-              <input
-                type='date'
-                value={date}
-                disabled={busy}
-                onChange={(event) => setDate(event.target.value)}
-              />
-            </label>
-            <label className='setting-row'>
-              <span>{t('Table of contents')}</span>
-              <input
-                type='checkbox'
-                checked={toc}
-                disabled={busy}
-                onChange={(event) => setToc(event.target.checked)}
-              />
-            </label>
-          </>
-        )}
-        {referenceFormat && (
-          <div className='setting-row'>
-            <span>{t('Reference document')}</span>
-            <span className='export-reference'>
-              <span title={referenceDoc}>
-                {referenceDoc ? referenceDoc.replace(/^.*[\\/]/, '') : t('Pandoc defaults')}
-              </span>
-              <button
-                disabled={busy}
-                onClick={async () => {
-                  try {
-                    const chosen = await window.api.chooseReferenceDoc(format);
-                    if (!chosen.canceled) {
-                      setReferenceDoc(chosen.path);
-                      setResult(null);
-                      setError('');
-                    }
-                  } catch (failure) {
-                    setError(failure.message);
-                  }
-                }}
-              >
-                {t('Choose')}
-              </button>
-              {referenceDoc && (
-                <button disabled={busy} onClick={() => setReferenceDoc('')}>
-                  {t('Clear')}
-                </button>
-              )}
-            </span>
-          </div>
-        )}
         <p>
           {t(
             'Exports the entire note, including unsaved edits. Wiki links become labels; images are omitted. Support varies by format.'
           )}
         </p>
-        {format === 'pdf' && <p>{t('PDF also needs a Pandoc-compatible LaTeX engine on PATH.')}</p>}
         {error && (
           <p className='error-text' role='alert'>
             {error}
@@ -333,9 +232,7 @@ export default function ExportDialog({ title, content, isTagDocument = false, on
           </button>
           <button
             className='primary'
-            disabled={
-              busy || (googleDocs ? !connectionId : format !== 'html' && !pandoc?.available)
-            }
+            disabled={busy || (googleDocs && !connectionId)}
             onClick={perform}
           >
             {t(busy ? 'Exporting...' : googleDocs ? 'Send to Google Docs' : 'Save export')}

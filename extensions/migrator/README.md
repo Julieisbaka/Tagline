@@ -4,7 +4,7 @@ Migrator is a bundled extension using the same sandbox and permission checks as 
 Run **Convert legacy documents to JSON** after opening a vault. Conversion runs in its worker;
 the generic staged-changes API handles confirmation, conflict detection, backups, and recovery.
 Reports and exact originals are saved in `.tagline/extensions/migrator/`. Unsafe conversions
-are left unchanged. The extension also registers a Markdown import provider for Pandoc output.
+are left unchanged. The extension also registers a legacy Markdown provider for template conversion.
 
 `npm run build`, `npm run dev`, and `npm test` build its self-contained worker entry script.
 After changing its source while developing, run `node scripts/build-extensions.cjs` and reload

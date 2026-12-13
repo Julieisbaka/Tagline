@@ -1,25 +1,36 @@
 import { useState } from 'react';
 import { useI18n } from '../../lib/i18n/i18n.js';
+import { serializeTagDocument } from '../../lib/editor/tagDocument.js';
 
 import ModalBackdrop from './ModalBackdrop.jsx';
 
-export default function ImportDialog({ onImport, onClose }) {
+export default function ImportDialog({ extensions, onImport, onClose }) {
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
   const [name, setName] = useState('');
-  const [cleanup, setCleanup] = useState(false);
   const [error, setError] = useState('');
   const choose = async () => {
     setBusy(true);
     setError('');
     try {
-      const doc = await window.api.importDocument({ cleanup });
+      const doc = await window.api.importDocument();
       if (!doc.canceled) {
-        setResult(doc);
+        const imported = await extensions.importDocument(doc.format, doc.source);
+        if (
+          !Array.isArray(imported.warnings) ||
+          imported.warnings.some((warning) => typeof warning !== 'string')
+        ) {
+          throw new Error('The document importer returned invalid warnings.');
+        }
+        setResult({
+          content: serializeTagDocument(imported.document),
+          warnings: imported.warnings.join('\n'),
+        });
         setName(doc.name);
       }
     } catch (e) {
+      setResult(null);
       setError(e.message);
     } finally {
       setBusy(false);
@@ -30,8 +41,11 @@ export default function ImportDialog({ onImport, onClose }) {
     setError('');
     try {
       const path = await onImport(
-        name.replace(/[\\/:*?"<>|]/g, '-').replace(/\.md$/i, '') + '.md',
-        result.markdown
+        name
+          .trim()
+          .replace(/[\\/:*?"<>|]/g, '-')
+          .replace(/\.tagdoc$/i, '') + '.tagdoc',
+        result.content
       );
       if (path) {
         onClose();
@@ -50,30 +64,21 @@ export default function ImportDialog({ onImport, onClose }) {
         className='modal dialog import-dialog'
         role='dialog'
         aria-modal='true'
-        aria-label={t('Import document with Pandoc')}
+        aria-label={t('Import document')}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <h3>{t('Import document with Pandoc')}</h3>
+        <h3>{t('Import document')}</h3>
         <p>
           {t(
-            'Choose a DOCX, ODT, RTF, HTML, or EPUB document. Review the Markdown before adding it to this vault.'
+            'Choose a DOCX or PDF file. An enabled import extension converts it directly into a Tagline JSON document.'
           )}
         </p>
         <p>
           {t(
-            'Images and complex formatting may not survive conversion. DOCX tracked changes are imported in their accepted (final-document) state. Imported HTML stays in source mode when needed.'
+            'Review conversion warnings before saving. PDF imports extract text, not page layout; scanned PDFs require OCR outside Tagline.'
           )}
         </p>
-        <label className='setting-row'>
-          <span>{t('Clean up imported Markdown (experimental)')}</span>
-          <input
-            type='checkbox'
-            checked={cleanup}
-            disabled={busy}
-            onChange={(e) => setCleanup(e.target.checked)}
-          />
-        </label>
-        <button disabled={busy} onClick={choose}>
+        <button disabled={busy || extensions.loading} onClick={choose}>
           {t('Choose document')}
         </button>
         {result && (
@@ -85,9 +90,9 @@ export default function ImportDialog({ onImport, onClose }) {
             {result.warnings && <pre role='status'>{result.warnings}</pre>}
             <textarea
               className='import-preview'
-              aria-label={t('Imported Markdown preview')}
+              aria-label={t('Imported JSON preview')}
               readOnly
-              value={result.markdown}
+              value={result.content}
             />
           </>
         )}

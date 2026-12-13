@@ -8,7 +8,6 @@ import SettingsGroup from './SettingsGroup.jsx';
 export default function IntegrationSettings({ settings }) {
   const { t } = useI18n();
   const confirm = useConfirm();
-  const [pandoc, setPandoc] = useState(null);
   const [embedding, setEmbedding] = useState(null);
   const [summary, setSummary] = useState(null);
   const [token, setToken] = useState('');
@@ -19,14 +18,9 @@ export default function IntegrationSettings({ settings }) {
 
   useEffect(() => {
     let disposed = false;
-    Promise.all([
-      window.api.pandocStatus(),
-      window.api.embeddingStatus(),
-      window.api.summaryStatus(),
-    ])
-      .then(([p, e, s]) => {
+    Promise.all([window.api.embeddingStatus(), window.api.summaryStatus()])
+      .then(([e, s]) => {
         if (!disposed) {
-          setPandoc(p);
           setEmbedding(e);
           setSummary(s);
         }
@@ -71,41 +65,6 @@ export default function IntegrationSettings({ settings }) {
 
   return (
     <section className='integration-settings'>
-      <SettingsGroup title={t('Document import / export')}>
-        <p>
-          {pandoc
-            ? pandoc.available
-              ? `${pandoc.version} (${pandoc.executable})`
-              : t('Pandoc was not found. Install it or choose its executable in Settings.')
-            : t('Checking Pandoc...')}
-        </p>
-        <div className='integration-buttons'>
-          {pandoc && !pandoc.available && (
-            <button disabled={busy} onClick={() => run(() => window.api.installPandoc())}>
-              {t('Install Pandoc')}
-            </button>
-          )}
-          <button
-            disabled={busy}
-            onClick={() =>
-              run(async () => {
-                const info = await window.api.choosePandoc();
-                if (info) {
-                  setPandoc(info);
-                }
-              })
-            }
-          >
-            {t('Locate Pandoc')}
-          </button>
-          <button
-            disabled={busy}
-            onClick={() => run(async () => setPandoc(await window.api.pandocStatus()))}
-          >
-            {t('Check again')}
-          </button>
-        </div>
-      </SettingsGroup>
       <GoogleDocsSettings />
       <McpSettings />
       <SettingsGroup title={t('Semantic search (local embeddings)')}>

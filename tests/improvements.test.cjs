@@ -513,7 +513,6 @@ test('platform: macOS desktop wiring provides native window controls, menus and 
         }
         return Object.fromEntries(
           [
-            'registerPandoc',
             'configureSpellcheck',
             'registerSpellcheck',
             'registerEmbeddings',
@@ -690,38 +689,6 @@ test('platform: macOS desktop wiring provides native window controls, menus and 
   assert.equal(win.destroyed, true, 'a crashed renderer may close without saving');
 });
 
-test('Pandoc detection supports Apple Silicon and Intel Homebrew without relying on shell PATH', async () => {
-  const fs = require('node:fs');
-  const path = require('node:path');
-  const vm = require('node:vm');
-  const source = fs.readFileSync(path.join(__dirname, '..', 'electron', 'pandoc.cjs'), 'utf8');
-  for (const installed of ['/opt/homebrew/bin/pandoc', '/usr/local/bin/pandoc']) {
-    const tried = [];
-    const module = { exports: {} };
-    vm.runInNewContext(source, {
-      module,
-      process: { platform: 'darwin' },
-      setTimeout,
-      clearTimeout,
-      require: (name) =>
-        name === 'node:util'
-          ? {
-              promisify: () => async (executable) => {
-                tried.push(executable);
-                if (executable !== installed) {
-                  throw Object.assign(new Error('Not on PATH'), { code: 'ENOENT' });
-                }
-                return { stdout: 'pandoc 3.6\n' };
-              },
-            }
-          : require(name),
-    });
-    const result = await module.exports.detectPandoc();
-    assert.equal(result.executable, installed);
-    assert.equal(result.available, true);
-    assert.equal(tried[0], 'pandoc');
-  }
-});
 test('calendar dates stay local, validate leap years and clamp month navigation', async () => {
   const { dateValue, parseDate, moveMonth, monthDays } =
     await import('../src/lib/shared/calendar.js');

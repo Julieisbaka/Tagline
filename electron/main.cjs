@@ -15,7 +15,6 @@ const fs = require('fs/promises');
 const fssync = require('fs');
 const { randomUUID } = require('node:crypto');
 const { SAMPLE_VAULT } = require('./sampleVault.cjs');
-const { registerPandoc } = require('./pandoc.cjs');
 const { registerEmbeddings } = require('./embeddings.cjs');
 const { registerNli } = require('./nli.cjs');
 const { registerSummarization } = require('./summarization.cjs');
@@ -80,16 +79,6 @@ const state = {
 
 if (process.platform === 'win32') {
   app.setAppUserModelId('app.tagline');
-}
-
-// TODO: Look into improving below.
-// Apps launched from Finder/Dock get a minimal PATH; add Homebrew and MacTeX so Pandoc and its PDF engines resolve.
-if (process.platform === 'darwin') {
-  const current = (process.env.PATH || '').split(':').filter(Boolean);
-  const extra = ['/opt/homebrew/bin', '/usr/local/bin', '/Library/TeX/texbin'].filter(
-    (p) => !current.includes(p)
-  );
-  process.env.PATH = [...current, ...extra].join(':');
 }
 
 const { createVault } = require(path.join(__dirname, 'main', 'vault.cjs'));
@@ -215,8 +204,7 @@ if (primary) {
       });
       registerTabroom({ ipcMain, session, BrowserWindow, dialog, getWindow: () => state.win });
       state.closeWebsiteView = registerBrowser({ ipcMain, shell, getWindow: () => state.win });
-      registerPandoc({ ipcMain, dialog, getWindow: () => state.win, readConfig, writeConfig });
-      registerDocuments({ ipcMain, dialog, getWindow: () => state.win, readConfig });
+      registerDocuments({ ipcMain, dialog, getWindow: () => state.win });
       registerGoogleDocs({ app, ipcMain, safeStorage, dialog, shell, getWindow: () => state.win });
       registerFonts({ app, ipcMain, dialog, getWindow: () => state.win });
       registerTimerSound({ app, ipcMain, dialog, getWindow: () => state.win });

@@ -4,7 +4,7 @@ export const RIBBON_ITEMS = [
   { id: 'search', icon: 'search', title: 'Search', keybinding: 'search' },
   { id: 'graph', icon: 'graph', title: 'Graph view', keybinding: 'graph' },
   { id: 'commands', icon: 'command', title: 'Command palette', keybinding: 'commands' },
-  { id: 'import', icon: 'folder', title: 'Import document with Pandoc' },
+  { id: 'import', icon: 'folder', title: 'Import document' },
   { id: 'rightPanel', icon: 'timer', title: 'Toggle right sidebar (timer, backlinks, outline)' },
   {
     id: 'evidenceCheckup',

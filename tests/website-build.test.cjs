@@ -126,7 +126,7 @@ test('Mintlify preserves legacy guide URLs and section anchors', () => {
     'flows-and-canvases': ['flow', 'cells', 'flow-v2', 'canvas', 'connections', 'files'],
     'getting-started': ['backups-and-migrations'],
     'google-docs': ['direct-sign-in', 'webhook', 'accounts', 'send-documents', 'response-codes'],
-    'importing-and-exporting': ['requirements', 'pandoc', 'import', 'export', 'review'],
+    'importing-and-exporting': ['requirements', 'imported', 'import', 'export', 'review'],
     index: [],
     integrations: [
       'agent-access',

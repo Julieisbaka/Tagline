@@ -3,8 +3,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
 const assert = require('node:assert/strict');
-const childProcess = require('node:child_process');
-const { promisify } = require('node:util');
+const { docx } = require('./helpers/import-fixtures.cjs');
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 (async () => {
@@ -58,36 +57,6 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   await fs.writeFile(path.join(userData, 'config.json'), JSON.stringify({ lastVault: vault }));
   app.setPath('userData', userData);
   app.getAppPath = () => path.resolve(__dirname, '..');
-  let pandocAvailable = false;
-  let importFails = false;
-  const realExec = childProcess.execFile;
-  childProcess.execFile = (exe, args, options, callback) => {
-    if (args[0] === '--version' || args.some((a) => a === '--from=docx')) {
-      setImmediate(() => {
-        if (!pandocAvailable) {
-          return callback(Object.assign(new Error('Not found'), { code: 'ENOENT' }));
-        }
-        if (importFails && args[0] !== '--version') {
-          return callback(new Error('Document conversion failed'));
-        }
-        callback(
-          null,
-          args[0] === '--version'
-            ? 'pandoc 3.6\nMock executable'
-            : '# Imported document\n\n**A citation**\n\nEvidence from DOCX.',
-          ''
-        );
-      });
-      return {};
-    }
-    return realExec(exe, args, options, callback);
-  };
-  childProcess.execFile[promisify.custom] = (exe, args, options) =>
-    new Promise((resolve, reject) => {
-      childProcess.execFile(exe, args, options, (error, stdout, stderr) =>
-        error ? reject(error) : resolve({ stdout, stderr })
-      );
-    });
   dialog.showSaveDialog = async () => ({ canceled: false, filePath: path.join(temp, 'note.html') });
   dialog.showMessageBox = async () => ({ response: 0 });
   const original = path.join(temp, 'Source.docx');
@@ -540,8 +509,6 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           await js("document.querySelector('.visual-document').textContent"),
           /Changed in source/
         );
-        // No Pandoc: HTML export remains enabled and produces a standalone, formatted file.
-        assert.equal((await js('window.api.pandocStatus()')).available, false);
         await click('.note-actions button', 'Export');
         await click('.export-dialog button', 'Save export');
         await wait(
@@ -655,17 +622,12 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         );
         await click('[role=menuitem]', 'Close other tabs');
         assert.equal(await js("document.querySelectorAll('.tab').length"), 1);
-        // Import uses the real IPC and dialog pipeline with a stubbed Pandoc process.
+        // The real extension rejects invalid bytes before importing a valid DOCX.
         await js('document.querySelector(\'[data-ribbon-item="import"]\').click()');
         await click('.import-dialog button', 'Choose document');
         await wait("!!document.querySelector('.import-dialog [role=alert]')");
-        pandocAvailable = true;
-        importFails = true;
-        await click('.import-dialog button', 'Choose document');
-        await wait(
-          "document.querySelector('.import-dialog [role=alert]')?.textContent.includes('Document conversion failed')"
-        );
-        importFails = false;
+        const importSource = docx('<w:p><w:r><w:t>Imported document</w:t></w:r></w:p>');
+        await fs.writeFile(original, importSource);
         await click('.import-dialog button', 'Choose document');
         await wait("!!document.querySelector('.import-preview')");
         assert.match(
@@ -674,13 +636,19 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         );
         await click('.import-dialog button', 'Add to vault');
         await wait("!document.querySelector('.import-dialog')");
-        assert.match(await fs.readFile(path.join(vault, 'Source.md'), 'utf8'), /Imported document/);
-        assert.equal(await fs.readFile(original, 'utf8'), 'untouched source');
-        await js("window.api.write('Source.md', 'Changed imported note', 50)");
-        const revisions = await js("window.api.listHistory('Source.md')");
+        const importedPath = path.join(vault, 'Source.tagdoc');
+        const imported = JSON.parse(await fs.readFile(importedPath, 'utf8'));
+        assert.match(JSON.stringify(imported), /Imported document/);
+        assert.deepEqual(await fs.readFile(original), Buffer.from(importSource));
+        await js(`(async () => {
+          const imported = JSON.parse(await window.api.read('Source.tagdoc'));
+          imported.metadata.changed = true;
+          await window.api.write('Source.tagdoc', JSON.stringify(imported), 50);
+        })()`);
+        const revisions = await js("window.api.listHistory('Source.tagdoc')");
         assert.equal(revisions.length, 1);
         assert.match(
-          await js(`window.api.readHistory('Source.md', ${JSON.stringify(revisions[0].id)})`),
+          await js(`window.api.readHistory('Source.tagdoc', ${JSON.stringify(revisions[0].id)})`),
           /Imported document/
         );
         await click('.note-actions button', 'History');
@@ -699,7 +667,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         );
         assert.deepEqual(errors, []);
         console.log(
-          'PASS: flow focus on/off, cell/sheet/tab menus, editor parse cache/invalidation, native HTML export without Pandoc, four themes, custom theme validation, Spanish UI, Pandoc import and highlight-preserving revision history.'
+          'PASS: flow focus on/off, cell/sheet/tab menus, editor parse cache/invalidation, native HTML export, four themes, custom theme validation, Spanish UI, DOCX import and revision history.'
         );
       } catch (error) {
         console.error(error);

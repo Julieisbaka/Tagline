@@ -37,6 +37,7 @@ const writeSurfaceVisibility = (key, visible) => {
  */
 export function useExtensions({ bridgeRef, notify }) {
   const [extensions, setExtensions] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [commands, setCommands] = useState([]);
   const [surfaces, setSurfaces] = useState([]);
   const [statusBarItems, setStatusBarItems] = useState([]);
@@ -97,6 +98,7 @@ export function useExtensions({ bridgeRef, notify }) {
 
   const reload = useCallback(async () => {
     const current = ++generation.current;
+    setLoading(true);
     quickFixes.current.clear();
     hosts.current.forEach((host) => host.dispose());
     hosts.current = new Map();
@@ -281,6 +283,9 @@ export function useExtensions({ bridgeRef, notify }) {
       list = await window.api.listExtensions();
     } catch (error) {
       notify(error.message);
+      if (current === generation.current) {
+        setLoading(false);
+      }
       return;
     }
     const themes = [];
@@ -458,6 +463,7 @@ export function useExtensions({ bridgeRef, notify }) {
     setTemplates(extensionTemplates);
     setExtensions(finalLoaded);
     setCommands(nextCommands);
+    setLoading(false);
   }, [bridgeRef, notify]);
 
   useEffect(() => {
@@ -628,6 +634,7 @@ export function useExtensions({ bridgeRef, notify }) {
     ];
   };
   return {
+    loading,
     importDocument: async (format, source) => {
       const providers = [...hosts.current.values()].filter((host) =>
         host.documentImporters.has(format)

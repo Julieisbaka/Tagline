@@ -629,11 +629,17 @@ await stop();
 During initialization, an extension with `api` permission can register
 `await tagline.documents.registerImporter('format-name', async (source) => ({document, warnings: []}))`.
 The callback runs in the sandbox and returns a structured Tagline document, not executable code.
-The host validates the document before saving. Import sources and results are limited to
-the normal extension text bound, and the callback uses the configured extension startup timeout.
-The app's Pandoc workflow requests the `markdown` format. A missing, disabled, or ambiguous
+The host validates the document before saving. Sources are strings up to 5,000,000 characters
+or `Uint8Array` byte arrays up to 20 MB. Results are JSON up to 5,000,000 characters.
+The callback uses the configured extension startup timeout. The file import dialog requests
+`docx` or `pdf` and passes only the user-selected file's bytes. The bundled Imported extension
+registers these formats with the ordinary `api` grant; it has no filesystem or network access.
+Migrator separately registers `markdown` for legacy template conversion. A missing, disabled, or ambiguous
 provider is an explicit error; there is no privileged first-party fallback. Enable only one
 provider per format. Registration itself does not grant vault access.
+
+The default extension script-size limit is {/* TAGLINE:LIMIT:extensionSourceBytes */}4,194,304{/* /TAGLINE */} bytes for all extensions, allowing bundled
+format parsers without special permissions. A user-configured lower limit still applies.
 
 ## Private extension storage {#storage}
 

@@ -892,7 +892,11 @@ export class ExtensionHost {
 
   importDocument(format, source) {
     this.require('api');
-    requireText(source, 'Import source');
+    if (typeof source === 'string') {
+      requireText(source, 'Import source');
+    } else if (!(source instanceof Uint8Array) || source.byteLength > 20 * 1024 * 1024) {
+      throw new Error('Import source must be text or a Uint8Array up to 20 MB.');
+    }
     if (
       !this.port ||
       !this.documentImporters.has(format) ||
