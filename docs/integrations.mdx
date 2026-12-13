@@ -40,7 +40,7 @@ tagline://note/<path>[#<heading>]
 | Path | A vault-relative note path, with each segment percent-encoded and `/` as the separator. |
 | Fragment | An optional percent-encoded heading to jump to, matched by slug and limited to 200 characters. |
 
-For example, `tagline://note/Cases/Round%201.md#Plan%20A` opens `Cases/Round 1.md` and jumps to the “Plan A” heading.
+For example, `tagline://note/Cases/Round%201.tagdoc#Plan%20A` opens `Cases/Round 1.tagdoc` and jumps to the “Plan A” heading.
 
 ### URI validation
 
@@ -61,7 +61,7 @@ At most 20 links can be queued at once. Links arrive through the operating syste
 
 ## Local search and analysis models {#local-models}
 
-Download the embedding model in **Settings &gt; Integrations** to enable semantic or hybrid search. The optional hypothesis-testing and note-summary tools use separate models that run locally after download. These tools are on demand; they do not change the source note.
+Download the embedding model in **Settings &gt; Integrations** to enable hybrid search. The optional hypothesis-testing and note-summary tools use separate models that run locally after download. These tools are on demand; they do not change the source note.
 
 ## Document conversion {#document-conversion}
 

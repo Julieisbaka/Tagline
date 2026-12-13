@@ -2,6 +2,19 @@ import { Node, mergeAttributes } from '@tiptap/core';
 
 export const CITATION_ATTRIBUTES = ['author', 'year', 'title', 'publication', 'url', 'accessed'];
 
+export function selectedCard(selection) {
+  if (selection.node?.type.name === 'card') {
+    return selection.node;
+  }
+  for (let depth = selection.$from.depth; depth > 0; depth--) {
+    const node = selection.$from.node(depth);
+    if (node.type.name === 'card') {
+      return node;
+    }
+  }
+  return null;
+}
+
 export function citationLabel(values) {
   return [
     [values.author, values.year].filter(Boolean).join(' '),

@@ -1,7 +1,7 @@
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { binding, KEYBINDINGS, matchesBinding } from '../lib/commands/keybindings.js';
-import { Card, Citation, citationLabel } from '../lib/editor/debateNodes.js';
+import { Card, Citation, citationLabel, selectedCard } from '../lib/editor/debateNodes.js';
 import { parseTagDocument, serializeTagDocument } from '../lib/editor/tagDocument.js';
 import { visualExtensions } from '../lib/editor/visualExtensions.js';
 import { baseName, isTagDocument } from '../lib/vault/vault.js';
@@ -207,13 +207,7 @@ export default function TagDocumentView({
     return inserted;
   };
   const prepareSpeechCard = () => {
-    const selection = editor.state.selection;
-    let card = selection.node?.type.name === 'card' ? selection.node : null;
-    for (let depth = selection.$from.depth; !card && depth > 0; depth--) {
-      if (selection.$from.node(depth).type.name === 'card') {
-        card = selection.$from.node(depth);
-      }
-    }
+    const card = selectedCard(editor.state.selection);
     if (!card) {
       notify(t('Place the cursor inside a card first.'));
       return;

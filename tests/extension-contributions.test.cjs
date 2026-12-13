@@ -280,6 +280,16 @@ test('manifest schema covers UI and packaged asset contribution declarations', (
   );
   const validate = new Ajv({ allErrors: true, strict: false }).compile(schema);
   assert.equal(validate(rawManifest()), true, JSON.stringify(validate.errors));
+  const tagdoc = rawManifest();
+  tagdoc.contributes.panels[0].when = { extensions: ['.tagdoc'], mode: 'visual' };
+  tagdoc.contributes.fileHandlers[0].extensions = ['.tagdoc', '.md', '.flow', '.canvas'];
+  assert.equal(validate(tagdoc), true, JSON.stringify(validate.errors));
+  const normalized = validateManifest(tagdoc, root);
+  assert.deepEqual(normalized.contributes.panels[0].when, tagdoc.contributes.panels[0].when);
+  assert.deepEqual(
+    normalized.contributes.fileHandlers[0].extensions,
+    tagdoc.contributes.fileHandlers[0].extensions
+  );
   const invalid = rawManifest();
   invalid.contributes.panels[0].when = { arbitrary: true };
   assert.equal(validate(invalid), false);

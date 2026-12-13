@@ -1,13 +1,30 @@
 import { useEffect, useState } from 'react';
 import { generateHTML } from '@tiptap/core';
 import DOMPurify from 'dompurify';
-import { Card, Citation } from '../../lib/editor/debateNodes.js';
+import {
+  Card,
+  Citation,
+  CITATION_ATTRIBUTES,
+  citationLabel,
+} from '../../lib/editor/debateNodes.js';
 import { parseTagDocument } from '../../lib/editor/tagDocument.js';
 import { visualExtensions } from '../../lib/editor/visualExtensions.js';
 import { useI18n } from '../../lib/i18n/i18n.js';
 import ModalBackdrop from './ModalBackdrop.jsx';
 
-const UNSAFE_EXPORT_TAGS = ['style', 'form', 'input', 'button', 'textarea', 'select', 'img', 'audio', 'video', 'source', 'track'];
+const UNSAFE_EXPORT_TAGS = [
+  'style',
+  'form',
+  'input',
+  'button',
+  'textarea',
+  'select',
+  'img',
+  'audio',
+  'video',
+  'source',
+  'track',
+];
 const FORMATS = [
   ['google-docs', 'Google Docs'],
   ['docx', 'Word (.docx)'],
@@ -24,14 +41,30 @@ export function exportHtml(content, isTagDocument = false) {
         generateHTML(parseTagDocument(content).content, [...visualExtensions(), Card, Citation]),
         { FORBID_TAGS: UNSAFE_EXPORT_TAGS }
       )
-    : `<pre>${String(content || '').replace(/[&<>"']/g, (character) => ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#39;',
-      })[character])}</pre>`;
+    : `<pre>${String(content || '').replace(
+        /[&<>"']/g,
+        (character) =>
+          ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;',
+          })[character]
+      )}</pre>`;
   const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.querySelectorAll('[data-tagline-citation]').forEach((el) => {
+    if (!el.textContent.trim()) {
+      el.textContent = citationLabel(
+        Object.fromEntries(
+          CITATION_ATTRIBUTES.map((field) => [
+            field,
+            el.getAttribute(`data-citation-${field}`) || '',
+          ])
+        )
+      );
+    }
+  });
   // Pandoc must never fetch remote resources or interpret raw note HTML as code.
   doc.querySelectorAll('img, script, style, iframe, object, embed').forEach((el) => el.remove());
   doc.querySelectorAll('a.internal-link').forEach((el) => {
@@ -185,13 +218,11 @@ export default function ExportDialog({ title, content, isTagDocument = false, on
               setError('');
             }}
           >
-            {(isTagDocument ? FORMATS.filter(([id]) => id === 'docx') : FORMATS).map(
-              ([id, label]) => (
-                <option key={id} value={id}>
-                  {t(label)}
-                </option>
-              )
-            )}
+            {FORMATS.map(([id, label]) => (
+              <option key={id} value={id}>
+                {t(label)}
+              </option>
+            ))}
           </select>
         </label>
         {googleDocs && (

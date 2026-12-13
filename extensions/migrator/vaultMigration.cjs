@@ -2,13 +2,14 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { createHash } = require('node:crypto');
-const { parsePins, serializePins } = require('./pinsFile.cjs');
+const { parsePins, serializePins } = require('../../electron/pinsFile.cjs');
 
 const REPORT = '.tagline/migrations/markdown-to-json.json';
 const ORIGINALS = '.tagline/migrations/markdown-originals';
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const portable = (value) => value.split(path.sep).join('/');
-const load = (file) => import(pathToFileURL(path.join(__dirname, '..', 'src', 'lib', file)));
+const applicationRoot = path.join(__dirname, '..', '..');
+const load = (file) => import(pathToFileURL(path.join(applicationRoot, 'src', 'lib', file)));
 
 async function filesIn(root, occupied, dir = '') {
   const files = [];
@@ -39,11 +40,17 @@ async function optionalRead(file) {
 }
 
 async function convertMarkdownVault(root, { backup } = {}) {
-  const { migrateMarkdown } = await load('editor/markdownMigration.js');
+  const { migrateMarkdown } = await import(
+    pathToFileURL(path.join(__dirname, 'documentMigration.js'))
+  );
   const { parseTagDocument, serializeTagDocument } = await load('editor/tagDocument.js');
   const { resolveLink, rewriteLinks } = await load('vault/vault.js');
-  const { parseCanvas } = await import(pathToFileURL(path.join(__dirname, 'canvas.mjs')));
-  const { parseFlow } = await import(pathToFileURL(path.join(__dirname, 'flow.mjs')));
+  const { parseCanvas } = await import(
+    pathToFileURL(path.join(applicationRoot, 'electron', 'canvas.mjs'))
+  );
+  const { parseFlow } = await import(
+    pathToFileURL(path.join(applicationRoot, 'electron', 'flow.mjs'))
+  );
   const occupied = new Set();
   const files = await filesIn(root, occupied);
   const report = { version: 1, backup, entries: [], references: [], warnings: [] };

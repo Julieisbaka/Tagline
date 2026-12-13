@@ -1,7 +1,10 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
-const { convertMarkdownVault, validateMarkdownVault } = require('./markdownVaultMigration.cjs');
+const {
+  convertMarkdownVault,
+  validateMarkdownVault,
+} = require('../extensions/migrator/vaultMigration.cjs');
 
 const MANIFEST = path.join('.tagline', 'vault.json');
 // Append one step for every persisted format change. Never edit released steps.

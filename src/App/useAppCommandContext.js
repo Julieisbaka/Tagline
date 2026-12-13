@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { buildCommands, commandScore } from '../lib/commands/commands.js';
 import { defaultEditorMode } from '../lib/editor/editorModes.js';
-import { tagDocumentText } from '../lib/editor/tagDocument.js';
+import { tagDocumentNodeText, tagDocumentText } from '../lib/editor/tagDocument.js';
+import { selectedCard } from '../lib/editor/debateNodes.js';
 import {
   binding,
   displayBinding,
@@ -9,14 +10,7 @@ import {
   matchesBinding,
 } from '../lib/commands/keybindings.js';
 import { slugify } from '../lib/markdown/markdown.js';
-import {
-  baseName,
-  isCanvas,
-  isFlow,
-  isTagDocument,
-  outline,
-} from '../lib/vault/vault.js';
-import { visualSelection } from '../lib/editor/visualHelpers.js';
+import { baseName, isCanvas, isFlow, isTagDocument, outline } from '../lib/vault/vault.js';
 
 export function useAppCommandContext({
   t,
@@ -131,13 +125,17 @@ export function useAppCommandContext({
       if (!activePath || !isTagDocument(activePath)) {
         return notify(t('Open a JSON document to test a hypothesis.'));
       }
-      const selectedText = mode === 'visual' && visualRef.current
-        ? visualSelection(visualRef.current)
-        : '';
+      const editor = mode === 'visual' ? visualRef.current : null;
+      const selection = editor && !editor.isDestroyed ? editor.state.selection : null;
+      const card = selection && selectedCard(selection);
+      const selectedText =
+        selection && selection.from !== selection.to
+          ? tagDocumentNodeText(editor.state.doc, selection.from, selection.to)
+          : '';
       const text = tagDocumentText(activeContent || '');
       const sources = {
         selection: selectedText,
-        card: selectedText,
+        card: card ? tagDocumentNodeText(card) : '',
         note: text,
       };
       return setModal({ type: 'hypothesis', sources });

@@ -311,6 +311,12 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           el => el.textContent.trim() === 'Export note'
         )).click()`);
         await wait("!!document.querySelector('.export-dialog')");
+        assert.deepEqual(
+          await js(
+            "[...document.querySelectorAll('.export-dialog select option')].map(option => option.value)"
+          ),
+          ['google-docs', 'docx', 'odt', 'rtf', 'html', 'epub', 'pdf']
+        );
         await wait("document.querySelector('.export-dialog button.primary')?.disabled === false");
         await js("document.querySelector('.export-dialog button.primary').click()");
         await wait(
@@ -332,6 +338,22 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           assert.match(plain, /Original evidence/);
           assert.match(plain, /Source/);
         }
+        let htmlExport;
+        ipcMain.removeHandler('documents:html');
+        ipcMain.handle('documents:html', (_event, request) => {
+          htmlExport = request;
+          return { path: 'test.html' };
+        });
+        await js(`(() => {
+          const select = document.querySelector('.export-dialog select');
+          select.value = 'html';
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+        })()`);
+        await js("document.querySelector('.export-dialog button.primary').click()");
+        await wait(
+          "document.querySelector('.export-dialog [role=status]')?.textContent.includes('test.html')"
+        );
+        assert.match(htmlExport.html, /<strong>Original evidence<\/strong>/);
         await js(`([...document.querySelectorAll('.export-dialog button')].find(
           el => el.textContent.trim() === 'Close'
         )).click()`);
@@ -372,8 +394,11 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         );
         assert.equal(await fs.readFile(path.join(vault, 'Evidence.tagdoc'), 'utf8'), invalid);
         await js('document.querySelector(\'.tree-item[title="Other.md"]\').click()');
-        await wait("!!document.querySelector('.preview h1')");
-        assert.equal(await js("document.querySelector('.preview h1').textContent"), 'Other');
+        await wait("!!document.querySelector('.preview.plain-text')");
+        assert.equal(
+          await js("document.querySelector('.preview.plain-text').textContent"),
+          '# Other\n'
+        );
         assert.equal(
           await js(
             '!!document.querySelector(\'.note-view [contenteditable=true], .note-view textarea, .note-view [aria-label="Editor mode"]\')'
@@ -399,7 +424,13 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         await wait(
           "document.querySelector('[aria-label=\"Note title\"]')?.value === 'Renamed JSON' && !document.querySelector('[aria-label=\"Note title\"]')?.disabled"
         );
-        await wait('!!document.querySelector(\'.tree-item[title="Renamed JSON.tagdoc"]\')');
+        await wait(
+          '!!document.querySelector(\'.tree-item[title="Renamed JSON.tagdoc"]\') || !!document.querySelector(".note-header .error-text")'
+        );
+        assert.equal(
+          await js('document.querySelector(".note-header .error-text")?.textContent || ""'),
+          ''
+        );
         assert.deepEqual(
           JSON.parse(await fs.readFile(path.join(vault, 'Renamed JSON.tagdoc'), 'utf8')),
           newNote

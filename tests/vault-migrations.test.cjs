@@ -490,7 +490,7 @@ test('JSON wizard preserves originals, reports skipped content, and rewrites doc
   );
   assert.equal(prompts.length, 2);
   assert.match(prompts[1].detail, /5 converted, 2 kept as legacy Markdown/);
-  const { REPORT, validateMarkdownVault } = require('../electron/markdownVaultMigration.cjs');
+  const { REPORT, validateMarkdownVault } = require('../extensions/migrator/vaultMigration.cjs');
   const report = JSON.parse(await fs.readFile(path.join(root, REPORT), 'utf8'));
   const { parseTagDocument } = await import('../src/lib/editor/tagDocument.js');
   const converted = parseTagDocument(await fs.readFile(path.join(root, 'Note.tagdoc'), 'utf8'));

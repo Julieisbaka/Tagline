@@ -153,7 +153,7 @@ debate-kit/
 }
 ```
 
-Catalogs are flat JSON string maps, such as `{ "welcome": "Welcome, {name}" }`. Keys are isolated under `ext.debate-kit`; an entry script can call `await tagline.i18n.t('welcome', { name: 'Kim' })`. Add a `main` script to the manifest to use that API. Extensions can add a catalog for an existing locale or declare a new language with `contributes.languages`:
+Catalogs are flat JSON string maps, such as `{ "welcome": "Welcome, {name}" }`. Keys are isolated under `ext.debate-kit`; an entry script can call `await tagline.i18n.t('welcome', { name: 'Kim' })`. Add a `main` script to the manifest to use that API. Template contributions are legacy Markdown assets; template commands are currently retired and do not create JSON documents. Extensions can add a catalog for an existing locale or declare a new language with `contributes.languages`:
 
 ```json manifest.json
 {
@@ -163,7 +163,7 @@ Catalogs are flat JSON string maps, such as `{ "welcome": "Welcome, {name}" }`. 
 }
 ```
 
-The new locale becomes available in **Settings \> Appearance \> Language** while the extension is enabled. An `en` or `es` catalog continues to translate built-in or existing locale behavior. Contributed fonts appear in the font-family setting, and templates appear in template commands and **Settings \> General \> Templates**. Assets disappear when the extension is disabled; templates are never copied into the vault.
+The new locale becomes available in **Settings \> Appearance \> Language** while the extension is enabled. An `en` or `es` catalog continues to translate built-in or existing locale behavior. Contributed fonts appear in the font-family setting. Assets disappear when the extension is disabled; templates are never copied into the vault.
 
 ## Manifest reference {#manifest}
 
@@ -186,13 +186,13 @@ The new locale becomes available in **Settings \> Appearance \> Language** while
 | `contributes.translations`                   | Optional locale-to-file map such as `{ "en": "locales/en.json", "de": "locales/de.json" }`. Keys use lowercase BCP 47-style locale IDs. Each file is a flat JSON map of string keys to translations; keys are isolated by extension ID. Use `tagline.i18n.t(key, values)` in the extension script.                                                  |
 | `contributes.languages`                      | Optional list of up to 32 wholly new languages, each as `{ "id": "de", "name": "Deutsch", "file": "locales/de.json" }`. The locale ID must be new and lowercase; it cannot duplicate a built-in language or use the same file as `contributes.translations`. New languages appear in the app Language setting and make the matching catalog active. |
 | `contributes.fonts`                          | Up to 20 `{ family, file, license, source?, weight?, style? }` entries for bundled `.woff2`, `.woff`, `.ttf`, or `.otf` files. License is required; HTTPS source URL is optional. Families appear in the font-family setting while enabled.                                                                                                         |
-| `contributes.templates`                      | Up to 50 `{ id, title, file }` Markdown files, available from template commands and **Settings \> General \> Templates** without copying into a vault.                                                                                                                                                                                              |
+| `contributes.templates`                      | Up to 50 `{ id, title, file }` legacy Markdown assets. Template commands are retired.                                                                                                                                                                                              |
 | `contributes.settings`                       | Up to {/* TAGLINE:LIMIT:extensionSettings */}32{/* /TAGLINE */} typed settings; requires `settings` permission.                                                                                                                                                                                                                                     |
 | `contributes.panels`, `contributes.webviews` | Up to 10 `{ id, title }` declarations each; require `ui` permission and `main`. Panels may set `placement` to `right-panel` (default), `sidebar-bottom`, or `editor-side`, `persistVisibility: true`, and a simple `when` filter using `extensions` and/or `mode`.                                                                                  |
 | `contributes.ribbonItems`                    | Up to 10 `{ id, title, icon, command }` shortcuts; requires `ui` and a declared command. Unknown icon names use the file icon.                                                                                                                                                                                                                      |
 | `contributes.statusBarItems`                 | Up to 20 `{ id, title, icon, command }` read-only status items; require `ui` and a declared command. Clicking runs that command.                                                                                                                                                                                                                    |
 | `contributes.contextMenus`                   | Up to 50 `{ id, title, context, command }` actions for `editor`, `file-explorer`, `tab`, `canvas`, or `flow`; require `ui` and a declared command.                                                                                                                                                                                                  |
-| `contributes.fileHandlers`                   | Up to 20 explicit “Open with” actions for `.md`, `.flow`, or `.canvas`. Priority (0–100) only orders matching handlers; native open behavior is unchanged.                                                                                                                                                                                          |
+| `contributes.fileHandlers`                   | Up to 20 explicit “Open with” actions for `.tagdoc`, `.md`, `.flow`, or `.canvas`. Priority (0–100) only orders matching handlers; native open behavior is unchanged.                                                                                                                                                                                          |
 
 Contribution IDs use the extension-ID character rules. Paths must remain inside the extension folder; absolute paths, traversal, and symlinks resolving outside it are rejected. Default file limits are 1 MiB for scripts and 64 KiB per contributed theme. Translation catalogs are limited to 256 KiB each; fonts to 10 MiB each and 20 MiB in total; templates to 1 MiB each and 4 MiB in total. These declarative assets need no permissions and are removed from the app when the extension is disabled. The aggregate JSON size of theme files loaded from one extension is limited to {/* TAGLINE:LIMIT:themePreviewBytes */}524,288{/* /TAGLINE */} bytes by default; this **Theme preview bytes** limit can be adjusted from {/* TAGLINE:LIMIT:themePreviewBytes.min */}1,024{/* /TAGLINE */} to {/* TAGLINE:LIMIT:themePreviewBytes.max */}4,194,304{/* /TAGLINE */} bytes. Per-file limits apply independently. Limits are adjustable within fixed bounds in **Settings \> Advanced settings \> Theme and extension limits**.
 
@@ -238,7 +238,7 @@ const response = await tagline.network.fetch('https://api.example.com/items', {
 
 `timeoutMs` is a positive integer no greater than the configurable `extensionNetworkTimeoutMs` cap ({/* TAGLINE:LIMIT:extensionNetworkTimeoutMs */}30,000{/* /TAGLINE */} ms by default). Omitting it uses {/* TAGLINE:LIMIT:extensionNetworkTimeoutMs */}30,000{/* /TAGLINE */} ms or the cap, whichever is smaller. Customize the cap in Settings. Requests are limited to 20 per second per extension.
 
-`tagline.network.fetchToFile(url, vaultPath, options)` requires both `network` and `vault:write`. It streams a successful response through a private temporary file, then saves bytes to a new vault-relative path; existing files are never overwritten and parent folders must already exist without symbolic links. Failures remove the temporary file. The result contains response metadata, `bytes`, and `path`. The same request options apply, except `responseType`. Downloads have a separate configurable `networkDownloadBytes` limit ({/* TAGLINE:LIMIT:networkDownloadBytes */}20,000,000{/* /TAGLINE */} bytes by default). The vault tree only displays non-hidden `.md`, `.flow`, `.canvas`, and `.json` files; other downloaded files remain on disk but do not appear in the tree.
+`tagline.network.fetchToFile(url, vaultPath, options)` requires both `network` and `vault:write`. It streams a successful response through a private temporary file, then saves bytes to a new vault-relative path; existing files are never overwritten and parent folders must already exist without symbolic links. Failures remove the temporary file. The result contains response metadata, `bytes`, and `path`. The same request options apply, except `responseType`. Downloads have a separate configurable `networkDownloadBytes` limit ({/* TAGLINE:LIMIT:networkDownloadBytes */}20,000,000{/* /TAGLINE */} bytes by default). The vault tree only displays non-hidden `.tagdoc`, `.md`, `.flow`, `.canvas`, and `.json` files; other downloaded files remain on disk but do not appear in the tree.
 
 ```js
 const saved = await tagline.network.fetchToFile(
@@ -353,9 +353,9 @@ Declare surfaces before using them. IDs use command-ID syntax; titles are nonbla
     ],
     "fileHandlers": [
       {
-        "id": "markdown-research",
+        "id": "document-research",
         "title": "Research note",
-        "extensions": [".md"],
+        "extensions": [".tagdoc"],
         "command": "open-research",
         "priority": 10
       }
@@ -366,7 +366,7 @@ Declare surfaces before using them. IDs use command-ID syntax; titles are nonbla
         "title": "Research",
         "placement": "sidebar-bottom",
         "persistVisibility": true,
-        "when": { "extensions": [".md"], "mode": "edit" }
+        "when": { "extensions": [".tagdoc"], "mode": "visual" }
       }
     ],
     "webviews": [
@@ -458,7 +458,7 @@ Factories return native elements with labels, keyboard behavior, focus indicator
 Pure helpers require no permission. Path helpers normalize vault-relative paths and reject absolute paths or traversal above the vault root; they do not access files.
 
 ```js
-const path = await tagline.helpers.path.join('Research', 'Energy.md');
+const path = await tagline.helpers.path.join('Research', 'Energy.tagdoc');
 const text = await tagline.helpers.markdown.toText('**Evidence**');
 const outline = await tagline.helpers.markdown.outline('# Case\n\n#### Card');
 const metadata = await tagline.helpers.markdown.frontmatter(markdown);
@@ -607,6 +607,12 @@ await stop();
 - `migrate` loads migration steps from the extension's `migrations.js` in the main process, shows the standard migration wizard for the current vault, and resolves `true` when the user confirms the upgrade or `false` when they cancel. Steps are validation-checked before any file is changed. Requires `vault:write`; a vault with no pending steps resolves without a prompt.
 - `rename` and `delete` act on existing notes (not folders), flush first, and reject on save failure. Rename uses the app's normal relinking and tab updates; delete moves the note to the OS trash and closes its tabs.
 - `watch` reports path-only create/change/delete events or `{ type: 'reset' }` when switching vaults. Events may be coalesced; renames appear as delete/create. Read a current snapshot separately when needed.
+
+<Warning>
+  The current `migrate` implementation runs `migrations.js` with Node.js access in the main process,
+  outside the extension worker sandbox. Grant `vault:write` only to extensions you trust. This API
+  does not confine migration code to the vault or staging folder.
+</Warning>
 
 ## Private extension storage {#storage}
 

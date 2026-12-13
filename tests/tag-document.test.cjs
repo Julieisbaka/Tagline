@@ -178,6 +178,44 @@ test('JSON document search text preserves inline formatting boundaries and visib
   assert.throws(() => tagDocumentText('{'), /Invalid document JSON/);
 });
 
+test('structured card and selection text use document nodes rather than Markdown serialization', async () => {
+  const { getSchema } = await import('@tiptap/core');
+  const { TextSelection, NodeSelection } = await import('@tiptap/pm/state');
+  const { visualExtensions } = await import('../src/lib/editor/visualExtensions.js');
+  const { Card, Citation, selectedCard } = await import('../src/lib/editor/debateNodes.js');
+  const { tagDocumentNodeText } = await import('../src/lib/editor/tagDocument.js');
+  const schema = getSchema([...visualExtensions(), Card, Citation]);
+  const doc = schema.nodeFromJSON({
+    type: 'doc',
+    content: [
+      { type: 'paragraph', content: [{ type: 'text', text: 'Outside' }] },
+      {
+        type: 'card',
+        content: [
+          {
+            type: 'paragraph',
+            content: [
+              { type: 'text', text: 'A *literal* ' },
+              { type: 'wikiLink', attrs: { target: 'Evidence', alias: 'source' } },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  let cardPosition;
+  doc.descendants((node, pos) => {
+    if (node.type.name === 'card') {
+      cardPosition = pos;
+    }
+  });
+  const selection = TextSelection.create(doc, cardPosition + 3, cardPosition + 12);
+  assert.equal(tagDocumentNodeText(doc, selection.from, selection.to), ' *literal');
+  assert.equal(tagDocumentNodeText(selectedCard(selection)), 'A *literal* source');
+  assert.equal(selectedCard(NodeSelection.create(doc, cardPosition)).type.name, 'card');
+  assert.equal(selectedCard(TextSelection.create(doc, 1)), null);
+});
+
 test('Tagline documents participate in vault indexing and preserve structured links on rename', async () => {
   const { createTagDocument, parseTagDocument, serializeTagDocument } =
     await import('../src/lib/editor/tagDocument.js');

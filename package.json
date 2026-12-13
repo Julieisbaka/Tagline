@@ -61,7 +61,6 @@
       "src/lib/shared/calendar.js",
       "src/lib/markdown/frontmatter.js",
       "src/lib/markdown/legacyParser.js",
-      "src/lib/editor/markdownMigration.js",
       "src/lib/editor/tagDocument.js",
       "src/lib/editor/debateNodes.js",
       "src/lib/editor/visualExtensions.js",

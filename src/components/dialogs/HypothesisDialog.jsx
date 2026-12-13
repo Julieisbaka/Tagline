@@ -1,11 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../lib/i18n/i18n.js';
-import {
-  HYPOTHESIS_TEMPLATES,
-  buildHypotheses,
-  entailmentLabel,
-  premiseText,
-} from '../../lib/evidence/nli.js';
+import { HYPOTHESIS_TEMPLATES, buildHypotheses, entailmentLabel } from '../../lib/evidence/nli.js';
 
 import ModalBackdrop from './ModalBackdrop.jsx';
 import { useConfirm } from './ConfirmProvider.jsx';
@@ -17,7 +12,7 @@ export default function HypothesisDialog({ sources, onClose }) {
   const scopes = useMemo(
     () =>
       Object.entries(sources)
-        .map(([id, markdown]) => [id, premiseText(markdown || '')])
+        .map(([id, text]) => [id, (text || '').trim()])
         .filter(([, text]) => text),
     [sources]
   );

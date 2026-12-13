@@ -2,7 +2,7 @@
 
 ![Tagline icon](build/icon.png)
 
-A local-first workspace for debate research, Markdown evidence, and `.flow`
+A local-first workspace for debate research, structured `.tagdoc` evidence, and `.flow`
 speech grids. Includes visual/source editing, citations, search, revision
 history, speech tools, and more.
 
@@ -11,7 +11,7 @@ document import and other export formats use the optional [Pandoc](https://pando
 
 ## Get Tagline
 
-Download the [latest release](https://github.com/Julieisbaka/Tagline/releases/latest) for Windows or macOS.
+Download the [latest release](https://github.com/Julieisbaka/Tagline/releases/latest) for Windows, macOS, or Linux.
 Release builds are unsigned and not notarized, so your operating system may show a security warning.
 The [getting started guide](https://tagline.julieisbaka.dev/docs/getting-started) covers your first vault and updates;
 see [vaults, backups and recovery](https://tagline.julieisbaka.dev/docs/vaults-and-backups) before upgrading or restoring a vault.

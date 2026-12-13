@@ -13,6 +13,7 @@ import {
 } from '../../lib/vault/vault.js';
 import { useLinkRotMonitor } from '../../lib/evidence/useLinkRotMonitor.js';
 import { appendSpeechCard } from '../../lib/speech/tagDocumentSpeech.js';
+import { createTagDocument, serializeTagDocument } from '../../lib/editor/tagDocument.js';
 import { flushPendingEdits } from '../../lib/vault/pendingEdits.js';
 import { STATUS_ITEMS } from '../../lib/settings/workspaceItems.js';
 import { deferred } from '../Deferred.jsx';
@@ -398,7 +399,9 @@ function AppLayoutContent({ app }) {
       return (
         <section className='note-view'>
           <div className='note-header'>
-            <span>{t('Legacy Markdown is shown as plain text. Migrate to a JSON document to edit it.')}</span>
+            <span>
+              {t('Legacy Markdown is shown as plain text. Migrate to a JSON document to edit it.')}
+            </span>
             <button onClick={() => openHistory(tab.path)}>{t('Revision history')}</button>
           </div>
           <div className={`note-body${settings.readableWidth ? ' readable' : ''}`}>
@@ -621,7 +624,22 @@ function AppLayoutContent({ app }) {
           }))}
           onSelect={(item, event) => open(item.path, event?.ctrlKey || event?.metaKey)}
           onCreate={(name) =>
-            createAndOpen(`${name.replace(/[\\:*?"<>|]/g, '-')}.md`, `# ${baseName(name)}\n\n`)
+            createAndOpen(
+              `${name.replace(/[\\:*?"<>|]/g, '-')}.tagdoc`,
+              serializeTagDocument(
+                createTagDocument({
+                  type: 'doc',
+                  content: [
+                    {
+                      type: 'heading',
+                      attrs: { level: 1 },
+                      content: [{ type: 'text', text: baseName(name) }],
+                    },
+                    { type: 'paragraph' },
+                  ],
+                })
+              )
+            )
           }
           createLabel={t('Create note')}
           scorer={switcherScorer}

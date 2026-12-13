@@ -19,7 +19,7 @@ Canvas files use the separate [JSON Canvas 1.0 specification](https://jsoncanvas
 
 ## Flow version 2 {#flow-v2}
 
-New `.flow` files use `"version": 2`. A flow contains sheets with names, column labels, and rows of string cells; every row has one cell per column. Cells can contain plain text, Markdown, and ordinary wikilinks to notes. A card link is text, not a typed JSON reference:
+New `.flow` files use `"version": 2`. A flow contains sheets with names, column labels, and rows of string cells; every row has one cell per column. Cells display plain text and ordinary wikilinks to notes. A card link is text, not a typed JSON reference:
 
 ```json
 {
@@ -27,7 +27,7 @@ New `.flow` files use `"version": 2`. A flow contains sheets with names, column 
   "sheets": [{
     "name": "Case",
     "columns": ["1AC", "1NC"],
-    "rows": [["Claim\n[[Evidence/Card.md|Card]]", "Answer"]]
+    "rows": [["Claim\n[[Evidence/Card.tagdoc|Card]]", "Answer"]]
   }]
 }
 ```

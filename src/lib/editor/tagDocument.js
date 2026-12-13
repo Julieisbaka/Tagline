@@ -166,16 +166,8 @@ export function createTagDocument(content = { type: 'doc', content: [{ type: 'pa
   return { type: 'tagline-document', version: 1, metadata: {}, content };
 }
 
-export function tagDocumentSearchData(source) {
-  const document = parseTagDocument(source);
-  const content = schema.nodeFromJSON(document.content);
-  const links = [];
-  content.descendants((node) => {
-    if (node.type.name === 'wikiLink' && node.attrs.target) {
-      links.push(node.attrs.target);
-    }
-  });
-  const text = content.textBetween(0, content.content.size, '\n', (node) => {
+export function tagDocumentNodeText(content, from = 0, to = content.content.size) {
+  return content.textBetween(from, to, '\n', (node) => {
     if (node.type.name === 'hardBreak') {
       return '\n';
     }
@@ -193,6 +185,18 @@ export function tagDocumentSearchData(source) {
     }
     return '';
   });
+}
+
+export function tagDocumentSearchData(source) {
+  const document = parseTagDocument(source);
+  const content = schema.nodeFromJSON(document.content);
+  const links = [];
+  content.descendants((node) => {
+    if (node.type.name === 'wikiLink' && node.attrs.target) {
+      links.push(node.attrs.target);
+    }
+  });
+  const text = tagDocumentNodeText(content);
   return { text, tags: document.metadata.tags, links };
 }
 

@@ -52,10 +52,12 @@ const assert = require('node:assert/strict');
       metadata: {},
       content: {
         type: 'doc',
-        content: [{
-          type: 'card',
-          content: [{ type: 'citation', attrs: { author: 'Jones', year: '2010' } }],
-        }],
+        content: [
+          {
+            type: 'card',
+            content: [{ type: 'citation', attrs: { author: 'Jones', year: '2010' } }],
+          },
+        ],
       },
     })
   );
@@ -66,7 +68,6 @@ const assert = require('node:assert/strict');
     'flow.mjs',
     'canvas.mjs',
     'vaultMigrations.cjs',
-    'markdownVaultMigration.cjs',
     'pinsFile.cjs',
     'pinsLimits.mjs',
   ]) {
@@ -84,7 +85,6 @@ const assert = require('node:assert/strict');
     'markdown/legacyParser.js',
     'vault/vault.js',
     'flow/flowText.js',
-    'editor/markdownMigration.js',
     'editor/tagDocument.js',
     'editor/debateNodes.js',
     'editor/visualExtensions.js',
@@ -94,13 +94,26 @@ const assert = require('node:assert/strict');
     await fs.copyFile(path.join(root, 'src', 'lib', file), path.join(stage, 'src', 'lib', file));
   }
   assert.ok(config.build.files.includes('src/lib/evidence/citationExtraction/**/*'));
+  assert.ok(config.build.files.includes('extensions/migrator/**/*'));
+  await fs.mkdir(path.join(stage, 'extensions'), { recursive: true });
+  await fs.cp(
+    path.join(root, 'extensions', 'migrator'),
+    path.join(stage, 'extensions', 'migrator'),
+    {
+      recursive: true,
+    }
+  );
   await fs.cp(
     path.join(root, 'src', 'lib', 'evidence', 'citationExtraction'),
     path.join(stage, 'src', 'lib', 'evidence', 'citationExtraction'),
     { recursive: true }
   );
   const copied = new Set();
-  async function copyDependency(dep, optional = false, fromDirectory = path.join(root, 'node_modules')) {
+  async function copyDependency(
+    dep,
+    optional = false,
+    fromDirectory = path.join(root, 'node_modules')
+  ) {
     let manifest;
     let source;
     let current = fromDirectory;

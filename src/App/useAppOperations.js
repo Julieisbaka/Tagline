@@ -5,7 +5,7 @@ import { EMPTY_CANVAS } from '../lib/canvas/canvas.js';
 import { defaultEditorMode } from '../lib/editor/editorModes.js';
 import { citationLabel } from '../lib/editor/debateNodes.js';
 import { createTagDocument, serializeTagDocument } from '../lib/editor/tagDocument.js';
-import { migrateMarkdown } from '../lib/editor/markdownMigration.js';
+import { migrateMarkdown } from '../../extensions/migrator/documentMigration.js';
 import { makeJump } from '../lib/search/jump.js';
 import { slugify } from '../lib/markdown/markdown.js';
 import { useAppExtensions } from '../lib/extensions/useAppExtensions.js';
