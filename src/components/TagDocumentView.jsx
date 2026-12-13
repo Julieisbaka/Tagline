@@ -39,6 +39,7 @@ export default function TagDocumentView({
   onChange,
   onOpenLink,
   onOpenHistory,
+  onExport,
   onRename,
   notify,
   settings,
@@ -260,6 +261,7 @@ export default function TagDocumentView({
             <option value='edit'>{t('JSON source')}</option>
             <option value='read'>{t('Read')}</option>
           </select>
+          <button onClick={onExport}>{t('Export')}</button>
           {mode === 'visual' && parsed.document && (
             <>
               <button

@@ -30,8 +30,31 @@ const nativeFetch = global.fetch;
     JSON.stringify({ version: require('../electron/vaultMigrations.cjs').migrations.length })
   );
   await fs.writeFile(
-    path.join(vault, 'Evidence.md'),
-    '# Evidence\n\n**Bold text** and ==highlighted evidence==.\n'
+    path.join(vault, 'Evidence.tagdoc'),
+    JSON.stringify({
+      type: 'tagline-document',
+      version: 1,
+      metadata: {},
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'heading',
+            attrs: { level: 1 },
+            content: [{ type: 'text', text: 'Evidence' }],
+          },
+          {
+            type: 'paragraph',
+            content: [
+              { type: 'text', text: 'Bold text', marks: [{ type: 'bold' }] },
+              { type: 'text', text: ' and ' },
+              { type: 'text', text: 'highlighted evidence', marks: [{ type: 'highlight' }] },
+              { type: 'text', text: '.' },
+            ],
+          },
+        ],
+      },
+    })
   );
   await fs.writeFile(
     path.join(profile, 'config.json'),
@@ -141,7 +164,13 @@ const nativeFetch = global.fetch;
 
   app.on('browser-window-created', (_event, win) => {
     win.webContents.once('did-finish-load', async () => {
-      const js = (code) => win.webContents.executeJavaScript(code);
+      const js = async (code) => {
+        try {
+          return await win.webContents.executeJavaScript(code);
+        } catch (error) {
+          throw new Error(`Renderer script failed: ${code}`, { cause: error });
+        }
+      };
       const wait = require('./helpers/wait.cjs').rendererWait(js, { timeout: 6000 });
       const button = (selector, text) =>
         js(`(() => {
@@ -164,7 +193,7 @@ const nativeFetch = global.fetch;
       try {
         await wait("!!document.querySelector('.onboarding-skip')");
         await js("document.querySelector('.onboarding-skip').click()");
-        await wait('!!document.querySelector(\'.tree-item[title="Evidence.md"]\')');
+        await wait('!!document.querySelector(\'.tree-item[title="Evidence.tagdoc"]\')');
         assert.equal(
           await safeStorage.isAsyncEncryptionAvailable(),
           true,
@@ -253,8 +282,10 @@ const nativeFetch = global.fetch;
         assert.ok(confirmations.at(-1).detail.includes(schoolAccount.email));
         await button('.settings-footer button', 'Done');
 
-        await js('document.querySelector(\'.tree-item[title="Evidence.md"]\').click()');
-        await wait("!!document.querySelector('.note-actions')");
+        await js('document.querySelector(\'.tree-item[title="Evidence.tagdoc"]\').click()');
+        await wait(
+          "document.querySelector('.note-title')?.value === 'Evidence' && [...document.querySelectorAll('.note-actions button')].some(el => el.textContent.trim() === 'Export')"
+        );
         await button('.note-actions button', 'Export');
         await wait("!!document.querySelector('.export-dialog')");
         await select('.export-dialog select', 'google-docs');
