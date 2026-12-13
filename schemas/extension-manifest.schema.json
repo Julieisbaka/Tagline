@@ -181,6 +181,11 @@
             "$ref": "#/definitions/webview"
           }
         },
+        "dialogs": {
+          "type": "array",
+          "maxItems": 10,
+          "items": { "$ref": "#/definitions/dialog" }
+        },
         "ribbonItems": {
           "type": "array",
           "maxItems": 10,
@@ -261,6 +266,10 @@
                     "minItems": 1
                   }
                 }
+              },
+              {
+                "required": ["dialogs"],
+                "properties": { "dialogs": { "minItems": 1 } }
               },
               {
                 "required": ["ribbonItems"],
@@ -393,6 +402,7 @@
     "panel": {
       "allOf": [{ "$ref": "#/definitions/surface" }],
       "properties": {
+        "icon": { "type": "string", "pattern": "^[a-z-]{1,40}$" },
         "placement": { "enum": ["right-panel", "sidebar-bottom", "editor-side"] },
         "persistVisibility": { "type": "boolean" },
         "when": {
@@ -412,6 +422,13 @@
             { "required": ["extensions"], "properties": { "extensions": { "minItems": 1 } } }
           ]
         }
+      }
+    },
+    "dialog": {
+      "allOf": [{ "$ref": "#/definitions/surface" }],
+      "properties": {
+        "size": { "enum": ["small", "medium", "large"], "default": "medium" },
+        "dismissOnBackdrop": { "type": "boolean", "default": true }
       }
     },
     "statusBarItem": {

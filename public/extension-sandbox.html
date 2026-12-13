@@ -27,6 +27,7 @@
       const activeNoteWatches = new Map();
       const eventWatches = new Map();
       const surfaceListeners = new Map();
+      const surfaceCloseListeners = new Map();
       const apiHandlers = new Map();
       const documentImporters = new Map();
       let installHandler = null;
@@ -80,6 +81,16 @@
           if (group.size >= limits.extensionWatches) throw new Error('Too many message listeners.');
           group.add(listener);
           return () => { group.delete(listener); if (!group.size) surfaceListeners.delete(key); };
+        },
+        /** Observe closing/dismissal; returns a synchronous disposer. Requires ui to display the surface. */
+        onClose(id, listener) {
+          if (typeof listener !== 'function') throw new TypeError('Close listener must be a function.');
+          const key = `${kind}:${id}`;
+          if (!surfaceCloseListeners.has(key)) surfaceCloseListeners.set(key, new Set());
+          const group = surfaceCloseListeners.get(key);
+          if (group.size >= limits.extensionWatches) throw new Error('Too many close listeners.');
+          group.add(listener);
+          return () => { group.delete(listener); if (!group.size) surfaceCloseListeners.delete(key); };
         },
       });
       const paths = Object.freeze({
@@ -241,6 +252,7 @@
         }),
         panels: surfaceApi('panels'),
         webviews: surfaceApi('webviews'),
+        dialogs: surfaceApi('dialogs'),
         ui: Object.freeze({
           /** Ask to open an HTTPS URL in the system browser. Requires ui. */
           openExternal: (url) => call('ui.openExternal', url),
@@ -686,6 +698,11 @@
             try { await listener(data.event); }
             catch (error) { send({ type: 'error', message: describe(error) }); }
           }
+        } else if (data.type === 'surface-closed') {
+          for (const listener of [...(surfaceCloseListeners.get(data.id) || [])]) {
+            try { await listener(data.event); }
+            catch (error) { send({ type: 'error', message: describe(error) }); }
+          }
         } else if (data.type === 'import-call') {
           try {
             const handler = documentImporters.get(data.format);
@@ -742,7 +759,7 @@
           hostPort.postMessage(message);
         };
         hostPort.onmessage = ({ data: message }) => {
-          if (worker && ['result', 'command', 'vault-event', 'active-note-event', 'application-event', 'surface-event', 'api-call', 'import-call'].includes(message.type)) {
+          if (worker && ['result', 'command', 'vault-event', 'active-note-event', 'application-event', 'surface-event', 'surface-closed', 'api-call', 'import-call'].includes(message.type)) {
             workerChannel.port1.postMessage(message);
           }
         };

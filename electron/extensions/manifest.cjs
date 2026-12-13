@@ -312,7 +312,7 @@ function validateManifest(value, root, limits = DEFAULT_LIMITS, options = {}) {
   const settings = validateSettingDefinitions(contributes.settings, limits);
   const commandIds = new Set(Array.isArray(commands) ? commands.map((command) => command?.id) : []);
   const surfaces = {};
-  for (const kind of ['panels', 'webviews']) {
+  for (const kind of ['panels', 'webviews', 'dialogs']) {
     const declarations = contributes[kind] ?? [];
     if (!Array.isArray(declarations) || declarations.length > 10) {
       fail(`contributes.${kind} must be a list of at most 10.`);
@@ -331,6 +331,16 @@ function validateManifest(value, root, limits = DEFAULT_LIMITS, options = {}) {
         fail(`each ${kind} contribution needs a unique id and a title of up to 80 characters.`);
       }
       ids.add(item.id);
+      if (kind === 'dialogs') {
+        const { size = 'medium', dismissOnBackdrop = true } = item;
+        if (
+          !['small', 'medium', 'large'].includes(size) ||
+          typeof dismissOnBackdrop !== 'boolean'
+        ) {
+          fail(`dialog ${item.id} has invalid size or dismissal options.`);
+        }
+        return { id: item.id, title: item.title.trim(), size, dismissOnBackdrop };
+      }
       if (kind === 'webviews') {
         if (item.placement !== undefined && item.placement !== 'search') {
           fail(`webview ${item.id} has an invalid placement.`);
@@ -344,6 +354,12 @@ function validateManifest(value, root, limits = DEFAULT_LIMITS, options = {}) {
       const placement = item.placement ?? 'right-panel';
       const persistVisibility = item.persistVisibility ?? false;
       const when = item.when;
+      if (
+        item.icon !== undefined &&
+        (typeof item.icon !== 'string' || !/^[a-z-]{1,40}$/.test(item.icon))
+      ) {
+        fail(`panel ${item.id} has an invalid icon.`);
+      }
       if (!['right-panel', 'sidebar-bottom', 'editor-side'].includes(placement)) {
         fail(`panel ${item.id} has an invalid placement.`);
       }
@@ -383,6 +399,7 @@ function validateManifest(value, root, limits = DEFAULT_LIMITS, options = {}) {
         placement,
         persistVisibility,
         when: normalizedWhen,
+        ...(item.icon ? { icon: item.icon } : {}),
       };
     });
     if (declarations.length && (!permissions.includes('ui') || !value.main)) {
@@ -635,6 +652,7 @@ function reviewSignature(manifest) {
     ...(manifest.contributes.panels.length || manifest.contributes.webviews.length
       ? { panels: manifest.contributes.panels, webviews: manifest.contributes.webviews }
       : {}),
+    ...(manifest.contributes.dialogs?.length ? { dialogs: manifest.contributes.dialogs } : {}),
     ...(manifest.networkHosts?.length ? { networkHosts: [...manifest.networkHosts].sort() } : {}),
     version: manifest.version,
   });

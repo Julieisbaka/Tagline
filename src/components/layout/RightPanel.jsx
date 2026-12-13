@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { panelsForPlacement, surfaceKey } from '../../lib/extensions/surfaces.js';
 import { useI18n } from '../../lib/i18n/i18n.js';
 import { flowsUsingCard } from '../../lib/flow/flowCardLinks.js';
 import { tagDocumentOutline, tagDocumentText } from '../../lib/editor/tagDocument.js';
@@ -14,7 +15,7 @@ import {
 } from '../../lib/vault/vault.js';
 import Icon from '../Icon.jsx';
 import Timer from '../Timer.jsx';
-import ExtensionPanelList from './ExtensionPanelList.jsx';
+import { ExtensionPanel } from './ExtensionPanelList.jsx';
 
 const TABS = [
   ['backlinks', 'link', 'Backlinks'],
@@ -195,13 +196,37 @@ export default function RightPanel(props) {
   const { t } = useI18n();
   const [tab, setTab] = useState('backlinks');
   const [timerArmed, setTimerArmed] = useState(false);
+  const activation = useRef(0);
+  const panels = panelsForPlacement(
+    props.extensions?.surfaces,
+    'right-panel',
+    props.activePath,
+    props.mode
+  );
+  const activeTab =
+    TABS.some(([id]) => id === tab) || panels.some((surface) => surfaceKey(surface) === tab)
+      ? tab
+      : 'backlinks';
+  useEffect(() => {
+    const newest = panels.reduce(
+      (latest, surface) => (surface.activation > (latest?.activation || 0) ? surface : latest),
+      null
+    );
+    if (newest && newest.activation > activation.current) {
+      activation.current = newest.activation;
+      setTab(surfaceKey(newest));
+    } else if (activeTab !== tab) {
+      setTab(activeTab);
+    }
+  }, [panels, activeTab, tab]);
   return (
     <aside className='right-panel'>
       <div className='panel-tabs'>
         {TABS.map(([id, icon, title]) => (
           <button
             key={id}
-            className={`icon-btn${tab === id ? ' active' : ''}`}
+            className={`icon-btn${activeTab === id ? ' active' : ''}`}
+            aria-pressed={activeTab === id}
             title={id === 'timer' && timerArmed ? t('Timer (microphone armed)') : t(title)}
             aria-label={id === 'timer' && timerArmed ? t('Timer (microphone armed)') : t(title)}
             onClick={() => setTab(id)}
@@ -225,21 +250,32 @@ export default function RightPanel(props) {
             )}
           </button>
         ))}
+        {panels.map((surface) => (
+          <button
+            key={surfaceKey(surface)}
+            className={`icon-btn${activeTab === surfaceKey(surface) ? ' active' : ''}`}
+            title={surface.title}
+            aria-label={surface.title}
+            aria-pressed={activeTab === surfaceKey(surface)}
+            onClick={() => setTab(surfaceKey(surface))}
+          >
+            <Icon name={surface.icon} />
+          </button>
+        ))}
       </div>
       <div className='panel-body'>
-        <ExtensionPanelList
-          extensions={props.extensions}
-          placement='right-panel'
-          activePath={props.activePath}
-          mode={props.mode}
-        />
-        {tab === 'backlinks' && <Backlinks {...props} />}
-        {tab === 'outline' && (
+        {panels.map((surface) => (
+          <div key={surfaceKey(surface)} hidden={activeTab !== surfaceKey(surface)}>
+            <ExtensionPanel surface={surface} extensions={props.extensions} />
+          </div>
+        ))}
+        {activeTab === 'backlinks' && <Backlinks {...props} />}
+        {activeTab === 'outline' && (
           <Outline activePath={props.activePath} content={props.content} onJump={props.onJump} />
         )}
-        {tab === 'tags' && <Tags index={props.index} onTagClick={props.onTagClick} />}
+        {activeTab === 'tags' && <Tags index={props.index} onTagClick={props.onTagClick} />}
         {/* Timer stays mounted so it keeps running while other tabs are shown. */}
-        <div style={{ display: tab === 'timer' ? 'block' : 'none' }}>
+        <div style={{ display: activeTab === 'timer' ? 'block' : 'none' }}>
           <Timer
             format={props.settings.format}
             onFormatChange={(format) => props.updateSettings({ format })}

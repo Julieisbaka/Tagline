@@ -156,6 +156,14 @@
   height: 60vh;
 }
 
+.extension-webview-dialog[data-size='small'] {
+  width: min(440px, 92vw);
+}
+
+.extension-webview-dialog[data-size='large'] {
+  width: min(1100px, 96vw);
+}
+
 .dismissible-notice {
   display: flex;
   align-items: center;

@@ -188,7 +188,7 @@ The new locale becomes available in **Settings \> Appearance \> Language** while
 | `contributes.fonts`                          | Up to 20 `{ family, file, license, source?, weight?, style? }` entries for bundled `.woff2`, `.woff`, `.ttf`, or `.otf` files. License is required; HTTPS source URL is optional. Families appear in the font-family setting while enabled.                                                                                                         |
 | `contributes.templates`                      | Up to 50 `{ id, title, file }` `.tagdoc` or legacy Markdown assets.                                                                                                                                                                                                              |
 | `contributes.settings`                       | Up to {/* TAGLINE:LIMIT:extensionSettings */}32{/* /TAGLINE */} typed settings; requires `settings` permission.                                                                                                                                                                                                                                     |
-| `contributes.panels`, `contributes.webviews` | Up to 10 `{ id, title }` declarations each; require `ui` permission and `main`. Panels may set `placement` to `right-panel` (default), `sidebar-bottom`, or `editor-side`, `persistVisibility: true`, and a simple `when` filter using `extensions` and/or `mode`.                                                                                  |
+| `contributes.panels`, `contributes.webviews`, `contributes.dialogs` | Up to 10 `{ id, title }` declarations each; require `ui` permission and `main`. Panels support an optional `icon`, `placement` (`right-panel`, `sidebar-bottom`, or `editor-side`), `persistVisibility`, and `when`. Dialogs support `size` (`small`, `medium`, `large`) and `dismissOnBackdrop`. |
 | `contributes.ribbonItems`                    | Up to 10 `{ id, title, icon, command }` shortcuts; requires `ui` and a declared command. Unknown icon names use the file icon.                                                                                                                                                                                                                      |
 | `contributes.statusBarItems`                 | Up to 20 `{ id, title, icon, command }` read-only status items; require `ui` and a declared command. Clicking runs that command.                                                                                                                                                                                                                    |
 | `contributes.contextMenus`                   | Up to 50 `{ id, title, context, command }` actions for `editor`, `file-explorer`, `tab`, `canvas`, or `flow`; require `ui` and a declared command.                                                                                                                                                                                                  |
@@ -330,7 +330,7 @@ const result = await api.methods.lookup({ query: 'climate' });
 
 API methods do not inherit permissions: the provider must independently validate inputs and only expose operations it intends to share. Disable, reload, or stop either extension to end access.
 
-## Status bar, menus, panels, and webviews {#ui}
+## Status bar, menus, panels, and dialogs {#ui}
 
 Declare surfaces before using them. IDs use command-ID syntax; titles are nonblank and at most 80 characters. Each surface belongs to its extension.
 
@@ -368,6 +368,9 @@ Declare surfaces before using them. IDs use command-ID syntax; titles are nonbla
         "persistVisibility": true,
         "when": { "extensions": [".tagdoc"], "mode": "visual" }
       }
+    ],
+    "dialogs": [
+      { "id": "research-dialog", "title": "Research tools", "size": "large", "dismissOnBackdrop": false }
     ],
     "webviews": [
       { "id": "source-details", "title": "Source details" },
@@ -412,11 +415,17 @@ await tagline.webviews.show('source-details');
 
 Register message handlers before showing the surface. The page should send a ready message after registering its handler; posting to an unmounted surface rejects. `setHtml` replaces the page, `show` displays it, and `close` hides/unmounts it while retaining HTML for reopening. Disabling or reloading removes contributed surfaces.
 
+`tagline.dialogs` provides the same `setHtml`, `show`, `close`, `postMessage`, and `onMessage` methods as `tagline.panels` and `tagline.webviews`. Dialogs use the app's modal focus handling and a close button. The default size is `medium`; `dismissOnBackdrop` defaults to `true`. Setting it to `false` prevents accidental backdrop dismissal but still allows the close button and Escape.
+
+All three APIs also expose `onClose(id, callback)`, returning a synchronous disposer. Callbacks receive `{ reason: 'closed' }` after an extension calls `close`, or `{ reason: 'dismissed' }` for user dismissal or `taglineWebview.close()`. Repeated closing of an already-hidden surface does not notify again. Disable/reload removes surfaces without firing this callback. Inside any surface, `taglineWebview.close()` closes that surface; Escape also closes it unless a control consumes the event.
+
 A webview with `placement: 'search'` becomes a search-mode option after `setHtml`; users choose it from the search dialog rather than an extension calling `show`. Switching modes or closing search unmounts the page, so send a ready message whenever it mounts and keep persistent state in the worker. After mounting, the page receives `{ type: 'search-query', query: '...' }` via `taglineWebview.onMessage` with the current search text.
 
 With `ui` permission, `await tagline.ui.openNote(path)` opens an existing supported vault document; if called from the selected search contribution, the search dialog closes. `await tagline.ui.openExternal(url)` asks the user for confirmation before opening an HTTPS URL without credentials in their browser.
 
-Right-panel contributions appear above the built-in right sidebar; other panel placements follow their declaration, while webviews appear as dialogs. HTML is limited to 200,000 characters and runs in an opaque-origin `sandbox="allow-scripts"` iframe without same-origin access, Node, Electron APIs, network requests, forms, nested frames/workers, popups, or arbitrary navigation. Styles must be inline; images may use data URLs. Never inject unescaped note content; use `textContent`. Webview scripts have DOM access and can still block renderer responsiveness if they do expensive synchronous work.
+Each visible right-panel contribution gets its own tab beside Backlinks, Outline, Tags, and Timer, instead of occupying their content area. Calling `show` selects its tab and reveals the sidebar; `setHtml` alone does not steal selection. Switching tabs preserves mounted panel state. Closing a selected extension tab falls back to Backlinks. Optional panel icons use the same names as ribbon icons; unknown names fall back to the file icon. Other panel placements follow their declaration. Existing webviews without search placement still appear as dialogs.
+
+HTML is limited to 200,000 characters and runs in an opaque-origin `sandbox="allow-scripts allow-forms"` iframe without same-origin access, Node, Electron APIs, network requests, form navigation, nested frames/workers, popups, or arbitrary navigation. The sandbox allows native local form events and validation; CSP `form-action 'none'` still blocks form navigation. Styles must be inline; images may use data URLs. Never inject unescaped note content; use `textContent`. Webview scripts have DOM access and can still block renderer responsiveness if they do expensive synchronous work.
 
 ### Extension bundle files
 
@@ -429,7 +438,7 @@ const image = await tagline.extension.readFile('assets/icon.png', 'base64');
 
 ### Theme-aware UI kit
 
-Panels and webviews receive app colors, fonts, selection colors, and a shared control stylesheet. Prefer `taglineUI` factories to hardcoded colors:
+Panels, dialogs, and webviews receive app colors, fonts, selection colors, and a shared control stylesheet. Prefer `taglineUI` factories to hardcoded colors:
 
 ```js
 const ui = taglineUI;
@@ -451,7 +460,24 @@ document.body.append(
 );
 ```
 
-Factories return native elements with labels, keyboard behavior, focus indicators, and reduced-motion support. Available controls include `stack`, `card`, `field`, `select`, `toggle`, `notice`, and `button`. Text and labels are inserted as text, not HTML. In webviews, `taglineWebview.getTheme()` returns the current theme and `onThemeChange(callback)` observes updates. The theme's `reducedMotion` is true when the operating system requests reduced motion or Tagline's reduced-motion or disable-animations setting is enabled; changes to the effective value are delivered without remounting the view. See the [Theme API](/theme-api).
+Factories return native elements with labels, keyboard behavior, focus indicators, and reduced-motion support. Available controls include `stack`, `card`, `field`, `select`, `toggle`, `notice`, `button`, `actions`, and `form`. Text and labels are inserted as text, not HTML. Fields, selects, and toggles accept `name` and `required`. Buttons accept `type: 'button' | 'submit' | 'reset'` (default: `button`). `actions({ children })` creates a wrapping action row.
+
+`form({ children, onSubmit })` prevents navigation, validates native controls, and passes `(formData, formElement)` to its required submit handler. Async handler errors are reported through the app's extension error notification. Use standard `FormData` methods to read values; unnamed or disabled controls are omitted, and unchecked checkboxes have no entry.
+
+```js
+document.body.append(taglineUI.form({
+  children: [
+    taglineUI.field({ label: 'Title', name: 'title', required: true }),
+    taglineUI.actions({ children: [
+      taglineUI.button({ label: 'Cancel', onClick: () => taglineWebview.close() }),
+      taglineUI.button({ label: 'Save', type: 'submit', variant: 'primary' }),
+    ] }),
+  ],
+  onSubmit: (data) => taglineWebview.postMessage({ title: data.get('title') }),
+}));
+```
+
+In webviews, `taglineWebview.getTheme()` returns the current theme and `onThemeChange(callback)` observes updates. The theme's `reducedMotion` is true when the operating system requests reduced motion or Tagline's reduced-motion or disable-animations setting is enabled; changes to the effective value are delivered without remounting the view. See the [Theme API](/theme-api).
 
 ## Helpers and disposable subscriptions {#helpers}
 

@@ -137,6 +137,60 @@ test('platform: extension manifest schema accepts a first-party extension and ch
   }
 });
 
+test('extension dialog declarations enforce ordinary UI grants and reviewed options', () => {
+  const { validateManifest, reviewSignature } = require('../electron/extensions/manifest.cjs');
+  const declaration = { id: 'tools', title: 'Tools' };
+  const manifest = {
+    manifestVersion: 1,
+    id: 'dialog-test',
+    name: 'Dialog test',
+    version: '1',
+    main: 'main.js',
+    permissions: ['ui'],
+    contributes: { dialogs: [declaration] },
+  };
+  const normalize = (value) => validateManifest(value, root);
+  check('extension-manifest', manifest);
+  const normalized = normalize(manifest);
+  assert.deepEqual(normalized.contributes.dialogs, [
+    {
+      ...declaration,
+      size: 'medium',
+      dismissOnBackdrop: true,
+    },
+  ]);
+  const changed = {
+    ...manifest,
+    contributes: { dialogs: [{ ...declaration, size: 'large', dismissOnBackdrop: false }] },
+  };
+  check('extension-manifest', changed);
+  assert.notEqual(reviewSignature(normalized), reviewSignature(normalize(changed)));
+  const withoutDialogs = { ...manifest, contributes: {} };
+  assert.equal(
+    Object.hasOwn(JSON.parse(reviewSignature(normalize(withoutDialogs))), 'dialogs'),
+    false
+  );
+  for (const invalid of [
+    { ...manifest, permissions: [] },
+    { ...manifest, main: undefined },
+    ...[
+      { size: 'huge' },
+      { size: null },
+      { dismissOnBackdrop: 'false' },
+      { dismissOnBackdrop: null },
+    ].map((options) => ({
+      ...manifest,
+      contributes: { dialogs: [{ ...declaration, ...options }] },
+    })),
+    { ...manifest, contributes: { dialogs: [declaration, declaration] } },
+  ]) {
+    if (invalid.contributes.dialogs.length === 1) {
+      check('extension-manifest', invalid, false);
+    }
+    assert.throws(() => normalize(invalid), /dialogs|dialog|unique/);
+  }
+});
+
 test('extension manifest metadata supports authors and HTTPS source URLs', () => {
   const { validateManifest } = require('../electron/extensions.cjs');
   const manifest = {

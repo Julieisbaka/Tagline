@@ -115,6 +115,7 @@ export class ExtensionHost {
     this.activeNoteWatches = new Map();
     this.eventWatches = new Map();
     this.surfaces = new Map();
+    this.visibleSurfaces = new Set();
     this.surfaceTransports = new Map();
     this.statusBar = new Map(
       (manifest.contributes?.statusBarItems || []).map((item) => [
@@ -568,7 +569,7 @@ export class ExtensionHost {
         this.require('ui');
         const [kind, id, value] = args;
         if (
-          !['panels', 'webviews'].includes(kind) ||
+          !['panels', 'webviews', 'dialogs'].includes(kind) ||
           !this.manifest.contributes[kind]?.some((item) => item.id === id)
         ) {
           throw new Error('Undeclared UI contribution.');
@@ -1048,6 +1049,7 @@ export class ExtensionHost {
     this.eventWatches.forEach((unsubscribe) => unsubscribe());
     this.eventWatches.clear();
     this.surfaces.clear();
+    this.visibleSurfaces.clear();
     this.surfaceTransports.clear();
     this.bridge.removeSurfaces?.(this);
     this.bridge.cancelAuthorization?.(this.manifest.id);

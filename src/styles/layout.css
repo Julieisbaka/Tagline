@@ -400,10 +400,16 @@ body.resizing-panels * {
 
 .panel-tabs {
   display: flex;
-  justify-content: center;
+  justify-content: safe center;
+  overflow-x: auto;
+  flex-shrink: 0;
   gap: 4px;
   padding: 8px;
   border-bottom: 1px solid var(--border);
+}
+
+.panel-tabs > button {
+  flex-shrink: 0;
 }
 
 .panel-body {

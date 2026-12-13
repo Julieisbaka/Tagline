@@ -18,6 +18,8 @@
        * @param {*} payload JSON-serializable message (up to 65,536 characters). @returns {void}
        */
       postMessage: (payload) => parent.postMessage({ type: 'extension-ui-message', payload }, '*'),
+      /** Close this surface without accessing the application DOM. */
+      close: () => parent.postMessage({ type: 'extension-ui-close' }, '*'),
       /** Subscribe to worker messages. @param {function} listener JSON handler. @returns {() => boolean} Disposer. */
       onMessage: (listener) => {
         if (typeof listener !== 'function') throw new TypeError('Expected a listener.');
@@ -51,6 +53,8 @@
       label.htmlFor = id;
       label.append(element('span', '', [text(options.label)]), control);
       control.disabled = !!options.disabled;
+      if (options.name !== undefined) control.name = text(options.name);
+      control.required = !!options.required;
       if (options.description) {
         const description = element('small', '', [String(options.description)]);
         description.id = `${id}-description`;
@@ -65,10 +69,11 @@
       /** Build a themed button. @param {{label:string,variant?:'default'|'primary',onClick?:function,disabled?:boolean}} options
        * @returns {HTMLButtonElement}
        */
-      button: ({ label, variant = 'default', onClick, disabled = false }) => {
+      button: ({ label, variant = 'default', onClick, disabled = false, type = 'button' }) => {
         if (!['default', 'primary'].includes(variant)) throw new TypeError('Unknown button variant.');
+        if (!['button', 'submit', 'reset'].includes(type)) throw new TypeError('Unknown button type.');
         const el = element('button', variant === 'primary' ? 'primary' : '', [text(label)]);
-        el.type = 'button'; el.disabled = disabled;
+        el.type = type; el.disabled = disabled;
         if (onClick) el.addEventListener('click', onClick);
         return el;
       },
@@ -112,6 +117,21 @@
       },
       /** Stack child DOM nodes with shared app spacing. @param {{children?:Node[]}} options @returns {HTMLDivElement} */
       stack: ({ children = [] } = {}) => element('div', 'tl-stack', children),
+      /** Group wrapping actions. @returns {HTMLDivElement} */
+      actions: ({ children = [] } = {}) => element('div', 'tl-actions', children),
+      /** Build a validated local form. onSubmit receives FormData and the form; no navigation occurs. */
+      form: ({ children = [], onSubmit }) => {
+        if (typeof onSubmit !== 'function') throw new TypeError('A submit handler is required.');
+        const el = element('form', 'tl-stack', children);
+        el.addEventListener('submit', (event) => {
+          event.preventDefault();
+          if (el.reportValidity()) {
+            try { Promise.resolve(onSubmit(new FormData(el), el)).catch(sendError); }
+            catch (error) { sendError(error); }
+          }
+        });
+        return el;
+      },
       /** Group a title and child nodes in a themed card. @param {{title:string,children?:Node[]}} options @returns {HTMLElement} */
       card: ({ title, children = [] }) => element('section', 'tl-card', [
         element('h3', '', [text(title)]), element('div', 'tl-stack', children),
@@ -144,6 +164,13 @@
     };
     addEventListener('error', (event) => sendError(event.message));
     addEventListener('unhandledrejection', (event) => sendError(event.reason));
+    addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !event.defaultPrevented &&
+          !event.target.closest('select')?.matches(':open')) {
+        event.preventDefault();
+        window.taglineWebview.close();
+      }
+    });
     addEventListener('message', (event) => {
       if (event.source !== parent || !event.data) return;
       if (event.data.type === 'initialize' && !started) {

@@ -256,7 +256,10 @@ export default function SearchModal({
         {selectedSurface ? (
           <ExtensionSurface
             surface={selectedSurface}
-            onClose={closeExtensionSurface}
+            onClose={(surface) => {
+              closeExtensionSurface(surface);
+              onClose();
+            }}
             initialMessage={{ type: 'search-query', query }}
           />
         ) : (

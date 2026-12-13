@@ -831,7 +831,7 @@ tagline.commands.register('save-checks', async () => {
         assert.equal(capabilities.webviewCheck.api, 'undefined');
         assert.equal(
           await js("document.querySelector('.extension-panel iframe').getAttribute('sandbox')"),
-          'allow-scripts'
+          'allow-scripts allow-forms'
         );
         await js("document.querySelector('.extension-webview-dialog header button').click()");
         await js(`(() => { const select = document.querySelector('.note-actions select');

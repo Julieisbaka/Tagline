@@ -18,6 +18,7 @@
   "improvements": { "runtime": "node", "file": "tests/improvements-smoke.cjs" },
   "productivity": { "runtime": "node", "file": "tests/productivity-smoke.cjs" },
   "extensions": { "runtime": "node", "file": "tests/extensions-smoke.cjs" },
+  "extension-surfaces": { "runtime": "node", "file": "tests/extension-surfaces-smoke.cjs" },
   "settings": { "runtime": "node", "file": "tests/settings-smoke.cjs" },
   "platform-build": { "runtime": "node", "file": "tests/platform-build-smoke.cjs", "build": false },
   "mcp": { "runtime": "node", "file": "tests/mcp-archive-smoke.cjs", "build": false },

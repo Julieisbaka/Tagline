@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { panelsForPlacement } from '../../lib/extensions/surfaces.js';
 import { binding, displayBinding } from '../../lib/commands/keybindings.js';
 import { resourceLimits } from '../../lib/settings/resourceLimits.js';
 import {
@@ -138,6 +139,21 @@ function AppLayoutContent({ app }) {
     setVisualEditor,
     favorites,
   } = app;
+  const panelActivation = useRef(0);
+  useEffect(() => {
+    const latest = Math.max(
+      0,
+      ...panelsForPlacement(ext.surfaces, 'right-panel', activePath, mode).map(
+        (surface) => surface.activation || 0
+      )
+    );
+    if (latest > panelActivation.current) {
+      panelActivation.current = latest;
+      if (!showRight) {
+        ctx.toggleRight();
+      }
+    }
+  }, [ext.surfaces, activePath, mode, showRight, ctx]);
   const switcherScorer = useMemo(() => {
     if (!settings.boostPinnedInSwitcher) {
       return undefined;
@@ -201,19 +217,24 @@ function AppLayoutContent({ app }) {
   const extensionWebviews = ext.surfaces
     .filter(
       (surface) =>
-        surface.kind === 'webviews' &&
+        (surface.kind === 'dialogs' || surface.kind === 'webviews') &&
         surface.visible &&
-        !surface.host.manifest.contributes.webviews.some(
+        !surface.host.manifest.contributes[surface.kind].some(
           (item) => item.id === surface.id && item.placement === 'search'
         )
     )
     .map((surface) => (
       <ModalBackdrop
-        key={`${surface.host.manifest.id}:${surface.id}`}
-        onMouseDown={() => ext.closeSurface(surface)}
+        key={`${surface.host.manifest.id}:${surface.kind}:${surface.id}`}
+        onMouseDown={(event) => {
+          if (!event || surface.dismissOnBackdrop !== false) {
+            ext.closeSurface(surface);
+          }
+        }}
       >
         <div
           className='modal dialog extension-webview-dialog'
+          data-size={surface.size}
           role='dialog'
           aria-modal='true'
           aria-label={surface.title}

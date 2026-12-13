@@ -1,11 +1,10 @@
 import { migrateMarkdown } from './documentMigration.js';
 import { convertMarkdownVault, REPORT } from './vaultMigration.js';
 
-const PANEL_ID = 'migrator-panel';
+const DIALOG_ID = 'migrator-dialog';
 
 const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><style>
-body{font:14px/1.5 system-ui,sans-serif;margin:0;padding:12px;color:#222}
 h2{font-size:16px;margin:0 0 8px}
 p{margin:0 0 12px}
 button{padding:8px 12px;cursor:pointer}
@@ -32,6 +31,6 @@ await tagline.commands.register('convert-documents', async () => {
 });
 
 await tagline.commands.register('open-migrator', async () => {
-  await tagline.panels.setHtml(PANEL_ID, html);
-  await tagline.panels.show(PANEL_ID);
+  await tagline.dialogs.setHtml(DIALOG_ID, html);
+  await tagline.dialogs.show(DIALOG_ID);
 });

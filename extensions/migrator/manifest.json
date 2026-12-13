@@ -26,11 +26,11 @@
         "command": "open-migrator"
       }
     ],
-    "panels": [
+    "dialogs": [
       {
-        "id": "migrator-panel",
+        "id": "migrator-dialog",
         "title": "Migrator",
-        "placement": "right-panel"
+        "size": "medium"
       }
     ]
   }

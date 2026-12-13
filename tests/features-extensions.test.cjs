@@ -422,6 +422,44 @@ test('extension capabilities validate selection, command, helper, event and UI c
   assert.equal(sent.length, count);
 });
 
+test('dialog surface calls require declared IDs, HTML, and the ordinary UI grant', async () => {
+  const { ExtensionHost } = await import('../src/lib/extensions/extensionHost.js');
+  const calls = [];
+  const manifest = {
+    id: 'dialog-test',
+    name: 'Dialog test',
+    permissions: ['ui'],
+    contributes: { commands: [], dialogs: [{ id: 'tools', title: 'Tools' }] },
+  };
+  const host = new ExtensionHost(manifest, '', {
+    updateSurface: (...args) => calls.push(['update', ...args.slice(1)]),
+    closeSurface: (...args) => calls.push(['close', ...args.slice(1)]),
+    postSurfaceMessage: (...args) => calls.push(['message', ...args.slice(1)]),
+  });
+  await assert.rejects(host.handle('ui.show', ['dialogs', 'tools']), /Set contribution HTML/);
+  await assert.rejects(host.handle('ui.setHtml', ['dialogs', 'other', '<p>No</p>']), /Undeclared/);
+  await assert.rejects(host.handle('ui.setHtml', ['dialogs', 'tools', 'x'.repeat(200001)]), /HTML/);
+  await host.handle('ui.setHtml', ['dialogs', 'tools', '<p>Tools</p>']);
+  await host.handle('ui.show', ['dialogs', 'tools']);
+  await host.handle('ui.postMessage', ['dialogs', 'tools', { ready: true }]);
+  await host.handle('ui.close', ['dialogs', 'tools']);
+  assert.deepEqual(calls, [
+    ['update', 'dialogs', 'tools', '<p>Tools</p>', false],
+    ['update', 'dialogs', 'tools', '<p>Tools</p>', true],
+    ['message', 'dialogs', 'tools', { ready: true }],
+    ['close', 'dialogs', 'tools'],
+  ]);
+  manifest.permissions = [];
+  for (const [method, value] of [
+    ['setHtml', '<p>No</p>'],
+    ['show'],
+    ['close'],
+    ['postMessage', {}],
+  ]) {
+    await assert.rejects(host.handle(`ui.${method}`, ['dialogs', 'tools', value]), /Permission/);
+  }
+});
+
 test('utility helpers expose cards, checkup, search, themes and reject unbounded input', async () => {
   const { extensionHelper } = await import('../src/lib/extensions/extensionCapabilities.js');
   const cardMarkdown = '#### Climate impact\n\n**Smith 2024** — "Study", https://example.com/a\n';

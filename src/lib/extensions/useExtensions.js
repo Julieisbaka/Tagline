@@ -40,6 +40,7 @@ export function useExtensions({ bridgeRef, notify }) {
   const [loading, setLoading] = useState(true);
   const [commands, setCommands] = useState([]);
   const [surfaces, setSurfaces] = useState([]);
+  const surfaceActivation = useRef(0);
   const [statusBarItems, setStatusBarItems] = useState([]);
   const [templates, setTemplates] = useState([]);
   const hosts = useRef(new Map());
@@ -133,6 +134,18 @@ export function useExtensions({ bridgeRef, notify }) {
       updateSurface: (host, kind, id, html, show) => {
         const declaration = host.manifest.contributes[kind].find((item) => item.id === id);
         const storageKey = `tagline-extension-surface:${host.manifest.id}:${kind}:${id}`;
+        const key = `${kind}:${id}`;
+        const visible =
+          show ||
+          host.visibleSurfaces.has(key) ||
+          (declaration.persistVisibility && readSurfaceVisibility(storageKey));
+        if (visible) {
+          host.visibleSurfaces.add(key);
+        }
+        const activation = show ? ++surfaceActivation.current : null;
+        if (declaration.persistVisibility && show) {
+          writeSurfaceVisibility(storageKey, true);
+        }
         setSurfaces((previous) => {
           const existing = previous.find(
             (item) => item.host === host && item.kind === kind && item.id === id
@@ -145,23 +158,18 @@ export function useExtensions({ bridgeRef, notify }) {
             title: `${host.manifest.name}: ${declaration.title}`,
             placement: declaration.placement || 'right-panel',
             when: declaration.when,
-            visible:
-              show ||
-              existing?.visible ||
-              (!existing && declaration.persistVisibility && readSurfaceVisibility(storageKey)),
+            icon: declaration.icon || 'file',
+            size: declaration.size || 'medium',
+            dismissOnBackdrop: declaration.dismissOnBackdrop !== false,
+            activation: activation ?? existing?.activation ?? 0,
+            visible: !!visible,
           };
-          if (declaration.persistVisibility && show) {
-            writeSurfaceVisibility(storageKey, true);
-          }
-          return [
-            ...previous.filter(
-              (item) => !(item.host === host && item.kind === kind && item.id === id)
-            ),
-            next,
-          ];
+          return existing
+            ? previous.map((item) => (item === existing ? next : item))
+            : [...previous, next];
         });
       },
-      closeSurface: (host, kind, id) => {
+      closeSurface: (host, kind, id, reason = 'closed') => {
         const declaration = host.manifest.contributes[kind].find((item) => item.id === id);
         if (declaration?.persistVisibility) {
           writeSurfaceVisibility(
@@ -176,6 +184,9 @@ export function useExtensions({ bridgeRef, notify }) {
               : item
           )
         );
+        if (host.visibleSurfaces.delete(`${kind}:${id}`)) {
+          host.sendEvent('surface-closed', `${kind}:${id}`, { reason });
+        }
       },
       updateStatusBar: (host, items) =>
         setStatusBarItems((previous) => [
@@ -565,7 +576,7 @@ export function useExtensions({ bridgeRef, notify }) {
    * @returns {*} - The result of the close operation.
    */
   const closeSurface = (surface) =>
-    surface.host.bridge.closeSurface(surface.host, surface.kind, surface.id);
+    surface.host.bridge.closeSurface(surface.host, surface.kind, surface.id, 'dismissed');
   const ribbonItems = extensions
     .filter((item) => item.enabled && !item.error && item.allowedPermissions.includes('ui'))
     .flatMap((item) =>

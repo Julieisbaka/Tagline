@@ -47,7 +47,9 @@ export default function ExtensionSurface({ surface, onClose, initialMessage }) {
         onClose(surface);
         return;
       }
-      if (event.data.type === 'extension-ui-error') {
+      if (event.data.type === 'extension-ui-close') {
+        onClose(surface);
+      } else if (event.data.type === 'extension-ui-error') {
         host.bridge.notify(`${title}: ${String(event.data.message).slice(0, 500)}`);
       } else if (event.data.type === 'extension-ui-message') {
         try {
@@ -75,7 +77,7 @@ export default function ExtensionSurface({ surface, onClose, initialMessage }) {
       key={html}
       ref={frame}
       title={title}
-      sandbox='allow-scripts'
+      sandbox='allow-scripts allow-forms'
       referrerPolicy='no-referrer'
       src={new URL('extension-webview.html', document.baseURI).href}
       onLoad={() => {
