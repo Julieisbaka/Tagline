@@ -1,6 +1,4 @@
 import { autocompletion } from '@codemirror/autocomplete';
-import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
-import { languages } from '@codemirror/language-data';
 import { codeFolding, indentUnit } from '@codemirror/language';
 import { openSearchPanel, search, searchKeymap } from '@codemirror/search';
 import { EditorSelection, EditorState, Prec } from '@codemirror/state';
@@ -153,7 +151,6 @@ export default function Editor({
     return [
       search({ top: true, createPanel: createCodeMirrorFindReplacePanel }),
       keymap.of(searchKeymap.filter((item) => item.key !== 'Mod-f')),
-      markdown({ base: markdownLanguage, codeLanguages: languages }),
       EditorState.tabSize.of(settings.sourceTabSize),
       indentUnit.of(settings.sourceIndentWithTabs ? '\t' : ' '.repeat(settings.sourceTabSize)),
       ...(settings.sourceCodeFolding ? [codeFolding()] : []),
