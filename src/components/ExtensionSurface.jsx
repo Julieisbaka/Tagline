@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { requirePayload } from '../lib/extensions/extensionCapabilities.js';
 import { themeSnapshot } from '../lib/ui/themes.js';
 import uiStyles from '../styles/ui.css?raw';
+import { createUiKit, renderDomUi } from '../lib/ui/uiKit.js';
 
 export default function ExtensionSurface({ surface, onClose, initialMessage }) {
   const frame = useRef(null);
@@ -86,6 +87,8 @@ export default function ExtensionSurface({ surface, onClose, initialMessage }) {
             type: 'initialize',
             html,
             css: uiStyles,
+            uiKit: createUiKit.toString(),
+            uiRenderer: renderDomUi.toString(),
             theme: themeSnapshot(),
             language: document.documentElement.lang || 'en',
             translations: host.catalogs?.[document.documentElement.lang || 'en'] ?? {},

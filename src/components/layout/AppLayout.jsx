@@ -394,6 +394,7 @@ function AppLayoutContent({ app }) {
           onChange={(text) => v.updateContent(tab.path, text)}
           onCursorStats={setStats}
           visualRef={visualRef}
+          sourceRef={editorRef}
           onVisualEditorReady={setVisualEditor}
           paths={paths}
           onSendCard={(target, card) => {

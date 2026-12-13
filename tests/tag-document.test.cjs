@@ -316,6 +316,74 @@ test('sample vault contains editable JSON notes with structured debate evidence'
   );
 });
 
+test('document template cursor placement preserves escaped strings and structured source insertion', async () => {
+  const { createTagDocument, serializeTagDocument, parseTagDocument } =
+    await import('../src/lib/editor/tagDocument.js');
+  const { fillDocumentTemplate } = await import('../src/lib/editor/documentTemplate.js');
+  const { resolveDocumentTemplateCursor, insertDocumentTemplateSource } =
+    await import('../src/lib/editor/documentTemplateCursor.js');
+  const paragraph = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+  const source = serializeTagDocument(
+    createTagDocument({
+      type: 'doc',
+      content: [paragraph('Before'), paragraph('After')],
+    })
+  );
+  const template = serializeTagDocument(
+    createTagDocument({
+      type: 'doc',
+      content: [paragraph('Quote " and newline\n{{cursor}}here {{cursor}}')],
+    })
+  );
+  const filled = fillDocumentTemplate(template, 'Case', { cursor: true });
+  const resolved = resolveDocumentTemplateCursor(filled);
+  assert.equal(resolved.source.slice(resolved.cursor, resolved.cursor + 4), 'here');
+  assert.equal(resolved.source.includes('{{cursor}}'), false);
+  assert.equal(
+    parseTagDocument(resolved.source).content.content[0].content[0].text,
+    'Quote " and newline\nhere '
+  );
+  const inserted = insertDocumentTemplateSource(source, filled, source.indexOf('Before'));
+  assert.deepEqual(
+    parseTagDocument(inserted.source).content.content.map((node) => node.content[0].text),
+    ['Before', 'Quote " and newline\nhere ', 'After']
+  );
+  assert.equal(inserted.source.slice(inserted.cursor, inserted.cursor + 4), 'here');
+  const empty = resolveDocumentTemplateCursor(
+    fillDocumentTemplate(
+      serializeTagDocument(createTagDocument({ type: 'doc', content: [paragraph('{{cursor}}')] })),
+      '',
+      { cursor: true }
+    )
+  );
+  assert.deepEqual(parseTagDocument(empty.source).content.content[0].content, []);
+  assert.equal(empty.source[empty.cursor], '{');
+  const metadata = resolveDocumentTemplateCursor({
+    ...filled,
+    metadata: { entries: [{ type: 'text', text: '' }] },
+  });
+  assert.deepEqual(parseTagDocument(metadata.source).metadata.entries, [
+    { type: 'text', text: '' },
+  ]);
+  assert.throws(
+    () => insertDocumentTemplateSource(source, filled, source.indexOf('"metadata"')),
+    /body content array/
+  );
+  assert.throws(() => insertDocumentTemplateSource('invalid JSON', filled, 0));
+  const literal = serializeTagDocument(
+    createTagDocument({
+      type: 'doc',
+      content: [paragraph('Literal {{cursor}}')],
+    })
+  );
+  const preserved = insertDocumentTemplateSource(literal, filled, literal.indexOf('Literal'));
+  assert.equal(
+    parseTagDocument(preserved.source).content.content[0].content[0].text,
+    'Literal {{cursor}}'
+  );
+  assert.equal(preserved.source.slice(preserved.cursor, preserved.cursor + 4), 'here');
+});
+
 test('structured templates preserve document content and merge metadata without overwriting', async () => {
   const { createTagDocument, serializeTagDocument, parseTagDocument } =
     await import('../src/lib/editor/tagDocument.js');

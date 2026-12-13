@@ -3,6 +3,7 @@ import { CITATION_ATTRIBUTES, citationLabel } from '../../lib/editor/debateNodes
 import { renderTagDocumentHtml } from '../../lib/editor/renderTagDocument.js';
 import { useI18n } from '../../lib/i18n/i18n.js';
 import ModalBackdrop from './ModalBackdrop.jsx';
+import { Actions, Button, Notice } from '../ui/UiKit.jsx';
 
 const FORMATS = [
   ['google-docs', 'Google Docs'],
@@ -194,11 +195,7 @@ export default function ExportDialog({ title, content, isTagDocument = false, on
             'Exports the entire note, including unsaved edits. Wiki links become labels; images are omitted. Support varies by format.'
           )}
         </p>
-        {error && (
-          <p className='error-text' role='alert'>
-            {error}
-          </p>
-        )}
+        {error && <Notice tone='error' text={error} />}
         {result && (
           <div role='status'>
             {result.document ? (
@@ -226,18 +223,15 @@ export default function ExportDialog({ title, content, isTagDocument = false, on
             {result.warnings && <pre>{result.warnings}</pre>}
           </div>
         )}
-        <div className='dialog-buttons'>
-          <button disabled={busy} onClick={onClose}>
-            {t('Close')}
-          </button>
-          <button
-            className='primary'
+        <Actions className='dialog-buttons'>
+          <Button disabled={busy} onClick={onClose} label={t('Close')} />
+          <Button
+            variant='primary'
             disabled={busy || (googleDocs && !connectionId)}
             onClick={perform}
-          >
-            {t(busy ? 'Exporting...' : googleDocs ? 'Send to Google Docs' : 'Save export')}
-          </button>
-        </div>
+            label={t(busy ? 'Exporting...' : googleDocs ? 'Send to Google Docs' : 'Save export')}
+          />
+        </Actions>
       </div>
     </ModalBackdrop>
   );

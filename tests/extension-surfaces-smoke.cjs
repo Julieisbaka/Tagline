@@ -25,6 +25,9 @@ const dialogHtml = `<script>
       taglineUI.field({label: 'Title', name: 'title', required: true}),
       taglineUI.select({label: 'Side', name: 'side', value: 'neg', options: [{label: 'Negative', value: 'neg'}]}),
       taglineUI.toggle({label: 'Enabled', name: 'enabled', checked: true}),
+      taglineUI.group({label: 'Import progress', children: [
+        taglineUI.progress({label: 'Importing', value: 30})
+      ]}),
       taglineUI.actions({children: [
         taglineUI.button({label: 'Save', type: 'submit', variant: 'primary'}),
         taglineUI.button({label: 'Cancel', onClick: () => taglineWebview.close()})
@@ -44,6 +47,21 @@ const dialogHtml = `<script>
   await fs.writeFile(
     path.join(vault, '.tagline', 'vault.json'),
     JSON.stringify({ version: require('../electron/vaultMigrations.cjs').migrations.length })
+  );
+  await fs.mkdir(path.join(vault, 'Templates'));
+  await fs.writeFile(
+    path.join(vault, 'Templates', 'Cursor.tagdoc'),
+    JSON.stringify({
+      type: 'tagline-document',
+      version: 1,
+      metadata: { topic: 'Template' },
+      content: {
+        type: 'doc',
+        content: [
+          { type: 'paragraph', content: [{ type: 'text', text: 'Before {{cursor}}caret' }] },
+        ],
+      },
+    })
   );
   await fs.writeFile(
     path.join(vault, 'Card.tagdoc'),
@@ -228,6 +246,11 @@ const dialogHtml = `<script>
         );
         await wait('!!document.querySelector(\'.extension-webview-dialog[data-size="small"]\')');
         const form = await frame('Title');
+        assert.equal(
+          await form.executeJavaScript('document.querySelector("fieldset legend").textContent'),
+          'Import progress'
+        );
+        assert.equal(await form.executeJavaScript('document.querySelector("progress").value'), 30);
         await form.executeJavaScript('document.querySelector("form").requestSubmit()');
         assert.equal((await storage())?.submitted, undefined);
         await form.executeJavaScript(
@@ -284,8 +307,80 @@ const dialogHtml = `<script>
           await js('!!document.querySelector(\'.panel-tabs [aria-label="Migrator: Migrator"]\')'),
           false
         );
+        await js('document.querySelector(".extension-webview-dialog header button").click()');
+        const choose = async (label) => {
+          const expression = `[...document.querySelectorAll('.palette-item')].find(el => el.textContent.includes(${JSON.stringify(label)}))`;
+          await wait(`!!(${expression})`);
+          await js(`(${expression}).click()`);
+        };
+        const command = async (label) => {
+          await js(`window.dispatchEvent(new KeyboardEvent('keydown', {
+            key: 'p', ctrlKey: ${process.platform !== 'darwin'}, metaKey: ${process.platform === 'darwin'}, bubbles: true
+          }))`);
+          await wait('!!document.querySelector(".palette-input")');
+          await choose(label);
+        };
+        await command('Apply template to current note');
+        await choose('Cursor');
+        await choose('Merge properties and replace');
+        await wait('!!document.querySelector(".cm-content")');
+        await wait('document.querySelector(".cm-content").textContent.includes("Before caret")');
+        assert.equal(await js('document.querySelector(".note-actions select").value'), 'edit');
+        assert.equal(
+          await js('document.querySelector(".cm-content").textContent.includes("{{cursor}}")'),
+          false
+        );
+        await js('document.execCommand("insertText", false, "PLACED ")');
+        await wait(
+          'document.querySelector(".cm-content").textContent.includes("Before PLACED caret")'
+        );
+        await command('Insert template at cursor');
+        await choose('Cursor');
+        await wait(
+          '(document.querySelector(".cm-content").textContent.match(/Before /g) || []).length === 2'
+        );
+        await js('document.execCommand("insertText", false, "INSERTED ")');
+        await wait(
+          'document.querySelector(".cm-content").textContent.includes("Before INSERTED caret")'
+        );
+        await js(
+          '(() => { const mode = document.querySelector(".note-actions select"); mode.value = "visual"; mode.dispatchEvent(new Event("change", { bubbles: true })); })()'
+        );
+        await wait('!!document.querySelector(".visual-document")');
+        await command('Insert template at cursor');
+        await choose('Cursor');
+        await wait(
+          '(document.querySelector(".visual-document").textContent.match(/Before /g) || []).length === 3'
+        );
+        await js('document.execCommand("insertText", false, "VISUAL ")');
+        await wait(
+          'document.querySelector(".visual-document").textContent.includes("Before VISUAL caret")'
+        );
+        await waitFor(async () => {
+          const saved = await fs.readFile(path.join(vault, 'Card.tagdoc'), 'utf8');
+          assert.equal(saved.includes('{{cursor}}'), false);
+          return saved.includes('Before VISUAL caret');
+        });
+        await command('Create new note from template');
+        await choose('Cursor');
+        await wait('!!document.querySelector(".dialog input")');
+        await js(`(() => {
+          const input = document.querySelector('.dialog input');
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Cursor Result');
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          document.querySelector('.dialog button.primary').click();
+        })()`);
+        await choose('Vault root');
+        await wait(
+          'document.querySelector(".tab.active")?.getAttribute("title") === "Cursor Result.tagdoc"'
+        );
+        await wait('!!document.querySelector(".cm-content")');
+        await js('document.execCommand("insertText", false, "CREATED ")');
+        await wait(
+          'document.querySelector(".cm-content").textContent.includes("Before CREATED caret")'
+        );
         console.log(
-          'PASS: isolated panel tabs/state, background updates, fallback, dialog forms/dismissal/lifecycle, and Migrator ribbon dialog.'
+          'PASS: isolated panels/dialogs, shared UI kit forms, Migrator dialog, and JSON-source template cursor placement/insertion.'
         );
       } catch (error) {
         console.error(error);

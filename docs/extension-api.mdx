@@ -438,7 +438,7 @@ const image = await tagline.extension.readFile('assets/icon.png', 'base64');
 
 ### Theme-aware UI kit
 
-Panels, dialogs, and webviews receive app colors, fonts, selection colors, and a shared control stylesheet. Prefer `taglineUI` factories to hardcoded colors:
+Panels, dialogs, and webviews receive app colors, fonts, selection colors, and a shared control stylesheet. `taglineUI` uses the same UI-kit implementation as the app's React controls, including its import and export dialogs. No app DOM or module access is granted. Prefer `taglineUI` factories to hardcoded colors:
 
 ```js
 const ui = taglineUI;
@@ -460,7 +460,7 @@ document.body.append(
 );
 ```
 
-Factories return native elements with labels, keyboard behavior, focus indicators, and reduced-motion support. Available controls include `stack`, `card`, `field`, `select`, `toggle`, `notice`, `button`, `actions`, and `form`. Text and labels are inserted as text, not HTML. Fields, selects, and toggles accept `name` and `required`. Buttons accept `type: 'button' | 'submit' | 'reset'` (default: `button`). `actions({ children })` creates a wrapping action row.
+Factories return native elements with labels, keyboard behavior, focus indicators, and reduced-motion support. Available controls include `stack`, `card`, `group`, `field`, `select`, `toggle`, `notice`, `button`, `actions`, `progress`, and `form`. Text and labels are inserted as text, not HTML. Fields, selects, and toggles accept `name`, `required`, and an optional `id`; fields also accept `rows` and `autoComplete`. Buttons accept `type: 'button' | 'submit' | 'reset'` (default: `button`) and `variant: 'default' | 'primary' | 'danger'`. `actions({ children })` creates a wrapping action row. `group({ label, children })` creates a labeled fieldset. `progress({ label, value?, max? })` creates accessible native progress; omit `value` for indeterminate work. The maximum defaults to 100 and values must fall within its range.
 
 `form({ children, onSubmit })` prevents navigation, validates native controls, and passes `(formData, formElement)` to its required submit handler. Async handler errors are reported through the app's extension error notification. Use standard `FormData` methods to read values; unnamed or disabled controls are omitted, and unchecked checkboxes have no entry.
 

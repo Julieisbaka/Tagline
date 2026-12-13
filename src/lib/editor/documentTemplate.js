@@ -1,7 +1,11 @@
 import { formatDate } from '../markdown/template.js';
 import { parseTagDocument, serializeTagDocument, tagDocumentText } from './tagDocument.js';
 
-export function fillDocumentTemplate(source, title, { path = '', content = '', vars = {} } = {}) {
+export function fillDocumentTemplate(
+  source,
+  title,
+  { path = '', content = '', vars = {}, cursor = false } = {}
+) {
   const template = parseTagDocument(source);
   const current = content ? parseTagDocument(content) : null;
   const now = new Date();
@@ -10,7 +14,7 @@ export function fillDocumentTemplate(source, title, { path = '', content = '', v
     path,
     content: current ? tagDocumentText(content) : '',
     properties: current ? JSON.stringify(current.metadata) : '',
-    cursor: '',
+    cursor: cursor ? '{{cursor}}' : '',
   };
   const expand = (value) =>
     value.replace(

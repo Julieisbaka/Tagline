@@ -1,9 +1,14 @@
 import { fillDocumentTemplate, applyDocumentTemplate } from '../lib/editor/documentTemplate.js';
-import { serializeTagDocument } from '../lib/editor/tagDocument.js';
+import { parseTagDocument, serializeTagDocument } from '../lib/editor/tagDocument.js';
 import { templateFolderName, templatePaths } from '../lib/markdown/template.js';
 import { folderPaths } from '../lib/vault/folderPaths.js';
 import { baseName, isMarkdown, isTagDocument, joinPath } from '../lib/vault/vault.js';
 import { flushPendingEdits } from '../lib/vault/pendingEdits.js';
+import {
+  insertDocumentTemplateSource,
+  insertDocumentTemplateVisual,
+  resolveDocumentTemplateCursor,
+} from '../lib/editor/documentTemplateCursor.js';
 
 export function documentTemplateCommands({
   settings,
@@ -13,6 +18,8 @@ export function documentTemplateCommands({
   activePath,
   mode,
   visualRef,
+  editorRef,
+  setJump,
   createAndOpen,
   setModal,
   notify,
@@ -20,6 +27,11 @@ export function documentTemplateCommands({
   templateContext,
 }) {
   const root = v.vault?.root;
+  const placeCursor = (path, result) => {
+    if (result.cursor !== null) {
+      setJump({ path, sourcePosition: result.cursor, n: Date.now() });
+    }
+  };
   const requireVault = () => {
     if (!root || templateContext.current.root !== root) {
       throw new Error(t('The active vault changed. Retry the template operation.'));
@@ -101,11 +113,19 @@ export function documentTemplateCommands({
                 const file = `${name.replace(/[\\/:*?"<>|]/g, '-').replace(/\.tagdoc$/i, '')}.tagdoc`;
                 const target = joinPath(directory, file);
                 const make = (path) =>
-                  serializeTagDocument(fillDocumentTemplate(source, baseName(path), { path }));
-                const created = await createAndOpen(target, make(target));
+                  resolveDocumentTemplateCursor(
+                    fillDocumentTemplate(source, baseName(path), { path, cursor: true })
+                  );
+                let result = make(target);
+                const created = await createAndOpen(target, result.source);
                 if (created && created !== target) {
                   requireVault();
-                  v.updateContent(created, make(created));
+                  result = make(created);
+                  v.updateContent(created, result.source);
+                }
+                if (created) {
+                  requireVault();
+                  placeCursor(created, result);
                 }
               });
             const folders = folderPaths(v.tree || []);
@@ -127,9 +147,14 @@ export function documentTemplateCommands({
       ),
     insertTemplate: () =>
       report(() => {
-        requireDocument();
-        if (mode !== 'visual' || !visualRef.current || visualRef.current.isDestroyed) {
-          throw new Error(t('Switch to the visual editor to insert a template.'));
+        const initialSource = requireDocument();
+        if (mode === 'visual' && (!visualRef.current || visualRef.current.isDestroyed)) {
+          throw new Error(t('The visual editor is not ready.'));
+        }
+        const sourceEditor = mode === 'edit' ? editorRef?.current : null;
+        const sourcePosition = sourceEditor?.state.selection.main.from;
+        if (mode === 'edit' && !sourceEditor) {
+          throw new Error(t('The JSON source editor is not ready.'));
         }
         pick((template) =>
           report(async () => {
@@ -138,14 +163,25 @@ export function documentTemplateCommands({
             const document = fillDocumentTemplate(source, baseName(activePath), {
               path: activePath,
               content: current,
+              cursor: true,
             });
-            if (
-              !visualRef.current
-                ?.chain()
-                .focus()
-                .insertContent(document.content.content || [])
-                .run()
-            ) {
+            if (mode === 'edit') {
+              if (
+                sourceEditor !== editorRef.current ||
+                current !== initialSource ||
+                sourceEditor.state.doc.toString() !== current
+              ) {
+                throw new Error(t('The active editor changed. Retry the template operation.'));
+              }
+              const result = insertDocumentTemplateSource(current, document, sourcePosition);
+              sourceEditor.dispatch({
+                changes: { from: 0, to: sourceEditor.state.doc.length, insert: result.source },
+                ...(result.cursor !== null
+                  ? { selection: { anchor: result.cursor }, scrollIntoView: true }
+                  : {}),
+              });
+              sourceEditor.focus();
+            } else if (!insertDocumentTemplateVisual(visualRef.current, document)) {
               throw new Error(t('Could not insert content at the current position.'));
             }
             if (Object.keys(document.metadata).length) {
@@ -173,8 +209,22 @@ export function documentTemplateCommands({
                 const document = fillDocumentTemplate(source, baseName(activePath), {
                   path: activePath,
                   content: current,
+                  cursor: choice.id !== 'keep',
                 });
-                v.updateContent(activePath, applyDocumentTemplate(current, document, choice.id));
+                const original = parseTagDocument(current);
+                const result = resolveDocumentTemplateCursor(
+                  JSON.parse(applyDocumentTemplate(current, document, choice.id)),
+                  (path) =>
+                    path[0] === 'metadata'
+                      ? !Object.hasOwn(original.metadata, path[1])
+                      : path[0] === 'content' &&
+                        path[1] === 'content' &&
+                        (choice.id === 'replace' ||
+                          (choice.id === 'append' &&
+                            path[2] >= (original.content.content?.length || 0)))
+                );
+                v.updateContent(activePath, result.source);
+                placeCursor(activePath, result);
               }),
           })
         );

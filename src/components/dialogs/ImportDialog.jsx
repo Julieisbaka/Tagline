@@ -3,6 +3,7 @@ import { useI18n } from '../../lib/i18n/i18n.js';
 import { serializeTagDocument } from '../../lib/editor/tagDocument.js';
 
 import ModalBackdrop from './ModalBackdrop.jsx';
+import { Button, Actions, Field, Notice } from '../ui/UiKit.jsx';
 
 export default function ImportDialog({ extensions, onImport, onClose }) {
   const { t } = useI18n();
@@ -78,15 +79,14 @@ export default function ImportDialog({ extensions, onImport, onClose }) {
             'Review conversion warnings before saving. PDF imports extract text, not page layout; scanned PDFs require OCR outside Tagline.'
           )}
         </p>
-        <button disabled={busy || extensions.loading} onClick={choose}>
-          {t('Choose document')}
-        </button>
+        <Button
+          disabled={busy || extensions.loading}
+          onClick={choose}
+          label={t('Choose document')}
+        />
         {result && (
           <>
-            <label className='setting-row'>
-              <span>{t('Note name')}</span>
-              <input value={name} onChange={(e) => setName(e.target.value)} />
-            </label>
+            <Field label={t('Note name')} value={name} onChange={setName} />
             {result.warnings && <pre role='status'>{result.warnings}</pre>}
             <textarea
               className='import-preview'
@@ -96,19 +96,16 @@ export default function ImportDialog({ extensions, onImport, onClose }) {
             />
           </>
         )}
-        {error && (
-          <p role='alert' className='error-text'>
-            {error}
-          </p>
-        )}
-        <div className='dialog-buttons'>
-          <button disabled={busy} onClick={onClose}>
-            {t('Cancel')}
-          </button>
-          <button className='primary' disabled={busy || !result || !name.trim()} onClick={save}>
-            {t(busy ? 'Importing...' : 'Add to vault')}
-          </button>
-        </div>
+        {error && <Notice tone='error' text={error} />}
+        <Actions className='dialog-buttons'>
+          <Button disabled={busy} onClick={onClose} label={t('Cancel')} />
+          <Button
+            variant='primary'
+            disabled={busy || !result || !name.trim()}
+            onClick={save}
+            label={t(busy ? 'Importing...' : 'Add to vault')}
+          />
+        </Actions>
       </div>
     </ModalBackdrop>
   );

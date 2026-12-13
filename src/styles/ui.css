@@ -222,6 +222,19 @@ input[type='checkbox']:checked::after {
   border-color: var(--danger);
 }
 
+button.danger {
+  color: var(--danger);
+}
+
+.tl-progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+fieldset.tl-card {
+  min-width: 0;
+}
+
 .tl-theme-updating * {
   transition: none !important;
 }

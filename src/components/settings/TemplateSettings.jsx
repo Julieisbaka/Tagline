@@ -47,7 +47,7 @@ export default function TemplateSettings({ settings, update, contents = {}, exte
       )}
       <p className='settings-help'>
         {t(
-          'Document templates support {{date}}, {{time}}, {{title}}, {{path}}, {{content}}, and {{properties}}. Put {{content}} alone in a paragraph to preserve the original document structure.'
+          'Document templates support {{date}}, {{time}}, {{title}}, {{path}}, {{content}}, {{properties}}, and {{cursor}}. The first cursor marker positions the JSON source caret. Put {{content}} alone in a paragraph to preserve the original document structure.'
         )}
       </p>
       {extensionTemplates.length > 0 && (

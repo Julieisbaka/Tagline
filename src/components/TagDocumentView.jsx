@@ -63,6 +63,7 @@ export default function TagDocumentView({
   paths,
   onSendCard,
   onVisualEditorReady,
+  sourceRef,
   tabId,
   tabLayout,
   onTabLayoutChange,
@@ -344,8 +345,39 @@ export default function TagDocumentView({
   ]);
   useEffect(() => () => onCursorStats(null), [onCursorStats]);
   const completedJump = useRef(null);
+  const sourceEditor = useRef(null);
+  useEffect(() => {
+    if (mode !== 'edit') {
+      return;
+    }
+    if (sourceRef) {
+      sourceRef.current = sourceEditor.current;
+    }
+    return () => {
+      if (sourceRef?.current === sourceEditor.current) {
+        sourceRef.current = null;
+      }
+      sourceEditor.current = null;
+    };
+  }, [mode, sourceRef]);
   useEffect(() => {
     if (!jump || completedJump.current === jump || !parsed.document) {
+      return;
+    }
+    if (Number.isInteger(jump.sourcePosition)) {
+      if (mode !== 'edit') {
+        setMode('edit');
+        return;
+      }
+      const view = sourceEditor.current;
+      if (mode === 'edit' && view && view.state.doc.toString() === content) {
+        completedJump.current = jump;
+        view.dispatch({
+          selection: { anchor: Math.min(jump.sourcePosition, view.state.doc.length) },
+          scrollIntoView: true,
+        });
+        view.focus();
+      }
       return;
     }
     if (mode === 'edit') {
@@ -599,6 +631,20 @@ export default function TagDocumentView({
                 settings={settings}
                 value={content}
                 onChange={onChange}
+                onCreateEditor={(view) => {
+                  sourceEditor.current = view;
+                  if (sourceRef) {
+                    sourceRef.current = view;
+                  }
+                  if (Number.isInteger(jump?.sourcePosition)) {
+                    view.dispatch({
+                      selection: { anchor: Math.min(jump.sourcePosition, view.state.doc.length) },
+                      scrollIntoView: true,
+                    });
+                    view.focus();
+                    completedJump.current = jump;
+                  }
+                }}
               />
             </>
           ) : parsed.error ? (
