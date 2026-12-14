@@ -191,19 +191,6 @@ export function useAppOperations({
   });
 
   const createAndOpen = async (path, content) => {
-    if (isMarkdown(path)) {
-      try {
-        const { document, warnings = [] } = await ext.importDocument('markdown', content);
-        path = path.replace(/\.md$/i, '.tagdoc');
-        content = serializeTagDocument(document);
-        if (warnings.length) {
-          notify(warnings.join('\n'));
-        }
-      } catch (error) {
-        notify(t('Could not create JSON document: {error}', { error: error.message }));
-        return null;
-      }
-    }
     const p = await v.createFile(path, content);
     if (p) {
       tabs.openPath(p, false);

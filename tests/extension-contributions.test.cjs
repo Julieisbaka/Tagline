@@ -25,7 +25,7 @@ const rawManifest = () => ({
         source: 'https://example.com/fonts/debate',
       },
     ],
-    templates: [{ id: 'case-note', title: 'Case note', file: 'templates/case.md' }],
+    templates: [{ id: 'case-note', title: 'Case note', file: 'templates/case.tagdoc' }],
     panels: [
       {
         id: 'panel',
@@ -49,6 +49,16 @@ const rawManifest = () => ({
   },
 });
 
+test('extension templates reject legacy Markdown files', () => {
+  const raw = rawManifest();
+  raw.contributes.templates[0].file = 'templates/case.md';
+  assert.throws(() => validateManifest(raw, root), /template files must be Tagline documents/i);
+  const schema = JSON.parse(
+    fs.readFileSync(path.join(__dirname, '../schemas/extension-manifest.schema.json'), 'utf8')
+  );
+  assert.equal(new Ajv({ strict: false }).compile(schema)(raw), false);
+});
+
 test('manifest validates extension contributions and includes them in explicit review', () => {
   const raw = rawManifest();
   const manifest = validateManifest(raw, root);
@@ -59,6 +69,7 @@ test('manifest validates extension contributions and includes them in explicit r
     persistVisibility: true,
     when: { extensions: ['.md'], mode: 'edit' },
   });
+
   assert.deepEqual(manifest.contributes.translations, { en: 'locales/en.json' });
   assert.deepEqual(manifest.contributes.fonts[0], {
     family: 'Debate Sans',
@@ -71,7 +82,7 @@ test('manifest validates extension contributions and includes them in explicit r
   assert.deepEqual(manifest.contributes.templates[0], {
     id: 'case-note',
     title: 'Case note',
-    file: 'templates/case.md',
+    file: 'templates/case.tagdoc',
   });
   const assetOnly = validateManifest(
     {
@@ -81,7 +92,7 @@ test('manifest validates extension contributions and includes them in explicit r
       contributes: {
         translations: { en: 'locales/en.json' },
         fonts: [{ family: 'Debate Sans', file: 'fonts/debate.woff2', license: 'OFL-1.1' }],
-        templates: [{ id: 'case-note', title: 'Case note', file: 'templates/case.md' }],
+        templates: [{ id: 'case-note', title: 'Case note', file: 'templates/case.tagdoc' }],
       },
     },
     root

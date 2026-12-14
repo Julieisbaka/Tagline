@@ -303,8 +303,8 @@ function validateManifest(value, root, limits = DEFAULT_LIMITS, options = {}) {
     templateIds.add(template.id);
     const extension =
       typeof template.file === 'string' ? path.extname(template.file).toLowerCase() : '';
-    if (!['.md', '.tagdoc'].includes(extension)) {
-      fail('template files must be Markdown or Tagline documents.');
+    if (extension !== '.tagdoc') {
+      fail('template files must be Tagline documents.');
     }
     relativeFile(root, template.file, extension);
     return { id: template.id, title: template.title.trim(), file: template.file };

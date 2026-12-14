@@ -692,8 +692,8 @@ export class ExtensionHost {
       case 'helpers.templates.read': {
         this.require('vault:read');
         const path = requireText(args[0], 'Path', 1000);
-        if (!/\.(md|tagdoc)$/i.test(path)) {
-          throw new Error('Templates must be Markdown or Tagline document files.');
+        if (!/\.tagdoc$/i.test(path)) {
+          throw new Error('Templates must be Tagline document files.');
         }
         return b.read(path);
       }

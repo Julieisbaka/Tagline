@@ -122,11 +122,14 @@ test('extension capabilities validate selection, command, helper, event and UI c
   });
   assert.deepEqual(await templateHost.handle('helpers.templates.list', ['Templates']), [
     'Templates/Case.tagdoc',
-    'Templates/Old.md',
   ]);
   assert.equal(
     await templateHost.handle('helpers.templates.read', ['Templates/Case.tagdoc']),
     'Templates/Case.tagdoc'
+  );
+  await assert.rejects(
+    templateHost.handle('helpers.templates.read', ['Templates/Old.md']),
+    /Templates must be Tagline document files/
   );
   await assert.rejects(
     documentHost.handle('helpers.templates.read', ['Templates/Case.tagdoc']),

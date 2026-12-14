@@ -591,7 +591,6 @@ tagline.commands.register('save-checks', async () => {
           try {
             return await new Promise((resolve, reject) => {
               timer = setTimeout(() => reject(new Error('Migrator worker timed out')), 20000);
-              let imported = false;
               channel.port1.onmessage = async ({data}) => {
                 try {
                   if (data.type === 'failed' || data.type === 'error') throw new Error(data.message);
@@ -600,17 +599,13 @@ tagline.commands.register('save-checks', async () => {
                     if (data.method === 'vault.stagedSnapshot') value = await window.api.extensionStagedSnapshot('migrator');
                     if (data.method === 'vault.applyStagedChanges') {
                       const changes = data.args[0].changes;
-                      resolve({ imported, converted: changes.some(item => item.path === 'Legacy.tagdoc'),
+                      resolve({ converted: changes.some(item => item.path === 'Legacy.tagdoc'),
                         original: changes.some(item => item.path.endsWith('/markdown-originals/Legacy.md')),
                         report: changes.some(item => item.path.endsWith('/markdown-to-json.json')) });
                       value = {canceled: true};
                     }
                     channel.port1.postMessage({type:'result',id:data.id,value});
                   } else if (data.type === 'ready') {
-                    channel.port1.postMessage({type:'import-call',id:9001,format:'markdown',source:'# Worker import\\n'});
-                  } else if (data.type === 'api-result') {
-                    if (data.error) throw new Error(data.error);
-                    imported = data.value.document.type === 'tagline-document';
                     channel.port1.postMessage({type:'command',command:'convert-documents'});
                   }
                 } catch (error) { reject(error); }
@@ -627,7 +622,6 @@ tagline.commands.register('save-checks', async () => {
           }
         })()`);
         assert.deepEqual(migratorCheck, {
-          imported: true,
           converted: true,
           original: true,
           report: true,

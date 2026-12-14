@@ -7,7 +7,7 @@ speech grids. Includes visual/source editing, citations, search, revision
 history, speech tools, and more.
 
 Vaults are ordinary folders. HTML export and Google Docs transfer are built in;
-the bundled **Imported** extension imports DOCX and text-based PDF files directly into JSON documents.
+the bundled **Importer** extension imports DOCX and text-based PDF files directly into JSON documents.
 
 ## Get Tagline
 

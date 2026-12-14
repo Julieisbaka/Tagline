@@ -1,4 +1,3 @@
-import { migrateMarkdown } from './documentMigration.js';
 import { convertMarkdownVault, REPORT } from './vaultMigration.js';
 
 const DIALOG_ID = 'migrator-dialog';
@@ -15,7 +14,6 @@ button{padding:8px 12px;cursor:pointer}
 <p>The report and exact originals are saved in <code>.tagline/extensions/migrator/</code>. Unsafe notes stay unchanged as read-only plain text.</p>
 </body></html>`;
 
-await tagline.documents.registerImporter('markdown', migrateMarkdown);
 await tagline.commands.register('convert-documents', async () => {
   const snapshot = await tagline.vault.stagedSnapshot();
   const result = await convertMarkdownVault(snapshot);

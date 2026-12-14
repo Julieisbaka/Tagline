@@ -1,8 +1,8 @@
 import { fillDocumentTemplate, applyDocumentTemplate } from '../lib/editor/documentTemplate.js';
-import { parseTagDocument, serializeTagDocument } from '../lib/editor/tagDocument.js';
+import { parseTagDocument } from '../lib/editor/tagDocument.js';
 import { templateFolderName, templatePaths } from '../lib/markdown/template.js';
 import { folderPaths } from '../lib/vault/folderPaths.js';
-import { baseName, isMarkdown, isTagDocument, joinPath } from '../lib/vault/vault.js';
+import { baseName, isTagDocument, joinPath } from '../lib/vault/vault.js';
 import { flushPendingEdits } from '../lib/vault/pendingEdits.js';
 import {
   insertDocumentTemplateSource,
@@ -46,7 +46,7 @@ export function documentTemplateCommands({
       label: baseName(path),
       content: v.contents[path],
     })),
-    ...ext.templates.map((template) => ({
+    ...ext.templates.filter((template) => isTagDocument(template.file)).map((template) => ({
       ...template,
       label: `${template.extensionName}: ${template.title}`,
     })),
@@ -63,16 +63,7 @@ export function documentTemplateCommands({
       onSelect: callback,
     });
   };
-  const load = async (template) => {
-    if (!isMarkdown(template.file)) {
-      return template.content;
-    }
-    const result = await ext.importDocument('markdown', template.content);
-    if (result.warnings?.length) {
-      notify(result.warnings.join('\n'));
-    }
-    return serializeTagDocument(result.document);
-  };
+  const load = async (template) => template.content;
   const report = (operation) => {
     Promise.resolve()
       .then(operation)

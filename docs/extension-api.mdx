@@ -153,7 +153,7 @@ debate-kit/
 }
 ```
 
-Catalogs are flat JSON string maps, such as `{ "welcome": "Welcome, {name}" }`. Keys are isolated under `ext.debate-kit`; an entry script can call `await tagline.i18n.t('welcome', { name: 'Kim' })`. Add a `main` script to the manifest to use that API. Templates can be `.tagdoc` documents or legacy Markdown assets; Markdown templates require an enabled Markdown import provider. Extensions can add a catalog for an existing locale or declare a new language with `contributes.languages`:
+Catalogs are flat JSON string maps, such as `{ "welcome": "Welcome, {name}" }`. Keys are isolated under `ext.debate-kit`; an entry script can call `await tagline.i18n.t('welcome', { name: 'Kim' })`. Add a `main` script to the manifest to use that API. Extension templates must be `.tagdoc` documents. Extensions can add a catalog for an existing locale or declare a new language with `contributes.languages`:
 
 ```json manifest.json
 {
@@ -522,7 +522,7 @@ const filledDocument = await tagline.helpers.templates.fillDocument(templateText
 | `countdown`, `language`, `keybindings`, `layout` | Deadline countdown; built-in and extension-contributed language selection; shortcut validation/display; ribbon and workspace item normalization/movement.                                                                                                         |
 | `nli`                                            | `premise`, `hypotheses`, `label` for preparing text and mapping probabilities to Tagline entailment labels.                                                                                                                                                       |
 
-`templates.fill(template, title, context)` recognizes `{{date}}`, `{{time}}` (both local time, with optional formats such as `{{date:dddd, MMMM D}}` or `{{time:hh:mm A}}`), `{{title}}`, `{{path}}`, `{{content}}`, and `{{properties}}`. Pass a target vault-relative path and full Markdown content in `context`; content expands to the body without frontmatter and properties to the original YAML without delimiter lines. Pass `context.vars`, an object of string values (at most 100), to fill custom placeholders such as `{{author}}`; built-in names cannot be overridden. Values substitute literally in one pass, omitted values become empty strings, and unknown placeholders remain unchanged. `templates.list(folder?)` returns Markdown and `.tagdoc` paths from the configured template folder (or `folder`), and `templates.read(path)` returns the file contents; both require the `vault:read` permission. `fill` remains a text helper and does not safely substitute values into serialized JSON.
+`templates.fill(template, title, context)` recognizes `{{date}}`, `{{time}}` (both local time, with optional formats such as `{{date:dddd, MMMM D}}` or `{{time:hh:mm A}}`), `{{title}}`, `{{path}}`, `{{content}}`, and `{{properties}}`. Pass a target vault-relative path and full Markdown content in `context`; content expands to the body without frontmatter and properties to the original YAML without delimiter lines. Pass `context.vars`, an object of string values (at most 100), to fill custom placeholders such as `{{author}}`; built-in names cannot be overridden. Values substitute literally in one pass, omitted values become empty strings, and unknown placeholders remain unchanged. `templates.list(folder?)` returns `.tagdoc` paths from the configured template folder (or `folder`), and `templates.read(path)` returns the file contents; both require the `vault:read` permission. `fill` remains a text helper and does not safely substitute values into serialized JSON.
 
 `templates.fillDocument(template, title, context)` validates `.tagdoc` JSON and returns filled `.tagdoc` JSON. A standalone `{{content}}` paragraph inserts structured blocks from `context.content`; other occurrences expand to plain document text. `{{properties}}` expands to metadata as JSON text. Use `context.vars` for additional string values.
 
@@ -658,9 +658,9 @@ The callback runs in the sandbox and returns a structured Tagline document, not 
 The host validates the document before saving. Sources are strings up to 5,000,000 characters
 or `Uint8Array` byte arrays up to 20 MB. Results are JSON up to 5,000,000 characters.
 The callback uses the configured extension startup timeout. The file import dialog requests
-`docx` or `pdf` and passes only the user-selected file's bytes. The bundled Imported extension
+`docx` or `pdf` and passes only the user-selected file's bytes. The bundled Importer extension
 registers these formats with the ordinary `api` grant; it has no filesystem or network access.
-Migrator separately registers `markdown` for legacy template conversion. A missing, disabled, or ambiguous
+A missing, disabled, or ambiguous
 provider is an explicit error; there is no privileged first-party fallback. Enable only one
 provider per format. Registration itself does not grant vault access.
 

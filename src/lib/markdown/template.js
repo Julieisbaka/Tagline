@@ -116,7 +116,7 @@ export function templateFolderName(settings) {
 export function templatePaths(paths, folder) {
   const prefix = `${folder.toLowerCase()}/`;
   return paths
-    .filter((p) => p.toLowerCase().startsWith(prefix) && /\.(md|tagdoc)$/i.test(p))
+    .filter((p) => p.toLowerCase().startsWith(prefix) && /\.tagdoc$/i.test(p))
     .sort();
 }
 

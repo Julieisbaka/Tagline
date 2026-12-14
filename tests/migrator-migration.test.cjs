@@ -4,7 +4,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const vm = require('node:vm');
 
-test('bundled Migrator converts and imports in a worker-like realm without Node or app globals', async () => {
+test('bundled Migrator converts in a worker-like realm without Node or app globals', async () => {
   const { buildExtensions } = require('../scripts/build-extensions.cjs');
   await buildExtensions();
   const source = await fs.readFile(
@@ -12,7 +12,6 @@ test('bundled Migrator converts and imports in a worker-like realm without Node 
     'utf8'
   );
   const commands = new Map();
-  const importers = new Map();
   let submitted;
   const context = vm.createContext({
     TextEncoder,
@@ -25,7 +24,6 @@ test('bundled Migrator converts and imports in a worker-like realm without Node 
     clearTimeout,
     console,
     tagline: {
-      documents: { registerImporter: async (format, handler) => importers.set(format, handler) },
       commands: { register: async (id, handler) => commands.set(id, handler) },
       vault: {
         stagedSnapshot: async () => ({
@@ -44,8 +42,6 @@ test('bundled Migrator converts and imports in a worker-like realm without Node 
     'undefined:undefined:undefined'
   );
   await vm.runInContext(`(async () => { ${source}\n })()`, context);
-  const imported = await importers.get('markdown')('# Imported\n');
-  assert.equal(imported.document.type, 'tagline-document');
   await commands.get('convert-documents')();
   assert.equal(submitted.token, 'snapshot');
   const converted = submitted.changes.find((item) => item.path === 'Note.tagdoc');

@@ -551,9 +551,9 @@
             fill: (template, title, context) => call('helpers.templates.fill', template, title, context),
             fillDocument: (template, title, context) =>
               call('helpers.templates.fillDocument', template, title, context),
-            /** List Markdown template paths in the configured template folder, or in the optional folder argument. Requires vault:read. @returns {Promise<string[]>} */
+            /** List Tagline document templates in the configured folder, or the optional folder. Requires vault:read. @returns {Promise<string[]>} */
             list: (folder) => call('helpers.templates.list', folder),
-            /** Read a Markdown template by path. Requires vault:read. @returns {Promise<string>} */
+            /** Read a Tagline document template by path. Requires vault:read. @returns {Promise<string>} */
             read: (path) => call('helpers.templates.read', path),
           }),
           speech: Object.freeze({

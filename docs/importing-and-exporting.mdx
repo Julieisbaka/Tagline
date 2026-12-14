@@ -5,16 +5,16 @@ description: "Import DOCX and PDF files directly into Tagline JSON documents, an
 
 ## Choose a format {#requirements}
 
-The **Imported** core extension imports DOCX and text-based PDF files directly into
+The **Importer** core extension imports DOCX and text-based PDF files directly into
 `.tagdoc` JSON documents. No intermediate Markdown or external converter is used.
-Markdown, ODT, RTF, HTML, and EPUB file import are not provided by Imported.
+Markdown, ODT, RTF, HTML, and EPUB file import are not provided by Importer.
 
 Import creates a new note without changing the source file. Export creates a separate
 output, not a live synchronization. Keep original files and independent backups.
 
-## Enable Imported {#imported}
+## Enable Importer {#imported}
 
-Imported is bundled and enabled by default. Manage it in **Settings &gt; Extensions**.
+Importer is bundled and enabled by default. Manage it in **Settings &gt; Extensions**.
 Its ordinary `api` permission must be allowed. Like any extension, it runs in the sandbox
 without filesystem or network access. The app passes only the selected file's bytes to
 the enabled provider. Missing or ambiguous providers produce an explicit error; there

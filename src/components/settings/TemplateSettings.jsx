@@ -1,6 +1,5 @@
 import { useI18n } from '../../lib/i18n/i18n.js';
-import { isMarkdown, isTagDocument } from '../../lib/vault/vault.js';
-import { templateBody } from '../../lib/markdown/template.js';
+import { isTagDocument } from '../../lib/vault/vault.js';
 import SettingsGroup from './SettingsGroup.jsx';
 
 export default function TemplateSettings({ settings, update, contents = {}, extensions }) {
@@ -8,9 +7,11 @@ export default function TemplateSettings({ settings, update, contents = {}, exte
   const folder = (settings.templateFolder || 'Templates').replace(/^\/+|\/+$/g, '');
   const prefix = `${folder.toLowerCase()}/`;
   const templates = Object.keys(contents)
-    .filter((p) => p.toLowerCase().startsWith(prefix) && (isMarkdown(p) || isTagDocument(p)))
+    .filter((p) => p.toLowerCase().startsWith(prefix) && isTagDocument(p))
     .sort();
-  const extensionTemplates = extensions?.templates ?? [];
+  const extensionTemplates = (extensions?.templates ?? []).filter((template) =>
+    isTagDocument(template.file)
+  );
   return (
     <SettingsGroup title={t('Templates')}>
       <label className='setting-row'>
@@ -28,17 +29,11 @@ export default function TemplateSettings({ settings, update, contents = {}, exte
           {templates.map((p) => (
             <li key={p}>
               {p}
-              {isMarkdown(p) && templateBody(contents[p] || '').hasFrontmatter
-                ? ` (${t('has properties')})`
-                : ''}
             </li>
           ))}
           {extensionTemplates.map((template) => (
             <li key={template.id}>
               {template.extensionName}: {template.title}
-              {isMarkdown(template.file) && templateBody(template.content || '').hasFrontmatter
-                ? ` (${t('has properties')})`
-                : ''}
             </li>
           ))}
         </ul>

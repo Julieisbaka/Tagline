@@ -506,8 +506,8 @@
         "title": { "$ref": "#/definitions/title" },
         "file": {
           "type": "string",
-          "pattern": "^(?![/\\\\]|[a-zA-Z]:).+\\.(?:[mM][dD]|[tT][aA][gG][dD][oO][cC])$",
-          "description": "A Tagline document or legacy Markdown file inside the extension folder."
+          "pattern": "^(?![/\\\\]|[a-zA-Z]:).+\\.[tT][aA][gG][dD][oO][cC]$",
+          "description": "A Tagline document inside the extension folder."
         }
       }
     },

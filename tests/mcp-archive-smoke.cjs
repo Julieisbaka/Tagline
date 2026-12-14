@@ -196,7 +196,6 @@ const assert = require('node:assert/strict');
     clearTimeout,
     console,
     tagline: {
-      documents: { registerImporter: async () => {} },
       commands: { register: async (id, handler) => commands.set(id, handler) },
       vault: {
         stagedSnapshot: () => staged.snapshot('migrator'),
