@@ -17,7 +17,6 @@ export default function TabBar({
   onTogglePin,
   onFileAction,
   hideFlowExtension = true,
-  showMarkdownExtension = false,
   extensions,
 }) {
   const { t: tr } = useI18n();
@@ -137,9 +136,7 @@ export default function TabBar({
             size={12}
           />
           <span className='tab-label'>
-            {t.kind === 'graph'
-              ? tr('Graph view')
-              : displayName(t.path, hideFlowExtension, showMarkdownExtension)}
+            {t.kind === 'graph' ? tr('Graph view') : displayName(t.path, hideFlowExtension)}
           </span>
           {t.kind === 'file' && pinnedPaths.includes(t.path) && (
             <span

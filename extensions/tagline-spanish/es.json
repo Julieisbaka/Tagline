@@ -1498,5 +1498,6 @@
   "Sheet reordered": "Hoja reordenada",
   "Document templates support {{date}}, {{time}}, {{title}}, {{path}}, {{content}}, {{properties}}, and {{cursor}}. The first cursor marker positions the JSON source caret. Put {{content}} alone in a paragraph to preserve the original document structure.": "Las plantillas admiten {{date}}, {{time}}, {{title}}, {{path}}, {{content}}, {{properties}} y {{cursor}}. El primer marcador de cursor coloca el punto de inserción en el código JSON. Pon {{content}} solo en un párrafo para conservar la estructura del documento original.",
   "The visual editor is not ready.": "El editor visual no está listo.",
-  "The JSON source editor is not ready.": "El editor de código JSON no está listo."
+  "The JSON source editor is not ready.": "El editor de código JSON no está listo.",
+  "Initial editing mode for JSON documents.": "Modo inicial de edición para documentos JSON."
 }

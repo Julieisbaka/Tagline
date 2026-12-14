@@ -30,7 +30,7 @@ export default function EditorSettings({ settings, update }) {
       <SettingsGroup title={t('Note editor')}>
         <SettingRow
           label={t('Default editor')}
-          description={t('Initial editing mode for Markdown notes.')}
+          description={t('Initial editing mode for JSON documents.')}
         >
           <select
             data-setting='editorMode'
@@ -38,7 +38,7 @@ export default function EditorSettings({ settings, update }) {
             onChange={(event) => update({ editorMode: event.target.value })}
           >
             <option value='visual'>{t('Visual (Tiptap)')}</option>
-            <option value='edit'>{t('Source (CodeMirror)')}</option>
+            <option value='edit'>{t('JSON source')}</option>
           </select>
         </SettingRow>
         <SettingRow
@@ -175,11 +175,6 @@ export default function EditorSettings({ settings, update }) {
         )}
       </SettingsGroup>
       <SettingsGroup title={t('Source editor (CodeMirror)')}>
-        {checkbox(
-          'Source editor spellcheck',
-          'sourceSpellcheck',
-          'Underline possible mistakes in Markdown source. Visual spellcheck is separate.'
-        )}
         {checkbox(
           'Show line numbers',
           'sourceLineNumbers',

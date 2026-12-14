@@ -94,7 +94,7 @@ function Backlinks({ activePath, index, contents, onOpen, settings }) {
               title={p}
               onClick={(e) => onOpen(p, e.ctrlKey || e.metaKey)}
             >
-              {displayName(p, settings.hideFlowExtension, settings.showMarkdownExtension)}
+              {displayName(p, settings.hideFlowExtension)}
             </button>
           ))}
         </>
@@ -105,9 +105,7 @@ function Backlinks({ activePath, index, contents, onOpen, settings }) {
       {otherLinked.length === 0 && <div className='empty-hint'>{t('No notes link here yet.')}</div>}
       {otherLinked.map((p) => (
         <div key={p} className='backlink' onClick={(e) => onOpen(p, e.ctrlKey || e.metaKey)}>
-          <div className='backlink-title'>
-            {displayName(p, settings.hideFlowExtension, settings.showMarkdownExtension)}
-          </div>
+          <div className='backlink-title'>{displayName(p, settings.hideFlowExtension)}</div>
           {backlinkSnippets(contents[p] || '', p, activePath, index.paths || []).map((s, i) => (
             <div key={i} className='backlink-snippet'>
               {s}
@@ -120,9 +118,7 @@ function Backlinks({ activePath, index, contents, onOpen, settings }) {
       </div>
       {unlinked.map(({ path: p, text }) => (
         <div key={p} className='backlink' onClick={(e) => onOpen(p, e.ctrlKey || e.metaKey)}>
-          <div className='backlink-title'>
-            {displayName(p, settings.hideFlowExtension, settings.showMarkdownExtension)}
-          </div>
+          <div className='backlink-title'>{displayName(p, settings.hideFlowExtension)}</div>
           {snippetsFor(text, name).map((s, i) => (
             <div key={i} className='backlink-snippet'>
               {s}

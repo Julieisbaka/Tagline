@@ -14,7 +14,6 @@ function TreeNode({
   onContext,
   onDropMove,
   hideFlowExtension,
-  showMarkdownExtension,
   pinnedPaths,
 }) {
   const { t } = useI18n();
@@ -66,7 +65,7 @@ function TreeNode({
           />
         )}
         <span className='tree-label'>
-          {isFolder ? node.name : displayName(node.path, hideFlowExtension, showMarkdownExtension)}
+          {isFolder ? node.name : displayName(node.path, hideFlowExtension)}
         </span>
         {pinnedPaths.has(node.path) && (
           <span className='tree-pin' title={t('Pinned')} aria-label={t('Pinned')} role='img'>
@@ -88,7 +87,6 @@ function TreeNode({
             onContext={onContext}
             onDropMove={onDropMove}
             hideFlowExtension={hideFlowExtension}
-            showMarkdownExtension={showMarkdownExtension}
             pinnedPaths={pinnedPaths}
           />
         ))}
@@ -104,7 +102,6 @@ export default function FileTree({
   onDropMove,
   revealPath,
   hideFlowExtension = true,
-  showMarkdownExtension = false,
   pinnedPaths = [],
 }) {
   const { t } = useI18n();
@@ -184,7 +181,6 @@ export default function FileTree({
           onContext={onContext}
           onDropMove={onDropMove}
           hideFlowExtension={hideFlowExtension}
-          showMarkdownExtension={showMarkdownExtension}
           pinnedPaths={pinnedSet}
         />
       ))}

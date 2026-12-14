@@ -6,12 +6,13 @@ import CodeMirror from '@uiw/react-codemirror';
 import { useMemo } from 'react';
 import { editorHighlighting, settingsCodeMirrorTheme } from '../lib/editor/editorExtensions.js';
 
-const extensions = [json(), editorHighlighting, settingsCodeMirrorTheme, EditorView.lineWrapping];
+const extensions = [json(), editorHighlighting, settingsCodeMirrorTheme];
 
 export default function JsonEditor({ label, settings, ...props }) {
   const labeled = useMemo(
     () => [
       ...extensions,
+      ...(!settings || settings.sourceLineWrapping ? [EditorView.lineWrapping] : []),
       ...(settings
         ? [
             EditorState.tabSize.of(settings.sourceTabSize),
@@ -35,11 +36,14 @@ export default function JsonEditor({ label, settings, ...props }) {
       extensions={labeled}
       theme='none'
       basicSetup={{
-        highlightActiveLine: false,
+        highlightActiveLine: settings?.sourceActiveLine ?? false,
         highlightActiveLineGutter: false,
         ...(settings
           ? {
               highlightSelectionMatches: settings.sourceSelectionMatches,
+              lineNumbers: settings.sourceLineNumbers,
+              autocompletion: settings.sourceAutocomplete,
+              completionKeymap: settings.sourceAutocomplete,
               bracketMatching: settings.sourceBracketMatching,
               closeBrackets: settings.sourceCloseBrackets,
               closeBracketsKeymap: settings.sourceCloseBrackets,

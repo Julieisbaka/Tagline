@@ -137,10 +137,7 @@ app.getAppPath = () => path.resolve(__dirname, '..');
         if (checked !== value) {
           await click(`[data-setting="${key}"]`);
         }
-        const storedValue = key === 'showMarkdownExtension' ? !value : value;
-        await wait(
-          `JSON.parse(localStorage.getItem('tagline-settings')).${key} === ${storedValue}`
-        );
+        await wait(`JSON.parse(localStorage.getItem('tagline-settings')).${key} === ${value}`);
       };
       const reload = async () => {
         await new Promise((resolve) => {
@@ -732,20 +729,22 @@ app.getAppPath = () => path.resolve(__dirname, '..');
         await done();
         await open('Beta.md');
         await settings('files');
-        await toggle('showMarkdownExtension', false);
+        assert.equal(
+          await js('!!document.querySelector(\'[data-setting="showMarkdownExtension"]\')'),
+          false
+        );
         await done();
         assert.equal(
           await js(
             'document.querySelector(\'.tree-item[title="Alpha.md"] .tree-label\').textContent'
           ),
-          'Alpha.md'
+          'Alpha'
         );
         assert.equal(
           await js('document.querySelector(\'.tab[title="Beta.md"] .tab-label\').textContent'),
-          'Beta.md'
+          'Beta'
         );
         await settings('files');
-        await toggle('showMarkdownExtension', true);
         await toggle('autoRelink', false);
         await done();
         await renameToExisting('Beta.md', 'Alpha');
@@ -998,7 +997,6 @@ app.getAppPath = () => path.resolve(__dirname, '..');
         }
         const editorDefaults = {
           visualSpellcheck: true,
-          sourceSpellcheck: true,
           sourceIndentWithTabs: false,
           sourceBracketMatching: true,
           sourceCloseBrackets: true,
@@ -1234,13 +1232,10 @@ app.getAppPath = () => path.resolve(__dirname, '..');
           'false'
         );
         await settings('editors');
-        await toggle('sourceSpellcheck', true);
-        await done();
-        await wait(
-          "document.querySelector('.source-editor .cm-content')?.getAttribute('spellcheck') === 'true'"
+        assert.equal(
+          await js('!!document.querySelector(\'[data-setting="sourceSpellcheck"]\')'),
+          false
         );
-        await settings('editors');
-        await toggle('sourceSpellcheck', false);
         await done();
         await wait(
           "document.querySelector('.source-editor .cm-content')?.getAttribute('spellcheck') === 'false'"

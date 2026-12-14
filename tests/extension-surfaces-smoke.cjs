@@ -172,6 +172,39 @@ const dialogHtml = `<script>
       try {
         await wait('!!document.querySelector(".onboarding-skip")');
         await js('document.querySelector(".onboarding-skip").click()');
+        await js(`(() => {
+          const saved = JSON.parse(localStorage.getItem('tagline-settings'));
+          Object.assign(saved, {
+            markdownCacheEntries: 100, sourceSpellcheck: true, showMarkdownExtension: true,
+            disposeCodeMirrorViews: true, undoHistoryLimit: 500,
+          });
+          localStorage.setItem('tagline-settings', JSON.stringify(saved));
+        })()`);
+        await new Promise((resolve) => {
+          win.webContents.once('did-finish-load', resolve);
+          win.webContents.reload();
+        });
+        await wait('!!document.querySelector(".ribbon button:last-child")');
+        await js('document.querySelector(".ribbon button:last-child").click()');
+        await wait('!!document.querySelector(".settings")');
+        await js('document.querySelector(\'[data-section="advanced"]\').click()');
+        assert.equal(
+          await js(`[
+          'markdownCacheEntries', 'sourceSpellcheck', 'showMarkdownExtension',
+          'disposeCodeMirrorViews', 'undoHistoryLimit'
+        ].some(key => document.querySelector('[data-setting="' + key + '"]'))`),
+          false
+        );
+        await js('document.querySelector(\'[data-section="editors"]\').click()');
+        await js(
+          'document.querySelector(\'[data-settings-panel="editors"] [data-setting="sourceLineNumbers"]\').click()'
+        );
+        await js(
+          'document.querySelector(\'[data-settings-panel="editors"] [data-setting="sourceLineWrapping"]\').click()'
+        );
+        await js(
+          '[...document.querySelectorAll(".settings button")].find(button => button.textContent === "Done").click()'
+        );
         await wait('!!document.querySelector(\'[data-ribbon-item="ext:surface-test.panel"]\')');
         await js(
           '[...document.querySelectorAll(".tree-item")].find(el => el.textContent.trim() === "Card").click()'
@@ -324,6 +357,11 @@ const dialogHtml = `<script>
         await choose('Cursor');
         await choose('Merge properties and replace');
         await wait('!!document.querySelector(".cm-content")');
+        assert.equal(await js('!!document.querySelector(".cm-lineNumbers")'), true);
+        assert.equal(
+          await js('document.querySelector(".cm-content").classList.contains("cm-lineWrapping")'),
+          false
+        );
         await wait('document.querySelector(".cm-content").textContent.includes("Before caret")');
         assert.equal(await js('document.querySelector(".note-actions select").value'), 'edit');
         assert.equal(

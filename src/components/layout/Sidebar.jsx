@@ -81,7 +81,6 @@ export default function Sidebar({
   settings,
   updateSettings,
   hideFlowExtension = true,
-  showMarkdownExtension = false,
   extensions,
   mode,
 }) {
@@ -146,11 +145,7 @@ export default function Sidebar({
                   }
                 >
                   <Icon name={isFolder ? 'folder' : 'pin'} size={12} />
-                  <span>
-                    {isFolder
-                      ? folderLabel(path)
-                      : displayName(path, hideFlowExtension, showMarkdownExtension)}
-                  </span>
+                  <span>{isFolder ? folderLabel(path) : displayName(path, hideFlowExtension)}</span>
                 </button>
                 <button
                   type='button'
@@ -174,7 +169,6 @@ export default function Sidebar({
         onDropMove={onDropMove}
         revealPath={revealPath}
         hideFlowExtension={hideFlowExtension}
-        showMarkdownExtension={showMarkdownExtension}
         pinnedPaths={favorites.paths}
       />
       <ExtensionPanelList

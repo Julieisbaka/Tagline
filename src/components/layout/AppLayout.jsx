@@ -320,14 +320,7 @@ function AppLayoutContent({ app }) {
       );
     }
     if (tab.kind === 'graph') {
-      return (
-        <GraphView
-          index={v.index}
-          activePath={lastFile}
-          onOpen={open}
-          showMarkdownExtension={settings.showMarkdownExtension}
-        />
-      );
+      return <GraphView index={v.index} activePath={lastFile} onOpen={open} />;
     }
     if (activeContent === undefined) {
       return (
@@ -517,7 +510,6 @@ function AppLayoutContent({ app }) {
           settings={settings}
           updateSettings={updateSettings}
           hideFlowExtension={settings.hideFlowExtension}
-          showMarkdownExtension={settings.showMarkdownExtension}
           extensions={ext}
           mode={mode}
         />
@@ -555,7 +547,6 @@ function AppLayoutContent({ app }) {
             }
           }}
           hideFlowExtension={settings.hideFlowExtension}
-          showMarkdownExtension={settings.showMarkdownExtension}
           onFileAction={(action, path) =>
             action === 'rename'
               ? actions.rename({ type: 'file', path, name: path.split('/').pop() })
@@ -654,7 +645,7 @@ function AppLayoutContent({ app }) {
           placeholder={t('Find or create a note…')}
           items={paths.map((path) => ({
             id: path,
-            label: displayName(path, settings.hideFlowExtension, settings.showMarkdownExtension),
+            label: displayName(path, settings.hideFlowExtension),
             detail: dirName(path),
             path,
           }))}
@@ -697,7 +688,6 @@ function AppLayoutContent({ app }) {
           index={v.index}
           initialQuery={modal.query}
           maxResults={resourceLimits(settings).searchMaxResults}
-          showMarkdownExtension={settings.showMarkdownExtension}
           onOpen={open}
           extensionSurfaces={ext.surfaces}
           closeExtensionSurface={ext.closeSurface}

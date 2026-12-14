@@ -33,7 +33,6 @@ test('cache limits trim immediately, enforce character budgets, and allow disabl
 test('JSON defaults define settings and independent file-extension labels', async () => {
   const defaults = require('../src/lib/settings/defaultSettings.json');
   const { displayName } = await import('../src/lib/vault/vault.js');
-  assert.equal(defaults.showMarkdownExtension, false);
   assert.equal(defaults.autoRelink, true);
   assert.equal(defaults.closeMissingTabs, true);
   assert.equal(defaults.persistWorkspaceTabs, true);

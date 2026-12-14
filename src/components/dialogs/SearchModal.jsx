@@ -21,7 +21,6 @@ export default function SearchModal({
   index,
   initialQuery = '',
   maxResults = defaults.searchMaxResults,
-  showMarkdownExtension = false,
   onOpen,
   extensionSurfaces = [],
   closeExtensionSurface,
@@ -304,8 +303,7 @@ export default function SearchModal({
                     className='search-file'
                     onClick={(e) => openResult(e, r.path, r.matches[0])}
                   >
-                    {displayName(r.path, true, showMarkdownExtension)}{' '}
-                    <span className='palette-detail'>{r.path}</span>
+                    {displayName(r.path)} <span className='palette-detail'>{r.path}</span>
                     {r.sources && (
                       <span className='palette-detail'>
                         {' '}

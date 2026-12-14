@@ -15,7 +15,7 @@ function nodeColor(tags) {
   return '--text-muted';
 }
 
-function buildGraph(index, activePath, local, showOrphans, showMarkdownExtension) {
+function buildGraph(index, activePath, local, showOrphans) {
   const docs = index.paths.filter(isDocument);
   const tagsOf = {};
   for (const [tag, ps] of Object.entries(index.tags)) {
@@ -55,14 +55,14 @@ function buildGraph(index, activePath, local, showOrphans, showMarkdownExtension
     .filter((p) => docs.includes(p))
     .map((p) => ({
       id: p,
-      label: displayName(p, true, showMarkdownExtension),
+      label: displayName(p),
       r: 4 + Math.sqrt(degree[p] || 0) * 2.5,
       color: nodeColor(tagsOf[p] || []),
     }));
   return { nodes, edges };
 }
 
-export default function GraphView({ index, activePath, onOpen, showMarkdownExtension = false }) {
+export default function GraphView({ index, activePath, onOpen }) {
   const { t } = useI18n();
   const canvasRef = useRef(null);
   const wrapRef = useRef(null);
@@ -74,8 +74,8 @@ export default function GraphView({ index, activePath, onOpen, showMarkdownExten
   live.current = { onOpen, activePath };
   const localRoot = local ? activePath : null;
   const graph = useMemo(
-    () => buildGraph(index, localRoot, !!localRoot, showOrphans, showMarkdownExtension),
-    [index, localRoot, showOrphans, showMarkdownExtension]
+    () => buildGraph(index, localRoot, !!localRoot, showOrphans),
+    [index, localRoot, showOrphans]
   );
 
   useEffect(() => {
