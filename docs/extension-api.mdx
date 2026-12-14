@@ -70,7 +70,7 @@ Enabling an extension that declares any of these capabilities requires an explic
 - `secrets`
 - `api`
 
-Tagline computes a review signature from the manifest’s declared permissions (sorted), network hosts, settings, ribbon items, panels, and webviews, then derives a SHA-256 token from that value. Reloading extensions recomputes the token and compares it with the stored approval. Changing any reviewed field invalidates the approval; for example, adding `network`, `secrets`, or `api`, changing `networkHosts`, or changing a declared setting requires a new review.
+Tagline computes a review signature from the manifest’s declared permissions (sorted), network hosts, and declared contributions — settings, ribbon items, status-bar items, context menus, file handlers, translations, languages, fonts, templates, panels, webviews, and dialogs — plus the manifest `version`, then derives a SHA-256 token from that value. Reloading extensions recomputes the token and compares it with the stored approval. Changing any reviewed field invalidates the approval; for example, adding `network`, `secrets`, or `api`, changing `networkHosts`, changing a declared setting, editing a dialog declaration, or bumping `version` requires a new review.
 
 Only **Settings \> Extensions** can enable or approve an extension, and enabling requires the token for its current manifest. A missing or stale token is rejected with “Extension permissions or settings changed. Reload and review before enabling.” After a successful enable, the approval signature is stored in `extensionReviews` in the app's `config.json`. On every launch and reload, Tagline scans each manifest and checks its stored approval again.
 
