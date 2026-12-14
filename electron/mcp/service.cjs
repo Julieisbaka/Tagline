@@ -93,9 +93,7 @@ function createMcpService({
         contents: [
           {
             uri,
-            mimeType: note.rel.toLowerCase().endsWith('.md')
-              ? 'text/markdown'
-              : 'application/json',
+            mimeType: note.rel.toLowerCase().endsWith('.md') ? 'text/markdown' : 'application/json',
             text: note.text,
           },
         ],

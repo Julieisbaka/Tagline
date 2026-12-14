@@ -131,9 +131,7 @@ export default function EvidenceCheckupDialog({
             ...(line ? { content: [{ type: 'text', text: line }] } : {}),
           };
         });
-      const document = serializeTagDocument(
-        createTagDocument({ type: 'doc', content })
-      );
+      const document = serializeTagDocument(createTagDocument({ type: 'doc', content }));
       const path = await createFile(
         `${name} ${new Date().toISOString().slice(0, 10)}.tagdoc`,
         document

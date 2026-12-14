@@ -46,8 +46,10 @@ function inlineText(source, references) {
   let text = String(source || '')
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
-    .replace(/!?\[\[([^\]|#]+)(#[^\]|]*)?(?:\|([^\]]*))?\]\]/g, (_, target, heading, alias) =>
-      alias || `${target.trim()}${heading ? ` › ${heading.slice(1)}` : ''}`
+    .replace(
+      /!?\[\[([^\]|#]+)(#[^\]|]*)?(?:\|([^\]]*))?\]\]/g,
+      (_, target, heading, alias) =>
+        alias || `${target.trim()}${heading ? ` › ${heading.slice(1)}` : ''}`
     )
     .replace(/!?\[([^\]]*)\]\((?:<[^>]+>|[^)]*)\)/g, '$1')
     .replace(/\[([^\]]+)\]\s*\[([^\]]*)\]/g, (match, label, reference) =>

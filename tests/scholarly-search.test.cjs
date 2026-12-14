@@ -99,7 +99,10 @@ test('scholarly search is a standalone extension and normalizes Crossref results
   assert.equal(card.type, 'card');
   assert.equal(card.content[0].content[0].text, 'Climate Policy');
   assert.deepEqual(card.content[1].attrs, citation);
-  assert.equal(card.content[1].content[0].text, 'Ada Smith 2023, Climate Policy, Journal, https://doi.org/10.1234/one(two)');
+  assert.equal(
+    card.content[1].content[0].text,
+    'Ada Smith 2023, Climate Policy, Journal, https://doi.org/10.1234/one(two)'
+  );
   assert.equal(card.content[2].content[0].text, 'Evidence from the source.');
   assert.equal(plugin.sent.at(-1).type, 'saved');
   assert.deepEqual(plugin.opened, ['Climate Policy.tagdoc']);

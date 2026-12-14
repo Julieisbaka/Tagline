@@ -173,9 +173,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         );
         await js("document.querySelector('.search-line').click()");
         await wait("document.querySelector('.tab.active')?.getAttribute('title') === 'Grid.md'");
-        await wait(
-          "document.querySelector('.preview')?.textContent.includes('transmission')"
-        );
+        await wait("document.querySelector('.preview')?.textContent.includes('transmission')");
         await js("document.querySelector('.tab.active .tab-close').click()");
         await wait("!document.querySelector('.tab.active')");
         await openSearch();
@@ -382,7 +380,9 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           "document.querySelector('#tag').value = 'Both'; document.querySelector('#excerpt').value = 'Evidence from the source.'; document.querySelector('#save').click()"
         );
         await wait("!document.querySelector('.modal.search')");
-        await wait("document.querySelector('.tab.active')?.getAttribute('title') === 'Both.tagdoc'");
+        await wait(
+          "document.querySelector('.tab.active')?.getAttribute('title') === 'Both.tagdoc'"
+        );
         assert.equal(await fs.readFile(path.join(vault, 'Both.md'), 'utf8'), documents['Both.md']);
         const card = JSON.parse(await fs.readFile(path.join(vault, 'Both.tagdoc'), 'utf8'));
         const [cardNode] = card.content.content;

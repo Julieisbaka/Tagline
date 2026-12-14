@@ -88,9 +88,7 @@ export function markdownToText(markdown) {
       return token.text || '';
     }
     if (token.type === 'table') {
-      return [...token.header, ...token.rows.flat()]
-        .map((cell) => collect(cell))
-        .join(' ');
+      return [...token.header, ...token.rows.flat()].map((cell) => collect(cell)).join(' ');
     }
     if (token.items) {
       return token.items.map(collect).join('\n');

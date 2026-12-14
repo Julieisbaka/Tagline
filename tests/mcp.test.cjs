@@ -188,7 +188,8 @@ test('MCP tools read, search, write, rename and delete inside the vault', async 
     ).json();
     assert.ok(
       resources.result.resources.some(
-        (resource) => resource.name === 'Case/New.tagdoc' && resource.mimeType === 'application/json'
+        (resource) =>
+          resource.name === 'Case/New.tagdoc' && resource.mimeType === 'application/json'
       )
     );
     await call('rename_path', { from: 'Case/New.tagdoc', to: 'Case/Moved' });
