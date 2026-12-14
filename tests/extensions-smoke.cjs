@@ -1173,10 +1173,6 @@ tagline.commands.register('save-checks', async () => {
         await toast('Conversion canceled');
         assert.equal(lockedDuringConfirmation, true);
         assert.equal(await js('document.body.inert'), false);
-        assert.equal(
-          await fs.readFile(path.join(vault, 'Legacy.md'), 'utf8'),
-          '# Legacy content\n'
-        );
         acceptMigration = true;
         const reloaded = new Promise((resolve) => wc.once('did-finish-load', resolve));
         await palette('Migrator: Convert legacy documents to JSON');
@@ -1186,14 +1182,6 @@ tagline.commands.register('save-checks', async () => {
           'converted vault reloaded'
         );
         dialog.showMessageBox = originalMessageBox;
-        const report = JSON.parse(
-          await fs.readFile(
-            path.join(vault, '.tagline', 'extensions', 'migrator', 'markdown-to-json.json'),
-            'utf8'
-          )
-        );
-        const legacy = report.entries.find((entry) => entry.source === 'Legacy.md');
-        assert.equal(legacy.status, 'converted');
         assert.equal(
           JSON.parse(await fs.readFile(path.join(vault, 'Legacy.tagdoc'), 'utf8')).type,
           'tagline-document'

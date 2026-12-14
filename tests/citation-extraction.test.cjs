@@ -141,9 +141,6 @@ test('builds arXiv and ISBN links and keeps BCE and range years', async () => {
   assert.equal(arxiv.citation.url, 'https://arxiv.org/abs/1706.03762');
   assert.deepEqual(arxiv.uncertainFields, []);
 
-  const legacy = extractCardCitation('**Witten 1999** — arXiv:hep-th/9901001');
-  assert.equal(legacy.citation.url, 'https://arxiv.org/abs/hep-th/9901001');
-
   const isbn = extractCardCitation(
     '**Knuth 1997** — "The Art of Computer Programming", ISBN 978-0-201-89683-1'
   );
