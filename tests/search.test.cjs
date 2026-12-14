@@ -1,5 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { tagdoc, heading, paragraph, text, wikiLink } = require('./helpers/tagdoc.cjs');
 
 test('search reads JSON document text rather than serialized markup and reports invalid documents', async () => {
   const { searchVault, filterSearchDocuments } = await import('../src/lib/search/search.js');
@@ -25,7 +26,7 @@ test('search reads JSON document text rather than serialized markup and reports 
   });
   document.metadata.tags = ['#Policy', 'climate/action'];
   const json = serializeTagDocument(document);
-  const contents = { 'Energy.tagdoc': json, 'Other.md': 'Other evidence.' };
+  const contents = { 'Energy.tagdoc': json, 'Other.tagdoc': tagdoc('Other evidence.') };
   const index = { tags: {} };
   assert.equal(searchVault(contents, index, '"grid resilience"')[0].path, 'Energy.tagdoc');
   assert.equal(searchVault(contents, index, 'smith')[0].matches[0].line, undefined);
@@ -62,7 +63,30 @@ test('search reads JSON document text rather than serialized markup and reports 
   }
 });
 
-test('search finds and displays normalized heading titles without changing source documents', async () => {
+test('search finds structured headings and aliases without searching hidden link targets', async () => {
+  const { searchVault, filterSearchDocuments } = await import('../src/lib/search/search.js');
+  const source = tagdoc([
+    heading([
+      text('Clean', [{ type: 'bold' }]),
+      text(' '),
+      wikiLink('Target', { alias: 'energy' }),
+      text(' & grid', [{ type: 'italic' }]),
+    ]),
+    paragraph('Evidence.'),
+  ]);
+  const contents = { 'Case.tagdoc': source };
+  const results = searchVault(contents, { tags: {} }, '"clean energy"');
+  assert.equal(results[0].matches[0].text, 'Clean energy & grid');
+  assert.equal(results[0].matches[0].position, 1);
+  assert.equal(results[0].matches[0].line, undefined);
+  assert.deepEqual(filterSearchDocuments(contents, { tags: {} }, '"clean energy"'), {
+    'Case.tagdoc': 'Clean energy & grid\nEvidence.',
+  });
+  assert.deepEqual(searchVault(contents, { tags: {} }, 'target'), []);
+  assert.equal(contents['Case.tagdoc'], source);
+});
+
+test('legacy Markdown search normalizes heading titles and reference links', async () => {
   const { searchVault, filterSearchDocuments } = await import('../src/lib/search/search.js');
   const source = '# **Clean** [[Target|energy]] &amp; <em>grid</em>\n\nEvidence.';
   const contents = { 'Case.md': source };
@@ -82,20 +106,22 @@ test('search finds and displays normalized heading titles without changing sourc
 test('passage proximity ranks a focused warrant above scattered term mentions', async () => {
   const { searchVault } = await import('../src/lib/search/search.js');
   const contents = {
-    'A scattered.md': `Grid evidence.\n${'Unrelated text. '.repeat(60)}\nTransmission evidence.`,
-    'Z focused.md': 'Grid upgrades improve transmission.',
+    'A scattered.tagdoc': tagdoc(
+      `Grid evidence.\n${'Unrelated text. '.repeat(60)}\nTransmission evidence.`
+    ),
+    'Z focused.tagdoc': tagdoc('Grid upgrades improve transmission.'),
   };
   const results = searchVault(contents, { tags: {} }, 'grid transmission');
-  assert.equal(results[0].path, 'Z focused.md');
-  assert.equal(results[0].matches[0].line, 0);
+  assert.equal(results[0].path, 'Z focused.tagdoc');
+  assert.equal(results[0].matches[0].position, 1);
   const padding = 'Other evidence. '.repeat(20);
   const equallyLong = {
-    'A scattered.md': `Grid ${padding}upgrades transmission.`,
-    'Z focused.md': `Grid upgrades transmission. ${padding}`,
+    'A scattered.tagdoc': tagdoc(`Grid ${padding}upgrades transmission.`),
+    'Z focused.tagdoc': tagdoc(`Grid upgrades transmission. ${padding}`),
   };
   assert.equal(
     searchVault(equallyLong, { tags: {} }, 'grid transmission')[0].path,
-    'Z focused.md',
+    'Z focused.tagdoc',
     'Proximity must break ties between passages with the same words and no exact query phrase'
   );
 });
@@ -103,15 +129,15 @@ test('passage proximity ranks a focused warrant above scattered term mentions', 
 test('single-edit typo recovery is explicit, conservative and never relaxes constraints', async () => {
   const { searchVault } = await import('../src/lib/search/search.js');
   const contents = {
-    'Neg.md': '#neg\nTransmission infrastructure improves resilience.',
-    'Aff.md': '#aff\nTransmission infrastructure improves resilience.',
+    'Neg.tagdoc': tagdoc('Transmission infrastructure improves resilience.', { tags: ['neg'] }),
+    'Aff.tagdoc': tagdoc('Transmission infrastructure improves resilience.', { tags: ['aff'] }),
   };
-  const index = { tags: { neg: ['Neg.md'], aff: ['Aff.md'] } };
+  const index = { tags: { neg: ['Neg.tagdoc'], aff: ['Aff.tagdoc'] } };
   for (const typo of ['transmision', 'transmisssion', 'transmissiom', 'transmisison']) {
     const results = searchVault(contents, index, `tag:neg ${typo}`);
     assert.deepEqual(
       results.map((result) => result.path),
-      ['Neg.md'],
+      ['Neg.tagdoc'],
       typo
     );
     assert.equal(results[0].approximate, true);
@@ -120,27 +146,33 @@ test('single-edit typo recovery is explicit, conservative and never relaxes cons
   assert.deepEqual(searchVault(contents, index, 'tag:missing transmision'), []);
   assert.deepEqual(searchVault(contents, index, '"transmision"'), []);
   assert.deepEqual(searchVault(contents, index, 'transmision nonexistent'), []);
-  assert.deepEqual(searchVault({ 'Test.md': 'grid' }, { tags: {} }, 'gird'), []);
-  const exact = searchVault({ ...contents, 'Exact.md': 'transmision' }, index, 'transmision');
+  assert.deepEqual(searchVault({ 'Test.tagdoc': tagdoc('grid') }, { tags: {} }, 'gird'), []);
+  const exact = searchVault(
+    { ...contents, 'Exact.tagdoc': tagdoc('transmision') },
+    index,
+    'transmision'
+  );
   assert.deepEqual(
     exact.map((result) => result.path),
-    ['Exact.md']
+    ['Exact.tagdoc']
   );
   assert.equal(exact[0].approximate, undefined);
 });
 
 test('prepared engines keep a content snapshot and new engines reflect edits and removals', async () => {
   const { createSearchEngine, searchVault } = await import('../src/lib/search/search.js');
-  const contents = { 'Grid.md': '# Grid\nTransmission infrastructure.' };
+  const contents = {
+    'Grid.tagdoc': tagdoc([heading('Grid'), paragraph('Transmission infrastructure.')]),
+  };
   const index = { tags: {} };
   const search = createSearchEngine(contents, index);
   for (const query of ['grid', 'transmission', 'transmision', '"transmission infrastructure"']) {
     assert.deepEqual(search(query), searchVault(contents, index, query));
   }
-  contents['Grid.md'] = 'New evidence about agriculture.';
+  contents['Grid.tagdoc'] = tagdoc('New evidence about agriculture.');
   assert.equal(search('transmission').length, 1);
   assert.equal(createSearchEngine(contents, index)('transmission').length, 0);
-  delete contents['Grid.md'];
+  delete contents['Grid.tagdoc'];
   assert.deepEqual(createSearchEngine(contents, index)('agriculture'), []);
 });
 
@@ -177,9 +209,9 @@ test('excerpts expose deep matches, fold accents and preserve original character
 test('hybrid keywords retrieve partial terms without relaxing full-text AND matching', async () => {
   const { searchVault } = await import('../src/lib/search/search.js');
   const contents = {
-    'Grid.md': '# Grid\nTransmission infrastructure.',
-    'Solar.md': 'Solar electricity improves energy supply.',
-    'Food.md': 'Chocolate and butter.',
+    'Grid.tagdoc': tagdoc([heading('Grid'), paragraph('Transmission infrastructure.')]),
+    'Solar.tagdoc': tagdoc('Solar electricity improves energy supply.'),
+    'Food.tagdoc': tagdoc('Chocolate and butter.'),
   };
   const index = { tags: {} };
   assert.deepEqual(searchVault(contents, index, 'grid solar'), []);
@@ -187,7 +219,7 @@ test('hybrid keywords retrieve partial terms without relaxing full-text AND matc
     new Set(
       searchVault(contents, index, 'grid solar', 10, { matchAll: false }).map((item) => item.path)
     ),
-    new Set(['Grid.md', 'Solar.md'])
+    new Set(['Grid.tagdoc', 'Solar.tagdoc'])
   );
   assert.ok(
     searchVault(contents, index, 'grid solar', 10, { matchAll: false }).every((item) =>
@@ -199,52 +231,52 @@ test('hybrid keywords retrieve partial terms without relaxing full-text AND matc
 test('semantic and keyword candidates share mandatory tags and accent-folded phrase filters', async () => {
   const { filterSearchDocuments, searchVault } = await import('../src/lib/search/search.js');
   const contents = {
-    'Exact.md': '#neg\nPolitical capital and électricité.',
-    'Split.md': '#neg\nPolitical unrelated capital and electricity.',
-    'Other.md': '#aff\nPolitical capital.',
+    'Exact.tagdoc': tagdoc('Political capital and électricité.', { tags: ['neg'] }),
+    'Split.tagdoc': tagdoc('Political unrelated capital and electricity.', { tags: ['neg'] }),
+    'Other.tagdoc': tagdoc('Political capital.', { tags: ['aff'] }),
     'Round.flow': 'Political capital.',
   };
-  const index = { tags: { neg: ['Exact.md', 'Split.md'], aff: ['Other.md'] } };
+  const index = { tags: { neg: ['Exact.tagdoc', 'Split.tagdoc'], aff: ['Other.tagdoc'] } };
   assert.deepEqual(filterSearchDocuments(contents, index, 'tag:neg "political capital" energy'), {
-    'Exact.md': contents['Exact.md'],
+    'Exact.tagdoc': 'Political capital and électricité.',
   });
   assert.deepEqual(
     searchVault(contents, index, 'tag:neg "political capital" energy', 10, { matchAll: false }).map(
       (item) => item.path
     ),
-    ['Exact.md']
+    ['Exact.tagdoc']
   );
   assert.deepEqual(Object.keys(filterSearchDocuments(contents, index, '"ELECTRICITE"')), [
-    'Exact.md',
+    'Exact.tagdoc',
   ]);
   assert.deepEqual(filterSearchDocuments(contents, index, 'tag:missing'), {});
   assert.deepEqual(Object.keys(filterSearchDocuments(contents, index, 'tag:neg')), [
-    'Exact.md',
-    'Split.md',
+    'Exact.tagdoc',
+    'Split.tagdoc',
   ]);
 });
 
 test('rank fusion promotes agreement, retrieves semantic-only matches and limits after fusion', async () => {
   const { mergeHybridResults } = await import('../src/lib/search/search.js');
   const keywords = [
-    { path: 'Exact.md', rank: 1000, matches: [{ line: 4, text: 'Exact keyword phrase' }] },
-    { path: 'Both.md', rank: 50, matches: [{ line: 2, text: 'Related evidence' }] },
+    { path: 'Exact.tagdoc', rank: 1000, matches: [{ position: 4, text: 'Exact keyword phrase' }] },
+    { path: 'Both.tagdoc', rank: 50, matches: [{ position: 2, text: 'Related evidence' }] },
   ];
   const semantic = [
-    { path: 'Meaning.md', score: 0.95, line: 8, text: 'A relevant paraphrase' },
-    { path: 'Both.md', score: 0.9, line: 5, text: 'Best matching passage' },
+    { path: 'Meaning.tagdoc', score: 0.95, position: 8, text: 'A relevant paraphrase' },
+    { path: 'Both.tagdoc', score: 0.9, position: 5, text: 'Best matching passage' },
   ];
   const results = mergeHybridResults(keywords, semantic, 3);
   assert.equal(results.length, 3);
-  assert.equal(results[0].path, 'Both.md', 'Agreement across independent rankings should win');
+  assert.equal(results[0].path, 'Both.tagdoc', 'Agreement across independent rankings should win');
   assert.deepEqual(results[0].sources, ['keyword', 'semantic']);
   assert.equal(results[0].score, 0.9);
   assert.deepEqual(
-    results[0].matches.map((match) => match.line),
+    results[0].matches.map((match) => match.position),
     [2, 5]
   );
   assert.deepEqual(mergeHybridResults(keywords, semantic, 1), [results[0]]);
-  assert.ok(results.some((item) => item.path === 'Meaning.md'));
+  assert.ok(results.some((item) => item.path === 'Meaning.tagdoc'));
   const rescaled = mergeHybridResults(
     keywords.map((item) => ({ ...item, rank: item.rank * 1e8 })),
     semantic.map((item) => ({ ...item, score: item.score / 1000 })),
@@ -260,21 +292,21 @@ test('rank fusion promotes agreement, retrieves semantic-only matches and limits
 test('fusion avoids duplicated files, sources and snippets and bounds excerpt count', async () => {
   const { mergeHybridResults } = await import('../src/lib/search/search.js');
   const keyword = {
-    path: 'Card.md',
+    path: 'Card.tagdoc',
     matches: [
-      { line: 0, text: 'zero' },
-      { line: 1, text: 'one' },
-      { line: 2, text: 'two' },
-      { line: 3, text: 'three' },
-      { line: 4, text: 'four' },
+      { position: 1, text: 'zero' },
+      { position: 7, text: 'one' },
+      { position: 12, text: 'two' },
+      { position: 17, text: 'three' },
+      { position: 24, text: 'four' },
     ],
   };
-  const semantic = { path: 'Card.md', score: 0.7, line: 0, text: 'zero' };
+  const semantic = { path: 'Card.tagdoc', score: 0.7, position: 1, text: 'zero' };
   const [result] = mergeHybridResults([keyword, keyword], [semantic, semantic]);
   assert.deepEqual(result.sources, ['keyword', 'semantic']);
   assert.equal(result.rank, 2 / 61);
   assert.equal(result.matches.length, 4);
-  assert.equal(new Set(result.matches.map((item) => item.line)).size, 4);
+  assert.equal(new Set(result.matches.map((item) => item.position)).size, 4);
 });
 
 test('hybrid JSON document snippets do not invent source lines or discard distinct passages', async () => {
@@ -297,18 +329,18 @@ test('hybrid JSON document snippets do not invent source lines or discard distin
 test('keyword-only and semantic-only fusion preserve rankings and deterministic ties', async () => {
   const { mergeHybridResults } = await import('../src/lib/search/search.js');
   const keywords = [
-    { path: 'Z.md', matches: [] },
-    { path: 'A.md', matches: [] },
+    { path: 'Z.tagdoc', matches: [] },
+    { path: 'A.tagdoc', matches: [] },
   ];
-  const semantic = [{ path: 'B.md', score: 0.9, line: 0, text: 'evidence' }];
+  const semantic = [{ path: 'B.tagdoc', score: 0.9, position: 1, text: 'evidence' }];
   assert.deepEqual(
     mergeHybridResults(keywords, []).map((item) => item.path),
-    ['Z.md', 'A.md']
+    ['Z.tagdoc', 'A.tagdoc']
   );
   assert.deepEqual(mergeHybridResults([], semantic)[0].sources, ['semantic']);
   assert.deepEqual(
     mergeHybridResults([keywords[0]], semantic).map((item) => item.path),
-    ['B.md', 'Z.md']
+    ['B.tagdoc', 'Z.tagdoc']
   );
   assert.deepEqual(mergeHybridResults([], []), []);
   for (const limit of [0, -1, 1.5, 1001, NaN]) {
@@ -316,11 +348,17 @@ test('keyword-only and semantic-only fusion preserve rankings and deterministic 
   }
 });
 
-test('search opens produce a jump with a numeric line for markdown and a cell map for flows', async () => {
+test('search opens use document positions, flow cell maps and legacy Markdown lines', async () => {
   const { makeJump } = await import('../src/lib/search/jump.js');
 
-  // SearchModal always passes the object payload. For a note there is no
-  // cellMap, so the editor only receives a plain line number to scroll to.
+  assert.deepEqual(makeJump('Notes.tagdoc', { position: 15 }, 500), {
+    path: 'Notes.tagdoc',
+    line: undefined,
+    cellMap: undefined,
+    position: 15,
+    n: 500,
+  });
+
   const markdown = makeJump('Notes.md', { line: 5, cellMap: undefined }, 1000);
   assert.deepEqual(markdown, { path: 'Notes.md', line: 5, cellMap: undefined, n: 1000 });
   assert.equal(typeof markdown.line, 'number');

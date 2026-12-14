@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
+const { tagdoc } = require('./helpers/tagdoc.cjs');
 
 test('Canvas groups move enclosed and nested nodes without moving unrelated nodes', async () => {
   const { canvasGroupMembers, moveCanvasNodes, createCanvasNode } =
@@ -34,16 +35,16 @@ test('Canvas groups move enclosed and nested nodes without moving unrelated node
 test('Canvas suggestions match filenames textually, with prefix matches first and bounded results', async () => {
   const { suggestCanvasFiles } = await import('../src/lib/canvas/canvas.js');
   const paths = [
-    'Case/Climate.md',
-    'Climate/Unrelated.md',
-    'Other/AT Climate.md',
+    'Case/Climate.tagdoc',
+    'Climate/Unrelated.tagdoc',
+    'Other/AT Climate.tagdoc',
     'Case/Climate.canvas',
     'Round.flow',
   ];
   assert.deepEqual(suggestCanvasFiles(paths, 'cLiMaTe'), [
     'Case/Climate.canvas',
-    'Case/Climate.md',
-    'Other/AT Climate.md',
+    'Case/Climate.tagdoc',
+    'Other/AT Climate.tagdoc',
   ]);
   assert.deepEqual(suggestCanvasFiles(paths, 'Round'), ['Round.flow']);
   assert.equal(suggestCanvasFiles(paths, '', 2).length, 2);
@@ -52,10 +53,10 @@ test('Canvas suggestions match filenames textually, with prefix matches first an
 
 test('Canvas links open vault files, wiki headings and web URLs without allowing executable schemes', async () => {
   const { resolveCanvasLink } = await import('../src/lib/canvas/canvas.js');
-  const paths = ['Folder/Note.md', 'Round.flow', 'Map.canvas'];
-  assert.deepEqual(resolveCanvasLink('Folder/Note.md#Claim', paths), {
+  const paths = ['Folder/Note.tagdoc', 'Round.flow', 'Map.canvas'];
+  assert.deepEqual(resolveCanvasLink('Folder/Note.tagdoc#Claim', paths), {
     type: 'file',
-    path: 'Folder/Note.md',
+    path: 'Folder/Note.tagdoc',
     heading: 'Claim',
     label: undefined,
   });
@@ -75,11 +76,11 @@ test('Canvas links open vault files, wiki headings and web URLs without allowing
   });
   assert.equal(resolveCanvasLink('[[#Heading|Jump]]', paths, 'Map.canvas').label, 'Jump');
   assert.equal(resolveCanvasLink('[[#Heading]]', paths), null);
-  assert.equal(resolveCanvasLink('Odd|Name.md', ['Odd|Name.md']).path, 'Odd|Name.md');
-  assert.equal(resolveCanvasLink('Folder/Note.md#A#B', paths).heading, 'A#B');
+  assert.equal(resolveCanvasLink('Odd|Name.tagdoc', ['Odd|Name.tagdoc']).path, 'Odd|Name.tagdoc');
+  assert.equal(resolveCanvasLink('Folder/Note.tagdoc#A#B', paths).heading, 'A#B');
   for (const value of [
     '',
-    'missing.md',
+    'missing.tagdoc',
     'javascript:alert(1)',
     'data:text/html,test',
     'https://',
@@ -100,6 +101,7 @@ test('platform: working-save recovery skips malformed and structurally invalid r
   for (const [file, valid] of [
     ['Round.flow', EMPTY_FLOW],
     ['Map.canvas', '{"nodes":[],"edges":[]}'],
+    ['Note.tagdoc', tagdoc('Working evidence')],
   ]) {
     assert.equal(await history.latestWorking(file), null);
     await fs.writeFile(path.join(root, file), '{broken first save');
@@ -118,7 +120,9 @@ test('platform: working-save recovery skips malformed and structurally invalid r
       valid,
       'saved file is newer than history'
     );
-    const latestValid = JSON.stringify({ ...JSON.parse(valid), extra: 'latest working' });
+    const latestValid = file.endsWith('.tagdoc')
+      ? tagdoc('Latest working evidence', { topic: 'policy' })
+      : JSON.stringify({ ...JSON.parse(valid), extra: 'latest working' });
     await save(latestValid);
     await save('{invalid');
     await save('{"nodes":{}}');
@@ -140,7 +144,7 @@ test('platform: working-save recovery skips malformed and structurally invalid r
   await assert.rejects(history.latestWorking('Image.png'), /Revision history supports Markdown/);
 });
 
-test('platform: working-save recovery accepts all Markdown content and falls back to history for missing files', async (t) => {
+test('platform: legacy Markdown recovery accepts unfinished content and falls back to history for missing files', async (t) => {
   const { createRevisionHistory } = require('../electron/revisionHistory.cjs');
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-markdown-recovery-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));

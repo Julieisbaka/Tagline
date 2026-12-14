@@ -18,9 +18,11 @@ Download the latest release for your computer from GitHub. Tagline publishes des
 
 A vault is an ordinary folder on your device. On the welcome screen, choose **Open folder as vault** to select a folder, or **Create sample vault** to explore sample material. Previously opened folders appear under **Recent vaults**.
 
+New sample vaults use `.tagdoc` JSON notes. Creating a sample vault does not replace existing files or remove Markdown notes from an older sample. Choose a new parent folder for a fresh sample, or use Migrator to convert the older notes.
+
 On first launch, the onboarding tour offers the same vault choices and introduces notes, flows, and canvases. You can skip the tour or return to vault selection if you want to decide later. After opening a vault, the final step can create your first document.
 
-Your `.tagdoc` JSON notes, `.flow` speech grids, and `.canvas` argument maps stay in that folder. To switch or manage vaults later, run **Open another vault** from the command palette. Opening an older vault offers a backup-preserving Markdown-to-JSON migration wizard. Notes that cannot convert safely remain readable as legacy Markdown; the completion report explains what needs review.
+Your `.tagdoc` JSON notes, `.flow` speech grids, and `.canvas` argument maps stay in that folder. To switch or manage vaults later, run **Open another vault** from the command palette. Opening an older vault adopts its metadata in place without converting notes. To convert legacy Markdown, enable Migrator and run **Convert legacy documents to JSON** from the command palette; the staged, backup-preserving conversion produces a per-file report. Notes that cannot convert safely remain readable as legacy Markdown; the report explains what needs review.
 
 Settings and downloaded local models are kept in the application profile rather than in the vault. Keep backups of both your vault and important app-profile data. Find the profile folder under **Settings &gt; Installation**.
 
@@ -31,7 +33,7 @@ Keep independent copies of your vault and important profile data. Revision histo
 ## Create your first note
 
 1. With a vault open, press <kbd>{/* TAGLINE:KEY:commands */}Mod+P{/* /TAGLINE */}</kbd> to open the command palette.
-2. Run **Create new note**. Tagline creates and opens an untitled `.tagdoc` JSON document. To name it, right-click the file in the explorer and choose **Rename…**.
+2. Run **Create new note**. Tagline creates and opens an untitled `.tagdoc` JSON document. To name it, type a name in the **Note title** field at the top of the document, or right-click the file in the explorer and choose **Rename…**.
 3. Write in the note and keep source details with your research. Continue with [Notes &amp; evidence](/notes-and-evidence) for editing modes and cards.
 
 Default shortcuts use Ctrl on Windows/Linux and Cmd on macOS. You can change them in **Settings &gt; Keyboard shortcuts**.

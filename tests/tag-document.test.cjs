@@ -311,6 +311,9 @@ test('sample vault contains editable JSON notes with structured debate evidence'
     false
   );
   const documents = notes.map(([, source]) => parseTagDocument(source));
+  const { buildIndex } = await import('../src/lib/vault/vault.js');
+  const index = buildIndex(SAMPLE_VAULT);
+  assert.deepEqual(index.unresolved, {}, 'sample links resolve to the shipped documents');
   assert.ok(
     documents.some((document) => document.content.content.some((node) => node.type === 'card'))
   );

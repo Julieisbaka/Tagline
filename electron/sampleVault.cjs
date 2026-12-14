@@ -40,7 +40,7 @@ const SAMPLE_VAULT = {
       ),
       heading('Writing and reading', 2),
       paragraph(
-        'Use Visual mode for formatted editing, JSON source for the document tree, and Read mode to review. Insert card and Insert citation add structured debate content.'
+        'Use Visual mode for formatted editing, JSON source for the document tree, and Read mode to review. Split view shows a live preview, and Properties supports YAML editing. Insert card and Insert citation add structured debate content.'
       ),
       paragraph(
         'F4-F7 apply debate headings, F8 bolds citations, F9 underlines, F10 emphasizes, F11 highlights, and F12 clears formatting.'
@@ -53,7 +53,7 @@ const SAMPLE_VAULT = {
       link('Negative/DA - Politics.tagdoc'),
       heading('Round preparation', 2),
       paragraph(
-        'Create flows and canvases from the sidebar. Use the Timer panel for speeches and preparation time. Markdown-only speech and template commands are retired.'
+        'Create flows and canvases from the sidebar. Use the Timer panel for speeches and preparation time. Save reusable JSON documents in Templates and use {{cursor}} to place the caret when inserting a template.'
       ),
     ]
   ),

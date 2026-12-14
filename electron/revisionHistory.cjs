@@ -306,7 +306,9 @@ function createHistory({ getVaultRoot, resolveInVault }) {
       ? parseCanvas
       : /\.flow$/i.test(documentPath)
         ? parseFlow
-        : null;
+        : /\.tagdoc$/i.test(documentPath)
+          ? (await import('../src/lib/editor/tagDocument.js')).parseTagDocument
+          : null;
     const working = (content) => {
       if (!validate) {
         return true;

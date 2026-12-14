@@ -17,6 +17,8 @@ Tagline includes draft-07 JSON Schemas for its user-authored and exchanged forma
 
 Canvas files use the separate [JSON Canvas 1.0 specification](https://jsoncanvas.org/spec/1.0/). Tagline stores them as `.canvas` files inside the vault.
 
+Tagline notes use `.tagdoc` files: a version-1 JSON envelope with `type`, `version`, `metadata`, and a Tiptap `content` document. Tagline validates them in the app and lets you edit the JSON directly in source mode; no downloadable schema is published for this format.
+
 ## Flow version 2 {#flow-v2}
 
 New `.flow` files use `"version": 2`. A flow contains sheets with names, column labels, and rows of string cells; every row has one cell per column. Cells display plain text and ordinary wikilinks to notes. A card link is text, not a typed JSON reference:

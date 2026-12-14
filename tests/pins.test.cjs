@@ -8,24 +8,30 @@ const { registerVaultIpc } = require('../electron/main/ipcVault.cjs');
 const { parsePins, serializePins, staleCorruptBackups } = require('../electron/pinsFile.cjs');
 
 test('pins files round-trip favorites and pinned tabs', () => {
-  const value = { favorites: ['Case', 'Case/Aff.md'], pinnedTabs: ['Case/Aff.md'] };
+  const value = { favorites: ['Case', 'Case/Aff.tagdoc'], pinnedTabs: ['Case/Aff.tagdoc'] };
   const parsed = parsePins(serializePins(value));
   assert.deepEqual(parsed, value);
-  assert.deepEqual(parsePins(JSON.stringify(['Case', 'Case/Aff.md'])), {
-    favorites: ['Case', 'Case/Aff.md'],
+  assert.deepEqual(parsePins(JSON.stringify(['Case', 'Case/Aff.tagdoc'])), {
+    favorites: ['Case', 'Case/Aff.tagdoc'],
     pinnedTabs: [],
   });
-  assert.deepEqual(parsePins(JSON.stringify({ favorites: ['A.md', 'A.md'], tabs: ['B.md'] })), {
-    favorites: ['A.md'],
-    pinnedTabs: ['B.md'],
-  });
-  assert.deepEqual(parsePins(JSON.stringify({ favorites: [' Case/Aff.md '], pinnedTabs: [] })), {
-    favorites: ['Case/Aff.md'],
-    pinnedTabs: [],
-  });
+  assert.deepEqual(
+    parsePins(JSON.stringify({ favorites: ['A.tagdoc', 'A.tagdoc'], tabs: ['B.tagdoc'] })),
+    {
+      favorites: ['A.tagdoc'],
+      pinnedTabs: ['B.tagdoc'],
+    }
+  );
+  assert.deepEqual(
+    parsePins(JSON.stringify({ favorites: [' Case/Aff.tagdoc '], pinnedTabs: [] })),
+    {
+      favorites: ['Case/Aff.tagdoc'],
+      pinnedTabs: [],
+    }
+  );
   assert.equal(
-    JSON.parse(serializePins({ favorites: [' Case/Aff.md '], pinnedTabs: [] })).favorites[0],
-    'Case/Aff.md'
+    JSON.parse(serializePins({ favorites: [' Case/Aff.tagdoc '], pinnedTabs: [] })).favorites[0],
+    'Case/Aff.tagdoc'
   );
 });
 
@@ -51,15 +57,15 @@ test('pins files reject unsafe paths and malformed documents', () => {
     '{',
     'null',
     '{}',
-    JSON.stringify({ favorites: ['../outside.md'] }),
-    JSON.stringify({ favorites: ['/outside.md'] }),
-    JSON.stringify({ favorites: ['C:\\outside.md'] }),
-    JSON.stringify({ favorites: ['a\\b.md'] }),
-    JSON.stringify({ pinnedTabs: 'B.md' }),
+    JSON.stringify({ favorites: ['../outside.tagdoc'] }),
+    JSON.stringify({ favorites: ['/outside.tagdoc'] }),
+    JSON.stringify({ favorites: ['C:\\outside.tagdoc'] }),
+    JSON.stringify({ favorites: ['a\\b.tagdoc'] }),
+    JSON.stringify({ pinnedTabs: 'B.tagdoc' }),
   ]) {
     assert.equal(parsePins(raw), null, raw);
   }
-  assert.throws(() => serializePins({ favorites: ['../outside.md'] }), /Invalid pinned items/);
+  assert.throws(() => serializePins({ favorites: ['../outside.tagdoc'] }), /Invalid pinned items/);
 });
 
 test('pins writes retry EBUSY rename without deleting the temp file', async (t) => {
@@ -97,7 +103,7 @@ test('pins writes retry EBUSY rename without deleting the temp file', async (t) 
     {}
   );
 
-  const value = { favorites: ['A.md'], pinnedTabs: [] };
+  const value = { favorites: ['A.tagdoc'], pinnedTabs: [] };
   await handlers['vault:writePins']({}, value);
 
   assert.equal(renameAttempts, 2);
@@ -145,7 +151,7 @@ test('pins operations keep their vault path and reads wait for queued writes', a
     {}
   );
 
-  const value = { favorites: ['First.md'], pinnedTabs: [] };
+  const value = { favorites: ['First.tagdoc'], pinnedTabs: [] };
   const writing = handlers['vault:writePins']({}, value);
   await started;
   const reading = handlers['vault:readPins']({});

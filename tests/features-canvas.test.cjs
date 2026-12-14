@@ -1,5 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { tagdoc, paragraph, wikiLink } = require('./helpers/tagdoc.cjs');
 
 test('argument-map relations are JSON Canvas edges and do not affect note links', async () => {
   const { createArgumentEdge, parseCanvas, serializeCanvas } =
@@ -39,12 +40,14 @@ test('argument-map relations are JSON Canvas edges and do not affect note links'
 
 test('vault indexing preserves link resolution precedence with indexed path lookups', async () => {
   const { buildIndex, resolveLink } = await import('../src/lib/vault/vault.js');
+  const { EMPTY_FLOW } = await import('../electron/flow.mjs');
+  const { EMPTY_CANVAS } = await import('../src/lib/canvas/canvas.js');
   const targets = [
-    'folder/exact.md',
+    'folder/exact.tagdoc',
     'exact',
     'shared',
     'first/shared',
-    'SHARED.MD',
+    'SHARED.TAGDOC',
     'plain',
     'name',
     'name.flow',
@@ -52,38 +55,38 @@ test('vault indexing preserves link resolution precedence with indexed path look
     'missing',
   ];
   const contents = {
-    'Source.md': targets.map((target) => `[[${target}]]`).join(' '),
-    'First/Shared.md': '',
-    'Shared.md': '',
-    'Folder/Exact.md': '',
-    'exact.md': '',
-    'first/shared.flow': '',
-    'second/shared.canvas': '',
-    'plain.canvas': '',
-    'a/name.md': '',
-    'name.flow': '',
-    'tail/x.md': '',
+    'Source.tagdoc': tagdoc(targets.map((target) => paragraph([wikiLink(target)]))),
+    'First/Shared.tagdoc': tagdoc(),
+    'Shared.tagdoc': tagdoc(),
+    'Folder/Exact.tagdoc': tagdoc(),
+    'exact.tagdoc': tagdoc(),
+    'first/shared.flow': EMPTY_FLOW,
+    'second/shared.canvas': EMPTY_CANVAS,
+    'plain.canvas': EMPTY_CANVAS,
+    'a/name.tagdoc': tagdoc(),
+    'name.flow': EMPTY_FLOW,
+    'tail/x.tagdoc': tagdoc(),
   };
   const paths = Object.keys(contents);
   const expected = [
     ...new Set(targets.map((target) => resolveLink(target, paths)).filter(Boolean)),
   ];
   const index = buildIndex(contents);
-  assert.deepEqual(index.links['Source.md'], expected);
-  assert.deepEqual(index.unresolved.missing, ['Source.md']);
+  assert.deepEqual(index.links['Source.tagdoc'], expected);
+  assert.deepEqual(index.unresolved.missing, ['Source.tagdoc']);
   for (const resolved of expected) {
-    assert.deepEqual(index.backlinks[resolved], ['Source.md']);
+    assert.deepEqual(index.backlinks[resolved], ['Source.tagdoc']);
   }
 });
 
 test('vault tags come from note metadata only', async () => {
   const { buildIndex } = await import('../src/lib/vault/vault.js');
   const index = buildIndex({
-    'Metadata.md': '---\ntags: [Aff, "#NEG", aff]\n---\n#legacy #AFF',
-    'Inline.md': '#impact',
+    'Metadata.tagdoc': tagdoc('#legacy #AFF', { tags: ['Aff', '#NEG', 'aff'] }),
+    'Inline.tagdoc': tagdoc('#impact'),
   });
-  assert.deepEqual(index.tags.aff, ['Metadata.md']);
-  assert.deepEqual(index.tags.neg, ['Metadata.md']);
+  assert.deepEqual(index.tags.aff, ['Metadata.tagdoc']);
+  assert.deepEqual(index.tags.neg, ['Metadata.tagdoc']);
   assert.equal(index.tags.legacy, undefined);
   assert.equal(index.tags.impact, undefined);
 });
@@ -121,7 +124,7 @@ test('JSON Canvas validates spec fields and round-trips unknown properties', asy
           y: 5,
           width: 280,
           height: 180,
-          file: 'Note.md',
+          file: 'Note.tagdoc',
           subpath: '',
         },
       ],
@@ -148,7 +151,7 @@ test('JSON Canvas validates spec fields and round-trips unknown properties', asy
     '{"nodes":[{"id":"x","type":"text","x":0,"y":0,"width":0,"height":10,"text":""}]}',
     '{"nodes":[{"id":"x","type":"file","x":0,"y":0,"width":10,"height":10,"file":""}],"edges":[{"id":"e","fromNode":"x","toNode":"missing"}]}',
     '{"nodes":[{"id":"x","type":"other","x":0,"y":0,"width":10,"height":10}]}',
-    '{"nodes":[{"id":"x","type":"file","x":0,"y":0,"width":10,"height":10,"file":"Note.md","subpath":"bad"}]}',
+    '{"nodes":[{"id":"x","type":"file","x":0,"y":0,"width":10,"height":10,"file":"Note.tagdoc","subpath":"bad"}]}',
   ]) {
     assert.throws(() => parseCanvas(invalid));
   }
@@ -162,7 +165,7 @@ test('canvas extension helpers share resolution, suggestion and movement behavio
     {}
   );
   const call = (name, ...args) => host.handle(`helpers.canvas.${name}`, args);
-  const paths = ['Cards/Evidence.md', 'Round.flow', 'Map.canvas', 'OtherEvidence.md'];
+  const paths = ['Cards/Evidence.tagdoc', 'Round.flow', 'Map.canvas', 'OtherEvidence.tagdoc'];
   assert.deepEqual(await call('resolveLink', '[[Round.flow#Speech|Round]]', paths), {
     type: 'file',
     path: 'Round.flow',
@@ -173,10 +176,10 @@ test('canvas extension helpers share resolution, suggestion and movement behavio
     type: 'web',
     url: 'https://example.com/',
   });
-  for (const target of ['missing.md', 'javascript:alert(1)', 'file:///secret']) {
+  for (const target of ['missing.tagdoc', 'javascript:alert(1)', 'file:///secret']) {
     assert.equal(await call('resolveLink', target, paths), null);
   }
-  assert.deepEqual(await call('suggestFiles', paths, 'evidence', 1), ['Cards/Evidence.md']);
+  assert.deepEqual(await call('suggestFiles', paths, 'evidence', 1), ['Cards/Evidence.tagdoc']);
   const id = await call('createId');
   assert.ok(typeof id === 'string' && id.length > 0);
   assert.notEqual(await call('createId'), id);

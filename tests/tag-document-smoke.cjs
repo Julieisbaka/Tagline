@@ -11,6 +11,7 @@ const { app, ipcMain } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+const { tagdoc, heading } = require('./helpers/tagdoc.cjs');
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 (async () => {
@@ -87,7 +88,8 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       },
     })
   );
-  await fs.writeFile(path.join(vault, 'Other.md'), '# Other\n');
+  await fs.writeFile(path.join(vault, 'Other.tagdoc'), tagdoc([heading('Other')]));
+  await fs.writeFile(path.join(vault, 'Legacy.md'), '# Legacy\n');
   await fs.writeFile(path.join(profile, 'config.json'), JSON.stringify({ lastVault: vault }));
   app.setPath('userData', profile);
   app.setPath('sessionData', profile);
@@ -96,7 +98,10 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     win.webContents.setBackgroundThrottling(false);
     win.webContents.once('did-finish-load', async () => {
       const wc = win.webContents;
-      const js = (code) => wc.executeJavaScript(code);
+      const js = (code) =>
+        wc.executeJavaScript(code).catch((error) => {
+          throw new Error(`Renderer script failed: ${code}`, { cause: error });
+        });
       const wait = require('./helpers/wait.cjs').rendererWait(js, { timeout: 10000 });
       try {
         await wait("!!document.querySelector('.onboarding-skip')");
@@ -489,11 +494,11 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           "!![...document.querySelectorAll('button')].find(el => el.textContent.trim() === 'Open JSON source')"
         );
         assert.equal(await fs.readFile(path.join(vault, 'Evidence.tagdoc'), 'utf8'), invalid);
-        await js('document.querySelector(\'.tree-item[title="Other.md"]\').click()');
+        await js('document.querySelector(\'.tree-item[title="Legacy.md"]\').click()');
         await wait("!!document.querySelector('.preview.plain-text')");
         assert.equal(
           await js("document.querySelector('.preview.plain-text').textContent"),
-          '# Other\n'
+          '# Legacy\n'
         );
         assert.equal(
           await js(
@@ -527,7 +532,9 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         wc.sendInputEvent({ type: 'keyUp', keyCode: 'A', modifiers });
         await wc.insertText('Renamed JSON');
         await delay(150);
-        await js('document.querySelector(\'[aria-label="Note title"]\').blur()');
+        await js(`document.querySelector('[aria-label="Note title"]').dispatchEvent(
+          new FocusEvent('focusout', { bubbles: true })
+        )`);
         await wait(
           "document.querySelector('[aria-label=\"Note title\"]')?.value === 'Renamed JSON' && !document.querySelector('[aria-label=\"Note title\"]')?.disabled"
         );
@@ -560,7 +567,11 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           JSON.parse(await fs.readFile(path.join(vault, 'Renamed JSON.tagdoc'), 'utf8')),
           newNote
         );
-        assert.equal(await fs.readFile(path.join(vault, 'Other.md'), 'utf8'), '# Other\n');
+        assert.equal(
+          await fs.readFile(path.join(vault, 'Other.tagdoc'), 'utf8'),
+          tagdoc([heading('Other')])
+        );
+        assert.equal(await fs.readFile(path.join(vault, 'Legacy.md'), 'utf8'), '# Legacy\n');
         const choose = async (label) => {
           await wait(
             `!![...document.querySelectorAll('.palette-item')].find(el => el.textContent.includes(${JSON.stringify(label)}))`

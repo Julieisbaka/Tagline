@@ -11,6 +11,7 @@ const { app, ipcMain } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+const { tagdoc, heading, paragraph, text, wikiLink } = require('./helpers/tagdoc.cjs');
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 (async () => {
@@ -28,15 +29,25 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     JSON.stringify({ version: require('../electron/vaultMigrations.cjs').migrations.length })
   );
   const documents = {
-    'Grid.md':
-      '---\ntags: [neg]\n---\n# **Grid** [[Network|transmission]]\nExact keyword evidence.\n' +
-      'Background context. '.repeat(60) +
-      'Électricité supports resilience.',
-    'Both.md': '---\ntags: [neg]\n---\n# Evidence\nGrid transmission upgrades.',
-    'Meaning.md': '---\ntags: [neg]\n---\nPower networks need renewable energy.',
-    'Phrase.md': '---\ntags: [neg]\n---\nPolitical capital evidence.',
-    'Split.md': '---\ntags: [neg]\n---\nPolitical hard-earned capital.',
-    'Excluded.md': '---\ntags: [aff]\n---\nGrid transmission and political capital.',
+    'Grid.tagdoc': tagdoc(
+      [
+        heading([
+          text('Grid', [{ type: 'bold' }]),
+          text(' '),
+          wikiLink('Network', { alias: 'transmission' }),
+        ]),
+        paragraph('Exact keyword evidence.'),
+        paragraph('Background context. '.repeat(60) + 'Électricité supports resilience.'),
+      ],
+      { tags: ['neg'] }
+    ),
+    'Both.tagdoc': tagdoc([heading('Evidence'), paragraph('Grid transmission upgrades.')], {
+      tags: ['neg'],
+    }),
+    'Meaning.tagdoc': tagdoc('Power networks need renewable energy.', { tags: ['neg'] }),
+    'Phrase.tagdoc': tagdoc('Political capital evidence.', { tags: ['neg'] }),
+    'Split.tagdoc': tagdoc('Political hard-earned capital.', { tags: ['neg'] }),
+    'Excluded.tagdoc': tagdoc('Grid transmission and political capital.', { tags: ['aff'] }),
   };
   await Promise.all(
     Object.entries(documents).map(([file, text]) => fs.writeFile(path.join(vault, file), text))
@@ -46,6 +57,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     JSON.stringify({ lastVault: vault, modelAutoload: false })
   );
   app.setPath('userData', profile);
+  app.setPath('sessionData', profile);
   // Electron is launched with this test script, so its app path is the tests folder.
   app.getAppPath = () => path.resolve(__dirname, '..');
   let behavior = 'success';
@@ -108,14 +120,14 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
             });
           }
           const order = request.query.includes('political capital')
-            ? ['Phrase.md']
-            : ['Both.md', 'Meaning.md', 'Grid.md'];
+            ? ['Phrase.tagdoc']
+            : ['Both.tagdoc', 'Meaning.tagdoc', 'Grid.tagdoc'];
           return order
             .filter((file) => Object.hasOwn(request.documents, file))
             .map((file, index) => ({
               path: file,
               score: 0.95 - index * 0.2,
-              line: 2,
+              line: request.documents[file].split('\n').length - 1,
               text: request.documents[file].split('\n').at(-1),
             }));
         });
@@ -126,7 +138,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         await wait("document.querySelectorAll('.search-result').length === 2");
         assert.equal(
           await js("document.querySelector('.search-file .palette-detail').textContent"),
-          'Grid.md'
+          'Grid.tagdoc'
         );
         assert.equal(requests.length, 0);
 
@@ -157,9 +169,11 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           "document.querySelector('.search input').focus(); document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))"
         );
         await wait("!document.querySelector('.search')");
-        await wait("document.querySelector('.tab.active')?.getAttribute('title') === 'Grid.md'");
         await wait(
-          "document.querySelector('.preview')?.textContent.includes('Électricité supports resilience.')"
+          "document.querySelector('.tab.active')?.getAttribute('title') === 'Grid.tagdoc'"
+        );
+        await wait(
+          "document.querySelector('.visual-document')?.textContent.includes('Électricité supports resilience.')"
         );
         await js("document.querySelector('.tab.active .tab-close').click()");
         await wait("!document.querySelector('.tab.active')");
@@ -171,9 +185,15 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
             "document.querySelector('.search-line').textContent.includes('Grid transmission')"
           )
         );
-        await js("document.querySelector('.search-line').click()");
-        await wait("document.querySelector('.tab.active')?.getAttribute('title') === 'Grid.md'");
-        await wait("document.querySelector('.preview')?.textContent.includes('transmission')");
+        await js(`([...document.querySelectorAll('.search-result')].find(
+          result => result.querySelector('.palette-detail').textContent === 'Grid.tagdoc'
+        )).querySelector('.search-line').click()`);
+        await wait(
+          "document.querySelector('.tab.active')?.getAttribute('title') === 'Grid.tagdoc'"
+        );
+        await wait(
+          "document.querySelector('.visual-document')?.textContent.includes('transmission')"
+        );
         await js("document.querySelector('.tab.active .tab-close').click()");
         await wait("!document.querySelector('.tab.active')");
         await openSearch();
@@ -184,11 +204,11 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           "document.querySelector('.search [role=status]')?.textContent.includes('Combines keyword and semantic rankings')"
         );
         assert.equal(requests[0].maxResults, 1000);
-        assert.equal(Object.hasOwn(requests[0].documents, 'Excluded.md'), false);
+        assert.equal(Object.hasOwn(requests[0].documents, 'Excluded.tagdoc'), false);
         await wait("document.querySelectorAll('.search-result').length === 3");
         assert.equal(
           await js("document.querySelector('.search-file .palette-detail').textContent"),
-          'Both.md'
+          'Both.tagdoc'
         );
         assert.ok(
           await js(
@@ -201,9 +221,11 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           )
         );
         await js("document.querySelector('.search-line').click()");
-        await wait("document.querySelector('.tab.active')?.getAttribute('title') === 'Both.md'");
         await wait(
-          "document.querySelector('.preview')?.textContent.includes('Grid transmission upgrades.')"
+          "document.querySelector('.tab.active')?.getAttribute('title') === 'Both.tagdoc'"
+        );
+        await wait(
+          "document.querySelector('.visual-document')?.textContent.includes('Grid transmission upgrades.')"
         );
         await js("document.querySelector('.tab.active .tab-close').click()");
         await wait("!document.querySelector('.tab.active')");
@@ -214,7 +236,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         await input('tag:neg "political capital" influence');
         await waitForRequests(beforePhrase + 1);
         await wait("document.querySelectorAll('.search-result').length === 1");
-        assert.deepEqual(Object.keys(requests.at(-1).documents), ['Phrase.md']);
+        assert.deepEqual(Object.keys(requests.at(-1).documents), ['Phrase.tagdoc']);
         assert.equal(await js("document.querySelectorAll('.search-result').length"), 1);
         await input('tag:missing anything');
         const beforeEmpty = requests.length;
@@ -247,7 +269,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         await wait("document.querySelector('.search-options button').disabled");
         assert.equal(requests.length, beforeHold + 1);
         await input('capital');
-        resolveHeld([{ path: 'Stale.md', score: 1, line: 0, text: 'stale' }]);
+        resolveHeld([{ path: 'Stale.tagdoc', score: 1, line: 0, text: 'stale' }]);
         await wait("!document.querySelector('.search-options button').disabled");
         assert.equal(
           await js("document.querySelector('.search-results').textContent.includes('Stale')"),
@@ -291,23 +313,25 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
         behavior = 'success';
         const beforeSemantic = requests.length;
-        await mode('semantic');
+        await mode('hybrid');
         await input('tag:neg "political capital"');
         await waitForRequests(beforeSemantic + 1);
         await wait(
-          "document.querySelector('.search-file .palette-detail')?.textContent === 'Phrase.md'"
+          "document.querySelector('.search-file .palette-detail')?.textContent === 'Phrase.tagdoc'"
         );
-        assert.deepEqual(Object.keys(requests.at(-1).documents), ['Phrase.md']);
+        assert.deepEqual(Object.keys(requests.at(-1).documents), ['Phrase.tagdoc']);
         assert.equal(
           await js("document.querySelector('.search-file .palette-detail').textContent"),
-          'Phrase.md'
+          'Phrase.tagdoc'
         );
         await mode('text');
         await js(
           "document.querySelector('.search .palette-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))"
         );
         await wait("!document.querySelector('.search')");
-        await js("localStorage.setItem('tagline-settings', JSON.stringify({searchMaxResults: 1}))");
+        await js(`localStorage.setItem('tagline-settings', JSON.stringify({
+          ...JSON.parse(localStorage.getItem('tagline-settings')), searchMaxResults: 1
+        }))`);
         await new Promise((resolve) => {
           wc.once('did-finish-load', resolve);
           wc.reload();
@@ -319,12 +343,12 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         await input('tag:neg grid transmission');
         await waitForRequests(beforeLimited + 1);
         await wait(
-          "document.querySelector('.search-file .palette-detail')?.textContent === 'Both.md'"
+          "document.querySelector('.search-file .palette-detail')?.textContent === 'Both.tagdoc'"
         );
         assert.equal(await js("document.querySelectorAll('.search-result').length"), 1);
         assert.equal(
           await js("document.querySelector('.search-file .palette-detail').textContent"),
-          'Both.md',
+          'Both.tagdoc',
           'A keyword runner-up must win fusion even with a final result limit of one'
         );
         ipcMain.removeHandler('extensions:networkFetch');
@@ -381,10 +405,14 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         );
         await wait("!document.querySelector('.modal.search')");
         await wait(
-          "document.querySelector('.tab.active')?.getAttribute('title') === 'Both.tagdoc'"
+          "document.querySelector('.tab.active')?.getAttribute('title') === 'Both 1.tagdoc'"
         );
-        assert.equal(await fs.readFile(path.join(vault, 'Both.md'), 'utf8'), documents['Both.md']);
-        const card = JSON.parse(await fs.readFile(path.join(vault, 'Both.tagdoc'), 'utf8'));
+        assert.equal(
+          await fs.readFile(path.join(vault, 'Both.tagdoc'), 'utf8'),
+          documents['Both.tagdoc'],
+          'cutting a scholarly card never overwrites an existing JSON note'
+        );
+        const card = JSON.parse(await fs.readFile(path.join(vault, 'Both 1.tagdoc'), 'utf8'));
         const [cardNode] = card.content.content;
         assert.equal(cardNode.type, 'card');
         assert.equal(cardNode.content[0].content[0].text, 'Both');

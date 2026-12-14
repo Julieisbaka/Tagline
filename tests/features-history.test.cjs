@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const fsAsync = require('node:fs/promises');
 const os = require('node:os');
+const { tagdoc } = require('./helpers/tagdoc.cjs');
 
 test('platform: case-only revision history rename preserves revisions', async (t) => {
   const { createRevisionHistory } = require('../electron/revisionHistory.cjs');
@@ -10,15 +11,15 @@ test('platform: case-only revision history rename preserves revisions', async (t
   t.after(() => fsAsync.rm(root, { recursive: true, force: true }));
   const resolveInVault = (rel) => path.join(root, rel);
   const history = createRevisionHistory({ getVaultRoot: () => root, resolveInVault });
-  await fsAsync.writeFile(path.join(root, 'Note.md'), 'one');
-  await history.snapshot('Note.md', 'two', 2);
-  await fsAsync.writeFile(path.join(root, 'Note.md'), 'two');
-  await history.snapshot('Note.md', 'three', 2);
-  const revisions = await history.list('Note.md');
+  await fsAsync.writeFile(path.join(root, 'Note.tagdoc'), tagdoc('one'));
+  await history.snapshot('Note.tagdoc', tagdoc('two'), 2);
+  await fsAsync.writeFile(path.join(root, 'Note.tagdoc'), tagdoc('two'));
+  await history.snapshot('Note.tagdoc', tagdoc('three'), 2);
+  const revisions = await history.list('Note.tagdoc');
   assert.equal(revisions.length, 2);
-  await history.rename('Note.md', 'note.md');
-  assert.deepEqual(await history.list('note.md'), revisions);
-  assert.equal(await history.read('note.md', revisions[1].id), 'one');
+  await history.rename('Note.tagdoc', 'note.tagdoc');
+  assert.deepEqual(await history.list('note.tagdoc'), revisions);
+  assert.equal(await history.read('note.tagdoc', revisions[1].id), tagdoc('one'));
 });
 
 test('Tagline document revision history stores and restores source JSON verbatim', async (t) => {
@@ -49,10 +50,10 @@ test('platform: revision history rejects symlinks in document directories and Ca
     resolveInVault: (rel) => path.join(root, rel),
   });
 
-  await fsAsync.writeFile(path.join(root, 'Note.md'), 'old');
+  await fsAsync.writeFile(path.join(root, 'Note.tagdoc'), tagdoc('old'));
   await fsAsync.mkdir(path.join(root, '.tagline', 'history'), { recursive: true });
   try {
-    await fsAsync.symlink(outside, path.join(root, '.tagline', 'history', 'Note.md'), 'dir');
+    await fsAsync.symlink(outside, path.join(root, '.tagline', 'history', 'Note.tagdoc'), 'dir');
   } catch (error) {
     if (error.code === 'EPERM' || error.code === 'EACCES') {
       t.skip('creating symlinks needs elevated Windows privileges');
@@ -60,9 +61,9 @@ test('platform: revision history rejects symlinks in document directories and Ca
     }
     throw error;
   }
-  await assert.rejects(history.snapshot('Note.md', 'new'), /symbolic links/);
+  await assert.rejects(history.snapshot('Note.tagdoc', tagdoc('new')), /symbolic links/);
 
-  await fsAsync.unlink(path.join(root, '.tagline', 'history', 'Note.md'));
+  await fsAsync.unlink(path.join(root, '.tagline', 'history', 'Note.tagdoc'));
   await fsAsync.mkdir(path.join(root, '.tagline', 'history', 'Map.canvas'), { recursive: true });
   await fsAsync.writeFile(
     path.join(root, '.tagline', 'history', 'Map.canvas', 'layout.json'),
@@ -106,33 +107,33 @@ test('platform: revision history snapshots changed documents, enforces retention
     return full;
   };
   const history = createRevisionHistory({ getVaultRoot: () => root, resolveInVault });
-  const note = path.join(root, 'Evidence.md');
-  await fsAsync.writeFile(note, 'Version one');
+  const note = path.join(root, 'Evidence.tagdoc');
+  await fsAsync.writeFile(note, tagdoc('Version one'));
 
   const save = async (content) => {
-    await history.snapshot('Evidence.md', content, 2);
-    await fsAsync.writeFile(note, content);
+    await history.snapshot('Evidence.tagdoc', tagdoc(content), 2);
+    await fsAsync.writeFile(note, tagdoc(content));
   };
   await save('Version one');
-  assert.deepEqual(await history.list('Evidence.md'), []);
+  assert.deepEqual(await history.list('Evidence.tagdoc'), []);
   await save('Version two');
   await save('Version three');
   await save('Version four');
-  let revisions = await history.list('Evidence.md');
+  let revisions = await history.list('Evidence.tagdoc');
   assert.equal(revisions.length, 2);
-  assert.deepEqual(await Promise.all(revisions.map(({ id }) => history.read('Evidence.md', id))), [
-    'Version three',
-    'Version two',
-  ]);
+  assert.deepEqual(
+    await Promise.all(revisions.map(({ id }) => history.read('Evidence.tagdoc', id))),
+    [tagdoc('Version three'), tagdoc('Version two')]
+  );
 
-  await fsAsync.rename(note, path.join(root, 'Renamed.md'));
-  await history.rename('Evidence.md', 'Renamed.md');
-  revisions = await history.list('Renamed.md');
+  await fsAsync.rename(note, path.join(root, 'Renamed.tagdoc'));
+  await history.rename('Evidence.tagdoc', 'Renamed.tagdoc');
+  revisions = await history.list('Renamed.tagdoc');
   assert.equal(revisions.length, 2);
-  assert.equal(await history.read('Renamed.md', revisions[0].id), 'Version three');
-  await assert.rejects(history.list('../outside.md'), /Path escapes vault/);
+  assert.equal(await history.read('Renamed.tagdoc', revisions[0].id), tagdoc('Version three'));
+  await assert.rejects(history.list('../outside.tagdoc'), /Path escapes vault/);
   await assert.rejects(
-    history.snapshot('Evidence.md', 'next version', 0),
+    history.snapshot('Evidence.tagdoc', tagdoc('next version'), 0),
     /retention must be between/
   );
 });

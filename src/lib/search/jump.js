@@ -1,15 +1,13 @@
 /**
  * Build the jump target produced when a search result is opened.
  *
- * SearchModal passes `{ line, cellMap }` so flow results can map a synthetic
- * search line back to a cell, while every other caller passes a bare line
- * number (or nothing). Normalising here keeps `jump.line` a number for the
- * markdown editor and preserves `jump.cellMap` for the flow editor.
+ * JSON document matches carry editor positions; flow matches carry synthetic
+ * lines and a cell map. Legacy Markdown callers can still pass a bare line.
  *
  * @param {string} path - Vault path being opened.
- * @param {number|{line: number, cellMap?: Array}} line - Line number or payload.
+ * @param {number|{line?: number, position?: number, cellMap?: Array}} line - Line number or payload.
  * @param {number} [now] - Jump sequence value (defaults to current time).
- * @returns {{path: string, line: number|undefined, cellMap: Array|undefined, n: number}}
+ * @returns {{path: string, line: number|undefined, position?: number, cellMap: Array|undefined, n: number}}
  */
 export function makeJump(path, line, now = Date.now()) {
   const payload = line && typeof line === 'object' ? line : { line };

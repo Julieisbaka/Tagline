@@ -6,7 +6,7 @@ description: "Create structured JSON notes, debate evidence cards, citations, an
 ## Create a note in your vault {#create-note}
 
 1. **Open a vault** Choose a folder on the welcome screen or run **Open another vault** from the command palette. A vault is an ordinary folder on your device.
-2. **Create a JSON note** Open the command palette with <kbd>Mod\+P</kbd> and run **Create new note**. The new untitled `.tagdoc` document opens for editing; right-click it in the explorer and choose **Rename…** to name it.
+2. **Create a JSON note** Open the command palette with <kbd>Mod\+P</kbd> and run **Create new note**. The new untitled `.tagdoc` document opens for editing; type a name in the **Note title** field at the top of the document, or right-click the file in the explorer and choose **Rename…**.
 3. **Keep source details nearby** Use headings to organize claims and include the author, publication, date, and a link or page reference with each piece of evidence.
 
 <Note>
@@ -29,9 +29,9 @@ Review the rendered note without editing its text.
 
 Switch modes from the document header. Visual mode provides headings, text formatting, wiki links, find and replace, and buttons to insert structured cards and citations. Use **Properties** to edit metadata and tags as fields or YAML. Invalid YAML is not applied. JSON source mode edits the document directly; invalid source stays available for correction instead of being rendered. Tags belong in `metadata.tags`. Use **Split view** in Visual or Source mode to see a live preview alongside the editor.
 
-In Read mode, use **Show highlighted text only** to show highlighted passages while keeping headings and structured citations visible. The status bar reports card and word counts and an estimated reading time for highlighted evidence and citation leads.
+In Read mode, use **Show highlighted text only** to show highlighted passages; headings stay visible while other paragraph text, including citation text, is collapsed. The status bar reports card and word counts and an estimated reading time for highlighted evidence and citation leads.
 
-Older vaults offer a staged, backup-preserving conversion wizard and a per-file report. Unsafe conversions remain as read-only plain text. Legacy Markdown editing is retired. See [conversion and recovery](/vaults-and-backups#migration).
+To convert an older vault’s Markdown, enable Migrator and run **Convert legacy documents to JSON** from the command palette; it stages a backup-preserving conversion with a per-file report. Unsafe conversions remain as read-only plain text. Legacy Markdown editing is retired. See [conversion and recovery](/vaults-and-backups#migration).
 
 Spellcheck is optional and configured separately for Visual and Flow editors in **Settings \> Editors**. JSON source does not use spellcheck. Electron's Hunspell dictionaries are used on Windows and Linux; Electron uses the macOS system spellchecker on macOS. Right-click an underlined word to choose a suggestion or add it to the dictionary. Manage custom words in the **Custom dictionary** section of Editors settings.
 
@@ -73,9 +73,11 @@ For an existing document, [import it into a new note](/importing-and-exporting#i
 
 Wiki links connect notes in the same vault. Use `[[Note]]` for a note, `[[Note#Heading]]` for a section, or `[[Note|Label]]` to show custom link text.
 
-1. Type `[[` in a note to open the link picker.
+1. In Visual mode, click the link button in the editor toolbar to open the wiki-link picker.
 2. Use the arrow keys to choose a suggestion, then press Enter.
 3. Confirm with **Insert link**. Existing heading and label suffixes are preserved when changing the target.
+
+Typing a complete `[[Note]]` in Visual mode also converts it to a structured link.
 
 Use backlinks, mentions, tags, an outline, and graph view to find connected material. Press <kbd>Ctrl\+F</kbd> on Windows/Linux or <kbd>Cmd\+F</kbd> on macOS to find and replace text in the current note; replacements can be undone.
 

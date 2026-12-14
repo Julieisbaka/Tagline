@@ -1,5 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { tagdoc, paragraph, text, wikiLink } = require('./helpers/tagdoc.cjs');
 
 const flowFile = (sheets) => JSON.stringify({ version: 1, sheets });
 
@@ -39,9 +40,9 @@ test('keyword search finds flow cells and treats sheet and column names as headi
         ],
       },
     ]),
-    'Notes.md': '#neg\nPolitical capital.',
+    'Notes.tagdoc': tagdoc('Political capital.', { tags: ['neg'] }),
   };
-  const index = { tags: { neg: ['Notes.md'] } };
+  const index = { tags: { neg: ['Notes.tagdoc'] } };
   const found = searchVault(contents, index, 'Aff plan text');
   assert.equal(found[0].path, 'Round.flow');
   assert.ok(found[0].matches.some((match) => match.text.includes('Aff plan text')));
@@ -60,20 +61,23 @@ test('flow cells contribute links and backlinks without indexing inline tags', a
     'Round.flow': flowFile([
       { name: 'Case', columns: ['1AC'], rows: [['See [[Notes]] and #neg']] },
     ]),
-    'Notes.md': '---\ntags: [neg]\n---\nLinks to [[Round.flow#Case]].',
+    'Notes.tagdoc': tagdoc(
+      [paragraph([text('Links to '), wikiLink('Round.flow', { heading: 'Case' }), text('.')])],
+      { tags: ['neg'] }
+    ),
   };
   const index = buildIndex(contents);
-  assert.deepEqual(index.links['Round.flow'], ['Notes.md']);
-  assert.deepEqual(index.backlinks['Round.flow'], ['Notes.md']);
-  assert.ok(index.backlinks['Notes.md'].includes('Round.flow'));
-  assert.deepEqual(index.tags.neg, ['Notes.md']);
+  assert.deepEqual(index.links['Round.flow'], ['Notes.tagdoc']);
+  assert.deepEqual(index.backlinks['Round.flow'], ['Notes.tagdoc']);
+  assert.ok(index.backlinks['Notes.tagdoc'].includes('Round.flow'));
+  assert.deepEqual(index.tags.neg, ['Notes.tagdoc']);
   assert.deepEqual(
     searchVault(contents, index, '"#neg"').map((result) => result.path),
     ['Round.flow']
   );
   assert.deepEqual(
     searchVault(contents, index, 'tag:neg').map((result) => result.path),
-    ['Notes.md']
+    ['Notes.tagdoc']
   );
 });
 

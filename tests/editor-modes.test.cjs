@@ -8,9 +8,9 @@ test('editor modes honor explicit per-type values and fall back to visual', asyn
     flowEditorMode: 'visual',
     canvasEditorMode: 'invalid',
   };
-  assert.equal(defaultEditorMode(settings, 'case.md'), 'edit');
+  assert.equal(defaultEditorMode(settings, 'case.tagdoc'), 'edit');
   assert.equal(defaultEditorMode(settings, 'debate.FLOW'), 'visual');
   assert.equal(defaultEditorMode(settings, 'map.CANVAS'), 'visual');
   assert.equal(defaultEditorMode(settings, null), 'edit');
-  assert.equal(defaultEditorMode({ editorMode: 'read' }, 'case.md'), 'visual');
+  assert.equal(defaultEditorMode({ editorMode: 'read' }, 'case.tagdoc'), 'visual');
 });

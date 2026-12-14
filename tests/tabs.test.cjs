@@ -5,14 +5,14 @@ test('workspace tabs restore only valid vault-relative paths and known tab kinds
   const { restoreTabs } = await import('../src/lib/vault/useTabs.js');
   const restored = restoreTabs({
     tabs: [
-      { id: 'one', kind: 'file', path: 'Folder/Note.md', stale: true },
+      { id: 'one', kind: 'file', path: 'Folder/Note.tagdoc', stale: true },
       { id: 'graph', kind: 'graph' },
     ],
     activeId: 'graph',
   });
   assert.deepEqual(restored, {
     tabs: [
-      { id: 'one', kind: 'file', path: 'Folder/Note.md' },
+      { id: 'one', kind: 'file', path: 'Folder/Note.tagdoc' },
       { id: 'graph', kind: 'graph' },
     ],
     activeId: 'graph',
@@ -22,12 +22,12 @@ test('workspace tabs restore only valid vault-relative paths and known tab kinds
     null,
     { tabs: {} },
     { tabs: [{ id: 'one', kind: 'unknown' }], activeId: null },
-    { tabs: [{ id: 'one', kind: 'file', path: '../outside.md' }], activeId: null },
-    { tabs: [{ id: 'one', kind: 'file', path: 'C:\\outside.md' }], activeId: null },
+    { tabs: [{ id: 'one', kind: 'file', path: '../outside.tagdoc' }], activeId: null },
+    { tabs: [{ id: 'one', kind: 'file', path: 'C:\\outside.tagdoc' }], activeId: null },
     {
       tabs: [
         { id: 'same', kind: 'graph' },
-        { id: 'same', kind: 'file', path: 'Note.md' },
+        { id: 'same', kind: 'file', path: 'Note.tagdoc' },
       ],
       activeId: null,
     },
@@ -46,20 +46,20 @@ test('workspace tabs restore only valid vault-relative paths and known tab kinds
 test('workspace tabs recover when the saved active ID no longer exists', async () => {
   const { restoreTabs } = await import('../src/lib/vault/useTabs.js');
   const expected = {
-    tabs: [{ id: 'one', kind: 'file', path: 'Note.md' }],
+    tabs: [{ id: 'one', kind: 'file', path: 'Note.tagdoc' }],
     activeId: 'one',
     warning: 'The saved active tab was unavailable; the first open tab was selected.',
   };
   assert.deepEqual(
     restoreTabs({
-      tabs: [{ id: 'one', kind: 'file', path: 'Note.md' }],
+      tabs: [{ id: 'one', kind: 'file', path: 'Note.tagdoc' }],
       activeId: 'deleted',
     }),
     expected
   );
   assert.deepEqual(
     restoreTabs({
-      tabs: [{ id: 'one', kind: 'file', path: 'Note.md' }],
+      tabs: [{ id: 'one', kind: 'file', path: 'Note.tagdoc' }],
       activeId: '',
     }),
     expected
@@ -71,14 +71,14 @@ test('workspace tabs drop persisted pinned flags (pins live in .tagline/pins.jso
   assert.deepEqual(
     restoreTabs({
       tabs: [
-        { id: 'one', kind: 'file', path: 'Note.md', pinned: true },
-        { id: 'two', kind: 'file', path: 'Other.md', pinned: false },
+        { id: 'one', kind: 'file', path: 'Note.tagdoc', pinned: true },
+        { id: 'two', kind: 'file', path: 'Other.tagdoc', pinned: false },
       ],
       activeId: 'one',
     }).tabs,
     [
-      { id: 'one', kind: 'file', path: 'Note.md' },
-      { id: 'two', kind: 'file', path: 'Other.md' },
+      { id: 'one', kind: 'file', path: 'Note.tagdoc' },
+      { id: 'two', kind: 'file', path: 'Other.tagdoc' },
     ]
   );
 });
@@ -90,7 +90,7 @@ test('workspace tabs restore and update per-tab split layout metadata', async ()
       {
         id: 'one',
         kind: 'file',
-        path: 'Note.md',
+        path: 'Note.tagdoc',
         split: true,
         splitPosition: 64.4,
         previewScrollTop: 125.5,
@@ -102,7 +102,7 @@ test('workspace tabs restore and update per-tab split layout metadata', async ()
     {
       id: 'one',
       kind: 'file',
-      path: 'Note.md',
+      path: 'Note.tagdoc',
       split: true,
       splitPosition: 64,
       previewScrollTop: 125.5,
@@ -113,7 +113,7 @@ test('workspace tabs restore and update per-tab split layout metadata', async ()
       {
         id: 'one',
         kind: 'file',
-        path: 'Note.md',
+        path: 'Note.tagdoc',
         split: 'yes',
         splitPosition: 100,
         previewScrollTop: -10,
@@ -125,7 +125,7 @@ test('workspace tabs restore and update per-tab split layout metadata', async ()
     {
       id: 'one',
       kind: 'file',
-      path: 'Note.md',
+      path: 'Note.tagdoc',
       splitPosition: 80,
       previewScrollTop: 0,
     },
@@ -134,13 +134,13 @@ test('workspace tabs restore and update per-tab split layout metadata', async ()
   const next = patchTabMetadata(restored.tabs, 'one', {
     split: false,
     splitPosition: 22,
-    path: 'Do-not-replace.md',
+    path: 'Do-not-replace.tagdoc',
   });
   assert.deepEqual(next, [
     {
       id: 'one',
       kind: 'file',
-      path: 'Note.md',
+      path: 'Note.tagdoc',
       split: false,
       splitPosition: 22,
       previewScrollTop: 125.5,
@@ -173,13 +173,13 @@ test('openPathTabs never appends the same path twice across successive calls', a
   // Simulate several callers (pinned restore, URI, MCP) opening the same file
   // before React commits a re-render: each call uses the freshest list.
   for (let i = 0; i < 3; i += 1) {
-    const result = openPathTabs(state.tabs, state.activeId, 'Note.md', false, true);
+    const result = openPathTabs(state.tabs, state.activeId, 'Note.tagdoc', false, true);
     state = { tabs: result.tabs, activeId: result.activeId };
   }
 
   assert.equal(state.tabs.length, 1);
-  assert.equal(state.tabs[0].path, 'Note.md');
-  assert.equal(state.tabs.filter((t) => t.path === 'Note.md').length, 1);
+  assert.equal(state.tabs[0].path, 'Note.tagdoc');
+  assert.equal(state.tabs.filter((t) => t.path === 'Note.tagdoc').length, 1);
   assert.equal(state.activeId, state.tabs[0].id);
 });
 
@@ -188,11 +188,11 @@ test('openPathTabs reuses an existing tab and replaces the active file tab', asy
 
   const reused = openPathTabs(
     [
-      { id: 'one', kind: 'file', path: 'Note.md' },
-      { id: 'two', kind: 'file', path: 'Other.md' },
+      { id: 'one', kind: 'file', path: 'Note.tagdoc' },
+      { id: 'two', kind: 'file', path: 'Other.tagdoc' },
     ],
     'one',
-    'Other.md',
+    'Other.tagdoc',
     false,
     true
   );
@@ -201,8 +201,12 @@ test('openPathTabs reuses an existing tab and replaces the active file tab', asy
   assert.equal(reused.added, null);
   assert.equal(reused.replaced, null);
 
-  const replaced = openPathTabs([{ id: 'one', kind: 'file', path: 'Note.md' }], 'one', 'New.md');
-  assert.deepEqual(replaced.tabs, [{ id: 'one', kind: 'file', path: 'New.md' }]);
+  const replaced = openPathTabs(
+    [{ id: 'one', kind: 'file', path: 'Note.tagdoc' }],
+    'one',
+    'New.tagdoc'
+  );
+  assert.deepEqual(replaced.tabs, [{ id: 'one', kind: 'file', path: 'New.tagdoc' }]);
   assert.equal(replaced.replaced, 'one');
   assert.equal(replaced.activeId, 'one');
 });
@@ -210,16 +214,16 @@ test('openPathTabs reuses an existing tab and replaces the active file tab', asy
 test('openPathTabs forces a new tab with a stable supplied id', async () => {
   const { openPathTabs } = await import('../src/lib/vault/useTabs.js');
   const result = openPathTabs(
-    [{ id: 'one', kind: 'file', path: 'Note.md' }],
+    [{ id: 'one', kind: 'file', path: 'Note.tagdoc' }],
     'one',
-    'Other.md',
+    'Other.tagdoc',
     true,
     true,
     'fixed-id'
   );
   assert.deepEqual(result.tabs, [
-    { id: 'one', kind: 'file', path: 'Note.md' },
-    { id: 'fixed-id', kind: 'file', path: 'Other.md' },
+    { id: 'one', kind: 'file', path: 'Note.tagdoc' },
+    { id: 'fixed-id', kind: 'file', path: 'Other.tagdoc' },
   ]);
   assert.equal(result.activeId, 'fixed-id');
   assert.equal(result.added.id, 'fixed-id');
