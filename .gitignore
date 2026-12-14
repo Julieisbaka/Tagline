@@ -1,11 +1,8 @@
 ﻿node_modules/
 dist/
-extensions/migrator/bundle.js
-extensions/imported/bundle.js
+extensions/*/bundle.js
 website-build/
-*.log
 .playwright-mcp/
-.env
 scripts/__pycache__/
 release/
 *.tmp.md
@@ -30,7 +27,4 @@ coverage/
 .env.*.local
 
 # Debug logs
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
+*.log
