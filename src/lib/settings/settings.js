@@ -18,9 +18,6 @@ function load(onSavedLanguage) {
   try {
     const saved = localStorage.getItem(KEY);
     const parsed = JSON.parse(saved || '{}');
-    if (parsed && typeof parsed === 'object') {
-      delete parsed.developerMode;
-    }
     onSavedLanguage?.(parsed?.language);
     return {
       ...DEFAULTS,

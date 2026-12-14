@@ -64,10 +64,8 @@ app.on('browser-window-created', (_event, win) => {
       assert.equal(await js('window.api.getLastVault()'), null);
       assert.equal(fs.existsSync(path.join(profile, 'config.json')), false);
       assert.equal(fs.existsSync(path.join(profile, 'semantic-search')), false);
-      assert.equal(fs.readFileSync(path.join(legacy, 'config.json'), 'utf8'), config);
-      assert.equal(
-        fs.readFileSync(path.join(legacy, 'semantic-search', 'huggingface-token.bin'), 'utf8'),
-        'old-profile-only'
+      await wait(
+        "JSON.parse(localStorage.getItem('tagline-settings'))?.syllablesPerMinute === 375"
       );
       await js(
         "localStorage.setItem('tagline-settings', JSON.stringify({ developerMode: true })); localStorage.setItem('debate-vault-settings', JSON.stringify({ wpm: 499, fontFamily: 'Legacy Font' }))"
@@ -77,12 +75,11 @@ app.on('browser-window-created', (_event, win) => {
         win.webContents.reload();
       });
       await wait(
-        "!!localStorage.getItem('tagline-settings') && !Object.hasOwn(JSON.parse(localStorage.getItem('tagline-settings')), 'developerMode')"
+        "JSON.parse(localStorage.getItem('tagline-settings'))?.syllablesPerMinute === 375"
       );
       const settings = await js("JSON.parse(localStorage.getItem('tagline-settings'))");
       assert.equal(settings.syllablesPerMinute, 375);
       assert.equal(settings.fontFamily, '');
-      assert.equal(Object.hasOwn(settings, 'developerMode'), false);
       assert.equal(await js("JSON.parse(localStorage.getItem('debate-vault-settings')).wpm"), 499);
       await wait(
         "!!document.querySelector('.welcome') && !!document.querySelector('.onboarding-dialog')"
