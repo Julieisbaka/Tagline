@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { applicationEvents, requireSelection } from './extensionCapabilities.js';
 import { useExtensions } from './extensions.js';
 import { parseTagDocument, serializeTagDocument } from '../editor/tagDocument.js';
-import { isCanvas, isFlow, isMarkdown, isTagDocument } from '../vault/vault.js';
+import { isCanvas, isFlow, isTagDocument } from '../vault/vault.js';
 
 /**
  * React hook that starts extension hosts and exposes their app contributions.
@@ -15,8 +15,6 @@ export function useAppExtensions({
   activePath,
   activeContent,
   mode,
-  sourceFallback,
-  editorRef,
   visualRef,
   insertAtCursor,
   doRename,
@@ -45,7 +43,7 @@ export function useAppExtensions({
     applicationEvents.emit('editor.updated', { path: activeNotePath, mode });
   }, [activeNotePath, activeContent, mode]);
   useEffect(() => {
-    if (!visualEditor || visualEditor.isDestroyed || mode !== 'visual' || sourceFallback) {
+    if (!visualEditor || visualEditor.isDestroyed || mode !== 'visual') {
       return;
     }
     /** Publish the visual editor's current selection as a path-only app event. @returns {void} */
@@ -58,7 +56,7 @@ export function useAppExtensions({
     visualEditor.on('selectionUpdate', selection);
     applicationEvents.emit('editor.ready', { path: activeNotePath, mode: 'visual' });
     return () => visualEditor.off('selectionUpdate', selection);
-  }, [visualEditor, mode, sourceFallback, activeNotePath]);
+  }, [visualEditor, mode, activeNotePath]);
 
   /** Require the active visual JSON editor and return its instance. @returns {object} */
   const requireVisualEditor = () => {
@@ -66,7 +64,6 @@ export function useAppExtensions({
       !activePath ||
       !isTagDocument(activePath) ||
       mode !== 'visual' ||
-      sourceFallback ||
       !visualRef.current ||
       visualRef.current.isDestroyed
     ) {
@@ -113,16 +110,11 @@ export function useAppExtensions({
       let selection = '';
       let selectionRange = null;
       let editorKind = null;
-      if (isTagDocument(activePath) && mode === 'visual' && !sourceFallback && visualRef.current) {
+      if (isTagDocument(activePath) && mode === 'visual' && visualRef.current) {
         const { from, to } = visualRef.current.state.selection;
         selection = visualRef.current.state.doc.textBetween(from, to, '\n');
         selectionRange = { from, to };
         editorKind = 'tiptap';
-      } else if (isMarkdown(activePath) && mode !== 'read' && editorRef.current) {
-        const { from, to } = editorRef.current.state.selection.main;
-        selection = editorRef.current.state.sliceDoc(from, to);
-        selectionRange = { from, to };
-        editorKind = 'source';
       }
       return {
         path: activePath,

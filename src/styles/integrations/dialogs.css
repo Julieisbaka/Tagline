@@ -42,15 +42,13 @@
   margin-bottom: 6px;
 }
 
-.integration-settings p,
-.export-dialog p {
+.integration-settings p {
   font-size: 12px;
   color: var(--text-muted);
   overflow-wrap: anywhere;
 }
 
-.integration-settings .error-text,
-.export-dialog .error-text {
+.integration-settings .error-text {
   color: var(--danger);
 }
 
@@ -62,15 +60,6 @@
 
 .integration-buttons button {
   font-size: 12px;
-}
-
-.export-dialog {
-  width: 560px;
-  overflow-y: auto;
-}
-
-.export-dialog pre {
-  white-space: pre-wrap;
 }
 
 .modal-backdrop.tabroom-backdrop {
@@ -760,18 +749,6 @@
 button:disabled {
   cursor: not-allowed;
   opacity: 0.5;
-}
-
-.import-dialog {
-  width: 680px;
-  overflow-y: auto;
-}
-
-.import-preview {
-  width: 100%;
-  min-height: 220px;
-  font-family: var(--font-mono);
-  background: var(--bg);
 }
 
 .history-dialog {

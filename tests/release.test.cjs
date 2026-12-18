@@ -35,7 +35,7 @@ function containsUrl(text, expectedUrl) {
 
 test('packaging includes the sandboxed document importer', () => {
   const { build } = require('../package.json');
-  assert.ok(build.files.includes('extensions/imported/**/*'));
+  assert.ok(build.files.includes('extensions/importer/**/*'));
 });
 
 test('packaging retains only English and Spanish Electron locales', () => {
@@ -87,8 +87,8 @@ test('packaging includes the bundled core plugin and its registry', () => {
     'extensions/scholarly-search/view.html',
     'extensions/tagline-spanish/manifest.json',
     'extensions/tagline-spanish/es.json',
-    'extensions/imported/manifest.json',
-    'extensions/imported/bundle.js',
+    'extensions/importer/manifest.json',
+    'extensions/importer/bundle.js',
   ]) {
     assert.equal(accepts(path.join(root, relative), fileStat), true, relative);
   }

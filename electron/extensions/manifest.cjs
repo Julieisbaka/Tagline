@@ -17,6 +17,7 @@ const PERMISSIONS = [
   'network',
   'secrets',
   'api',
+  'files',
 ];
 const ID = /^[a-z0-9][a-z0-9-]{1,63}$/;
 const TRANSLATION_LOCALE = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/;
@@ -29,6 +30,7 @@ const REVIEW_PERMISSIONS = [
   'network',
   'secrets',
   'api',
+  'files',
 ];
 
 function relativeFile(root, value, ext) {

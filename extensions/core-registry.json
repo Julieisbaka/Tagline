@@ -2,9 +2,9 @@
   "version": 1,
   "plugins": [
     {
-      "id": "imported",
-      "folder": "imported",
-      "reviewToken": "238a4157b931d2f3b6b01603193a1b215f5cda54a6ea346ecdba88b1771f6657"
+      "id": "importer",
+      "folder": "importer",
+      "reviewToken": "9d5cd984e765c1d908b4e8869c2953ff24b3042d4193b6e1fd700bb6cd9e4c2c"
     },
     {
       "id": "scholarly-search",

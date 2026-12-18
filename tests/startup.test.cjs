@@ -275,22 +275,6 @@ test('platform: snapshot propagates filesystem errors instead of returning a par
   await assert.rejects(readVaultSnapshot(dir), /Cannot read note/);
 });
 
-test('visual fallback checks do not depend on loading the visual editor', async () => {
-  const { visualBlocker } = await import('../src/lib/editor/visualHelpers.js');
-  assert.equal(visualBlocker('# Markdown\n\n**Evidence**'), null);
-  assert.equal(visualBlocker('---\na: b\n---'), null);
-  for (const content of [
-    '---\na: [\n---',
-    '<div>HTML</div>',
-    '[^a]: Footnote',
-    '![Image](image.png)',
-    '$$\na+b',
-  ]) {
-    assert.equal(typeof visualBlocker(content), 'string');
-  }
-  assert.equal(visualBlocker('```html\n<div>Example</div>\n```'), null);
-});
-
 test('first-run language matches supported OS locales and respects saved choices', async () => {
   const { registerLanguages, systemLanguage, initialLanguage } =
     await import('../src/lib/i18n/localization.js');
@@ -378,7 +362,6 @@ test('metadata is excluded from note structure, evidence statistics and spoken t
   const { cardStats, getSectionAt, spokenEvidence } = await import('../src/lib/evidence/card.js');
   const { outline, extractLinks } = await import('../src/lib/vault/vault.js');
   const { speechStats } = await import('../src/lib/speech/readTime.js');
-  const { visualBlocker } = await import('../src/lib/editor/visualHelpers.js');
   const prefix =
     '---\ntitle: "#### Fake #metadata [[Hidden]] ==not evidence=="\nhtml: "<div>metadata</div>"\n---\n';
   const body = '# Case\n\n#### Card\n**Author 24**\n==Real evidence== #body [[Visible]]\n';
@@ -395,8 +378,6 @@ test('metadata is excluded from note structure, evidence statistics and spoken t
     getSectionAt(prefix + body, prefix.length + body.indexOf('Real')),
     getSectionAt(body, body.indexOf('Real'))
   );
-  assert.equal(visualBlocker(prefix + body), null);
-  assert.equal(visualBlocker(prefix + '<div>Body HTML</div>'), 'embedded HTML');
 });
 
 test('release packaging keeps application identity and user data independent of version', () => {

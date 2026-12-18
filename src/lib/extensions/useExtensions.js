@@ -100,6 +100,31 @@ export function useExtensions({ bridgeRef, notify }) {
   const reload = useCallback(async () => {
     const current = ++generation.current;
     setLoading(true);
+    try {
+      const previousKeys = ['tagline-extension:imported', 'tagline-extension-settings:imported'];
+      for (const key of previousKeys) {
+        const value = localStorage.getItem(key);
+        const nextKey = key.replace(':imported', ':importer');
+        if (value !== null && localStorage.getItem(nextKey) === null) {
+          localStorage.setItem(nextKey, value);
+        }
+      }
+      for (let index = 0; index < localStorage.length; index++) {
+        const key = localStorage.key(index);
+        if (!key?.startsWith('tagline-extension-surface:imported:')) {
+          continue;
+        }
+        const nextKey = key.replace(
+          'tagline-extension-surface:imported:',
+          'tagline-extension-surface:importer:'
+        );
+        if (localStorage.getItem(nextKey) === null) {
+          localStorage.setItem(nextKey, localStorage.getItem(key));
+        }
+      }
+    } catch (error) {
+      notify(`Importer: Could not preserve previous extension settings: ${error.message}`);
+    }
     quickFixes.current.clear();
     hosts.current.forEach((host) => host.dispose());
     hosts.current = new Map();
@@ -233,6 +258,8 @@ export function useExtensions({ bridgeRef, notify }) {
       networkAuthorize: (id, url, options) => window.api.extensionOAuthAuthorize(id, url, options),
       cancelAuthorization: (id) => window.api.extensionOAuthCancel(id),
       readExtensionFile: (id, path, encoding) => window.api.extensionReadFile(id, path, encoding),
+      chooseFile: (id, options) => window.api.extensionChooseFile(id, options),
+      saveFile: (id, options, content) => window.api.extensionSaveFile(id, options, content),
       networkFetchToFile: async (id, url, destination, options) => {
         mutate(() => {});
         const root = bridgeRef.current.root;
@@ -646,19 +673,6 @@ export function useExtensions({ bridgeRef, notify }) {
   };
   return {
     loading,
-    importDocument: async (format, source) => {
-      const providers = [...hosts.current.values()].filter((host) =>
-        host.documentImporters.has(format)
-      );
-      if (providers.length !== 1) {
-        throw new Error(
-          providers.length
-            ? `Multiple extensions provide ${format} import. Enable only the provider you want to use.`
-            : `No enabled extension provides ${format} import. Enable an importer in Settings > Extensions.`
-        );
-      }
-      return providers[0].importDocument(format, source);
-    },
     extensions,
     commands,
     ribbonItems,

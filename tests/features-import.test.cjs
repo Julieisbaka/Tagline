@@ -1,12 +1,44 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs/promises');
-const path = require('node:path');
-const os = require('node:os');
 const { docx, pdf } = require('./helpers/import-fixtures.cjs');
 
+test('HTML export preserves structured content and escapes untrusted text and links', async () => {
+  const { exportHtml } = await import('../extensions/importer/html.js');
+  const source = JSON.stringify({
+    type: 'tagline-document',
+    version: 1,
+    metadata: {},
+    content: {
+      type: 'doc',
+      content: [
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Climate' }] },
+        { type: 'card', content: [
+          { type: 'citation', attrs: { author: 'Smith', year: '2024' } },
+          { type: 'paragraph', content: [
+            { type: 'text', text: '<script>danger</script>', marks: [{ type: 'bold' }, { type: 'highlight' }] },
+            { type: 'text', text: ' unsafe', marks: [{ type: 'link', attrs: { href: 'javascript:alert(1)' } }] },
+            { type: 'wikiLink', attrs: { target: 'Case', alias: 'Case label' } },
+          ] },
+        ] },
+        { type: 'table', content: [{ type: 'tableRow', content: [
+          { type: 'tableCell', attrs: { colspan: 2 }, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Cell' }] }] },
+        ] }] },
+      ],
+    },
+  });
+  const html = exportHtml('<Example>', source);
+  assert.match(html, /<title>&lt;Example&gt;<\/title>/);
+  assert.match(html, /<h2>Climate<\/h2>/);
+  assert.match(html, /<p>Smith 2024<\/p>/);
+  assert.match(html, /<mark><strong>&lt;script&gt;danger&lt;\/script&gt;<\/strong><\/mark>/);
+  assert.match(html, /Case label/);
+  assert.match(html, /<td colspan="2"><p>Cell<\/p><\/td>/);
+  assert.doesNotMatch(html, /<script>|href="javascript:/);
+  assert.throws(() => exportHtml('Bad', '{'), /Invalid document JSON/);
+});
+
 test('DOCX imports styled text, links, lists, tables and accepted changes directly to JSON', async () => {
-  const { importDocx } = await import('../extensions/imported/docx.js');
+  const { importDocx } = await import('../extensions/importer/docx.js');
   const { parseTagDocument } = await import('../src/lib/editor/tagDocument.js');
   const source = docx(
     `
@@ -43,7 +75,7 @@ test('DOCX imports styled text, links, lists, tables and accepted changes direct
 });
 
 test('DOCX rejects invalid archives and unsafe embedded content and preserves labels for unsafe links', async () => {
-  const { importDocx } = await import('../extensions/imported/docx.js');
+  const { importDocx } = await import('../extensions/importer/docx.js');
   assert.throws(() => importDocx(new Uint8Array([1, 2, 3])));
   assert.throws(() => importDocx(docx('<w:altChunk/>')), /embedded document chunks/);
   assert.throws(
@@ -67,7 +99,7 @@ test('DOCX rejects invalid archives and unsafe embedded content and preserves la
 });
 
 test('PDF extracts text directly to valid JSON and explicitly rejects image-only or invalid files', async () => {
-  const { importPdf } = await import('../extensions/imported/pdf.js');
+  const { importPdf } = await import('../extensions/importer/pdf.js');
   const { parseTagDocument } = await import('../src/lib/editor/tagDocument.js');
   const { document, warnings } = await importPdf(pdf('PDF evidence', { blankPage: true }));
   parseTagDocument(JSON.stringify(document));
@@ -79,37 +111,3 @@ test('PDF extracts text directly to valid JSON and explicitly rejects image-only
   await assert.rejects(importPdf(new Uint8Array([1, 2, 3])));
 });
 
-test('platform: document picker returns only bounded user-selected DOCX/PDF bytes and supports cancel', async (t) => {
-  const { registerDocuments, readImportFile } = require('../electron/documents.cjs');
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-import-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
-  const file = path.join(root, 'Source.docx');
-  const source = docx('<w:p><w:r><w:t>Source</w:t></w:r></w:p>');
-  await fs.writeFile(file, source);
-  let canceled = false;
-  const handlers = {};
-  registerDocuments({
-    ipcMain: {
-      handle: (name, handler) => {
-        handlers[name] = handler;
-      },
-    },
-    getWindow: () => null,
-    dialog: {
-      showOpenDialog: async (_win, options) => {
-        assert.deepEqual(options.filters[0].extensions, ['docx', 'pdf']);
-        return { canceled, filePaths: [file] };
-      },
-    },
-  });
-  const result = await handlers['documents:import']();
-  assert.equal(result.format, 'docx');
-  assert.equal(result.name, 'Source');
-  assert.deepEqual(result.source, source);
-  assert.deepEqual(await fs.readFile(file), Buffer.from(source));
-  canceled = true;
-  assert.deepEqual(await handlers['documents:import'](), { canceled: true });
-  await assert.rejects(readImportFile(path.join(root, 'unsupported.md')), /Unsupported/);
-  await fs.writeFile(file, Buffer.alloc(20 * 1024 * 1024 + 1));
-  await assert.rejects(readImportFile(file), /20 MB/);
-});

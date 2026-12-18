@@ -657,7 +657,6 @@ export default function TagDocumentView({
               <NoteProperties
                 content={content}
                 getContent={() => contentRef.current}
-                tagDocument
                 editable={mode === 'visual'}
                 notify={notify}
                 onChange={(next) => {

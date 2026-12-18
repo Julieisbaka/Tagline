@@ -28,8 +28,6 @@ export function useAppOperations({
   activePath,
   activeContent,
   mode,
-  sourceFallback,
-  editorRef,
   visualRef,
   visualEditor,
   paths,
@@ -130,7 +128,7 @@ export function useAppOperations({
     }
     if (isTagDocument(activePath) && mode === 'visual') {
       const editor = visualRef.current;
-      if (!editor || editor.isDestroyed || sourceFallback) {
+      if (!editor || editor.isDestroyed) {
         throw new Error(t('The editor is not ready.'));
       }
       if (!editor.chain().focus().insertContent(text).run()) {
@@ -138,18 +136,7 @@ export function useAppOperations({
       }
       return;
     }
-    if (!isMarkdown(activePath)) {
-      throw new Error(t(message));
-    }
-    if (mode === 'visual' && !sourceFallback && visualRef.current) {
-      visualRef.current.chain().focus().insertContent(text, { contentType: 'markdown' }).run();
-    } else if (editorRef.current) {
-      const view = editorRef.current;
-      view.dispatch(view.state.replaceSelection(text));
-      view.focus();
-    } else {
-      throw new Error(t('The editor is not ready.'));
-    }
+    throw new Error(t(message));
   };
   const insertCitation = (text, values) => {
     if (activePath && isTagDocument(activePath) && mode === 'visual') {
@@ -180,8 +167,6 @@ export function useAppOperations({
     activePath,
     activeContent,
     mode,
-    sourceFallback,
-    editorRef,
     visualRef,
     insertAtCursor,
     doRename,

@@ -1,10 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { parseDocument, stringify } from 'yaml';
-import {
-  deleteFrontmatterProperty,
-  readFrontmatter,
-  setFrontmatterProperty,
-} from '../lib/markdown/frontmatter.js';
 import { useI18n } from '../lib/i18n/i18n.js';
 import { useDraft } from '../lib/vault/useDraft.js';
 import { flushPendingEdits } from '../lib/vault/pendingEdits.js';
@@ -246,21 +241,13 @@ export default function NoteProperties({
   editable,
   notify,
   onEditSource,
-  visualRef,
   getContent,
-  tagDocument = false,
 }) {
   const { t } = useI18n();
-  const metadata = useMemo(
-    () =>
-      tagDocument
-        ? (() => {
-            const data = parseTagDocument(content).metadata;
-            return { data, prefix: '', raw: JSON.stringify(data, null, 2) };
-          })()
-        : readFrontmatter(content),
-    [content, tagDocument]
-  );
+  const metadata = useMemo(() => {
+    const data = parseTagDocument(content).metadata;
+    return { data, raw: JSON.stringify(data, null, 2) };
+  }, [content]);
   const contentRef = useRef(content);
   contentRef.current = content;
   const [newKey, setNewKey] = useState('');
@@ -272,15 +259,11 @@ export default function NoteProperties({
   const save = (key, value) => {
     try {
       const current = getContent?.() ?? contentRef.current;
-      const next = tagDocument
-        ? (() => {
-            const document = parseTagDocument(current);
-            return serializeTagDocument({
-              ...document,
-              metadata: { ...document.metadata, [key]: value },
-            });
-          })()
-        : setFrontmatterProperty(current, key, value);
+      const document = parseTagDocument(current);
+      const next = serializeTagDocument({
+        ...document,
+        metadata: { ...document.metadata, [key]: value },
+      });
       contentRef.current = next;
       onChange(next);
     } catch (error) {
@@ -295,15 +278,10 @@ export default function NoteProperties({
         return;
       }
       const current = getContent?.() ?? contentRef.current;
-      let next;
-      if (tagDocument) {
-        const document = parseTagDocument(current);
-        const metadata = { ...document.metadata };
-        delete metadata[key];
-        next = serializeTagDocument({ ...document, metadata });
-      } else {
-        next = deleteFrontmatterProperty(current, key);
-      }
+      const document = parseTagDocument(current);
+      const metadata = { ...document.metadata };
+      delete metadata[key];
+      const next = serializeTagDocument({ ...document, metadata });
       contentRef.current = next;
       onChange(next);
     } catch (error) {
@@ -321,27 +299,7 @@ export default function NoteProperties({
   };
 
   return (
-    <details
-      className='note-properties'
-      open={properties.length > 0 || !!metadata.prefix || undefined}
-      onKeyDown={(event) => {
-        if (
-          !(event.metaKey || event.ctrlKey) ||
-          event.altKey ||
-          (event.target.matches('input, textarea') && event.target.dataset.draftDirty !== 'false')
-        ) {
-          return;
-        }
-        const key = event.key.toLowerCase();
-        if (key === 'z' || (key === 'y' && !event.metaKey)) {
-          const redo = key === 'y' || event.shiftKey;
-          if (visualRef?.current?.commands[redo ? 'redo' : 'undo']()) {
-            event.preventDefault();
-            event.stopPropagation();
-          }
-        }
-      }}
-    >
+    <details className='note-properties' open={properties.length > 0 || undefined}>
       <summary>{t('Properties')}</summary>
       {!editable ? (
         <>
@@ -350,26 +308,20 @@ export default function NoteProperties({
             {t('Edit properties in Source')}
           </button>
         </>
-      ) : metadata.error ? (
-        <p className='error-text' role='alert'>
-          {t('Invalid YAML frontmatter: {error}', { error: metadata.error })}
-        </p>
       ) : (
         <div className='note-properties-editor'>
-          {tagDocument && (
-            <button
-              type='button'
-              aria-pressed={yamlMode}
-              onClick={() => {
-                if (flushPendingEdits()) {
-                  setYamlMode(!yamlMode);
-                }
-              }}
-            >
-              {t(yamlMode ? 'Edit properties as fields' : 'Edit properties as YAML')}
-            </button>
-          )}
-          {tagDocument && yamlMode ? (
+          <button
+            type='button'
+            aria-pressed={yamlMode}
+            onClick={() => {
+              if (flushPendingEdits()) {
+                setYamlMode(!yamlMode);
+              }
+            }}
+          >
+            {t(yamlMode ? 'Edit properties as fields' : 'Edit properties as YAML')}
+          </button>
+          {yamlMode ? (
             <YamlValue
               property={t('Properties')}
               value={metadata.data}
@@ -388,8 +340,7 @@ export default function NoteProperties({
               <div className='note-property-list'>
                 <div className='note-property'>
                   <span className='note-property-name'>{t('Tags')}</span>
-                  {tagDocument &&
-                  metadata.data.tags !== undefined &&
+                  {metadata.data.tags !== undefined &&
                   !(
                     (typeof metadata.data.tags === 'string' &&
                       /^[a-z][\w/-]*$/.test(metadata.data.tags)) ||

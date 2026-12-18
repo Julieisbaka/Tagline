@@ -138,8 +138,8 @@ export function useAppCommandContext({
     visualMode: () => setMode('visual'),
     exportNote: () =>
       activePath && isTagDocument(activePath)
-        ? setModal({ type: 'export' })
-        : notify(t('Open a document to export it.')),
+        ? ext.run({ extensionId: 'importer', command: 'export-html' })
+        : notify(t('Open a JSON document to export it.')),
     testHypothesis: () => {
       if (!activePath || !isTagDocument(activePath)) {
         return notify(t('Open a JSON document to test a hypothesis.'));
@@ -169,7 +169,7 @@ export function useAppCommandContext({
         content: tagDocumentText(content || ''),
       });
     },
-    importDocument: () => setModal({ type: 'import' }),
+    importDocument: () => ext.run({ extensionId: 'importer', command: 'import-document' }),
     openCaselist: () => setModal({ type: 'opencaselist' }),
     openTabroom: () => setModal({ type: 'tabroom' }),
     toggleHighlightOnly: () => {

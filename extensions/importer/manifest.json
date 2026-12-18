@@ -1,11 +1,22 @@
 {
   "manifestVersion": 1,
-  "id": "imported",
+  "id": "importer",
   "name": "Importer",
   "version": "0.4.0-dev",
-  "description": "Import DOCX documents and text-based PDFs directly into Tagline JSON documents.",
+  "description": "Import DOCX and PDF documents and export Tagline documents as standalone HTML.",
   "authors": ["Tagline contributors"],
   "main": "bundle.js",
-  "permissions": ["api"],
-  "contributes": {}
+  "permissions": ["api", "editor", "files", "ui", "vault:write"],
+  "contributes": {
+    "commands": [
+      { "id": "import-document", "title": "Import document" },
+      { "id": "export-html", "title": "Export note as HTML" }
+    ],
+    "dialogs": [
+      { "id": "transfer-dialog", "title": "Importer", "size": "large" }
+    ],
+    "ribbonItems": [
+      { "id": "import-document", "title": "Import document", "icon": "download", "command": "import-document" }
+    ]
+  }
 }

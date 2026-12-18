@@ -19,6 +19,7 @@ const { registerStorageHandlers } = require('./extensions/storage.cjs');
 const { registerInstallHandlers } = require('./extensions/install.cjs');
 const coreRegistry = require('../extensions/core-registry.json');
 const { createStagedChanges } = require('./extensions/stagedChanges.cjs');
+const { registerSelectedFiles } = require('./extensions/selectedFiles.cjs');
 
 const MAX_TRANSLATION_BYTES = 262144;
 const MAX_TEMPLATE_BYTES = 1048576;
@@ -168,6 +169,19 @@ function registerExtensions({
 
   async function scan() {
     const config = readConfig();
+    const oldImporterId = 'imported';
+    const newImporterId = 'importer';
+    let aliasPatch = {};
+    for (const key of ['corePluginEnabled', 'extensionPermissions']) {
+      const current = config[key] || {};
+      if (Object.hasOwn(current, oldImporterId) && !Object.hasOwn(current, newImporterId)) {
+        aliasPatch[key] = { ...current, [newImporterId]: current[oldImporterId] };
+      }
+    }
+    if (Object.keys(aliasPatch).length) {
+      await writeConfig(aliasPatch);
+      Object.assign(config, aliasPatch);
+    }
     const extensionsFolder = folder();
     let entries = [];
     try {
@@ -602,6 +616,22 @@ function registerExtensions({
     corePluginIds: coreRegistry.plugins.map((plugin) => plugin.id),
   };
   registerStorageHandlers(context);
+
+  registerSelectedFiles({
+    handleExtension,
+    dialog,
+    getWindow,
+    authorize: async (id) => {
+      if (typeof id !== 'string' || !ID.test(id)) {
+        throw new Error('Invalid extension request.');
+      }
+      const item = (await scan()).find((extension) => extension.id === id && !extension.error);
+      if (!item || !item.enabled || !item.allowedPermissions.includes('files')) {
+        throw new Error('An enabled extension with files permission is required.');
+      }
+      return item;
+    },
+  });
 
   async function authorizeNetwork(id, vaultWrite = false) {
     if (typeof id !== 'string' || !ID.test(id)) {

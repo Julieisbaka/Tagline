@@ -20,7 +20,6 @@ import {
   isMarkdown,
   resolveLink,
 } from './lib/vault/vault.js';
-import { visualBlocker } from './lib/editor/visualHelpers.js';
 
 export default function App() {
   const { t } = useI18n();
@@ -118,10 +117,6 @@ export default function App() {
     activePath && isMarkdown(activePath)
       ? 'read'
       : (activePath && modes[activePath]) || defaultEditorMode(settings, activePath);
-  const sourceFallback =
-    mode === 'visual' &&
-    !(activePath && isCanvas(activePath)) &&
-    !!visualBlocker(activeContent || '');
 
   const { renamePath: renameTabPath, close: closeTab } = tabs;
   useEffect(() => {
@@ -288,8 +283,6 @@ export default function App() {
       activePath,
       activeContent,
       mode,
-      sourceFallback,
-      editorRef,
       visualRef,
       visualEditor,
       paths,
@@ -309,7 +302,6 @@ export default function App() {
     activePath,
     activeContent,
     mode,
-    sourceFallback,
     setModal,
     setWebsite,
     setMode,
@@ -345,7 +337,6 @@ export default function App() {
           activePath,
           activeContent,
           mode,
-          sourceFallback,
           stats,
           setStats,
           showLeft,

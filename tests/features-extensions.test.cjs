@@ -74,6 +74,26 @@ test('extension worker accepts host messages only through its private port', asy
   assert.equal(context.storageValue, 'trusted');
 });
 
+test('selected-file operations require the saved files grant', async () => {
+  const { ExtensionHost } = await import('../src/lib/extensions/extensions.js');
+  const bridge = {
+    chooseFile: async (id, options) => ({ id, options }),
+    saveFile: async (id, options, content) => ({ id, options, content }),
+  };
+  const manifest = { id: 'example', permissions: ['files'] };
+  const allowed = new ExtensionHost(manifest, '', bridge, undefined, false, ['files']);
+  const denied = new ExtensionHost(manifest, '', bridge, undefined, false, []);
+  const options = { title: 'Choose', extensions: ['txt'] };
+  assert.deepEqual(await allowed.handle('files.choose', [options]), { id: 'example', options });
+  assert.deepEqual(await allowed.handle('files.save', [options, 'text']), {
+    id: 'example',
+    options,
+    content: 'text',
+  });
+  await assert.rejects(denied.handle('files.choose', [options]), /not allowed/);
+  await assert.rejects(denied.handle('files.save', [options, 'text']), /not allowed/);
+});
+
 test('extension capabilities validate selection, command, helper, event and UI contracts', async (t) => {
   const { ExtensionHost } = await import('../src/lib/extensions/extensions.js');
   const { registerLanguages } = await import('../src/lib/i18n/localization.js');
@@ -891,7 +911,10 @@ test('platform: settings and event permission changes require a fresh manifest r
       /Reload and review/
     );
     await handlers['extensions:setEnabled'](null, 'review', true, item.reviewToken);
-    assert.equal((await handlers['extensions:list']())[0].enabled, true);
+    assert.equal(
+      (await handlers['extensions:list']()).find((extension) => extension.id === item.id).enabled,
+      true
+    );
     const firstLoad = await handlers['extensions:load'](null, 'review');
     assert.equal(firstLoad.firstInstall, true);
     const retry = await handlers['extensions:load'](null, 'review');
@@ -951,7 +974,9 @@ test('platform: bundled plugins use extension lifecycle, permissions and protect
         config = { ...config, ...patch };
       },
     });
-    let [item] = await handlers['extensions:list']();
+    let item = (await handlers['extensions:list']()).find(
+      (extension) => extension.id === 'scholarly-search'
+    );
     assert.equal(item.id, 'scholarly-search');
     assert.equal(item.core, true);
     assert.equal(item.enabled, true);
@@ -971,17 +996,21 @@ test('platform: bundled plugins use extension lifecycle, permissions and protect
       ['ui', 'vault:write'],
       item.reviewToken
     );
-    assert.deepEqual((await handlers['extensions:list']())[0].allowedPermissions, [
-      'ui',
-      'vault:write',
-    ]);
+    assert.deepEqual(
+      (await handlers['extensions:list']()).find((extension) => extension.id === item.id)
+        .allowedPermissions,
+      ['ui', 'vault:write']
+    );
     await assert.rejects(
       handlers['extensions:networkFetch'](null, item.id, 'https://api.crossref.org/works'),
       /Network permission/
     );
     await handlers['extensions:setEnabled'](null, item.id, false);
     assert.equal(config.corePluginEnabled[item.id], false);
-    assert.equal((await handlers['extensions:list']())[0].enabled, false);
+    assert.equal(
+      (await handlers['extensions:list']()).find((extension) => extension.id === item.id).enabled,
+      false
+    );
     await assert.rejects(handlers['extensions:load'](null, item.id), /disabled/);
     await handlers['extensions:setEnabled'](null, item.id, true, item.reviewToken);
     assert.equal(config.corePluginEnabled[item.id], true);
@@ -990,7 +1019,7 @@ test('platform: bundled plugins use extension lifecycle, permissions and protect
     const manifest = JSON.parse(await fs.readFile(manifestFile, 'utf8'));
     manifest.networkHosts.push('example.com');
     await fs.writeFile(manifestFile, JSON.stringify(manifest));
-    [item] = await handlers['extensions:list']();
+    item = (await handlers['extensions:list']()).find((extension) => extension.id === item.id);
     assert.equal(item.enabled, false);
     assert.equal(item.reviewRequired, true);
     await assert.rejects(
@@ -998,7 +1027,10 @@ test('platform: bundled plugins use extension lifecycle, permissions and protect
       /Reload and review/
     );
     await handlers['extensions:setEnabled'](null, item.id, true, item.reviewToken);
-    assert.equal((await handlers['extensions:list']())[0].enabled, true);
+    assert.equal(
+      (await handlers['extensions:list']()).find((extension) => extension.id === item.id).enabled,
+      true
+    );
     const duplicate = path.join(profile, 'extensions', 'copy');
     await fs.mkdir(duplicate, { recursive: true });
     await fs.writeFile(path.join(duplicate, 'manifest.json'), JSON.stringify(manifest));
@@ -1369,42 +1401,4 @@ test('ordinary extensions stage changes with saved grants and never execute migr
     JSON.parse(await fsAsync.readFile(path.join(vault, '.tagline', 'vault.json'), 'utf8')),
     { version: migrations.length }
   );
-});
-
-test('sandbox import providers require api grants and route bounded results back to callers', async () => {
-  const { ExtensionHost } = await import('../src/lib/extensions/extensions.js');
-  const manifest = { id: 'import-test', name: 'Importer', permissions: [], contributes: {} };
-  const host = new ExtensionHost(manifest, '', {});
-  await assert.rejects(host.handle('documents.registerImporter', ['markdown']), /Permission/);
-  manifest.permissions = ['api'];
-  await host.handle('documents.registerImporter', ['markdown']);
-  await assert.rejects(host.handle('documents.registerImporter', ['markdown']), /duplicate/);
-  const messages = [];
-  host.frame = {};
-  host.port = { postMessage: (message) => messages.push(message) };
-  const imported = host.importDocument('markdown', '# Source');
-  assert.equal(messages[0].type, 'import-call');
-  assert.equal(messages[0].source, '# Source');
-  await host.onMessage({
-    data: {
-      type: 'api-result',
-      id: messages[0].id,
-      value: { document: { type: 'tagline-document' }, warnings: [] },
-    },
-  });
-  assert.equal((await imported).document.type, 'tagline-document');
-  await host.handle('documents.registerImporter', ['pdf']);
-  const bytes = new Uint8Array([37, 80, 68, 70]);
-  const binaryImport = host.importDocument('pdf', bytes);
-  assert.deepEqual(messages[1].source, bytes);
-  await host.onMessage({
-    data: { type: 'api-result', id: messages[1].id, value: { document: {}, warnings: [] } },
-  });
-  await binaryImport;
-  assert.throws(() => host.importDocument('pdf', new Uint8Array(20 * 1024 * 1024 + 1)), /20 MB/);
-  assert.throws(() => host.importDocument('pdf', { path: 'file.pdf' }), /Import source/);
-  await assert.rejects(host.importDocument('unknown', 'text'), /unavailable/);
-  assert.throws(() => host.importDocument('markdown', 'x'.repeat(5_000_001)), /Import source/);
-  host.allowedPermissions = [];
-  assert.throws(() => host.importDocument('markdown', 'text'), /not allowed/);
 });

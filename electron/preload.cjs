@@ -153,6 +153,9 @@ contextBridge.exposeInMainWorld('api', {
   extensionReadFile: (id, relPath, encoding) =>
     ipcRenderer.invoke('extensions:readFile', id, relPath, encoding),
   extensionStagedSnapshot: (id) => ipcRenderer.invoke('extensions:stagedSnapshot', id),
+  extensionChooseFile: (id, options) => ipcRenderer.invoke('extensions:chooseFile', id, options),
+  extensionSaveFile: (id, options, content) =>
+    ipcRenderer.invoke('extensions:saveFile', id, options, content),
   extensionApplyStagedChanges: (id, request) =>
     ipcRenderer.invoke('extensions:applyStagedChanges', id, request),
   extensionSecret: (id, action, key, value) =>
@@ -224,8 +227,6 @@ contextBridge.exposeInMainWorld('api', {
   rename: (a, b) => ipcRenderer.invoke('fs:rename', a, b),
   remove: (p) => ipcRenderer.invoke('fs:delete', p),
   reveal: (p) => ipcRenderer.invoke('shell:reveal', p),
-  exportHtml: (document) => ipcRenderer.invoke('documents:html', document),
-  importDocument: () => ipcRenderer.invoke('documents:import'),
   listHistory: (p) => ipcRenderer.invoke('history:list', p),
   readHistory: (p, id) => ipcRenderer.invoke('history:read', p, id),
   latestWorkingHistory: (p) => ipcRenderer.invoke('history:latest-working', p),

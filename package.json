@@ -54,7 +54,7 @@
       "extensions/scholarly-search/**/*",
       "extensions/tagline-spanish/**/*",
       "extensions/migrator/**/*",
-      "extensions/imported/**/*",
+      "extensions/importer/**/*",
       "schemas/**/*",
       "src/lib/commands/keybindings.json",
       "src/lib/settings/defaultSettings.json",

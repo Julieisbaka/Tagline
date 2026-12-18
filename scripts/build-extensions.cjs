@@ -2,7 +2,7 @@ const path = require('node:path');
 
 async function buildExtensions() {
   const { build } = await import('vite');
-  for (const folder of ['migrator', 'imported']) {
+  for (const folder of ['migrator', 'importer']) {
     await build({
       configFile: false,
       publicDir: false,

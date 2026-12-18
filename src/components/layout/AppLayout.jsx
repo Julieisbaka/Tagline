@@ -8,6 +8,7 @@ import {
   displayName,
   fuzzyScore,
   isCanvas,
+  isFlow,
   isJson,
   isMarkdown,
   isTagDocument,
@@ -24,7 +25,7 @@ import TextContextMenu from '../dialogs/TextContextMenu.jsx';
 import Welcome from '../dialogs/Welcome.jsx';
 import ExtensionSurface from '../ExtensionSurface.jsx';
 import Icon from '../Icon.jsx';
-import NoteView from '../NoteView.jsx';
+import FlowView from '../FlowView.jsx';
 import TagDocumentView from '../TagDocumentView.jsx';
 import Preview from '../Preview.jsx';
 import ConfigurableBar from './ConfigurableBar.jsx';
@@ -39,8 +40,6 @@ const CanvasView = deferred(() => import('../CanvasView.jsx'));
 const GraphView = deferred(() => import('../GraphView.jsx'));
 const WebsiteView = deferred(() => import('../dialogs/WebsiteView.jsx'));
 const SearchModal = deferred(() => import('../dialogs/SearchModal.jsx'), true);
-const ExportDialog = deferred(() => import('../dialogs/ExportDialog.jsx'), true);
-const ImportDialog = deferred(() => import('../dialogs/ImportDialog.jsx'), true);
 const CitationDialog = deferred(() => import('../dialogs/CitationDialog.jsx'), true);
 const EvidenceCheckupDialog = deferred(() => import('../dialogs/EvidenceCheckupDialog.jsx'), true);
 const QuoteVerificationDialog = deferred(
@@ -106,7 +105,6 @@ function AppLayoutContent({ app }) {
     activePath,
     activeContent,
     mode,
-    sourceFallback,
     stats,
     setStats,
     showLeft,
@@ -131,7 +129,6 @@ function AppLayoutContent({ app }) {
     setMode,
     editorRef,
     visualRef,
-    cursorRef,
     createAndOpen,
     doRename,
     notify,
@@ -440,47 +437,30 @@ function AppLayoutContent({ app }) {
         </section>
       );
     }
-    return (
-      <NoteView
-        key={tab.path}
-        path={tab.path}
-        content={activeContent}
-        mode={mode}
-        setMode={setMode}
-        highlightOnly={highlightOnly}
-        setHighlightOnly={setHighlightOnly}
-        jump={jump}
-        noteNames={noteNames}
-        notePaths={paths}
-        notify={notify}
-        resolve={resolve}
-        onChange={(text) => v.updateContent(tab.path, text)}
-        onOpenLink={openLink}
-        onTagClick={(tag) => setModal({ type: 'search', query: `tag:${tag} ` })}
-        onCursor={(pos) => (cursorRef.current = pos)}
-        onCursorStats={setStats}
-        onRename={(path, title) => doRename(path, renameTarget({ type: 'file', path }, title))}
-        editorRef={editorRef}
-        visualRef={visualRef}
-        onVisualEditorReady={setVisualEditor}
-        onExport={ctx.exportNote}
-        onTestHypothesis={ctx.testHypothesis}
-        onSummarize={() => ctx.summarize(activePath, activeContent)}
-        onCreateCitation={ctx.createCitation}
-        onOpenHistory={() => openHistory(tab.path)}
-        onRestore={(content) => restoreWorking(tab.path, content)}
-        settings={settings}
-        extensions={ext}
-        onDismissVisualNotice={() =>
-          updateSettings({
-            internalFlags: { ...settings.internalFlags, visualNoticeDismissed: true },
-          })
-        }
-        tabId={tab.id}
-        tabLayout={tab}
-        onTabLayoutChange={tabs.updateTab}
-      />
-    );
+    if (isFlow(activePath)) {
+      return (
+        <FlowView
+          key={tab.path}
+          path={tab.path}
+          content={activeContent}
+          mode={mode}
+          setMode={setMode}
+          jump={jump}
+          notePaths={paths}
+          resolve={resolve}
+          onChange={(text) => v.updateContent(tab.path, text)}
+          onOpenLink={openLink}
+          onRename={(path, title, callback) =>
+            doRename(path, renameTarget({ type: 'file', path }, title), callback)
+          }
+          onOpenHistory={() => openHistory(tab.path)}
+          onRestore={(content) => restoreWorking(tab.path, content)}
+          settings={settings}
+          extensions={ext}
+        />
+      );
+    }
+    return <div role='alert'>{t('Unsupported document type.')}</div>;
   };
 
   return (
@@ -580,7 +560,7 @@ function AppLayoutContent({ app }) {
               return (
                 <span>
                   {t(
-                    mode === 'edit' || sourceFallback
+                    mode === 'edit'
                       ? 'Source editing'
                       : mode === 'visual'
                         ? 'Visual editing'
@@ -712,18 +692,6 @@ function AppLayoutContent({ app }) {
           onSample={v.createSample}
           onClose={() => setModal(null)}
         />
-      )}
-      {modal?.type === 'export' && activePath && (
-        <ExportDialog
-          title={baseName(activePath)}
-          content={activeContent || ''}
-          isTagDocument={isTagDocument(activePath)}
-          resolve={resolve}
-          onClose={() => setModal(null)}
-        />
-      )}
-      {modal?.type === 'import' && (
-        <ImportDialog extensions={ext} onImport={createAndOpen} onClose={() => setModal(null)} />
       )}
       {modal?.type === 'hypothesis' && (
         <HypothesisDialog sources={modal.sources} onClose={() => setModal(null)} />

@@ -1,6 +1,6 @@
 ---
 title: "Import and export"
-description: "Import DOCX and PDF files directly into Tagline JSON documents, and export notes to HTML or Google Docs."
+description: "Import DOCX and PDF files directly into Tagline JSON documents, and export notes to standalone HTML."
 ---
 
 ## Choose a format {#requirements}
@@ -12,7 +12,7 @@ Markdown, ODT, RTF, HTML, and EPUB file import are not provided by Importer.
 Import creates a new note without changing the source file. Export creates a separate
 output, not a live synchronization. Keep original files and independent backups.
 
-## Enable Importer {#imported}
+## Enable Importer {#importer}
 
 Importer is bundled and enabled by default. Manage it in **Settings &gt; Extensions**.
 Its ordinary `api` permission must be allowed. Like any extension, it runs in the sandbox
@@ -45,7 +45,8 @@ legacy Markdown, and `.tagdoc`.
 ## Export the current note {#export}
 
 Choose **Export** in the document header or **Export note** from the command palette.
-Export to standalone HTML or send to Google Docs through a configured connection.
+Export to standalone HTML through Importer. Google Docs transfer remains available
+as a separate integration under **Settings &gt; Integrations**.
 Word, OpenDocument, RTF, EPUB, and PDF export are no longer available.
 Copy the `.tagdoc` file separately to preserve all structured data.
 

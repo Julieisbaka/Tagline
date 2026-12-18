@@ -298,25 +298,3 @@ test('marker-like text in code and unpaired or nested comments does not create e
     ['Visible']
   );
 });
-
-test('explicit markers survive visual Markdown round trips', async () => {
-  const { Editor } = await import('@tiptap/core');
-  const { visualExtensions } = await import('../src/lib/editor/visualExtensions.js');
-  const { visualBlocker } = await import('../src/lib/editor/visualHelpers.js');
-  const editor = new Editor({
-    element: null,
-    extensions: visualExtensions(),
-    contentType: 'markdown',
-    content: '<!-- card:start -->\n## Title\n**Smith 2024**\n<!-- card:end -->',
-  });
-  try {
-    const result = editor.getMarkdown();
-    assert.match(result, /<!-- card:start -->/);
-    assert.match(result, /<!-- card:end -->/);
-    const { detectCards } = await import('../src/lib/evidence/cardDetection.js');
-    assert.equal(detectCards(result)[0].title, 'Title');
-    assert.equal(visualBlocker(result), null);
-  } finally {
-    editor.destroy();
-  }
-});

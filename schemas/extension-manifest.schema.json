@@ -70,7 +70,8 @@
           "ui",
           "network",
           "secrets",
-          "api"
+          "api",
+          "files"
         ]
       }
     },

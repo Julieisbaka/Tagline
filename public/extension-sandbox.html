@@ -1,7 +1,9 @@
 <!doctype html>
 <!-- The opaque-origin iframe supervises a worker so extension loops cannot block the application thread. -->
-<meta http-equiv="Content-Security-Policy"
-  content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; connect-src 'none'; worker-src blob:">
+<meta
+  http-equiv="Content-Security-Policy"
+  content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; connect-src 'none'; worker-src blob:"
+/>
 <script>
   (() => {
     let worker;
@@ -19,7 +21,11 @@
     };
     const workerMain = () => {
       for (const name of ['Worker', 'SharedWorker']) {
-        Object.defineProperty(globalThis, name, { value: undefined, writable: false, configurable: false });
+        Object.defineProperty(globalThis, name, {
+          value: undefined,
+          writable: false,
+          configurable: false,
+        });
       }
       const pending = new Map();
       const handlers = new Map();
@@ -29,7 +35,6 @@
       const surfaceListeners = new Map();
       const surfaceCloseListeners = new Map();
       const apiHandlers = new Map();
-      const documentImporters = new Map();
       let installHandler = null;
       let registering = true;
       let next = 0;
@@ -39,8 +44,11 @@
       const describe = (error) => String((error && error.message) || error);
       const validateApiPayload = (value) => {
         let serialized;
-        try { serialized = JSON.stringify(value); }
-        catch { throw new Error('Extension API payload must be JSON-serializable.'); }
+        try {
+          serialized = JSON.stringify(value);
+        } catch {
+          throw new Error('Extension API payload must be JSON-serializable.');
+        }
         if (serialized === undefined || new TextEncoder().encode(serialized).byteLength > 65536) {
           throw new Error('Extension API payload must be JSON up to 65,536 bytes.');
         }
@@ -51,48 +59,63 @@
         send({ type: 'error', message: describe(event.reason) });
       });
       setInterval(() => send({ type: 'heartbeat' }), 500);
-      const call = (method, ...args) => new Promise((resolve, reject) => {
-        if (pending.size >= limits.extensionPendingCalls) {
-          reject(new Error(`Extension is limited to ${limits.extensionPendingCalls} pending API calls.`));
-          return;
-        }
-        const id = ++next;
-        pending.set(id, { resolve, reject });
-        send({ type: 'call', id, method, args });
-      });
-      const surfaceApi = (kind) => Object.freeze({
-        /** Set a declared surface's HTML. Requires ui. @returns {Promise<boolean>} */
-        setHtml: (id, html) => call('ui.setHtml', kind, id, html),
-        /** Show a declared surface after setHtml. Requires ui. @returns {Promise<boolean>} */
-        show: (id) => call('ui.show', kind, id),
-        /** Hide a declared surface. Requires ui. @returns {Promise<boolean>} */
-        close: (id) => call('ui.close', kind, id),
-        /** Send JSON to a mounted surface after its ready message. Requires ui. @returns {Promise<boolean>} */
-        postMessage: (id, payload) => call('ui.postMessage', kind, id, payload),
-        /** Subscribe to surface messages; returns a synchronous disposer. Requires ui.
-         * @param {string} id Declared surface ID. @param {function} listener JSON message handler.
-         * @returns {() => void}
-         */
-        onMessage(id, listener) {
-          if (typeof listener !== 'function') throw new TypeError('Message listener must be a function.');
-          const key = `${kind}:${id}`;
-          if (!surfaceListeners.has(key)) surfaceListeners.set(key, new Set());
-          const group = surfaceListeners.get(key);
-          if (group.size >= limits.extensionWatches) throw new Error('Too many message listeners.');
-          group.add(listener);
-          return () => { group.delete(listener); if (!group.size) surfaceListeners.delete(key); };
-        },
-        /** Observe closing/dismissal; returns a synchronous disposer. Requires ui to display the surface. */
-        onClose(id, listener) {
-          if (typeof listener !== 'function') throw new TypeError('Close listener must be a function.');
-          const key = `${kind}:${id}`;
-          if (!surfaceCloseListeners.has(key)) surfaceCloseListeners.set(key, new Set());
-          const group = surfaceCloseListeners.get(key);
-          if (group.size >= limits.extensionWatches) throw new Error('Too many close listeners.');
-          group.add(listener);
-          return () => { group.delete(listener); if (!group.size) surfaceCloseListeners.delete(key); };
-        },
-      });
+      const call = (method, ...args) =>
+        new Promise((resolve, reject) => {
+          if (pending.size >= limits.extensionPendingCalls) {
+            reject(
+              new Error(
+                `Extension is limited to ${limits.extensionPendingCalls} pending API calls.`
+              )
+            );
+            return;
+          }
+          const id = ++next;
+          pending.set(id, { resolve, reject });
+          send({ type: 'call', id, method, args });
+        });
+      const surfaceApi = (kind) =>
+        Object.freeze({
+          /** Set a declared surface's HTML. Requires ui. @returns {Promise<boolean>} */
+          setHtml: (id, html) => call('ui.setHtml', kind, id, html),
+          /** Show a declared surface after setHtml. Requires ui. @returns {Promise<boolean>} */
+          show: (id) => call('ui.show', kind, id),
+          /** Hide a declared surface. Requires ui. @returns {Promise<boolean>} */
+          close: (id) => call('ui.close', kind, id),
+          /** Send JSON to a mounted surface after its ready message. Requires ui. @returns {Promise<boolean>} */
+          postMessage: (id, payload) => call('ui.postMessage', kind, id, payload),
+          /** Subscribe to surface messages; returns a synchronous disposer. Requires ui.
+           * @param {string} id Declared surface ID. @param {function} listener JSON message handler.
+           * @returns {() => void}
+           */
+          onMessage(id, listener) {
+            if (typeof listener !== 'function')
+              throw new TypeError('Message listener must be a function.');
+            const key = `${kind}:${id}`;
+            if (!surfaceListeners.has(key)) surfaceListeners.set(key, new Set());
+            const group = surfaceListeners.get(key);
+            if (group.size >= limits.extensionWatches)
+              throw new Error('Too many message listeners.');
+            group.add(listener);
+            return () => {
+              group.delete(listener);
+              if (!group.size) surfaceListeners.delete(key);
+            };
+          },
+          /** Observe closing/dismissal; returns a synchronous disposer. Requires ui to display the surface. */
+          onClose(id, listener) {
+            if (typeof listener !== 'function')
+              throw new TypeError('Close listener must be a function.');
+            const key = `${kind}:${id}`;
+            if (!surfaceCloseListeners.has(key)) surfaceCloseListeners.set(key, new Set());
+            const group = surfaceCloseListeners.get(key);
+            if (group.size >= limits.extensionWatches) throw new Error('Too many close listeners.');
+            group.add(listener);
+            return () => {
+              group.delete(listener);
+              if (!group.size) surfaceCloseListeners.delete(key);
+            };
+          },
+        });
       const paths = Object.freeze({
         /** Join vault-relative segments; rejects paths escaping the vault. @returns {Promise<string>} */
         join: (...parts) => call('helpers.path', 'join', ...parts),
@@ -106,14 +129,6 @@
         extname: (path) => call('helpers.path', 'extname', path),
       });
       const tagline = Object.freeze({
-        documents: Object.freeze({
-          /** Register a source-to-JSON importer during initialization. Source is text or Uint8Array bytes from a user-selected file. Requires api; no filesystem access is granted. */
-          async registerImporter(format, handler) {
-            if (!registering || typeof handler !== 'function') throw new Error('Register document importers during initialization.');
-            await call('documents.registerImporter', format);
-            documentImporters.set(format, handler);
-          },
-        }),
         /** Register one async first-install handler during entry-script initialization.
          * Runs after the entry script on first successful enablement, before readiness.
          * Failed setup retries next load; use idempotent operations. Uses normal permissions.
@@ -122,7 +137,8 @@
          */
         onInstall(handler) {
           if (!registering) throw new Error('Register onInstall during initialization.');
-          if (typeof handler !== 'function') throw new TypeError('Install handler must be a function.');
+          if (typeof handler !== 'function')
+            throw new TypeError('Install handler must be a function.');
           if (installHandler) throw new Error('Only one install handler may be registered.');
           installHandler = handler;
         },
@@ -139,10 +155,17 @@
            * @param {function} handler Callback invoked by Tagline. @returns {Promise<boolean>}
            */
           register(id, handler) {
-            if (typeof handler !== 'function') throw new TypeError('Command handler must be a function.');
+            if (typeof handler !== 'function')
+              throw new TypeError('Command handler must be a function.');
             handlers.set(id, handler);
             return call('commands.register', id);
           },
+        }),
+        files: Object.freeze({
+          /** Open a system file picker and read the selected file. Requires files. */
+          choose: (options) => call('files.choose', options),
+          /** Save text to a user-selected destination. Requires files. */
+          save: (options, content) => call('files.save', options, content),
         }),
         editor: Object.freeze({
           /** Read the active note, content and selection, or null. Requires editor. @returns {Promise<object|null>} */
@@ -163,7 +186,8 @@
            * @param {function} listener Event handler. @returns {Promise<() => Promise<boolean>>} Async disposer.
            */
           onActiveNoteChanged: async (listener) => {
-            if (typeof listener !== 'function') throw new TypeError('Active-note listener must be a function.');
+            if (typeof listener !== 'function')
+              throw new TypeError('Active-note listener must be a function.');
             const id = await call('editor.watchActiveNote');
             activeNoteWatches.set(id, listener);
             return async () => {
@@ -193,12 +217,24 @@
               throw new TypeError('API methods must be an object.');
             }
             const entries = Object.entries(methods);
-            if (!entries.length || entries.length > 64 || entries.some(([name, handler]) =>
-              !/^[a-z][a-zA-Z0-9]{0,63}$/.test(name) || typeof handler !== 'function')) {
-              throw new TypeError('Export 1–64 methods with lowercase names and function handlers.');
+            if (
+              !entries.length ||
+              entries.length > 64 ||
+              entries.some(
+                ([name, handler]) =>
+                  !/^[a-z][a-zA-Z0-9]{0,63}$/.test(name) || typeof handler !== 'function'
+              )
+            ) {
+              throw new TypeError(
+                'Export 1–64 methods with lowercase names and function handlers.'
+              );
             }
             entries.forEach(([name, handler]) => apiHandlers.set(name, handler));
-            return call('extensions.export', version, entries.map(([name]) => name)).catch((error) => {
+            return call(
+              'extensions.export',
+              version,
+              entries.map(([name]) => name)
+            ).catch((error) => {
               apiHandlers.clear();
               throw error;
             });
@@ -209,10 +245,13 @@
            */
           async getApi(id, version) {
             const api = await call('extensions.getApi', id, version);
-            const methods = Object.fromEntries(api.methods.map((name) => [
-              name,
-              (payload) => call('extensions.call', id, api.version, name, validateApiPayload(payload)),
-            ]));
+            const methods = Object.fromEntries(
+              api.methods.map((name) => [
+                name,
+                (payload) =>
+                  call('extensions.call', id, api.version, name, validateApiPayload(payload)),
+              ])
+            );
             return Object.freeze({ version: api.version, methods: Object.freeze(methods) });
           },
         }),
@@ -239,7 +278,8 @@
            * @returns {Promise<() => Promise<boolean>>} Async disposer.
            */
           on: async (name, listener) => {
-            if (typeof listener !== 'function') throw new TypeError('Event listener must be a function.');
+            if (typeof listener !== 'function')
+              throw new TypeError('Event listener must be a function.');
             const id = await call('events.subscribe', name);
             eventWatches.set(id, listener);
             return async () => {
@@ -289,7 +329,8 @@
             /** Select the first supported language from locale identifiers; defaults to English. @returns {Promise<string>} */
             system: (systemLanguages = []) => call('helpers.language.system', systemLanguages),
             /** Use a supported saved language, or fall back to the supplied system locales. @returns {Promise<string>} */
-            initial: (saved, systemLanguages = []) => call('helpers.language.initial', saved, systemLanguages),
+            initial: (saved, systemLanguages = []) =>
+              call('helpers.language.initial', saved, systemLanguages),
             /** Return the supported language catalog. @returns {Promise<object>} */
             languages: () => call('helpers.language.languages'),
           }),
@@ -297,11 +338,13 @@
             /** Test whether a shortcut uses supported Tagline key syntax. @returns {Promise<boolean>} */
             valid: (shortcut) => call('helpers.keybindings.valid', shortcut),
             /** Format Mod as Cmd or Ctrl for a specified platform. @returns {Promise<string>} */
-            display: (shortcut, platform) => call('helpers.keybindings.display', shortcut, platform),
+            display: (shortcut, platform) =>
+              call('helpers.keybindings.display', shortcut, platform),
             /** List default command keybinding definitions. @returns {Promise<object[]>} */
             all: () => call('helpers.keybindings.all'),
             /** Resolve a command ID to its shortcut, applying overrides and extra definitions. @returns {Promise<string>} */
-            binding: (id, overrides, extra) => call('helpers.keybindings.binding', id, overrides, extra),
+            binding: (id, overrides, extra) =>
+              call('helpers.keybindings.binding', id, overrides, extra),
             /** Check whether a shortcut is reserved by Tagline. @returns {Promise<boolean>} */
             reserved: (shortcut, id) => call('helpers.keybindings.reserved', shortcut, id),
             /** Convert a keyboard event to a shortcut string for a platform. @returns {Promise<string>} */
@@ -323,9 +366,11 @@
             moveRibbon: (items, sourceId, targetId) =>
               call('helpers.layout.moveRibbon', items, sourceId, targetId),
             /** Normalize workspace IDs against a catalog. @returns {Promise<string[]>} */
-            normalizeWorkspace: (items, catalog) => call('helpers.layout.normalizeWorkspace', items, catalog),
+            normalizeWorkspace: (items, catalog) =>
+              call('helpers.layout.normalizeWorkspace', items, catalog),
             /** Move a workspace ID to another item's position without mutating the input. @returns {Promise<string[]>} */
-            moveWorkspace: (items, id, target) => call('helpers.layout.moveWorkspace', items, id, target),
+            moveWorkspace: (items, id, target) =>
+              call('helpers.layout.moveWorkspace', items, id, target),
             /** List ribbon item definitions. @returns {Promise<object[]>} */
             ribbonItems: () => call('helpers.layout.ribbonItems'),
             /** List ribbon IDs shown by default. @returns {Promise<string[]>} */
@@ -353,7 +398,8 @@
             /** Create a text/file/link/group node with a unique ID and default bounds. @returns {Promise<object>} */
             createNode: (type, index = 0) => call('helpers.canvas.createNode', type, index),
             /** Create a supports/answers/contradicts edge. @returns {Promise<object>} */
-            createArgumentEdge: (from, to, relation) => call('helpers.canvas.createArgumentEdge', from, to, relation),
+            createArgumentEdge: (from, to, relation) =>
+              call('helpers.canvas.createArgumentEdge', from, to, relation),
             /** Return IDs fully enclosed in a group from a Canvas object. @returns {Promise<string[]>} */
             groupMembers: (data, groupId) => call('helpers.canvas.groupMembers', data, groupId),
             /** Resolve a URL, vault path or [[file#heading|label]] using supplied paths; never opens it.
@@ -361,7 +407,8 @@
              */
             resolveLink: (target, paths) => call('helpers.canvas.resolveLink', target, paths),
             /** Suggest matching filenames, prefix-first; limit 1..1000 (default 20). @returns {Promise<string[]>} */
-            suggestFiles: (paths, query, limit = 20) => call('helpers.canvas.suggestFiles', paths, query, limit),
+            suggestFiles: (paths, query, limit = 20) =>
+              call('helpers.canvas.suggestFiles', paths, query, limit),
             /** Generate a fresh Canvas node/edge identifier. @returns {Promise<string>} */
             createId: () => call('helpers.canvas.createId'),
             /** Copy Canvas data with listed nodes moved by integer dx/dy; no disk write. @returns {Promise<object>} */
@@ -377,7 +424,8 @@
             /** Create an empty, valid flow using the default speech columns. @returns {Promise<object>} */
             create: () => call('helpers.flow.create'),
             /** Copy a flow with one cell updated; indexes are zero-based. @returns {Promise<object>} */
-            setCell: (data, sheet, row, column, text) => call('helpers.flow.setCell', data, sheet, row, column, text),
+            setCell: (data, sheet, row, column, text) =>
+              call('helpers.flow.setCell', data, sheet, row, column, text),
           }),
           flowCells: Object.freeze({
             /** Return inclusive top/bottom/left/right bounds for two zero-based cell positions. @returns {Promise<object>} */
@@ -387,13 +435,15 @@
             /** Parse TSV into rows of cell text; rejects unclosed quoted values. @returns {Promise<string[][]>} */
             parse: (text) => call('helpers.flowCells.parse', text),
             /** Paste cells into a copied sheet, expanding rows/columns up to 100,000 cells. @returns {Promise<object>} */
-            paste: (sheet, top, left, cells) => call('helpers.flowCells.paste', sheet, top, left, cells),
+            paste: (sheet, top, left, cells) =>
+              call('helpers.flowCells.paste', sheet, top, left, cells),
           }),
           folders: Object.freeze({
             /** List folder paths in tree order. @returns {Promise<string[]>} */
             paths: (tree) => call('helpers.folders.paths', tree),
             /** Normalize new folder names while preserving paths already present. @returns {Promise<string>} */
-            normalize: (path, isFolder, existing = []) => call('helpers.folders.normalize', path, isFolder, existing),
+            normalize: (path, isFolder, existing = []) =>
+              call('helpers.folders.normalize', path, isFolder, existing),
           }),
           frontmatter: Object.freeze({
             /** Split YAML frontmatter without parsing or changing its original text. @returns {Promise<object>} */
@@ -482,7 +532,8 @@
             /** Extract author/year citation leads for spoken evidence. @returns {Promise<string>} */
             spoken: (markdown) => call('helpers.citations.spoken', markdown),
             /** Extract a card citation, returning { citation, uncertainFields }. @returns {Promise<object>} */
-            extract: (markdown, references) => call('helpers.citations.extract', markdown, references),
+            extract: (markdown, references) =>
+              call('helpers.citations.extract', markdown, references),
             /** Validate an ISBN-10 or ISBN-13 check digit. @returns {Promise<boolean>} */
             isValidIsbn: (value) => call('helpers.citations.isValidIsbn', value),
             /** Expand a two-digit year to 20xx, rolling back to 19xx when still in the future. @returns {Promise<number>} */
@@ -525,8 +576,7 @@
             /** Compare link check results with cited URLs. @returns {Promise<object[]>} */
             linkIssues: (cards, results) => call('helpers.checkup.linkIssues', cards, results),
             /** Compare card citations with fetched source metadata. @returns {Promise<object[]>} */
-            sourceIssues: (cards, results) =>
-              call('helpers.checkup.sourceIssues', cards, results),
+            sourceIssues: (cards, results) => call('helpers.checkup.sourceIssues', cards, results),
           }),
           themes: Object.freeze({
             /** List built-in themes. @returns {Promise<object[]>} */
@@ -548,7 +598,8 @@
           }),
           templates: Object.freeze({
             /** Expand date/time (with {{date:FORMAT}}), title, path, content, properties and custom {{name}} placeholders; context is optional {path,content,vars} where vars maps names to strings. @returns {Promise<string>} */
-            fill: (template, title, context) => call('helpers.templates.fill', template, title, context),
+            fill: (template, title, context) =>
+              call('helpers.templates.fill', template, title, context),
             fillDocument: (template, title, context) =>
               call('helpers.templates.fillDocument', template, title, context),
             /** List Tagline document templates in the configured folder, or the optional folder. Requires vault:read. @returns {Promise<string[]>} */
@@ -560,7 +611,8 @@
             /** Analyze spoken words, syllables and reading effort. @returns {Promise<object>} */
             analyze: (text) => call('helpers.speech.analyze', text),
             /** Estimate speech duration at the provided words-per-minute rate. @returns {Promise<object>} */
-            estimate: (text, wordsPerMinute) => call('helpers.speech.estimate', text, wordsPerMinute),
+            estimate: (text, wordsPerMinute) =>
+              call('helpers.speech.estimate', text, wordsPerMinute),
             /** Convert Markdown and HTML into plain text suitable for speaking. @returns {Promise<string>} */
             text: (text) => call('helpers.speech.text', text),
             /** Estimate seconds from speech statistics, rate, and optional calibration profile. @returns {Promise<number>} */
@@ -571,7 +623,8 @@
             /** Calculate an optional calibration profile from up to 100 samples. @returns {Promise<object|null>} */
             calibrate: (samples) => call('helpers.speech.calibrate', samples),
             /** Assess reading effort and duration using optional calibration. @returns {Promise<object>} */
-            assess: (stats, wordsPerMinute, profile) => call('helpers.speech.assess', stats, wordsPerMinute, profile),
+            assess: (stats, wordsPerMinute, profile) =>
+              call('helpers.speech.assess', stats, wordsPerMinute, profile),
           }),
           nli: Object.freeze({
             /** Convert Markdown to plain premise text for analysis. @returns {Promise<string>} */
@@ -591,7 +644,8 @@
             return Object.freeze({
               /** Register and return a disposer function. @param {function} dispose Cleanup callback. @returns {function} */
               add(dispose) {
-                if (typeof dispose !== 'function') throw new TypeError('Disposer must be a function.');
+                if (typeof dispose !== 'function')
+                  throw new TypeError('Disposer must be a function.');
                 disposables.add(dispose);
                 return dispose;
               },
@@ -599,8 +653,10 @@
               async dispose() {
                 const tasks = [...disposables];
                 disposables.clear();
-                const results = await Promise.allSettled(tasks.map(dispose => Promise.resolve().then(dispose)));
-                const failure = results.find(result => result.status === 'rejected');
+                const results = await Promise.allSettled(
+                  tasks.map((dispose) => Promise.resolve().then(dispose))
+                );
+                const failure = results.find((result) => result.status === 'rejected');
                 if (failure) throw failure.reason;
               },
             });
@@ -628,14 +684,16 @@
           /** Apply {token,title,description,changes:[{path,base64}]} on a staged copy after confirmation; null base64 deletes a file. Rejects stale snapshots. Returns {canceled,backup?}. Requires vault:read and vault:write. */
           applyStagedChanges: (request) => call('vault.applyStagedChanges', request),
           /** Replace text only if it still equals expected; requires vault:read and vault:write. @returns {Promise<boolean>} */
-          compareAndSwap: (path, expected, content) => call('vault.compareAndSwap', path, expected, content),
+          compareAndSwap: (path, expected, content) =>
+            call('vault.compareAndSwap', path, expected, content),
           /** Open a vault file/folder picker and return a vault-relative path, or null. Requires vault:read. @returns {Promise<string|null>} */
           choosePath: (kind = 'file') => call('vault.choosePath', kind),
           /** Subscribe to vault create/change/delete/reset events. Requires vault:read.
            * @returns {Promise<() => Promise<boolean>>} Async disposer.
            */
           watch: async (listener) => {
-            if (typeof listener !== 'function') throw new TypeError('Watch listener must be a function.');
+            if (typeof listener !== 'function')
+              throw new TypeError('Watch listener must be a function.');
             const id = await call('vault.watch');
             watches.set(id, listener);
             return async () => {
@@ -674,67 +732,85 @@
           started = true;
           limits = Object.freeze(data.limits);
           try {
-            const AsyncFunction = Object.getPrototypeOf(async function () { }).constructor;
+            const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
             await new AsyncFunction('tagline', '"use strict";\n' + data.source)(tagline);
             registering = false;
             if (data.firstInstall && installHandler) await installHandler();
             send({ type: 'ready' });
-          } catch (error) { send({ type: 'failed', message: describe(error) }); }
+          } catch (error) {
+            send({ type: 'failed', message: describe(error) });
+          }
         } else if (data.type === 'result' && pending.has(data.id)) {
           const { resolve, reject } = pending.get(data.id);
           pending.delete(data.id);
-          if (data.error) reject(new Error(data.error)); else resolve(data.value);
+          if (data.error) reject(new Error(data.error));
+          else resolve(data.value);
         } else if (data.type === 'vault-event') {
-          try { await watches.get(data.id)?.(data.event); }
-          catch (error) { send({ type: 'error', message: describe(error) }); }
+          try {
+            await watches.get(data.id)?.(data.event);
+          } catch (error) {
+            send({ type: 'error', message: describe(error) });
+          }
         } else if (data.type === 'active-note-event') {
-          try { await activeNoteWatches.get(data.id)?.(data.event); }
-          catch (error) { send({ type: 'error', message: describe(error) }); }
+          try {
+            await activeNoteWatches.get(data.id)?.(data.event);
+          } catch (error) {
+            send({ type: 'error', message: describe(error) });
+          }
         } else if (data.type === 'application-event') {
-          try { await eventWatches.get(data.id)?.(data.event); }
-          catch (error) { send({ type: 'error', message: describe(error) }); }
+          try {
+            await eventWatches.get(data.id)?.(data.event);
+          } catch (error) {
+            send({ type: 'error', message: describe(error) });
+          }
         } else if (data.type === 'surface-event') {
           for (const listener of [...(surfaceListeners.get(data.id) || [])]) {
-            try { await listener(data.event); }
-            catch (error) { send({ type: 'error', message: describe(error) }); }
+            try {
+              await listener(data.event);
+            } catch (error) {
+              send({ type: 'error', message: describe(error) });
+            }
           }
         } else if (data.type === 'surface-closed') {
           for (const listener of [...(surfaceCloseListeners.get(data.id) || [])]) {
-            try { await listener(data.event); }
-            catch (error) { send({ type: 'error', message: describe(error) }); }
-          }
-        } else if (data.type === 'import-call') {
-          try {
-            const handler = documentImporters.get(data.format);
-            if (!handler) throw new Error('Unknown document import format.');
-            const value = await handler(data.source);
-            const text = JSON.stringify(value);
-            if (!text || text.length > 5000000) throw new Error('Imported document exceeds 5,000,000 characters.');
-            send({ type: 'api-result', id: data.id, value: JSON.parse(text) });
-          } catch (error) {
-            send({ type: 'api-result', id: data.id, error: describe(error).slice(0, 500) });
+            try {
+              await listener(data.event);
+            } catch (error) {
+              send({ type: 'error', message: describe(error) });
+            }
           }
         } else if (data.type === 'api-call') {
           try {
             const handler = apiHandlers.get(data.method);
             if (!handler) throw new Error('Unknown exported API method.');
-            send({ type: 'api-result', id: data.id, value: validateApiPayload(await handler(validateApiPayload(data.payload))) });
+            send({
+              type: 'api-result',
+              id: data.id,
+              value: validateApiPayload(await handler(validateApiPayload(data.payload))),
+            });
           } catch (error) {
             send({ type: 'api-result', id: data.id, error: describe(error).slice(0, 500) });
           }
         } else if (data.type === 'command') {
-          try { await handlers.get(data.command)?.(data.context); }
-          catch (error) { send({ type: 'error', message: describe(error) }); }
+          try {
+            await handlers.get(data.command)?.(data.context);
+          } catch (error) {
+            send({ type: 'error', message: describe(error) });
+          }
         }
       };
       // Only the creator can message this dedicated worker. Bootstrap the private port
       // before running extension code; worker messages have no usable origin.
-      addEventListener('message', (event) => {
-        if (!event.ports || !event.ports[0]) return;
-        const port = event.ports[0];
-        port.onmessage = handleMessage;
-        port.start();
-      }, { once: true });
+      addEventListener(
+        'message',
+        (event) => {
+          if (!event.ports || !event.ports[0]) return;
+          const port = event.ports[0];
+          port.onmessage = handleMessage;
+          port.start();
+        },
+        { once: true }
+      );
     };
     addEventListener('message', (event) => {
       if (event.source !== parent || !event.data || !event.ports[0]) return;
@@ -743,30 +819,63 @@
         started = true;
         hostPort = event.ports[0];
         limits = Object.freeze(data.limits);
-        const url = URL.createObjectURL(new Blob([`(${workerMain.toString()})();`], { type: 'text/javascript' }));
-        try { worker = new Worker(url); }
-        catch (error) { fail(String(error.message)); return; }
-        finally { URL.revokeObjectURL(url); }
+        const url = URL.createObjectURL(
+          new Blob([`(${workerMain.toString()})();`], { type: 'text/javascript' })
+        );
+        try {
+          worker = new Worker(url);
+        } catch (error) {
+          fail(String(error.message));
+          return;
+        } finally {
+          URL.revokeObjectURL(url);
+        }
         const workerChannel = new MessageChannel();
         worker.postMessage(null, [workerChannel.port2]);
         lastHeartbeat = performance.now();
         worker.onmessage = ({ data: message }) => {
           const now = performance.now();
-          if (message.type === 'heartbeat') { lastHeartbeat = now; return; }
+          if (message.type === 'heartbeat') {
+            lastHeartbeat = now;
+            return;
+          }
           while (messageTimes.length && messageTimes[0] <= now - 1000) messageTimes.shift();
-          if (messageTimes.length >= limits.extensionMessagesPerSecond) { fail(`Extension exceeded ${limits.extensionMessagesPerSecond} messages per second and was stopped.`); return; }
+          if (messageTimes.length >= limits.extensionMessagesPerSecond) {
+            fail(
+              `Extension exceeded ${limits.extensionMessagesPerSecond} messages per second and was stopped.`
+            );
+            return;
+          }
           messageTimes.push(now);
           hostPort.postMessage(message);
         };
         hostPort.onmessage = ({ data: message }) => {
-          if (worker && ['result', 'command', 'vault-event', 'active-note-event', 'application-event', 'surface-event', 'surface-closed', 'api-call', 'import-call'].includes(message.type)) {
+          if (
+            worker &&
+            [
+              'result',
+              'command',
+              'vault-event',
+              'active-note-event',
+              'application-event',
+              'surface-event',
+              'surface-closed',
+              'api-call',
+            ].includes(message.type)
+          ) {
             workerChannel.port1.postMessage(message);
           }
         };
         hostPort.start();
-        worker.onerror = (event) => { event.preventDefault(); fail(event.message || 'Extension worker failed.'); };
+        worker.onerror = (event) => {
+          event.preventDefault();
+          fail(event.message || 'Extension worker failed.');
+        };
         watchdog = setInterval(() => {
-          if (performance.now() - lastHeartbeat > limits.extensionHeartbeatMs) fail(`Extension stopped responding for ${limits.extensionHeartbeatMs / 1000} seconds and was stopped.`);
+          if (performance.now() - lastHeartbeat > limits.extensionHeartbeatMs)
+            fail(
+              `Extension stopped responding for ${limits.extensionHeartbeatMs / 1000} seconds and was stopped.`
+            );
         }, 500);
         workerChannel.port1.postMessage(data);
       }

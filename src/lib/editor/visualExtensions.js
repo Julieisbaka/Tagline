@@ -7,7 +7,6 @@ import { TableKit } from '@tiptap/extension-table';
 import TaskItem from '@tiptap/extension-task-item';
 import TaskList from '@tiptap/extension-task-list';
 import { Underline as BaseUnderline } from '@tiptap/extension-underline';
-import { Markdown } from '@tiptap/markdown';
 import { Blockquote } from '@tiptap/extension-blockquote';
 import { Bold } from '@tiptap/extension-bold';
 import { Code } from '@tiptap/extension-code';
@@ -263,7 +262,7 @@ export const CardMarker = Node.create({
 });
 
 /**
- * Create the Markdown visual-editor extensions used by the app.
+ * Create the visual-editor extensions used by the app.
  * @returns {object[]} - An array of configured Tiptap extensions.
  */
 export function visualExtensions() {
@@ -298,7 +297,6 @@ export function visualExtensions() {
     EvidenceCheckupComment,
     CardMarker,
     FindAndReplace.configure({ injectCSS: false, searchDebounceMs: 0 }),
-    Markdown.configure({ markedOptions: { gfm: true, breaks: true } }),
   ];
 }
 

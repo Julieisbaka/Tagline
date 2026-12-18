@@ -167,32 +167,32 @@ The new locale becomes available in **Settings \> Appearance \> Language** while
 
 ## Manifest reference {#manifest}
 
-| Field                                        | Requirement                                                                                                                                                                                                                                                                                                                                         |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `manifestVersion`                            | Required number `1`.                                                                                                                                                                                                                                                                                                                                |
-| `id`                                         | Required, 2 - 64 characters; starts with a lowercase letter or digit and contains only lowercase letters, digits, or hyphens. Unique across valid installed manifests.                                                                                                                                                                              |
-| `name`                                       | Required nonblank string, at most 80 characters.                                                                                                                                                                                                                                                                                                    |
-| `version`                                    | Required nonblank string, at most 80 characters; semantic-version syntax is not enforced.                                                                                                                                                                                                                                                           |
-| `description`                                | Optional description, at most 500 characters.                                                                                                                                                                                                                                                                                                       |
-| `authors`                                    | Optional list of 1 - 20 unique, nonblank author names, each at most 200 characters.                                                                                                                                                                                                                                                                 |
-| `sourceUrl`                                  | Optional HTTPS URL (up to 2,048 characters), without embedded credentials. It appears on the extension card as a link to the source or project page.                                                                                                                                                                                                |
-| `engines.tagline`                            | Optional semver range declaring compatible Tagline versions. Incompatible extensions are reported in Settings and cannot run until updated or explicitly force-enabled there with a warning confirmation.                                                                                                                                           |
-| `main`                                       | Relative path to a `.js` file when commands or script contributions are used; optional for extensions with only declarative assets.                                                                                                                                                                                                                 |
-| `permissions`                                | Optional array of `editor`, `editor:active-note`, `settings`, `vault:read`, `vault:write`, `events`, `ui`, `network`, or `secrets`. Defaults to `[]`.                                                                                                                                                                                               |
-| `networkHosts`                               | Required when `permissions` includes `network`. List the exact lowercase hostnames the extension needs; the list is reviewed and included in the approval signature.                                                                                                                                                                                |
-| `contributes.commands`                       | Up to {/* TAGLINE:LIMIT:extensionCommands */}50{/* /TAGLINE */} declarations; each has a unique ID and nonblank title (up to 80 characters). Requires `main`.                                                                                                                                                                                       |
-| `contributes.themes`                         | Up to 20 relative `.json` paths.                                                                                                                                                                                                                                                                                                                    |
-| `contributes.themeGroups`                    | Up to 10 `{id, title, light, dark}` light/dark pairs of relative `.json` paths; enables Match system.                                                                                                                                                                                                                                               |
-| `contributes.translations`                   | Optional locale-to-file map such as `{ "en": "locales/en.json", "de": "locales/de.json" }`. Keys use lowercase BCP 47-style locale IDs. Each file is a flat JSON map of string keys to translations; keys are isolated by extension ID. Use `tagline.i18n.t(key, values)` in the extension script.                                                  |
-| `contributes.languages`                      | Optional list of up to 32 wholly new languages, each as `{ "id": "de", "name": "Deutsch", "file": "locales/de.json" }`. The locale ID must be new and lowercase; it cannot duplicate a built-in language or use the same file as `contributes.translations`. New languages appear in the app Language setting and make the matching catalog active. |
-| `contributes.fonts`                          | Up to 20 `{ family, file, license, source?, weight?, style? }` entries for bundled `.woff2`, `.woff`, `.ttf`, or `.otf` files. License is required; HTTPS source URL is optional. Families appear in the font-family setting while enabled.                                                                                                         |
-| `contributes.templates`                      | Up to 50 `{ id, title, file }` `.tagdoc` or legacy Markdown assets.                                                                                                                                                                                                              |
-| `contributes.settings`                       | Up to {/* TAGLINE:LIMIT:extensionSettings */}32{/* /TAGLINE */} typed settings; requires `settings` permission.                                                                                                                                                                                                                                     |
-| `contributes.panels`, `contributes.webviews`, `contributes.dialogs` | Up to 10 `{ id, title }` declarations each; require `ui` permission and `main`. Panels support an optional `icon`, `placement` (`right-panel`, `sidebar-bottom`, or `editor-side`), `persistVisibility`, and `when`. Dialogs support `size` (`small`, `medium`, `large`) and `dismissOnBackdrop`. |
-| `contributes.ribbonItems`                    | Up to 10 `{ id, title, icon, command }` shortcuts; requires `ui` and a declared command. Unknown icon names use the file icon.                                                                                                                                                                                                                      |
-| `contributes.statusBarItems`                 | Up to 20 `{ id, title, icon, command }` read-only status items; require `ui` and a declared command. Clicking runs that command.                                                                                                                                                                                                                    |
-| `contributes.contextMenus`                   | Up to 50 `{ id, title, context, command }` actions for `editor`, `file-explorer`, `tab`, `canvas`, or `flow`; require `ui` and a declared command.                                                                                                                                                                                                  |
-| `contributes.fileHandlers`                   | Up to 20 explicit “Open with” actions for `.tagdoc`, `.md`, `.flow`, or `.canvas`. Priority (0–100) only orders matching handlers; native open behavior is unchanged.                                                                                                                                                                                          |
+| Field                                                               | Requirement                                                                                                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `manifestVersion`                                                   | Required number `1`.                                                                                                                                                                                                                                                                                                                                |
+| `id`                                                                | Required, 2 - 64 characters; starts with a lowercase letter or digit and contains only lowercase letters, digits, or hyphens. Unique across valid installed manifests.                                                                                                                                                                              |
+| `name`                                                              | Required nonblank string, at most 80 characters.                                                                                                                                                                                                                                                                                                    |
+| `version`                                                           | Required nonblank string, at most 80 characters; semantic-version syntax is not enforced.                                                                                                                                                                                                                                                           |
+| `description`                                                       | Optional description, at most 500 characters.                                                                                                                                                                                                                                                                                                       |
+| `authors`                                                           | Optional list of 1 - 20 unique, nonblank author names, each at most 200 characters.                                                                                                                                                                                                                                                                 |
+| `sourceUrl`                                                         | Optional HTTPS URL (up to 2,048 characters), without embedded credentials. It appears on the extension card as a link to the source or project page.                                                                                                                                                                                                |
+| `engines.tagline`                                                   | Optional semver range declaring compatible Tagline versions. Incompatible extensions are reported in Settings and cannot run until updated or explicitly force-enabled there with a warning confirmation.                                                                                                                                           |
+| `main`                                                              | Relative path to a `.js` file when commands or script contributions are used; optional for extensions with only declarative assets.                                                                                                                                                                                                                 |
+| `permissions`                                                       | Optional array of `editor`, `editor:active-note`, `settings`, `vault:read`, `vault:write`, `events`, `ui`, `network`, or `secrets`. Defaults to `[]`.                                                                                                                                                                                               |
+| `networkHosts`                                                      | Required when `permissions` includes `network`. List the exact lowercase hostnames the extension needs; the list is reviewed and included in the approval signature.                                                                                                                                                                                |
+| `contributes.commands`                                              | Up to {/* TAGLINE:LIMIT:extensionCommands */}50{/* /TAGLINE */} declarations; each has a unique ID and nonblank title (up to 80 characters). Requires `main`.                                                                                                                                                                                       |
+| `contributes.themes`                                                | Up to 20 relative `.json` paths.                                                                                                                                                                                                                                                                                                                    |
+| `contributes.themeGroups`                                           | Up to 10 `{id, title, light, dark}` light/dark pairs of relative `.json` paths; enables Match system.                                                                                                                                                                                                                                               |
+| `contributes.translations`                                          | Optional locale-to-file map such as `{ "en": "locales/en.json", "de": "locales/de.json" }`. Keys use lowercase BCP 47-style locale IDs. Each file is a flat JSON map of string keys to translations; keys are isolated by extension ID. Use `tagline.i18n.t(key, values)` in the extension script.                                                  |
+| `contributes.languages`                                             | Optional list of up to 32 wholly new languages, each as `{ "id": "de", "name": "Deutsch", "file": "locales/de.json" }`. The locale ID must be new and lowercase; it cannot duplicate a built-in language or use the same file as `contributes.translations`. New languages appear in the app Language setting and make the matching catalog active. |
+| `contributes.fonts`                                                 | Up to 20 `{ family, file, license, source?, weight?, style? }` entries for bundled `.woff2`, `.woff`, `.ttf`, or `.otf` files. License is required; HTTPS source URL is optional. Families appear in the font-family setting while enabled.                                                                                                         |
+| `contributes.templates`                                             | Up to 50 `{ id, title, file }` `.tagdoc` or legacy Markdown assets.                                                                                                                                                                                                                                                                                 |
+| `contributes.settings`                                              | Up to {/* TAGLINE:LIMIT:extensionSettings */}32{/* /TAGLINE */} typed settings; requires `settings` permission.                                                                                                                                                                                                                                     |
+| `contributes.panels`, `contributes.webviews`, `contributes.dialogs` | Up to 10 `{ id, title }` declarations each; require `ui` permission and `main`. Panels support an optional `icon`, `placement` (`right-panel`, `sidebar-bottom`, or `editor-side`), `persistVisibility`, and `when`. Dialogs support `size` (`small`, `medium`, `large`) and `dismissOnBackdrop`.                                                   |
+| `contributes.ribbonItems`                                           | Up to 10 `{ id, title, icon, command }` shortcuts; requires `ui` and a declared command. Unknown icon names use the file icon.                                                                                                                                                                                                                      |
+| `contributes.statusBarItems`                                        | Up to 20 `{ id, title, icon, command }` read-only status items; require `ui` and a declared command. Clicking runs that command.                                                                                                                                                                                                                    |
+| `contributes.contextMenus`                                          | Up to 50 `{ id, title, context, command }` actions for `editor`, `file-explorer`, `tab`, `canvas`, or `flow`; require `ui` and a declared command.                                                                                                                                                                                                  |
+| `contributes.fileHandlers`                                          | Up to 20 explicit “Open with” actions for `.tagdoc`, `.md`, `.flow`, or `.canvas`. Priority (0–100) only orders matching handlers; native open behavior is unchanged.                                                                                                                                                                               |
 
 Contribution IDs use the extension-ID character rules. Paths must remain inside the extension folder; absolute paths, traversal, and symlinks resolving outside it are rejected. Default file limits are 1 MiB for scripts and 64 KiB per contributed theme. Translation catalogs are limited to 256 KiB each; fonts to 10 MiB each and 20 MiB in total; templates to 1 MiB each and 4 MiB in total. These declarative assets need no permissions and are removed from the app when the extension is disabled. The aggregate JSON size of theme files loaded from one extension is limited to {/* TAGLINE:LIMIT:themePreviewBytes */}524,288{/* /TAGLINE */} bytes by default; this **Theme preview bytes** limit can be adjusted from {/* TAGLINE:LIMIT:themePreviewBytes.min */}1,024{/* /TAGLINE */} to {/* TAGLINE:LIMIT:themePreviewBytes.max */}4,194,304{/* /TAGLINE */} bytes. Per-file limits apply independently. Limits are adjustable within fixed bounds in **Settings \> Advanced settings \> Theme and extension limits**.
 
@@ -221,6 +221,15 @@ Undeclared permission checks reject API calls. For every network request, the ma
 - Nested `Worker` and `SharedWorker` constructors are disabled. Disable, reload, or unload tears down the worker.
 
 Runtime failures appear in notifications and startup failures on the extension card. Await bridge calls and handle specific errors where you can explain recovery; unhandled command errors are surfaced to the user.
+
+## Selected files
+
+The `files` permission allows an extension to request a system file dialog. The user selects
+each file; the extension cannot supply an arbitrary path. `tagline.files.choose({ title,
+extensions })` returns `{ canceled, name, bytes }` for a selected regular file up to 20 MB.
+`tagline.files.save({ title, name, extensions }, content)` saves UTF-8 text up to 20 MB and
+returns `{ canceled, name }`. Canceled dialogs return `{ canceled: true }`. Extensions are
+rechecked after selection, and only one file dialog per extension can be open at a time.
 
 ## Network API {#network}
 
@@ -370,7 +379,12 @@ Declare surfaces before using them. IDs use command-ID syntax; titles are nonbla
       }
     ],
     "dialogs": [
-      { "id": "research-dialog", "title": "Research tools", "size": "large", "dismissOnBackdrop": false }
+      {
+        "id": "research-dialog",
+        "title": "Research tools",
+        "size": "large",
+        "dismissOnBackdrop": false
+      }
     ],
     "webviews": [
       { "id": "source-details", "title": "Source details" },
@@ -465,16 +479,20 @@ Factories return native elements with labels, keyboard behavior, focus indicator
 `form({ children, onSubmit })` prevents navigation, validates native controls, and passes `(formData, formElement)` to its required submit handler. Async handler errors are reported through the app's extension error notification. Use standard `FormData` methods to read values; unnamed or disabled controls are omitted, and unchecked checkboxes have no entry.
 
 ```js
-document.body.append(taglineUI.form({
-  children: [
-    taglineUI.field({ label: 'Title', name: 'title', required: true }),
-    taglineUI.actions({ children: [
-      taglineUI.button({ label: 'Cancel', onClick: () => taglineWebview.close() }),
-      taglineUI.button({ label: 'Save', type: 'submit', variant: 'primary' }),
-    ] }),
-  ],
-  onSubmit: (data) => taglineWebview.postMessage({ title: data.get('title') }),
-}));
+document.body.append(
+  taglineUI.form({
+    children: [
+      taglineUI.field({ label: 'Title', name: 'title', required: true }),
+      taglineUI.actions({
+        children: [
+          taglineUI.button({ label: 'Cancel', onClick: () => taglineWebview.close() }),
+          taglineUI.button({ label: 'Save', type: 'submit', variant: 'primary' }),
+        ],
+      }),
+    ],
+    onSubmit: (data) => taglineWebview.postMessage({ title: data.get('title') }),
+  })
+);
 ```
 
 In webviews, `taglineWebview.getTheme()` returns the current theme and `onThemeChange(callback)` observes updates. The theme's `reducedMotion` is true when the operating system requests reduced motion or Tagline's reduced-motion or disable-animations setting is enabled; changes to the effective value are delivered without remounting the view. See the [Theme API](/theme-api).
@@ -649,20 +667,6 @@ await stop();
 - The old `vault.migrate()` / Node.js `migrations.js` loader is removed. Run conversion code in the sandbox and submit declarative staged changes instead; no extension gets main-process execution or filesystem access.
 - `rename` and `delete` act on existing notes (not folders), flush first, and reject on save failure. Rename uses the app's normal relinking and tab updates; delete moves the note to the OS trash and closes its tabs.
 - `watch` reports path-only create/change/delete events or `{ type: 'reset' }` when switching vaults. Events may be coalesced; renames appear as delete/create. Read a current snapshot separately when needed.
-
-### Document import providers
-
-During initialization, an extension with `api` permission can register
-`await tagline.documents.registerImporter('format-name', async (source) => ({document, warnings: []}))`.
-The callback runs in the sandbox and returns a structured Tagline document, not executable code.
-The host validates the document before saving. Sources are strings up to 5,000,000 characters
-or `Uint8Array` byte arrays up to 20 MB. Results are JSON up to 5,000,000 characters.
-The callback uses the configured extension startup timeout. The file import dialog requests
-`docx` or `pdf` and passes only the user-selected file's bytes. The bundled Importer extension
-registers these formats with the ordinary `api` grant; it has no filesystem or network access.
-A missing, disabled, or ambiguous
-provider is an explicit error; there is no privileged first-party fallback. Enable only one
-provider per format. Registration itself does not grant vault access.
 
 The default extension script-size limit is {/* TAGLINE:LIMIT:extensionSourceBytes */}4,194,304{/* /TAGLINE */} bytes for all extensions, allowing bundled
 format parsers without special permissions. A user-configured lower limit still applies.

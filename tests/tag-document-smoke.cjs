@@ -89,6 +89,13 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     })
   );
   await fs.writeFile(path.join(vault, 'Other.tagdoc'), tagdoc([heading('Other')]));
+  await fs.writeFile(
+    path.join(vault, 'Round.flow'),
+    JSON.stringify({
+      version: 1,
+      sheets: [{ name: 'Case', columns: ['1AC', '1NC'], rows: [['Claim', 'Answer']] }],
+    })
+  );
   await fs.writeFile(path.join(vault, 'Legacy.md'), '# Legacy\n');
   await fs.writeFile(path.join(profile, 'config.json'), JSON.stringify({ lastVault: vault }));
   app.setPath('userData', profile);
@@ -630,8 +637,37 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           templateResult.content.content[0].content[0].text,
           'Template for Template Result'
         );
+        await js('document.querySelector(\'.tree-item[title="Round.flow"]\').click()');
+        await wait('!!document.querySelector(\'[aria-label="Flow mode"]\')');
+        await js(`(() => {
+          const select = document.querySelector('[aria-label="Flow mode"]');
+          select.value = 'source';
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+        })()`);
+        await wait('!!document.querySelector(\'.cm-content[contenteditable="true"]\')');
+        await js(`(() => {
+          const select = document.querySelector('[aria-label="Flow mode"]');
+          select.value = 'visual';
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+        })()`);
+        await wait("document.querySelector('.flow-grid')?.textContent.includes('Claim')");
+        await js('document.querySelector(\'[aria-label="Note title"]\').focus()');
+        wc.sendInputEvent({ type: 'keyDown', keyCode: 'A', modifiers });
+        wc.sendInputEvent({ type: 'keyUp', keyCode: 'A', modifiers });
+        await wc.insertText('Round renamed');
+        await js('document.querySelector(\'[aria-label="Note title"]\').blur()');
+        await wait('!!document.querySelector(\'.tree-item[title="Round renamed.flow"]\')');
+        assert.equal(
+          await js('document.querySelector(\'[aria-label="Note title"]\').disabled'),
+          false
+        );
+        assert.equal(
+          JSON.parse(await fs.readFile(path.join(vault, 'Round renamed.flow'), 'utf8')).sheets[0]
+            .rows[0][0],
+          'Claim'
+        );
         console.log(
-          'PASS: JSON editing and creation, invalid source preservation, and read-only legacy Markdown.'
+          'PASS: JSON editing, templates, Flow modes and rename, and read-only legacy Markdown.'
         );
         app.exit(0);
       } catch (error) {

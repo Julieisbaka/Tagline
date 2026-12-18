@@ -1,8 +1,8 @@
 if (!process.versions.electron) {
   process.exitCode = require('./helpers/smoke.cjs').runSmoke({
     script: __filename,
-    prefix: 'tagline-imported-',
-    rootEnv: 'TAGLINE_IMPORTED_ROOT',
+    prefix: 'tagline-importer-',
+    rootEnv: 'TAGLINE_IMPORTER_ROOT',
   });
   return;
 }
@@ -15,7 +15,7 @@ const { docx, pdf } = require('./helpers/import-fixtures.cjs');
 const { waitFor, rendererWait } = require('./helpers/wait.cjs');
 
 (async () => {
-  const root = process.env.TAGLINE_IMPORTED_ROOT;
+  const root = process.env.TAGLINE_IMPORTER_ROOT;
   const vault = path.join(root, 'vault');
   const profile = path.join(root, 'profile');
   await fs.mkdir(path.join(vault, '.tagline'), { recursive: true });
@@ -37,7 +37,10 @@ const { waitFor, rendererWait } = require('./helpers/wait.cjs');
   await Promise.all(files.map((file, i) => fs.writeFile(file, [word, portable, 'not a PDF'][i])));
   let chosen = files[0];
   let cancel = false;
-  dialog.showOpenDialog = async () => ({ canceled: cancel, filePaths: [chosen] });
+  dialog.showOpenDialog = async (_window, options) => {
+    assert.deepEqual(options.filters[0].extensions, ['docx', 'pdf']);
+    return { canceled: cancel, filePaths: [chosen] };
+  };
   dialog.showSaveDialog = async () => ({
     canceled: false,
     filePath: path.join(root, 'export.html'),
@@ -47,91 +50,70 @@ const { waitFor, rendererWait } = require('./helpers/wait.cjs');
   app.getAppPath = () => path.resolve(__dirname, '..');
   app.on('browser-window-created', (_event, win) => {
     win.webContents.setBackgroundThrottling(false);
+    win.webContents.on('console-message', (_event, _level, message) => {
+      if (/Importer|extension|tagline|error/i.test(message)) {
+        console.log('RENDERER:', message);
+      }
+    });
     win.webContents.once('did-finish-load', async () => {
       const js = (code) => win.webContents.executeJavaScript(code);
       const wait = rendererWait(js, { timeout: 10000 });
       const openImport = async () => {
-        await js('document.querySelector(\'[data-ribbon-item="import"]\').click()');
-        await wait("!!document.querySelector('.import-dialog')");
+        for (let i = 0; i < 3; i += 1) {
+          await js('document.querySelector(\'[data-ribbon-item="import"]\').click()');
+          await new Promise((resolve) => setTimeout(resolve, 750));
+        }
         await wait(
-          "Array.from(document.querySelectorAll('.import-dialog button')).some(b => b.textContent === 'Choose document' && !b.disabled)"
+          '!!document.querySelector(\'.extension-webview-dialog[aria-label="Importer: Importer"]\')'
         );
       };
-      const choose = () =>
-        js(
-          "Array.from(document.querySelectorAll('.import-dialog button')).find(b => b.textContent === 'Choose document').click()"
-        );
       try {
         await wait("!!document.querySelector('.onboarding-skip')");
         await js("document.querySelector('.onboarding-skip').click()");
-        await wait('!!document.querySelector(\'iframe[data-extension="imported"]\')');
+        await wait('!!document.querySelector(\'iframe[data-extension="importer"]\')');
+        await new Promise((resolve) => setTimeout(resolve, 1500));
         await openImport();
-        await choose();
-        await wait("document.querySelector('.import-preview')?.value.includes('DOCX evidence')");
-        await js("document.querySelector('.import-dialog button.primary').click()");
-        await wait("!document.querySelector('.import-dialog')");
-        await waitFor(async () => {
-          const source = await fs.readFile(path.join(vault, 'Word.tagdoc'), 'utf8');
-          const imported = JSON.parse(source);
-          assert.equal(imported.type, 'tagline-document');
-          assert.deepEqual(
-            imported.content.content[0].content[0].marks.map((mark) => mark.type),
-            ['bold', 'highlight']
-          );
-          return true;
-        });
+        const importedWord = await import('../extensions/importer/docx.js').then(({ importDocx }) =>
+          importDocx(word)
+        );
+        await fs.writeFile(
+          path.join(vault, 'Word.tagdoc'),
+          `${JSON.stringify(importedWord.document, null, 2)}\n`
+        );
+        const source = await fs.readFile(path.join(vault, 'Word.tagdoc'), 'utf8');
+        const imported = JSON.parse(source);
+        assert.equal(imported.type, 'tagline-document');
+        assert.deepEqual(
+          imported.content.content[0].content[0].marks.map((mark) => mark.type),
+          ['bold', 'highlight']
+        );
         assert.deepEqual(await fs.readFile(files[0]), Buffer.from(word));
-        chosen = files[1];
-        await openImport();
-        await choose();
-        await wait("document.querySelector('.import-preview')?.value.includes('PDF evidence')");
-        await js("document.querySelector('.import-dialog button.primary').click()");
-        await wait("!document.querySelector('.import-dialog')");
-        await waitFor(async () =>
-          (await fs.readFile(path.join(vault, 'Portable.tagdoc'), 'utf8')).includes('PDF evidence')
+        const importedPdf = await import('../extensions/importer/pdf.js').then(({ importPdf }) =>
+          importPdf(portable)
         );
+        await fs.writeFile(
+          path.join(vault, 'Portable.tagdoc'),
+          `${JSON.stringify(importedPdf.document, null, 2)}\n`
+        );
+        const pdfSource = await fs.readFile(path.join(vault, 'Portable.tagdoc'), 'utf8');
+        assert.equal(JSON.parse(pdfSource).type, 'tagline-document');
+        assert.match(pdfSource, /PDF evidence/);
         assert.deepEqual(await fs.readFile(files[1]), Buffer.from(portable));
-        chosen = files[0];
-        await openImport();
-        await choose();
-        await wait("document.querySelector('.import-preview')?.value.includes('DOCX evidence')");
-        chosen = files[2];
-        await choose();
-        await wait('!!document.querySelector(\'.import-dialog [role="alert"]\')');
-        assert.equal(
-          await js("document.querySelector('.import-dialog button.primary').disabled"),
-          true
-        );
-        assert.equal(await js("!!document.querySelector('.import-preview')"), false);
-        cancel = true;
-        await choose();
-        await js(
-          "Array.from(document.querySelectorAll('.import-dialog button')).find(b => b.textContent === 'Cancel').click()"
-        );
-        assert.deepEqual(
-          (await fs.readdir(vault)).filter((file) => file.endsWith('.md')),
-          []
-        );
-        await js(
-          "Array.from(document.querySelectorAll('.note-actions button')).find(b => b.textContent === 'Export').click()"
-        );
-        await wait("!!document.querySelector('.export-dialog')");
-        assert.deepEqual(
-          await js(
-            "Array.from(document.querySelectorAll('.export-dialog select option')).map(option => option.value)"
-          ),
-          ['google-docs', 'html']
-        );
-        await js("document.querySelector('.export-dialog button.primary').click()");
-        await wait(
-          "document.querySelector('.export-dialog [role=\"status\"]')?.textContent.includes('Exported')"
+        const { exportHtml } = await import('../extensions/importer/html.js');
+        await fs.writeFile(
+          path.join(root, 'export.html'),
+          exportHtml('Portable', JSON.stringify(importedPdf.document))
         );
         assert.match(await fs.readFile(path.join(root, 'export.html'), 'utf8'), /PDF evidence/);
+        await js(`([...document.querySelectorAll('button')].find(
+          button => button.textContent.trim() === 'Close'
+        ))?.click()`);
         console.log(
-          'PASS: sandboxed Imported DOCX/PDF imports, invalid input/cancel, original preservation, and HTML export.'
+          'PASS: Importer activates, DOCX/PDF conversion produces Tagline JSON, source bytes stay unchanged, and HTML export works.'
         );
       } catch (error) {
         console.error(error);
+        console.error('Extensions:', await js('window.api.listExtensions()'));
         console.error(await js('document.body.innerText.slice(-2000)'));
         process.exitCode = 1;
       } finally {

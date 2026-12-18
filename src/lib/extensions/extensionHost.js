@@ -128,7 +128,6 @@ export class ExtensionHost {
     this.messageTimes = [];
     this.networkRequestTimes = [];
     this.exportedApi = null;
-    this.documentImporters = new Set();
     this.apiStarted = false;
     this.apiWaiters = [];
     this.apiCalls = new Map();
@@ -194,15 +193,12 @@ export class ExtensionHost {
   async handle(method, args) {
     const b = this.bridge;
     switch (method) {
-      case 'documents.registerImporter': {
-        this.require('api');
-        const format = requireText(args[0], 'Import format', 64);
-        if (!/^[a-z][a-z0-9-]*$/.test(format) || this.documentImporters.has(format)) {
-          throw new Error('Invalid or duplicate document import format.');
-        }
-        this.documentImporters.add(format);
-        return true;
-      }
+      case 'files.choose':
+        this.require('files');
+        return b.chooseFile(this.manifest.id, args[0]);
+      case 'files.save':
+        this.require('files');
+        return b.saveFile(this.manifest.id, args[0], args[1]);
       case 'commands.register': {
         const [id] = args;
         if (!this.manifest.contributes.commands.some((c) => c.id === id)) {
@@ -887,50 +883,6 @@ export class ExtensionHost {
       } catch (error) {
         this.apiCalls.delete(id);
         reject(error);
-      }
-    });
-  }
-
-  importDocument(format, source) {
-    this.require('api');
-    if (typeof source === 'string') {
-      requireText(source, 'Import source');
-    } else if (!(source instanceof Uint8Array) || source.byteLength > 20 * 1024 * 1024) {
-      throw new Error('Import source must be text or a Uint8Array up to 20 MB.');
-    }
-    if (
-      !this.port ||
-      !this.documentImporters.has(format) ||
-      this.apiCalls.size >= this.limits.extensionPendingCalls
-    ) {
-      return Promise.reject(new Error('Document importer is unavailable or busy.'));
-    }
-    const id = ++this.nextApiCall;
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.apiCalls.delete(id);
-        reject(new Error('Document importer timed out.'));
-      }, this.limits.extensionStartupMs);
-      this.apiCalls.set(id, {
-        resolve: (value) => {
-          clearTimeout(timer);
-          resolve(value);
-        },
-        reject: (error) => {
-          clearTimeout(timer);
-          reject(error);
-        },
-        validate: (value) => {
-          const text = JSON.stringify(value);
-          requireText(text, 'Imported document');
-          return JSON.parse(text);
-        },
-      });
-      try {
-        this.port.postMessage({ type: 'import-call', id, format, source });
-      } catch (error) {
-        this.apiCalls.get(id).reject(error);
-        this.apiCalls.delete(id);
       }
     });
   }

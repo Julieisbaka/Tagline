@@ -23,7 +23,7 @@ function prepareRelease(rootDir, { check = false } = {}) {
   const migratorpath = path.join(rootDir, 'extensions', 'migrator', 'manifest.json');
   const spanishpath = path.join(rootDir, 'extensions', 'tagline-spanish', 'manifest.json');
   const searchpath = path.join(rootDir, 'extensions', 'scholarly-search', 'manifest.json');
-  const importedPath = path.join(rootDir, 'extensions', 'imported', 'manifest.json');
+  const importerPath = path.join(rootDir, 'extensions', 'importer', 'manifest.json');
 
   const packageText = fs.readFileSync(packagePath, 'utf8');
   const lockText = fs.readFileSync(lockPath, 'utf8');
@@ -31,7 +31,7 @@ function prepareRelease(rootDir, { check = false } = {}) {
   const migratorText = fs.readFileSync(migratorpath, 'utf8');
   const spanishText = fs.readFileSync(spanishpath, 'utf8');
   const searchText = fs.readFileSync(searchpath, 'utf8');
-  const importedText = fs.readFileSync(importedPath, 'utf8');
+  const importerText = fs.readFileSync(importerPath, 'utf8');
 
   const pkg = JSON.parse(packageText);
   const lock = JSON.parse(lockText);
@@ -99,7 +99,7 @@ function prepareRelease(rootDir, { check = false } = {}) {
   const updatedMigratorText = migratorText.replace(versionFieldPattern, `$1${version}$2`);
   const updatedSpanishText = spanishText.replace(versionFieldPattern, `$1${version}$2`);
   const updatedSearchText = searchText.replace(versionFieldPattern, `$1${version}$2`);
-  const updatedImportedText = replaceVersion(importedText);
+  const updatedImporterText = replaceVersion(importerText);
 
   const updatedPkg = JSON.parse(updatedPackageText);
   const updatedLock = JSON.parse(updatedLockText);
@@ -118,7 +118,7 @@ function prepareRelease(rootDir, { check = false } = {}) {
     fs.writeFileSync(migratorpath, updatedMigratorText, 'utf8');
     fs.writeFileSync(spanishpath, updatedSpanishText, 'utf8');
     fs.writeFileSync(searchpath, updatedSearchText, 'utf8');
-    fs.writeFileSync(importedPath, updatedImportedText, 'utf8');
+    fs.writeFileSync(importerPath, updatedImporterText, 'utf8');
     fs.writeFileSync(packagePath, updatedPackageText, 'utf8');
     fs.writeFileSync(lockPath, updatedLockText, 'utf8');
     fs.writeFileSync(changelogPath, updatedChangelogText, 'utf8');

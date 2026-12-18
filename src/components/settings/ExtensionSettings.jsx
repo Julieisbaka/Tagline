@@ -8,7 +8,7 @@ import SettingControl from './SettingControl.jsx';
 import SettingsGroup from './SettingsGroup.jsx';
 
 const PERMISSION_LABELS = {
-  editor: 'Read and edit the active note, selection, and visual editor',
+  editor: 'Read and edit the active JSON document and visual editor',
   'vault:read': 'Read notes in the open vault',
   'vault:write': 'Create and change notes in the open vault',
   settings: "Read and change only this extension's declared settings",
@@ -18,6 +18,7 @@ const PERMISSION_LABELS = {
   network: 'Make host-mediated HTTPS requests to reviewed hosts',
   secrets: 'Store and read OS-encrypted secrets such as API keys',
   api: 'Share versioned JSON APIs with other approved extensions',
+  files: 'Read or save files selected in a system dialog',
 };
 
 function ExtensionSettingsForm({ item, extensions }) {
