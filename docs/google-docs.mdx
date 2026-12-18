@@ -13,7 +13,7 @@ description: "Connect Tagline to Google Docs with direct sign-in or a carefully 
 2. Select **Connect Google account**. Tagline opens Google authorization in your system browser.
 3. Choose the account you intend to use and grant email and per-file Drive access.
 4. Return to Tagline and confirm the account shown in the native connection dialog. A pending sign-in can be canceled; an unfinished sign-in times out after three minutes.
-5. Select the connection before uploading, or choose it under **Destination Google account** in the note export dialog.
+5. Select the connection in Settings before uploading a file.
 
 This method needs no webhook URL, API key, or shared secret. Tagline uploads directly to Google's Drive API and creates a new document in My Drive.
 
@@ -50,13 +50,14 @@ For direct sign-in, connect again and choose another account. Reconnecting the s
 
 For the webhook method, create a separate Apps Script deployment and secret for each account. Use a separate browser profile, or a private window signed in only to the intended account, while creating and authorizing each deployment. The account selected later in the browser does not change the destination: **Execute as: Me** runs as the account that deployed the script.
 
-Tagline shows the verified email for each saved connection. Select a connection before upload. If multiple verified connections exist, the export dialog does not silently choose one. The confirmation names the destination account and deployment. Before sending document content, Tagline checks the account again; webhooks include an `expectedAccount` value which the script verifies before creating a document.
+Tagline shows the verified email for each saved connection. Select a connection before upload. The confirmation names the destination account and deployment. Before sending content, Tagline checks the account again; webhooks verify the `expectedAccount` value before creating a document.
 
 **Open Google Doc** uses the account from the completed upload, even if you later switch connections. Google may still ask you to sign in or choose an account; a dedicated browser profile can avoid opening the wrong session.
 
 ## Send documents {#send-documents}
 
 - For an existing file, open **Settings &gt; Integrations &gt; Google Docs / Drive** and choose **Upload DOCX or HTML...**. Supported extensions are `.docx`, `.html`, and `.htm`; the unencoded file-size limit is 5 MiB.
+- To send a Tagline note, first [export it as HTML](/importing-and-exporting#export), then upload that file.
 - Review the document name and destination in the native confirmation dialog. A successful creation shows the new document title and destination account, with an **Open Google Doc** button. The internal HTTP status code is recorded in diagnostic logs instead of being shown in the confirmation.
 
 Both connection methods create a new Google Doc. They do not overwrite existing documents or change their sharing permissions. With a webhook destination folder, its existing permissions may be inherited.

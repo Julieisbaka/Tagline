@@ -1,12 +1,11 @@
-# Imported
+# Importer
 
-Imported is a core extension for importing DOCX and text-based PDF files directly into
-`.tagdoc` JSON documents. Enable it under Settings > Extensions and use **Import document**.
-The source file is never modified. No Markdown intermediate or external converter is used.
+Importer is a core extension for importing DOCX and text-based PDF files into `.tagdoc`
+documents and exporting HTML. Enable it under Settings > Extensions and use **Import document**
+or **Export**. Import does not modify the source file.
 
-It uses the ordinary `api` permission and the same sandbox and limits as any other
-extension. The app supplies only the bytes of a user-selected file; the extension has
-no filesystem, network, editor, or vault permissions.
+It runs in the extension sandbox and uses `files` for user-selected files, `editor` to
+read the active document, `vault:write` to create notes, and `ui` for its dialog.
 
 DOCX supports paragraphs, headings, common inline formatting, hyperlinks, lists, and
 tables. Tracked changes use the accepted state. Footnotes and endnotes are appended as

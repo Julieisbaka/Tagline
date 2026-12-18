@@ -1,24 +1,23 @@
 ---
-title: "Import and export"
+title: "Importer"
 description: "Import DOCX and PDF files directly into Tagline JSON documents, and export notes to standalone HTML."
 ---
 
 ## Choose a format {#requirements}
 
-The **Importer** core extension imports DOCX and text-based PDF files directly into
-`.tagdoc` JSON documents. No intermediate Markdown or external converter is used.
-Markdown, ODT, RTF, HTML, and EPUB file import are not provided by Importer.
+The bundled **Importer** extension imports DOCX and text-based PDF files into
+`.tagdoc` documents and exports Tagline documents as HTML.
 
 Import creates a new note without changing the source file. Export creates a separate
 output, not a live synchronization. Keep original files and independent backups.
 
-## Enable Importer {#importer}
+## Enable Importer {#imported}
 
-Importer is bundled and enabled by default. Manage it in **Settings &gt; Extensions**.
-Its ordinary `api` permission must be allowed. Like any extension, it runs in the sandbox
-without filesystem or network access. The app passes only the selected file's bytes to
-the enabled provider. Missing or ambiguous providers produce an explicit error; there
-is no special first-party fallback.
+### Managing the extension {#importer}
+
+Importer is enabled by default. Manage it in **Settings &gt; Extensions &gt; Core Plugins**.
+It requests `files`, `ui`, `editor`, `vault:write`, and `api` permissions and runs in
+the extension sandbox. File access is limited to files selected through system dialogs.
 
 ## Import a document {#import}
 
@@ -52,6 +51,5 @@ Copy the `.tagdoc` file separately to preserve all structured data.
 
 ## Review before sharing {#review}
 
-Conversion is not a lossless round trip. Wiki links become labels in exported
-documents and images are omitted. Compare citations, headings, highlights, and
+Conversion is not a lossless round trip. Compare citations, headings, highlights, and
 quotations with the original. Keep your original vault and [independent backups](/vaults-and-backups).

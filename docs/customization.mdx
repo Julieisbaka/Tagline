@@ -25,15 +25,16 @@ To install a community extension, open **Settings &gt; Extensions &gt; Browse ex
 
 Extensions can contribute commands, ribbon shortcuts, settings, themes, sidebar panels, and dialogs. Entry scripts run in a sandboxed worker through the supplied Tagline API; they do not have access to the app's DOM or Node.js. Review permissions and extension code before enabling an extension.
 
-Extensions that declare review-gated capabilities require approval of the current manifest before they can be enabled. If a reviewed manifest changes, its approval is invalidated and the extension remains disabled until reviewed again. See [Review before enabling](/extension-api#review) for details.
-
-See the [Extension API reference](/extension-api) for the manifest, permission model, JavaScript bridge, vault access, and UI contributions.
+Some capabilities require manifest approval. If reviewed fields change, review and enable
+the extension again. See the [Extension API](/extension-api#review) and
+[bundled core extensions](/index#core-extensions).
 
 Extensions can store encrypted credentials with the review-gated [`secrets` permission](/extension-api#secrets). To remove an extension's saved secrets, select **Clear stored secrets** on its card in **Settings &gt; Extensions**. Disabling the extension blocks access but does not delete its secrets.
 
 ## Schemas and examples {#formats}
 
-The repository includes JSON Schemas for speech flows, themes, extension manifests, the extension registry, and exported extension settings. Canvases follow the standard JSON Canvas format. Use the schemas to validate your files or enable editor completion, and see the demo extension for a working example.
+The repository includes schemas for flows, themes, extension manifests, and settings.
+Canvases follow the JSON Canvas format.
 
 - [JSON formats and schemas](/json-formats)
 - [First-party extensions](https://github.com/Julieisbaka/Tagline/tree/main/extensions)

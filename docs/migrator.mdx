@@ -1,0 +1,19 @@
+---
+title: "Migrator"
+description: "Convert legacy Markdown documents to Tagline JSON."
+---
+
+Migrator is a bundled extension. Manage it under **Settings &gt; Extensions &gt; Core Plugins**.
+
+1. Back up your vault and make sure its parent folder has room for a staging copy.
+2. Open the vault and run **Convert legacy documents to JSON** from the command palette.
+3. Review the proposed changes and confirm **Back up and apply**.
+4. Read the report at `.tagline/extensions/migrator/markdown-to-json.json` and review converted evidence.
+
+Migrator converts notes only when it can preserve their content and metadata safely. It
+leaves unsupported or ambiguous notes unchanged and records warnings for content needing
+review. It also updates supported references to converted files. Exact source bytes are
+retained under `.tagline/extensions/migrator/markdown-originals/`, and the original vault
+is kept as a sibling backup.
+
+See [vault backups and recovery](/vaults-and-backups#migration) for backup and migration details.

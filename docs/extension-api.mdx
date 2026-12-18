@@ -37,7 +37,7 @@ This example needs `ui` permission and a declared `welcome` webview. Entry evalu
 
 **Settings \> Extensions \> Browse extensions** lists community extensions from the [Tagline extension registry](https://github.com/Julieisbaka/Tagline/blob/main/extensions/registry.json). Tagline contacts GitHub only after you select **Browse registry**. Each card shows the name, version, authors, description, permissions, and network hosts read from the extension's `manifest.json`. Installed extensions show **Installed**, or **Update to vX** when the registry version differs.
 
-Installing resolves the listed ref to a commit, downloads only the files in that folder, checks every file against its Git blob hash, then uses the same validation, size limits, and permission review as installing from a folder. Registry extensions are not reviewed by Tagline; install only extensions you trust.
+Tagline validates downloaded files and requests the same permission review as a local installation. Registry extensions are not reviewed by Tagline; install only extensions you trust.
 
 ### Submit an extension
 
@@ -56,7 +56,7 @@ Installing resolves the listed ref to a commit, downloads only the files in that
 
 Use `https://github.com/owner/repo` for the default branch root, or `https://github.com/owner/repo/tree/<ref>/<folder>` for a tag, branch, or commit and a subfolder. The ref cannot contain `/`. Pointing at a tag pins users to a reviewed release; pointing at a branch lets users update when you push. Each extension `id` may appear only once.
 
-The manifest's `sourceUrl` must point to the same repository, ref, and folder as its registry URL (owner and repository names are compared case-insensitively), so a registry entry cannot claim someone else's extension. A pull-request check validates `extensions/registry.json` against `schemas/extension-registry.schema.json`, then validates every listed manifest against `schemas/extension-manifest.schema.json` and Tagline's runtime rules. The app enforces the runtime rules and the `sourceUrl` match again when listing and installing.
+The manifest's `sourceUrl` must match the registry URL. Pull-request checks and the app validate registry entries and manifests.
 
 ## Review before enabling {#review}
 
@@ -69,14 +69,12 @@ Enabling an extension that declares any of these capabilities requires an explic
 - `network`
 - `secrets`
 - `api`
+- `files`
 
-Tagline computes a review signature from the manifest’s declared permissions (sorted), network hosts, and declared contributions — settings, ribbon items, status-bar items, context menus, file handlers, translations, languages, fonts, templates, panels, webviews, and dialogs — plus the manifest `version`, then derives a SHA-256 token from that value. Reloading extensions recomputes the token and compares it with the stored approval. Changing any reviewed field invalidates the approval; for example, adding `network`, `secrets`, or `api`, changing `networkHosts`, changing a declared setting, editing a dialog declaration, or bumping `version` requires a new review.
-
-Only **Settings \> Extensions** can enable or approve an extension, and enabling requires the token for its current manifest. A missing or stale token is rejected with “Extension permissions or settings changed. Reload and review before enabling.” After a successful enable, the approval signature is stored in `extensionReviews` in the app's `config.json`. On every launch and reload, Tagline scans each manifest and checks its stored approval again.
-
-If an approval no longer matches, the extension is treated as disabled: its host does not start, its commands are unavailable, and its selectable themes fall back to the default palette until you review and enable it again. Extensions that declare a gated capability but have no stored approval—including extensions installed before reviews were introduced—also need review. The native menu can open **Settings \> Extensions** only; it cannot enable or approve an extension.
-
-An extension declaring `network` must also declare `networkHosts`, a list of exact lowercase hostnames. Tagline includes this list in the review signature and shows it in **Settings \> Extensions**. Review the requested hosts before approving the extension.
+Review and enable extensions in **Settings \> Extensions**. Changes to reviewed manifest
+fields, including permissions, contributions, network hosts, and version, require a
+fresh approval. Until then, the extension is disabled. Extensions using `network` must
+declare their exact hostnames in `networkHosts`; review these before enabling.
 
 ## A minimal command extension {#minimal}
 
@@ -178,7 +176,7 @@ The new locale becomes available in **Settings \> Appearance \> Language** while
 | `sourceUrl`                                                         | Optional HTTPS URL (up to 2,048 characters), without embedded credentials. It appears on the extension card as a link to the source or project page.                                                                                                                                                                                                |
 | `engines.tagline`                                                   | Optional semver range declaring compatible Tagline versions. Incompatible extensions are reported in Settings and cannot run until updated or explicitly force-enabled there with a warning confirmation.                                                                                                                                           |
 | `main`                                                              | Relative path to a `.js` file when commands or script contributions are used; optional for extensions with only declarative assets.                                                                                                                                                                                                                 |
-| `permissions`                                                       | Optional array of `editor`, `editor:active-note`, `settings`, `vault:read`, `vault:write`, `events`, `ui`, `network`, or `secrets`. Defaults to `[]`.                                                                                                                                                                                               |
+| `permissions`                                                       | Optional array of `editor`, `editor:active-note`, `settings`, `vault:read`, `vault:write`, `events`, `ui`, `network`, `secrets`, `api`, or `files`. Defaults to `[]`.                                                                                                                                                                               |
 | `networkHosts`                                                      | Required when `permissions` includes `network`. List the exact lowercase hostnames the extension needs; the list is reviewed and included in the approval signature.                                                                                                                                                                                |
 | `contributes.commands`                                              | Up to {/* TAGLINE:LIMIT:extensionCommands */}50{/* /TAGLINE */} declarations; each has a unique ID and nonblank title (up to 80 characters). Requires `main`.                                                                                                                                                                                       |
 | `contributes.themes`                                                | Up to 20 relative `.json` paths.                                                                                                                                                                                                                                                                                                                    |
@@ -186,7 +184,7 @@ The new locale becomes available in **Settings \> Appearance \> Language** while
 | `contributes.translations`                                          | Optional locale-to-file map such as `{ "en": "locales/en.json", "de": "locales/de.json" }`. Keys use lowercase BCP 47-style locale IDs. Each file is a flat JSON map of string keys to translations; keys are isolated by extension ID. Use `tagline.i18n.t(key, values)` in the extension script.                                                  |
 | `contributes.languages`                                             | Optional list of up to 32 wholly new languages, each as `{ "id": "de", "name": "Deutsch", "file": "locales/de.json" }`. The locale ID must be new and lowercase; it cannot duplicate a built-in language or use the same file as `contributes.translations`. New languages appear in the app Language setting and make the matching catalog active. |
 | `contributes.fonts`                                                 | Up to 20 `{ family, file, license, source?, weight?, style? }` entries for bundled `.woff2`, `.woff`, `.ttf`, or `.otf` files. License is required; HTTPS source URL is optional. Families appear in the font-family setting while enabled.                                                                                                         |
-| `contributes.templates`                                             | Up to 50 `{ id, title, file }` `.tagdoc` or legacy Markdown assets.                                                                                                                                                                                                                                                                                 |
+| `contributes.templates`                                             | Up to 50 `{ id, title, file }` `.tagdoc` assets.                                                                                                                                                                                                                                                                                                    |
 | `contributes.settings`                                              | Up to {/* TAGLINE:LIMIT:extensionSettings */}32{/* /TAGLINE */} typed settings; requires `settings` permission.                                                                                                                                                                                                                                     |
 | `contributes.panels`, `contributes.webviews`, `contributes.dialogs` | Up to 10 `{ id, title }` declarations each; require `ui` permission and `main`. Panels support an optional `icon`, `placement` (`right-panel`, `sidebar-bottom`, or `editor-side`), `persistVisibility`, and `when`. Dialogs support `size` (`small`, `medium`, `large`) and `dismissOnBackdrop`.                                                   |
 | `contributes.ribbonItems`                                           | Up to 10 `{ id, title, icon, command }` shortcuts; requires `ui` and a declared command. Unknown icon names use the file icon.                                                                                                                                                                                                                      |
@@ -194,7 +192,7 @@ The new locale becomes available in **Settings \> Appearance \> Language** while
 | `contributes.contextMenus`                                          | Up to 50 `{ id, title, context, command }` actions for `editor`, `file-explorer`, `tab`, `canvas`, or `flow`; require `ui` and a declared command.                                                                                                                                                                                                  |
 | `contributes.fileHandlers`                                          | Up to 20 explicit “Open with” actions for `.tagdoc`, `.md`, `.flow`, or `.canvas`. Priority (0–100) only orders matching handlers; native open behavior is unchanged.                                                                                                                                                                               |
 
-Contribution IDs use the extension-ID character rules. Paths must remain inside the extension folder; absolute paths, traversal, and symlinks resolving outside it are rejected. Default file limits are 1 MiB for scripts and 64 KiB per contributed theme. Translation catalogs are limited to 256 KiB each; fonts to 10 MiB each and 20 MiB in total; templates to 1 MiB each and 4 MiB in total. These declarative assets need no permissions and are removed from the app when the extension is disabled. The aggregate JSON size of theme files loaded from one extension is limited to {/* TAGLINE:LIMIT:themePreviewBytes */}524,288{/* /TAGLINE */} bytes by default; this **Theme preview bytes** limit can be adjusted from {/* TAGLINE:LIMIT:themePreviewBytes.min */}1,024{/* /TAGLINE */} to {/* TAGLINE:LIMIT:themePreviewBytes.max */}4,194,304{/* /TAGLINE */} bytes. Per-file limits apply independently. Limits are adjustable within fixed bounds in **Settings \> Advanced settings \> Theme and extension limits**.
+Contribution IDs use the extension-ID character rules. Paths must remain inside the extension folder. Declarative assets are removed from the app when the extension is disabled. The default script limit is {/* TAGLINE:LIMIT:extensionSourceBytes */}4,194,304{/* /TAGLINE */} bytes; configurable limits appear under **Settings \> Advanced settings \> Theme and extension limits**.
 
 Invalid manifests and load failures are shown in extension settings. A script must finish initialization within 10 seconds. See the [JSON formats guide](/json-formats) for schema validation and editor completion.
 
@@ -209,12 +207,13 @@ Invalid manifests and load failures are shown in extension settings. A script mu
 | `vault:write`        | Create, replace, rename, trash, and flush `.tagdoc`, `.flow`, and `.canvas` notes. JSON documents are schema-validated. Append and compare-and-swap also require `vault:read`.                                              |
 | `events`             | Subscribe to application events (plus each event's data permission) and namespaced custom events; emit events only in this extension's namespace.                                                                           |
 | `ui`                 | Display declared status items, ribbon shortcuts, panels, and webviews; add context-menu/file-handler actions and exchange surface messages.                                                                                 |
-| `network`            | Use `tagline.network.fetch()` and `fetchToFile()` for host-mediated HTTPS `GET`/`POST` requests to hosts declared in `networkHosts`, plus `authorize()` and `cancelAuthorization()` for loopback OAuth authorization flows. |
+| `network`            | Make host-mediated HTTPS requests to declared hosts and use loopback OAuth authorization. See [Network API](#network).                                                                                                  |
 | `secrets`            | Read, store, check, and delete OS-encrypted secret strings scoped to this extension ID. Requires review; see [Encrypted secrets](#secrets).                                                                                 |
 | `api`                | Export and call versioned JSON APIs between extensions. Both extensions must declare and receive approval for `api`; see [Inter-extension APIs](#extension-apis).                                                           |
+| `files`              | Read a file or save text through a system dialog chosen by the user; see [Selected files](#selected-files).                                                                                                                |
 | None                 | Register declared commands, notify the user, use private extension storage, and contribute JSON themes.                                                                                                                     |
 
-Undeclared permission checks reject API calls. For every network request, the main process rechecks that the extension is enabled and its manifest still declares the permission and requested host. Requests reject local or private DNS results, embedded URL credentials, non-HTTPS schemes, non-default ports, cookies, automatic redirects, and compressed responses. Requests are limited to 20 per second and request bodies of 5,000,000 bytes; see [Network API](#network) for response and timeout limits. The extension worker and webviews have no direct network access. Extensions also have no direct Node.js, Electron API, application DOM, profile storage, or arbitrary filesystem access. See [Review before enabling](#review) for the manifest approval required for gated capabilities.
+Calls require declared and allowed permissions. Workers and webviews have no direct network, Node.js, Electron, application DOM, or arbitrary filesystem access. See [Network API](#network) for request restrictions and [Review before enabling](#review) for approval.
 
 - Workers keep synchronous extension loops off the application UI thread. A supervisor stops a worker that misses heartbeats for 5 seconds; startup has a 10-second deadline.
 - More than {/* TAGLINE:LIMIT:extensionMessagesPerSecond */}200{/* /TAGLINE */} messages in a rolling second stops an extension. At most {/* TAGLINE:LIMIT:extensionPendingCalls */}32{/* /TAGLINE */} bridge calls may be pending, and each extension may register up to {/* TAGLINE:LIMIT:extensionWatches */}32{/* /TAGLINE */} vault watches and {/* TAGLINE:LIMIT:extensionWatches */}32{/* /TAGLINE */} active-note listeners.
@@ -272,7 +271,8 @@ await tagline.network.cancelAuthorization();
 
 ## Commands and editor {#commands-editor}
 
-Bridge methods return promises. Command handlers receive no arguments and expose no return value to the host.
+Bridge calls return promises. Context-menu and file-handler commands receive context;
+other command handlers are called without it. Command return values are not used by the host.
 
 ```js
 await tagline.commands.register(id, handler);
@@ -452,7 +452,7 @@ const image = await tagline.extension.readFile('assets/icon.png', 'base64');
 
 ### Theme-aware UI kit
 
-Panels, dialogs, and webviews receive app colors, fonts, selection colors, and a shared control stylesheet. `taglineUI` uses the same UI-kit implementation as the app's React controls, including its import and export dialogs. No app DOM or module access is granted. Prefer `taglineUI` factories to hardcoded colors:
+Panels, dialogs, and webviews receive app colors, fonts, and a shared control stylesheet. They cannot access the app DOM or modules. Prefer `taglineUI` factories to hardcoded colors:
 
 ```js
 const ui = taglineUI;
@@ -521,11 +521,10 @@ const templateText = await tagline.helpers.templates.read(templatePaths[0]);
 const filledDocument = await tagline.helpers.templates.fillDocument(templateText, 'Energy');
 ```
 
-- **Markdown:** `toText`, `frontmatter`, `slugify`, `outline`, `extractLinks`, and `resolveLink(target, paths)`. Frontmatter returns `{ data, body, prefix }`; invalid YAML rejects. Outline line numbers are zero-based and include frontmatter lines.
-- **Tagline documents:** `document.parse`, `serialize`, `text`, `outline`, `links`, `stats`, and `spokenText(source, scope)` operate on validated `.tagdoc` JSON. Scope is `full` or `evidence`; outline positions are ProseMirror positions, not JSON line numbers.
-- **Cards and speech:** `cards.getAt`, `cards.stats`, `cards.spokenEvidence`, `cards.formatDuration`, `speech.analyze`, and `speech.estimate(text, wordsPerMinute = 250)`.
-- **Other helpers:** `templates.fill`, `citations.create`, `search.fuzzyScore`, `countdown.remainingAt`, `language.system`/`initial`, `keybindings.valid`/`display`, and layout normalization/movement helpers.
-- **Structured data:** canvas and flow parse/serialize/create helpers; folder path normalization; frontmatter helpers; calendar date/grid helpers; vault path/index/link helpers; and NLI premise, hypothesis, and label helpers.
+`document.parse`, `serialize`, `text`, `outline`, `links`, `stats`, and
+`spokenText(source, scope)` operate on validated `.tagdoc` JSON. Scope is `full` or
+`evidence`; outline positions are ProseMirror positions, not JSON line numbers.
+Markdown outline line numbers are zero-based and include frontmatter.
 
 | Namespace                                        | Pure helper methods                                                                                                                                                                                                                                               |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -554,7 +553,7 @@ within that document and are not source line numbers.
 
 ### Expanded helper surface
 
-Every pure utility in `src/lib` is also available through `tagline.helpers` without a permission. In addition to the namespaces and methods above, the bridge exposes:
+The bridge also exposes these helpers without a permission:
 
 | Namespace     | Helpers                                                                                                                                                                                             |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -571,7 +570,7 @@ Every pure utility in `src/lib` is also available through `tagline.helpers` with
 | `vault`       | `isJson(path)`, `isTagDocument(path)`.                                                                                                                                                              |
 | `canvas`      | `empty()`.                                                                                                                                                                                          |
 
-Existing `path`, `calendar`, `flow`, `flowCells`, `folders`, `markdown`, `templates`, `speech`, `readTime`, and other `vault`, `canvas`, and `citations` helpers are unchanged. Inputs are validated and bounded: text up to 100,000 characters, documents up to 10,000 entries, search limits from 1 to 1,000, and keybinding platforms limited to `darwin`, `win32`, and `linux`.
+Inputs are validated and bounded: text up to 100,000 characters, documents up to 10,000 entries, search limits from 1 to 1,000, and keybinding platforms limited to `darwin`, `win32`, and `linux`.
 
 `tagline.helpers.createDisposables()` is synchronous. Add unsubscribe functions with `add`, then call `dispose()`; it clears the group and surfaces disposal failures.
 

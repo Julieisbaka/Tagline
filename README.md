@@ -6,8 +6,8 @@ A local-first workspace for debate research, structured `.tagdoc` evidence, and 
 speech grids. Includes visual/source editing, citations, search, revision
 history, speech tools, and more.
 
-Vaults are ordinary folders. HTML export and Google Docs transfer are built in;
-the bundled **Importer** extension imports DOCX and text-based PDF files directly into JSON documents.
+Vaults are ordinary folders. The bundled **Importer** extension imports DOCX and text-based
+PDF files and exports HTML. Google Docs transfer is available as an integration.
 
 ## Get Tagline
 

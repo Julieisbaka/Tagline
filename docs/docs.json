@@ -31,9 +31,17 @@
         ]
       },
       {
-        "group": "Connect and customize",
+        "group": "Core extensions",
         "pages": [
           "importing-and-exporting",
+          "migrator",
+          "scholarly-search",
+          "tagline-spanish"
+        ]
+      },
+      {
+        "group": "Connect and customize",
+        "pages": [
           "google-docs",
           "integrations",
           "customization"

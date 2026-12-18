@@ -189,6 +189,21 @@ test('Mintlify preserves legacy guide URLs and section anchors', () => {
   }
 });
 
+test('bundled extension guides have their own navigation section', () => {
+  const config = JSON.parse(fs.readFileSync(path.join(rootDir, 'docs', 'docs.json'), 'utf8'));
+  const group = config.navigation.groups.find((item) => item.group === 'Core extensions');
+  assert.ok(group);
+  assert.deepEqual(group.pages, [
+    'importing-and-exporting',
+    'migrator',
+    'scholarly-search',
+    'tagline-spanish',
+  ]);
+  for (const page of group.pages) {
+    assert.ok(fs.existsSync(path.join(rootDir, 'docs', `${page}.mdx`)), page);
+  }
+});
+
 test('website and repository documentation links target existing Mintlify pages and anchors', () => {
   const config = JSON.parse(fs.readFileSync(path.join(rootDir, 'docs', 'docs.json'), 'utf8'));
   const pages = new Set(config.navigation.groups.flatMap((group) => group.pages));
