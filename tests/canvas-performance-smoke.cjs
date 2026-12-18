@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { tagdoc, heading, paragraph } = require('./helpers/tagdoc.cjs');
 
 if (!process.versions.electron) {
   process.exitCode = require('./helpers/smoke.cjs').runSmoke({
@@ -36,7 +37,7 @@ const nodes = Array.from({ length: 300 }, (_, index) => ({
 nodes.push({
   id: 'file',
   type: 'file',
-  file: 'Evidence.md',
+  file: 'Evidence.tagdoc',
   x: 320,
   y: 0,
   width: 280,
@@ -48,7 +49,10 @@ const edges = nodes.slice(1).map((node, index) => ({
   toNode: node.id,
 }));
 fs.writeFileSync(path.join(vault, 'Large.canvas'), JSON.stringify({ nodes, edges }));
-fs.writeFileSync(path.join(vault, 'Evidence.md'), '# Evidence\n\nOriginal evidence');
+fs.writeFileSync(
+  path.join(vault, 'Evidence.tagdoc'),
+  tagdoc([heading('Evidence'), paragraph('Original evidence')])
+);
 fs.writeFileSync(
   path.join(profile, 'config.json'),
   JSON.stringify({ lastVault: vault, modelAutoload: false })
@@ -145,7 +149,11 @@ app.on('browser-window-created', (_event, win) => {
         78,
         'cancellation never saves an unfinished gesture'
       );
-      await js("window.api.write('Evidence.md', '# Evidence\\n\\nUpdated evidence')");
+      await js(`(async () => {
+        const document = JSON.parse(await window.api.read('Evidence.tagdoc'));
+        document.content.content[1].content[0].text = 'Updated evidence';
+        await window.api.write('Evidence.tagdoc', JSON.stringify(document));
+      })()`);
       await js("document.querySelector('.sidebar-header [aria-label=Refresh]').click()");
       await wait(
         "document.querySelector('[data-node-id=file] .canvas-node-preview')?.textContent.includes('Updated evidence')"

@@ -11,6 +11,7 @@ const { app, BrowserWindow } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+const { tagdoc, heading } = require('./helpers/tagdoc.cjs');
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 (async () => {
@@ -24,7 +25,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     JSON.stringify({ version: require('../electron/vaultMigrations.cjs').migrations.length })
   );
   await fs.mkdir(profile);
-  await fs.writeFile(path.join(vault, 'Note.md'), '# Note\n');
+  await fs.writeFile(path.join(vault, 'Note.tagdoc'), tagdoc([heading('Note')]));
   await fs.writeFile(
     path.join(profile, 'config.json'),
     JSON.stringify({ lastVault: vault, modelAutoload: false })

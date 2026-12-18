@@ -13,6 +13,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
+const { tagdoc, heading, paragraph, text } = require('./helpers/tagdoc.cjs');
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 (async () => {
@@ -36,7 +37,12 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     JSON.stringify({ version: require('../electron/vaultMigrations.cjs').migrations.length })
   );
   await fs.mkdir(otherVault);
-  await fs.writeFile(path.join(otherVault, 'Other.md'), '# Second vault note\n');
+  await fs.mkdir(path.join(otherVault, '.tagline'));
+  await fs.writeFile(
+    path.join(otherVault, '.tagline', 'vault.json'),
+    JSON.stringify({ version: require('../electron/vaultMigrations.cjs').migrations.length })
+  );
+  await fs.writeFile(path.join(otherVault, 'Other.tagdoc'), tagdoc([heading('Second vault note')]));
   dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [otherVault] });
   const flow = JSON.stringify({
     version: 1,
@@ -47,8 +53,21 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   await fs.writeFile(cold, flow);
   await fs.writeFile(warm, flow);
   await fs.writeFile(
-    path.join(vault, 'Card.md'),
-    '#### A card\n\n**Smith 2024**\n\nSome evidence words.\n'
+    path.join(vault, 'Card.tagdoc'),
+    tagdoc([
+      {
+        type: 'card',
+        content: [
+          heading('A card', 4),
+          {
+            type: 'citation',
+            attrs: { author: 'Smith', year: '2024' },
+            content: [text('Smith 2024')],
+          },
+          paragraph('Some evidence words.'),
+        ],
+      },
+    ])
   );
   await fs.writeFile(path.join(profile, 'config.json'), JSON.stringify({ modelAutoload: false }));
   process.argv.push(cold);
@@ -116,7 +135,8 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
             url
           );
         });
-        await click('.note-actions button', 'Create citation');
+        await key('P', [primary]);
+        await click('.palette-item span', 'Create citation');
         await wait("!!document.querySelector('.citation-dialog [name=author]')");
         await js(`(() => {
           for (const [selector,value] of [['[name=author]','Manual Author'],['[aria-label="Article URL"]','https://www.reuters.com/world/story-2024-01-20/']]) {
@@ -206,10 +226,23 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         );
         console.log('PASS: shortcut editing validates conflicts and retains remapped keys.');
         await click('.settings button', 'Done');
+        await new Promise((resolve) => {
+          wc.once('did-finish-load', resolve);
+          wc.reload();
+        });
+        await wait("!!document.querySelector('.ribbon')");
         await click('.tree-item', 'Card');
         await wait("!!document.querySelector('.visual-document')");
-        await js("document.querySelector('.visual-document').focus()");
-        await key('A', [primary]);
+        await js(`(() => {
+          document.querySelector('.visual-document').focus();
+          const text = document.querySelector('.visual-document [data-tagline-card] p').firstChild;
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          const selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+        })()`);
+        await delay(150);
         await key('L', [primary, 'shift']);
         await wait("!!document.querySelector('.visual-document mark')");
         await js("document.querySelector('.visual-document').focus()");
@@ -219,28 +252,14 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         await wait("!!document.querySelector('.visual-find')");
         await key('Escape');
         await wait("!document.querySelector('.visual-find')");
-        // Source mode uses the same remapped key.
-        await js(
-          "const select=document.querySelector('.note-actions select'); select.value='edit'; select.dispatchEvent(new Event('change',{bubbles:true}))"
-        );
-        await wait("!!document.querySelector('.cm-content')");
-        await js("document.querySelector('.cm-content').focus()");
-        const before = await js("document.querySelector('.cm-content').textContent");
-        await key('A', [primary]);
-        await key('L', [primary, 'shift']);
-        await wait("document.querySelector('.cm-content')?.textContent.startsWith('==')");
-        assert.notEqual(await js("document.querySelector('.cm-content').textContent"), before);
-        await key('L', [primary, 'shift']);
-        assert.equal(await js("document.querySelector('.cm-content').textContent"), before);
-        await js("document.querySelector('.cm-content').focus()");
-        await key('F', [primary]);
-        assert.equal(await js("!!document.querySelector('.visual-find')"), false);
-        await key('K', [primary, 'shift']);
-        await wait("!!document.querySelector('.visual-find')");
-        await key('Escape');
-        await wait("!document.querySelector('.visual-find')");
+        await js("document.querySelector('.visual-document').focus()");
+        await key('Z', [primary]);
+        await wait("!document.querySelector('.visual-document mark')");
+        await key('Z', [primary, 'shift']);
+        await wait("!!document.querySelector('.visual-document mark')");
+        await wait("!!document.querySelector('.tab-save-status.saved')");
         // Main-process menu labels update and removing a key survives a renderer reload.
-        console.log('PASS: source and visual editors share remapped shortcuts.');
+        console.log('PASS: structured editor shortcuts support highlighting, find, and undo/redo.');
         await js("document.querySelector('.ribbon button:last-child').click()");
         await click('.settings-sidebar button', 'Keyboard shortcuts');
         await js(
@@ -264,7 +283,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         await js("document.querySelector('.vault-switch').click()");
         await wait("!!document.querySelector('.vault-manager-dialog')");
         await click('.vault-manager-dialog button', 'Add existing or create vault…');
-        await wait('!!document.querySelector(\'.tree-item[title="Other.md"]\')');
+        await wait('!!document.querySelector(\'.tree-item[title="Other.tagdoc"]\')');
         assert.equal((await js('window.api.listRecentVaults()')).length, 2);
         await js("document.querySelector('.vault-switch').click()");
         await wait("!!document.querySelector('.vault-manager-dialog')");
@@ -318,7 +337,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         app.emit('open-file', { preventDefault() {} }, cold);
         await wait("document.querySelector('.note-title')?.value === 'Cold'");
         console.log(
-          'PASS: citation autofill/preservation, settings layout/file styling, shortcut recording/conflicts/persistence, both editors, cold .flow launch, real second-instance handoff and Finder event.'
+          'PASS: citation autofill/preservation, settings layout/file styling, shortcut recording/conflicts/persistence, structured editing, cold .flow launch, real second-instance handoff and Finder event.'
         );
         app.exit(0);
       } catch (error) {
