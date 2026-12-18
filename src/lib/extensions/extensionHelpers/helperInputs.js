@@ -186,7 +186,7 @@ export function requireIds(value) {
 }
 
 /**
- * Validate and bound caller-supplied path-to-Markdown content.
+ * Validate and bound caller-supplied path-to-document content.
  * @param {*} value
  * @returns {Record<string,string>}
  */

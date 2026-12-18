@@ -2,6 +2,7 @@ const { Worker } = require('node:worker_threads');
 const path = require('node:path');
 const os = require('node:os');
 const assert = require('node:assert/strict');
+const { tagdoc } = require('./helpers/tagdoc.cjs');
 
 const storage = process.env.TAGLINE_MODEL_CACHE || path.join(os.homedir(), '.tagline-test-models');
 let worker;
@@ -36,15 +37,20 @@ const request = (message) =>
     pending.set(id, { resolve, reject });
     worker.postMessage({ ...message, id });
   });
-const documents = {
-  'grid.md':
-    'The electric grid distributes energy to households. Wind and solar power need upgrades to transmission infrastructure.',
-  'politics.md': 'Congress will debate the president political capital and election strategy.',
-  'food.md': 'A recipe for chocolate brownies uses butter sugar flour and eggs.',
+const notes = {
+  'grid.tagdoc': tagdoc(
+    'The electric grid distributes energy to households. Wind and solar power need upgrades to transmission infrastructure.'
+  ),
+  'politics.tagdoc': tagdoc(
+    'Congress will debate the president political capital and election strategy.'
+  ),
+  'food.tagdoc': tagdoc('A recipe for chocolate brownies uses butter sugar flour and eggs.'),
 };
 
 (async () => {
   try {
+    const { filterSearchDocuments } = await import('../src/lib/search/search.js');
+    const documents = filterSearchDocuments(notes, { tags: {} }, '');
     await request({ type: 'download' }); // Explicit public, keyless download; cached on subsequent runs.
     await worker.terminate();
     startWorker(); // A fresh process must be able to load the cache without remote access.
@@ -54,15 +60,15 @@ const documents = {
       query: 'renewable electricity and power networks',
       documents,
     });
-    assert.equal(result[0].path, 'grid.md');
+    assert.equal(result[0].path, 'grid.tagdoc');
     assert.ok(
       result[0].score > result[1].score + 0.2,
       'Relevant evidence should beat the distractor by > 0.2'
     );
     const changed = {
       ...documents,
-      'grid.md': documents['food.md'],
-      'food.md': documents['grid.md'],
+      'grid.tagdoc': documents['food.tagdoc'],
+      'food.tagdoc': documents['grid.tagdoc'],
     };
     const refreshed = await request({
       type: 'search',
@@ -70,7 +76,11 @@ const documents = {
       query: 'renewable electricity and power networks',
       documents: changed,
     });
-    assert.equal(refreshed[0].path, 'food.md', 'Editing documents must invalidate stale vectors');
+    assert.equal(
+      refreshed[0].path,
+      'food.tagdoc',
+      'Editing documents must invalidate stale vectors'
+    );
     console.log('PASS: public download, local inference, semantic ranking, cache invalidation.');
     console.log(`Reusable model cache: ${storage}`);
   } catch (e) {

@@ -97,14 +97,6 @@ export function parseQuery(query) {
   };
 }
 
-/**
- * Filter Markdown documents by parsed tag and phrase constraints.
- * This function checks each document in the vault against the specified tag filters and quoted phrases, returning only those that match all criteria.
- * @param {object} contents - An object mapping file paths to their Markdown content.
- * @param {object} index - An index object containing precomputed tag mappings.
- * @param {string} query - The raw search query input by the user.
- * @returns {object} - An object containing only the documents that satisfy the tag and phrase constraints.
- */
 function canvasText(content) {
   try {
     const canvas = parseCanvas(content);
@@ -175,6 +167,7 @@ const headingLabels = (path, content) =>
       )
     : new Map();
 
+/** Return searchable document text matching the query's tag and phrase constraints. */
 export function filterSearchDocuments(contents, index, query) {
   const parsed = parseQuery(query);
   return Object.fromEntries(
@@ -382,7 +375,7 @@ function rankDocuments(documents, alternatives, maxResults, matchAll) {
     .slice(0, maxResults);
 }
 
-/** Rank Markdown notes, preserving strict tags/phrases and recovering single-edit typos only on empty searches. */
+/** Rank vault documents with strict tag and phrase filters and single-edit typo recovery. */
 export function searchVault(
   contents,
   index,

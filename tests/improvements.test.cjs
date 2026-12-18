@@ -1,5 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { tagdoc, heading, paragraph } = require('./helpers/tagdoc.cjs');
 
 test('default settings keep source selection matching enabled', () => {
   const defaults = require('../src/lib/settings/defaultSettings.json');
@@ -40,13 +41,13 @@ test('JSON defaults define settings and independent file-extension labels', asyn
   assert.equal(defaults.customCssEnabled, false);
   assert.equal(defaults.customCss, '');
   for (const hideFlow of [false, true]) {
-    assert.equal(displayName('Folder/Note.md', hideFlow, false), 'Note');
-    assert.equal(displayName('Folder/Note.md', hideFlow, true), 'Note.md');
-    assert.equal(displayName('Folder/Note.MD', hideFlow, true), 'Note.MD');
+    assert.equal(displayName('Folder/Note.tagdoc', hideFlow, false), 'Note');
+    assert.equal(displayName('Folder/Note.tagdoc', hideFlow, true), 'Note');
+    assert.equal(displayName('Folder/Note.TAGDOC', hideFlow, true), 'Note');
   }
-  for (const showMarkdown of [false, true]) {
-    assert.equal(displayName('Folder/Round.flow', true, showMarkdown), 'Round');
-    assert.equal(displayName('Folder/Round.flow', false, showMarkdown), 'Round.flow');
+  for (const showExtension of [false, true]) {
+    assert.equal(displayName('Folder/Round.flow', true, showExtension), 'Round');
+    assert.equal(displayName('Folder/Round.flow', false, showExtension), 'Round.flow');
   }
   const fs = require('node:fs');
   const path = require('node:path');
@@ -212,23 +213,26 @@ test('document and section read times include only highlights and spoken citatio
 test('full text ranking favors titles and headings before limiting, respects phrases and tags', async () => {
   const { searchVault } = await import('../src/lib/search/search.js');
   const contents = {
-    'A.md': '# Other\n' + 'grid transmission text '.repeat(100),
-    'Grid.md': '# Grid\n## Transmission\nUseful evidence.',
-    'Phrase.md': '# Phrase\npolitical capital costs',
-    'Split.md': '# Split\npolitical other capital',
-    'Résumé.md': '# Résumé\nélectricité',
+    'A.tagdoc': tagdoc([heading('Other'), paragraph('grid transmission text '.repeat(100))]),
+    'Grid.tagdoc': tagdoc(
+      [heading('Grid'), heading('Transmission', 2), paragraph('Useful evidence.')],
+      { tags: ['aff'] }
+    ),
+    'Phrase.tagdoc': tagdoc([heading('Phrase'), paragraph('political capital costs')]),
+    'Split.tagdoc': tagdoc([heading('Split'), paragraph('political other capital')]),
+    'Résumé.tagdoc': tagdoc([heading('Résumé'), paragraph('électricité')]),
   };
-  const index = { tags: { aff: ['Grid.md'] } };
-  assert.equal(searchVault(contents, index, 'grid transmission', 1)[0].path, 'Grid.md');
+  const index = { tags: { aff: ['Grid.tagdoc'] } };
+  assert.equal(searchVault(contents, index, 'grid transmission', 1)[0].path, 'Grid.tagdoc');
   assert.deepEqual(
     searchVault(contents, index, '"political capital"').map((r) => r.path),
-    ['Phrase.md']
+    ['Phrase.tagdoc']
   );
   assert.deepEqual(
     searchVault(contents, index, 'tag:aff grid').map((r) => r.path),
-    ['Grid.md']
+    ['Grid.tagdoc']
   );
-  assert.equal(searchVault(contents, index, 'electricite')[0].path, 'Résumé.md');
+  assert.equal(searchVault(contents, index, 'electricite')[0].path, 'Résumé.tagdoc');
   assert.equal(searchVault(contents, index, '', 1).length, 0);
   const { lexicalAffinity } = require('../electron/embeddingMath.cjs');
   assert.equal(lexicalAffinity('grid grid infrastructure', 'Grid upgrades'), 0.5);
@@ -238,38 +242,39 @@ test('full text ranking favors titles and headings before limiting, respects phr
 
 test('folder normalization preserves existing paths and filenames without migrating folders', async () => {
   const { normalizeFolders, folderPaths } = await import('../src/lib/vault/folderPaths.js');
-  assert.equal(normalizeFolders('New Folder/A note.md', false), 'New_Folder/A note.md');
+  assert.equal(normalizeFolders('New Folder/A note.tagdoc', false), 'New_Folder/A note.tagdoc');
   assert.equal(
-    normalizeFolders('Old Folder/New Folder/A.md', false, ['Old Folder']),
-    'Old Folder/New_Folder/A.md'
+    normalizeFolders('Old Folder/New Folder/A.tagdoc', false, ['Old Folder']),
+    'Old Folder/New_Folder/A.tagdoc'
   );
   assert.equal(normalizeFolders('New Folder', true), 'New_Folder');
   const tree = [
     { type: 'folder', path: 'A B', children: [{ type: 'folder', path: 'A B/C D', children: [] }] },
   ];
   assert.equal(
-    normalizeFolders('A B/C D/Card name.md', false, folderPaths(tree)),
-    'A B/C D/Card name.md'
+    normalizeFolders('A B/C D/Card name.tagdoc', false, folderPaths(tree)),
+    'A B/C D/Card name.tagdoc'
   );
   assert.equal(
-    normalizeFolders('A B/C D/New Folder/Card name.md', false, folderPaths(tree)),
-    'A B/C D/New_Folder/Card name.md'
+    normalizeFolders('A B/C D/New Folder/Card name.tagdoc', false, folderPaths(tree)),
+    'A B/C D/New_Folder/Card name.tagdoc'
   );
 });
 
 test('ranking bounds heading boosts and favors exact words over substring noise', async () => {
   const { searchVault } = await import('../src/lib/search/search.js');
   const contents = {
-    'Grid.md': '# Grid\nTransmission evidence.',
-    'Spam.md': '## Grid transmission\n'.repeat(100),
-    'Exact.md': 'The grid matters.',
-    'Partial.md': 'Offgrid solutions matter.',
+    'Grid.tagdoc': tagdoc([heading('Grid'), paragraph('Transmission evidence.')]),
+    'Spam.tagdoc': tagdoc(Array.from({ length: 100 }, () => heading('Grid transmission', 2))),
+    'Exact.tagdoc': tagdoc('The grid matters.'),
+    'Partial.tagdoc': tagdoc('Offgrid solutions matter.'),
   };
   const index = { tags: {} };
-  assert.equal(searchVault(contents, index, 'grid transmission', 1)[0].path, 'Grid.md');
+  assert.equal(searchVault(contents, index, 'grid transmission', 1)[0].path, 'Grid.tagdoc');
   const ranks = searchVault(contents, index, 'grid');
   assert.ok(
-    ranks.findIndex((r) => r.path === 'Exact.md') < ranks.findIndex((r) => r.path === 'Partial.md')
+    ranks.findIndex((r) => r.path === 'Exact.tagdoc') <
+      ranks.findIndex((r) => r.path === 'Partial.tagdoc')
   );
   assert.deepEqual(searchVault(contents, index, 'grid grid'), ranks);
   assert.ok(ranks.every((r) => Number.isFinite(r.rank)));
@@ -359,7 +364,7 @@ test('platform: model autoload preference persists and semantic search forwards 
   await call('autoload', false);
   assert.equal(config.modelAutoload, false);
   assert.equal((await call('status')).ready, true);
-  await call('search', { query: 'grid', documents: { 'Grid.md': 'grid' }, maxResults: 1 });
+  await call('search', { query: 'grid', documents: { 'Grid.tagdoc': 'grid' }, maxResults: 1 });
   assert.equal(requests.at(-1).maxResults, 1);
   // Hybrid search forwards every searchable note type, including JSON notes.
   await call('search', {

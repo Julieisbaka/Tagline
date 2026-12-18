@@ -235,8 +235,7 @@ export default function FlowGrid({
           0,
           ...cells.map((cell) => {
             const style = getComputedStyle(cell);
-            // Markdown hides whitespace-only cells. Do not let invisible blank
-            // lines make the row jump when the textarea replaces its preview.
+            // Avoid resizing for invisible blank lines when editing an empty cell.
             if (cell instanceof HTMLTextAreaElement && !cell.value.trim()) {
               return parseFloat(style.minHeight) || 0;
             }

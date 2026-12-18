@@ -7,27 +7,30 @@ const { parseTaglineUri, uriArguments, noteUri } = require('../electron/uri.cjs'
 const { registerExtensions } = require('../electron/extensions.cjs');
 
 test('tagline:// links open vault notes and reject unsafe targets', () => {
-  assert.deepEqual(parseTaglineUri('tagline://note/Cases/Round%201.md#Plan%20A'), {
+  assert.deepEqual(parseTaglineUri('tagline://note/Cases/Round%201.tagdoc#Plan%20A'), {
     action: 'open',
-    path: 'Cases/Round 1.md',
+    path: 'Cases/Round 1.tagdoc',
     heading: 'Plan A',
   });
-  assert.equal(noteUri('Cases/Round 1.md', 'Plan A'), 'tagline://note/Cases/Round%201.md#Plan%20A');
+  assert.equal(
+    noteUri('Cases/Round 1.tagdoc', 'Plan A'),
+    'tagline://note/Cases/Round%201.tagdoc#Plan%20A'
+  );
   for (const bad of [
-    'tagline://note/a%2F..%2Fb.md',
-    'tagline://note/.hidden/a.md',
-    'tagline://note/C:/Windows/x.md',
-    'tagline://note/a%5Cb.md',
+    'tagline://note/a%2F..%2Fb.tagdoc',
+    'tagline://note/.hidden/a.tagdoc',
+    'tagline://note/C:/Windows/x.tagdoc',
+    'tagline://note/a%5Cb.tagdoc',
     'tagline://note/',
     'tagline://settings/x',
-    'https://note/a.md',
-    'tagline://user@note/a.md',
+    'https://note/a.tagdoc',
+    'tagline://user@note/a.tagdoc',
     'not a url',
   ]) {
     assert.equal(parseTaglineUri(bad), null, bad);
   }
-  assert.deepEqual(uriArguments(['app', '--x', 'TAGLINE://note/a.md', 'file.flow']), [
-    'TAGLINE://note/a.md',
+  assert.deepEqual(uriArguments(['app', '--x', 'TAGLINE://note/a.tagdoc', 'file.flow']), [
+    'TAGLINE://note/a.tagdoc',
   ]);
 });
 

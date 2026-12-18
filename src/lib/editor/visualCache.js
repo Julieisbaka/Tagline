@@ -34,36 +34,36 @@ export function configureVisualCache(entries, limit) {
 
 /**
  * Return a cloned cached visual document and promote it to most-recently-used.
- * @param {string} markdown - The markdown content used as the cache key.
+ * @param {string} source - The serialized document used as the cache key.
  * @returns {object|null} - The cloned cached visual document, or null if not found.
  */
-export function cachedDocument(markdown) {
-  const entry = cache.get(markdown);
+export function cachedDocument(source) {
+  const entry = cache.get(source);
   if (!entry) {
     return null;
   }
-  cache.delete(markdown);
-  cache.set(markdown, entry);
+  cache.delete(source);
+  cache.set(source, entry);
   return structuredClone(entry.json);
 }
 
 /**
  * Cache a cloned visual document if it fits current entry and character limits.
- * @param {string} markdown - The markdown content used as the cache key.
+ * @param {string} source - The serialized document used as the cache key.
  * @param {object} json - The visual document to cache.
  * @returns {void}
  */
-export function cacheDocument(markdown, json) {
-  const size = markdown.length + JSON.stringify(json).length;
-  const previous = cache.get(markdown);
+export function cacheDocument(source, json) {
+  const size = source.length + JSON.stringify(json).length;
+  const previous = cache.get(source);
   if (previous) {
     characters -= previous.size;
-    cache.delete(markdown);
+    cache.delete(source);
   }
   if (!maxEntries || size > maxCharacters) {
     return;
   }
-  cache.set(markdown, { json: structuredClone(json), size });
+  cache.set(source, { json: structuredClone(json), size });
   characters += size;
   trimCache();
 }
