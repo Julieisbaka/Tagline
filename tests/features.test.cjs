@@ -130,7 +130,7 @@ test('palette exposes configured workspace actions only in the matching editor',
 });
 
 test('template placeholders use literal target paths, Markdown bodies and raw YAML properties', async () => {
-  const { fillTemplate } = await import('../src/lib/markdown/template.js');
+  const { fillTemplate } = await import('../src/lib/legacyMarkdown/template.js');
   const prefix = '---\r\n# Keep this\r\ntitle: "Speech"\r\nspeaker: "Aff"\r\n---\r\n';
   const body = '# Evidence\n\nLiteral {{title}} and $& and {{path}}.\n';
   assert.equal(

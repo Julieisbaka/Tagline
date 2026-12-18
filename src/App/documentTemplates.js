@@ -1,6 +1,10 @@
-import { fillDocumentTemplate, applyDocumentTemplate } from '../lib/editor/documentTemplate.js';
+import {
+  fillDocumentTemplate,
+  applyDocumentTemplate,
+  templateFolderName,
+  templatePaths,
+} from '../lib/editor/documentTemplate.js';
 import { parseTagDocument } from '../lib/editor/tagDocument.js';
-import { templateFolderName, templatePaths } from '../lib/markdown/template.js';
 import { folderPaths } from '../lib/vault/folderPaths.js';
 import { baseName, isTagDocument, joinPath } from '../lib/vault/vault.js';
 import { flushPendingEdits } from '../lib/vault/pendingEdits.js';

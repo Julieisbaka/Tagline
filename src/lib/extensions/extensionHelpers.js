@@ -42,10 +42,10 @@ import {
 import { remainingAt } from '../speech/countdown.js';
 import { cellBounds, copyFlowCells, parseFlowCells, pasteFlowCells } from '../flow/flowCells.js';
 import { folderPaths, normalizeFolders } from '../vault/folderPaths.js';
-import { readFrontmatter, splitFrontmatter } from '../markdown/frontmatter.js';
+import { readFrontmatter, splitFrontmatter } from '../legacyMarkdown/frontmatter.js';
 import { displayBinding, validBinding } from '../commands/keybindings.js';
 import { initialLanguage, systemLanguage } from '../i18n/localization.js';
-import { slugify } from '../markdown/markdown.js';
+import { slugify } from '../legacyMarkdown/markdown.js';
 import { buildHypotheses, entailmentLabel, premiseText } from '../evidence/nli.js';
 import {
   calibrateReading,
@@ -56,7 +56,7 @@ import {
   validateReadingSample,
 } from '../speech/readTime.js';
 import { moveRibbonItem, normalizeRibbonItems } from '../settings/ribbonItems.js';
-import { fillTemplate } from '../markdown/template.js';
+import { fillTemplate } from '../legacyMarkdown/template.js';
 import {
   baseName,
   buildIndex,

@@ -13,7 +13,7 @@ import {
 } from './extensionCapabilities.js';
 import { getExtensionSetting, setExtensionSettings } from './extensionSettings.js';
 import { KEYBINDINGS, reservedBinding, validBinding } from '../commands/keybindings.js';
-import { templateFolderName, templatePaths } from '../markdown/template.js';
+import { templateFolderName, templatePaths } from '../editor/documentTemplate.js';
 
 const SANDBOX_URL = 'extension-sandbox.html';
 const MAX_TEXT = 5_000_000;

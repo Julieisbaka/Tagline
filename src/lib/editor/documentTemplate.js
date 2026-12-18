@@ -1,5 +1,16 @@
-import { formatDate } from '../markdown/template.js';
+import { formatDate } from '../shared/calendar.js';
 import { parseTagDocument, serializeTagDocument, tagDocumentText } from './tagDocument.js';
+
+export function templateFolderName(settings) {
+  return (settings?.templateFolder || 'Templates').replace(/^\/+|\/+$/g, '') || 'Templates';
+}
+
+export function templatePaths(paths, folder) {
+  const prefix = `${folder.toLowerCase()}/`;
+  return paths
+    .filter((path) => path.toLowerCase().startsWith(prefix) && /\.tagdoc$/i.test(path))
+    .sort();
+}
 
 export function fillDocumentTemplate(
   source,

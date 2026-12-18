@@ -11,7 +11,7 @@ import {
   scanCards,
   sourceIssues,
 } from '../evidence/evidenceCheckup.js';
-import { readFrontmatter } from '../markdown/frontmatter.js';
+import { readFrontmatter } from '../legacyMarkdown/frontmatter.js';
 import {
   KEYBINDINGS,
   binding,

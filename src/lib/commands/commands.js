@@ -1,6 +1,5 @@
 import { translate } from '../i18n/i18n.js';
 import { binding, displayBinding, KEYBINDINGS } from './keybindings.js';
-export { fillTemplate } from '../markdown/template.js';
 
 const SEPARATOR = /[\s\-–—_:/.·]/u;
 const NON_WORD = /[\s\p{P}\p{S}]+/gu;

@@ -1,3 +1,54 @@
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const pad = (n, width = 2) => String(n).padStart(width, '0');
+
+/**
+ * Format a local date using the tokens supported by document templates.
+ * @param {Date} date
+ * @param {string} format
+ * @returns {string}
+ */
+export function formatDate(date, format) {
+  const hours12 = date.getHours() % 12 || 12;
+  const tokens = {
+    YYYY: pad(date.getFullYear(), 4),
+    YY: pad(date.getFullYear() % 100),
+    MMMM: MONTHS[date.getMonth()],
+    MMM: MONTHS[date.getMonth()].slice(0, 3),
+    MM: pad(date.getMonth() + 1),
+    M: String(date.getMonth() + 1),
+    dddd: DAYS[date.getDay()],
+    ddd: DAYS[date.getDay()].slice(0, 3),
+    DD: pad(date.getDate()),
+    D: String(date.getDate()),
+    HH: pad(date.getHours()),
+    H: String(date.getHours()),
+    hh: pad(hours12),
+    h: String(hours12),
+    mm: pad(date.getMinutes()),
+    ss: pad(date.getSeconds()),
+    A: date.getHours() < 12 ? 'AM' : 'PM',
+    a: date.getHours() < 12 ? 'am' : 'pm',
+  };
+  return format.replace(
+    /\[([^\]]*)\]|YYYY|YY|MMMM|MMM|MM|M|dddd|ddd|DD|D|HH|H|hh|h|mm|ss|A|a/g,
+    (match, literal) => literal ?? tokens[match]
+  );
+}
+
 /**
  * Format a local Date as a zero-padded YYYY-MM-DD string.
  * @param {Date} date - The Date object to format.

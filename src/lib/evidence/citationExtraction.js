@@ -1,4 +1,4 @@
-import { legacyMarkdown } from '../markdown/legacyParser.js';
+import { legacyMarkdown } from '../legacyMarkdown/legacyParser.js';
 import {
   FULL_YEAR,
   URL,

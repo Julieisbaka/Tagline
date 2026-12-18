@@ -1,6 +1,6 @@
 import { spokenCitations } from './citation.js';
 import { detectCards } from './cardDetection.js';
-import { splitFrontmatter } from '../markdown/frontmatter.js';
+import { splitFrontmatter } from '../legacyMarkdown/frontmatter.js';
 import { speechStats } from '../speech/readTime.js';
 
 const HEADING_RE = /^(#{1,6})\s/;

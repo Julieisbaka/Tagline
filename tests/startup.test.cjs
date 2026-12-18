@@ -303,7 +303,7 @@ test('first-run language matches supported OS locales and respects saved choices
 });
 
 test('YAML frontmatter supports mappings, preserves exact prefixes and reports invalid metadata', async () => {
-  const { readFrontmatter, splitFrontmatter } = await import('../src/lib/markdown/frontmatter.js');
+  const { readFrontmatter, splitFrontmatter } = await import('../src/lib/legacyMarkdown/frontmatter.js');
   const prefix =
     '\uFEFF---\r\n# Keep this comment\r\ntitle: Example\r\nnested:\r\n  choices: [one, two]\r\n---\r\n';
   const body = '\r\n#### Card\r\n==Evidence==\r\n';
@@ -328,25 +328,6 @@ test('YAML frontmatter supports mappings, preserves exact prefixes and reports i
   ]) {
     assert.ok(readFrontmatter(invalid).error, invalid);
   }
-});
-
-test('visual property edits preserve note body and support adding, updating, and removing YAML values', async () => {
-  const { deleteFrontmatterProperty, readFrontmatter, setFrontmatterProperty } =
-    await import('../src/lib/markdown/frontmatter.js');
-  const body = '\r\n# Note\r\nText\r\n';
-  const source = '---\r\ntitle: Example\r\n---\r\n' + body;
-  const updated = setFrontmatterProperty(source, 'title', 'Updated');
-  assert.equal(readFrontmatter(updated).data.title, 'Updated');
-  assert.equal(readFrontmatter(updated).body, body);
-  assert.ok(updated.includes('\r\ntitle: Updated\r\n'));
-
-  const added = setFrontmatterProperty('# Note\n', 'tags', ['policy', 'debate']);
-  assert.deepEqual(readFrontmatter(added).data, { tags: ['policy', 'debate'] });
-  assert.equal(readFrontmatter(added).body, '\n# Note\n');
-
-  const removed = deleteFrontmatterProperty(updated, 'title');
-  assert.deepEqual(readFrontmatter(removed).data, {});
-  assert.equal(readFrontmatter(removed).body, body);
 });
 
 test('duplicate evidence detection ignores whitespace and frontmatter', async () => {

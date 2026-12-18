@@ -1,6 +1,6 @@
 // Pure helpers for indexing a vault: names, links, tags, backlinks.
-import { readFrontmatter, splitFrontmatter } from '../markdown/frontmatter.js';
-import { legacyMarkdown } from '../markdown/legacyParser.js';
+import { readFrontmatter, splitFrontmatter } from '../legacyMarkdown/frontmatter.js';
+import { legacyMarkdown } from '../legacyMarkdown/legacyParser.js';
 import { flowDocument } from '../flow/flowText.js';
 import { parseFlow } from '../../../electron/flow.mjs';
 import { parseCanvas } from '../../../electron/canvas.mjs';

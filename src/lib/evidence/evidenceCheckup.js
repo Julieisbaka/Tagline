@@ -1,8 +1,8 @@
 import { detectCards } from './cardDetection.js';
 import { extractCardCitation } from './citationExtraction.js';
 import { isMarkdown, isTagDocument } from '../vault/vault.js';
-import { legacyMarkdown } from '../markdown/legacyParser.js';
-import { splitFrontmatter } from '../markdown/frontmatter.js';
+import { legacyMarkdown } from '../legacyMarkdown/legacyParser.js';
+import { splitFrontmatter } from '../legacyMarkdown/frontmatter.js';
 import { parseTagDocument, serializeTagDocument } from '../editor/tagDocument.js';
 
 const markdown = legacyMarkdown;

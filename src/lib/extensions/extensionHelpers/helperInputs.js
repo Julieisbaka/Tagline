@@ -1,6 +1,6 @@
 import { parseDate } from '../../shared/calendar.js';
-import { splitFrontmatter } from '../../markdown/frontmatter.js';
-import { legacyMarkdown } from '../../markdown/legacyParser.js';
+import { splitFrontmatter } from '../../legacyMarkdown/frontmatter.js';
+import { legacyMarkdown } from '../../legacyMarkdown/legacyParser.js';
 
 /**
  * Maximum input text accepted by extension pure-text helpers.
