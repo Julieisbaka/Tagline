@@ -124,11 +124,11 @@ function createEvidenceTools({ root, resolve }) {
       name: 'list_cards',
       title: 'List evidence cards',
       description:
-        'Find Markdown and JSON evidence cards and their citations in one note or the open vault. JSON cards use nodePath and negative lineIndex values, not source line numbers.',
+        'JSON evidence cards and their citations in one note or the open vault. JSON cards use nodePath and negative lineIndex values, not source line numbers.',
       inputSchema: {
         type: 'object',
         properties: {
-          path: pathProperty('Optional vault-relative Markdown or JSON note path.'),
+          path: pathProperty('Optional vault-relative note path.'),
           offset: { type: 'integer', minimum: 0 },
           limit: { type: 'integer', minimum: 1, maximum: 1000 },
         },

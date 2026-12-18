@@ -228,7 +228,7 @@ function createTools(
       name: 'get_outline',
       title: 'Note outline',
       description:
-        'List TagDocument headings with their levels and node paths, or legacy Markdown headings with line numbers.',
+        'List TagDocument headings with their levels and node paths.',
       inputSchema: {
         type: 'object',
         properties: { path: pathProperty('Vault-relative note path.') },
@@ -361,7 +361,7 @@ function createTools(
       name: 'append_to_note',
       title: 'Append to note',
       description:
-        'Append content to a TagDocument as paragraphs, creating it when it does not exist. Legacy Markdown files retain text append behavior.',
+        'Append content to a TagDocument as paragraphs, creating it when it does not exist.',
       inputSchema: {
         type: 'object',
         properties: {

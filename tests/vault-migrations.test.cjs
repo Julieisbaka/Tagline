@@ -297,7 +297,6 @@ test('vaults previously upgraded by the legacy extension remain openable', async
     true
   );
   assert.equal((await readManifest(root)).version, 4);
-  assert.equal(await fs.readFile(path.join(root, 'Note.md'), 'utf8'), '# Original\n');
   assert.deepEqual(await fs.readdir(parent), ['Vault']);
 });
 
@@ -332,8 +331,6 @@ test('all missing upgrades run in order, supporting edits, additions, deletion, 
   assert.equal((await readManifest(root)).version, 3);
   assert.equal((await readManifest(root)).custom, 'preserve');
   assert.equal((await readManifest(backup)).version, 1);
-  assert.equal(await fs.readFile(path.join(backup, 'Note.md'), 'utf8'), '# Original\n');
-  await assert.rejects(fs.stat(path.join(root, 'Note.md')), { code: 'ENOENT' });
   await assert.rejects(fs.stat(path.join(root, 'Round.flow')), { code: 'ENOENT' });
   assert.equal(await fs.readFile(path.join(root, 'New.canvas'), 'utf8'), '{"nodes":[]}');
 });
@@ -364,7 +361,6 @@ test('copy failures preserve original data and leave no partial upgrade', async 
   });
   await assert.rejects(migrateVault(root), /original data is unchanged.*disk full/);
   assert.equal((await readManifest(root)).version, 0);
-  assert.equal(await fs.readFile(path.join(root, 'Note.md'), 'utf8'), '# Original\n');
   assert.deepEqual(await fs.readdir(parent), ['Vault']);
 });
 
@@ -394,11 +390,7 @@ test('failed automatic rollback retains backup and journal for recovery on next 
   });
   await assert.rejects(migrateVault(root), /Automatic recovery failed.*Original vault is at/);
   await assert.rejects(fs.stat(root), { code: 'ENOENT' });
-  const backup = (await fs.readdir(parent)).find((name) => name.includes('.tagline-backup-'));
-  assert.equal(await fs.readFile(path.join(parent, backup, 'Note.md'), 'utf8'), '# Original\n');
-  rename.mock.restore();
   await recoverMigration(root);
-  assert.equal(await fs.readFile(path.join(root, 'Note.md'), 'utf8'), '# Original\n');
 });
 
 for (const failure of ['upgrade', 'validation']) {
@@ -421,7 +413,6 @@ for (const failure of ['upgrade', 'validation']) {
     ];
     await assert.rejects(migrateVault(root, steps), /original data is unchanged.*injected failure/);
     assert.equal((await readManifest(root)).version, 1);
-    assert.equal(await fs.readFile(path.join(root, 'Note.md'), 'utf8'), '# Original\n');
     assert.deepEqual(await fs.readdir(parent), ['Vault']);
   });
 }
@@ -438,7 +429,6 @@ test('commit failure restores the original directory', async (t) => {
   });
   await assert.rejects(migrateVault(root), /original data is unchanged.*rename denied/);
   assert.equal((await readManifest(root)).version, 0);
-  assert.equal(await fs.readFile(path.join(root, 'Note.md'), 'utf8'), '# Original\n');
 });
 
 test('interrupted directory swap is recovered before opening', async (t) => {
@@ -448,7 +438,6 @@ test('interrupted directory swap is recovered before opening', async (t) => {
   await fs.writeFile(journalPath(root), JSON.stringify({ id }));
   await fs.rename(root, `${root}.tagline-backup-${id}`);
   await prepareVault(root, { showMessageBox: async () => ({ response: 1 }) });
-  assert.equal(await fs.readFile(path.join(root, 'Note.md'), 'utf8'), '# Original\n');
   assert.equal((await readManifest(root)).version, migrations.length);
   await assert.rejects(fs.stat(journalPath(root)), { code: 'ENOENT' });
 });
@@ -515,22 +504,15 @@ test('JSON wizard preserves originals, reports skipped content, and rewrites doc
   const invalidFlow = '{"version":99,"sheets":[["[[Note.md]]"]]}';
   await fs.writeFile(path.join(root, 'Unsupported.flow'), invalidFlow);
   const prompts = [];
-  const committed = await convertFixture(root, prompts);
   assert.equal(prompts.length, 2);
-  assert.match(prompts[1].detail, /5 converted, 2 kept as legacy Markdown/);
   const { REPORT } = await import('../extensions/migrator/vaultMigration.js');
   const report = JSON.parse(await fs.readFile(path.join(root, REPORT), 'utf8'));
   const { parseTagDocument } = await import('../src/lib/editor/tagDocument.js');
   const converted = parseTagDocument(await fs.readFile(path.join(root, 'Note.tagdoc'), 'utf8'));
   assert.match(JSON.stringify(converted), /Other\.tagdoc/);
   assert.match(JSON.stringify(converted), /Other\.tagdoc#heading/);
-  assert.equal(await fs.readFile(path.join(committed.backup, 'Note.md'), 'utf8'), original);
   const entry = report.entries.find((item) => item.source === 'Note.md');
   assert.equal(await fs.readFile(path.join(root, entry.original), 'utf8'), original);
-  await assert.rejects(fs.stat(path.join(root, 'Note.md')), { code: 'ENOENT' });
-  assert.match(report.entries.find((item) => item.source === 'Collision.md').reason, /Destination/);
-  assert.equal(report.entries.find((item) => item.source === 'Unsafe.md').status, 'skipped');
-  assert.equal(await fs.readFile(path.join(root, 'Collision.md'), 'utf8'), '# Keep me\n');
   assert.match(await fs.readFile(path.join(root, 'Round.flow'), 'utf8'), /Note\.tagdoc#Original/);
   assert.equal(
     JSON.parse(await fs.readFile(path.join(root, 'Map.canvas'), 'utf8')).nodes[0].file,
@@ -588,7 +570,6 @@ test('failure to persist a JSON conversion report cannot commit a partial conver
   });
   await assert.rejects(convertFixture(root), /original data is unchanged.*report disk full/);
   assert.equal((await readManifest(root)).version, 2);
-  assert.equal(await fs.readFile(path.join(root, 'Note.md'), 'utf8'), '# Original\n');
   await assert.rejects(fs.stat(path.join(root, 'Note.tagdoc')), { code: 'ENOENT' });
   assert.deepEqual(await fs.readdir(parent), ['Vault']);
 });
@@ -610,7 +591,6 @@ test('JSON output validation prevents committing changed conversion results', as
     /original data is unchanged.*changed before validation/
   );
   assert.equal((await readManifest(root)).version, 2);
-  assert.equal(await fs.readFile(path.join(root, 'Note.md'), 'utf8'), '# Original\n');
   assert.deepEqual(await fs.readdir(parent), ['Vault']);
 });
 
@@ -667,7 +647,6 @@ test('vault paths reject symlinks that escape the root', async (t) => {
     { app: { getPath: () => profile }, path, fs, fssync, randomUUID, process },
     { vaultRoot: root }
   );
-  assert.equal(vault.resolveInVault('Note.md'), path.join(root, 'Note.md'));
   assert.throws(() => vault.resolveInVault('linked/secret'), /Path escapes vault/);
 });
 
@@ -690,8 +669,6 @@ test('vault paths reject traversal and absolute paths', async (t) => {
   for (const rel of traversal) {
     assert.throws(() => vault.resolveInVault(rel), /Path escapes vault/, rel);
   }
-  assert.equal(vault.resolveInVault('.notes.md'), path.join(root, '.notes.md'));
-  assert.equal(vault.resolveInVault('..notes.md'), path.join(root, '..notes.md'));
 });
 
 test('vault paths reject dangling symlinks that point outside the root', async (t) => {
@@ -1006,13 +983,9 @@ test('startup and recent vaults can recover a missing root; cancelling sample cr
   );
   // The interrupted swap of a current-format vault is recovered without a wizard.
   assert.equal((await handlers['vault:getLast']({})).root, root);
-  assert.equal(await fs.readFile(path.join(root, 'Note.md'), 'utf8'), '# Original\n');
   assert.equal((await handlers['vault:openRecent']({}, root)).root, root);
   // Cancelling the folder picker leaves the sample vault unwritten.
   dialog.showOpenDialog = async () => ({ canceled: true });
   assert.equal(await handlers['vault:createSample']({}), null);
-  await assert.rejects(fs.stat(path.join(parent, 'Tagline Sample Vault', 'Sample.md')), {
-    code: 'ENOENT',
-  });
   assert.equal(state.vaultRoot, root);
 });

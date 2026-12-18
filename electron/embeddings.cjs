@@ -260,8 +260,7 @@ function registerEmbeddings({
       ) {
         throw new Error('Invalid semantic search request.');
       }
-      // The renderer's search index produces every searchable note type, not
-      // just legacy Markdown. JSON documents (.tagdoc) and flow/canvas notes
+      // The renderer's search index produces every searchable note type. JSON documents (.tagdoc) and flow/canvas notes
       // must be accepted here or hybrid search rejects the whole request.
       for (const [file, content] of Object.entries(documents)) {
         if (!/\.(md|tagdoc|flow|canvas)$/i.test(file) || typeof content !== 'string') {
