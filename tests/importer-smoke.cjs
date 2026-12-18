@@ -12,7 +12,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const { docx, pdf } = require('./helpers/import-fixtures.cjs');
-const { waitFor, rendererWait } = require('./helpers/wait.cjs');
+const { rendererWait } = require('./helpers/wait.cjs');
 
 (async () => {
   const root = process.env.TAGLINE_IMPORTER_ROOT;
