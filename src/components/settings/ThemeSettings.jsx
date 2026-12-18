@@ -300,7 +300,7 @@ export default function ThemeSettings({ settings, update }) {
           </ul>
           <p>
             {t(
-              'Author-declared foreground/background pairs measured against the active theme settings. Results are advisory.'
+              'Author-declared foreground/background pairs measured against the active theme. Results are advisory.'
             )}
           </p>
         </fieldset>
@@ -312,9 +312,7 @@ export default function ThemeSettings({ settings, update }) {
       )}
       <SettingRow
         label={t('Fade between themes')}
-        description={t(
-          'Blend colors briefly when switching themes. Reduced motion disables this effect.'
-        )}
+        description={t('Blend colors briefly when switching themes. Reduced motion disables this.')}
       >
         <input
           type='checkbox'
@@ -396,7 +394,7 @@ export default function ThemeSettings({ settings, update }) {
           </div>
           <p>
             {t(
-              'Edit any color token and safe CSS variables, including fonts, sizes, and spacing. URLs, declarations, and imports are not allowed.'
+              'Edit color tokens and safe CSS variables, including fonts, sizes, and spacing. URLs, declarations, and imports are not allowed.'
             )}
           </p>
           <div className='settings-actions'>

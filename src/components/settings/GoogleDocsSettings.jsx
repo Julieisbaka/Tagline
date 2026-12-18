@@ -78,14 +78,14 @@ export default function GoogleDocsSettings() {
       <SettingsGroup title={t('Google Docs / Drive')}>
         <p>
           {t(
-            'Create a new Google Doc using direct Google sign-in or your existing Apps Script connection. Nothing is uploaded automatically.'
+            'Create Google Docs with direct sign-in or an Apps Script connection. Nothing uploads automatically.'
           )}
         </p>
         {status?.recovery && (
           <div className='error-text' role='alert'>
             <p>
               {t(
-                'The saved Google Docs configuration could not be read and was backed up. Reconnect your accounts, or reset all connections to start fresh.'
+                'The saved Google Docs configuration could not be read and was backed up. Reconnect your accounts or reset all connections.'
               )}
             </p>
             <button disabled={busy} onClick={resetConnections}>
@@ -138,7 +138,7 @@ export default function GoogleDocsSettings() {
         {connecting && (
           <p role='status'>
             {t(
-              'Complete Google sign-in in your browser, then return to Tagline. No script deployment is needed.'
+              'Finish Google sign-in in your browser, then return to Tagline. No script deployment is needed.'
             )}
           </p>
         )}
@@ -175,7 +175,7 @@ export default function GoogleDocsSettings() {
         {connection?.type === 'oauth' && (
           <p>
             {t(
-              'Direct Google sign-in uploads to Google Drive without Apps Script. Authorization is encrypted locally. Disconnect removes local credentials; revoke access in your Google Account to remove the grant.'
+              'Direct sign-in uploads to Google Drive without Apps Script. Authorization is encrypted locally. Disconnect removes local credentials; revoke access in your Google Account to remove the grant.'
             )}
           </p>
         )}
@@ -190,7 +190,7 @@ export default function GoogleDocsSettings() {
           <>
             <p>
               {t(
-                'Add one webhook connection per Google account. Uploads use the selected deployment account, not the browser account. Saving verifies the account without uploading a document.'
+                'Add one webhook connection per Google account. Uploads use the selected deployment account, not the browser account. Saving verifies the account without uploading.'
               )}
             </p>
             <label className='setting-row'>
@@ -225,7 +225,7 @@ export default function GoogleDocsSettings() {
             </label>
             <p>
               {t(
-                'Use the same WEBHOOK_SECRET in Apps Script. The saved secret is protected with OS encryption, not stored in note settings.'
+                'Use the same WEBHOOK_SECRET in Apps Script. The secret is OS-encrypted, not stored in note settings.'
               )}
             </p>
             {status && !status.encryptionAvailable && (
@@ -341,7 +341,7 @@ export default function GoogleDocsSettings() {
         </div>
         <p>
           {t(
-            'For the current note, choose Export > Google Docs. Each upload asks for confirmation. Conversion can change formatting; vault files stay unchanged.'
+            'Choose Export > Google Docs for the current note. Each upload asks for confirmation; conversion can change formatting, but vault files stay unchanged.'
           )}
         </p>
         {createdDocument && (
@@ -386,58 +386,58 @@ export default function GoogleDocsSettings() {
                 <ol>
                   <li>
                     {t(
-                      'Use a separate browser profile or private window signed into only the intended Google account when creating and deploying each script. Google Apps Script can have problems when several accounts are signed in.'
+                      'Use a separate browser profile or private window signed into only the intended Google account. Apps Script can misbehave when several accounts are signed in.'
                     )}
                   </li>
                   <li>
                     {t(
-                      'Save or copy the script below. Open Google Apps Script, create a new project, and replace Code.gs with this script.'
+                      'Save or copy the script below. In Google Apps Script, create a project and replace Code.gs with this script.'
                     )}
                   </li>
                   <li>
                     {t(
-                      'In Services, click + and add Drive API (v3). If using a standard Cloud project, also enable Google Drive API in its Cloud console.'
+                      'In Services, add Drive API (v3). For a standard Cloud project, also enable Google Drive API in its Cloud console.'
                     )}
                   </li>
                   <li>
                     {t(
-                      'In Project Settings > Script properties, add WEBHOOK_SECRET with a random 32-256 character secret. Use Generate secret in Tagline, or your password manager. Copy the same value into Tagline before saving.'
+                      'In Project Settings > Script properties, add WEBHOOK_SECRET with a random 32-256 character secret. Use Generate secret here or your password manager, and copy the same value into Tagline.'
                     )}
                   </li>
                   <li>
                     {t(
-                      'Optionally add TARGET_FOLDER_ID with a Drive folder ID (not its URL). Otherwise documents go to My Drive. Folder sharing permissions can be inherited by new documents.'
+                      'Optionally add TARGET_FOLDER_ID with a Drive folder ID (not its URL). Otherwise documents go to My Drive; folder sharing permissions may be inherited.'
                     )}
                   </li>
                   <li>
                     {t(
-                      'Select authorizeGoogleDocs in the script editor, click Run, and grant your own script Drive access. Only authorize code you have reviewed.'
+                      'Select authorizeGoogleDocs, click Run, and grant your script Drive access. Only authorize code you have reviewed.'
                     )}
                   </li>
                   <li>
                     {t(
-                      'Choose Deploy > New deployment > Web app. Execute as: Me. Who has access: Anyone. Deploy, then copy the /exec URL into Tagline with the same secret and save. If your administrator forbids anonymous web apps, this webhook cannot be used.'
+                      'Choose Deploy > New deployment > Web app. Set Execute as: Me and Who has access: Anyone. Deploy, then copy the /exec URL into Tagline with the same secret and save. This requires anonymous web apps to be allowed.'
                     )}
                   </li>
                   <li>
                     {t(
-                      'Choose Export > Google Docs on a note, or Upload DOCX or HTML here. For script changes, deploy a new version through Manage deployments.'
+                      'Choose Export > Google Docs on a note, or Upload DOCX or HTML here. After script changes, deploy a new version under Manage deployments.'
                     )}
                   </li>
                 </ol>
                 <p>
                   {t(
-                    'Repeat setup for each account, using a separate deployment and secret. Tagline verifies the executing account before saving and before each upload; choose the destination account explicitly. Browser links include an account hint, but Google may still ask you to sign in or choose an account.'
+                    'Repeat setup for each account with its own deployment and secret. Tagline verifies the executing account before saving and before each upload. Browser links include an account hint, but Google may still ask you to sign in.'
                   )}
                 </p>
                 <p>
                   {t(
-                    'Keep the URL and secret private. Anyone with both can create documents in your Drive and consume your quotas. Rotate WEBHOOK_SECRET to revoke access; disconnecting Tagline only removes local credentials.'
+                    'Keep the URL and secret private. Anyone with both can create documents in your Drive and use your quotas. Rotate WEBHOOK_SECRET to revoke access; disconnecting only removes local credentials.'
                   )}
                 </p>
                 <p>
                   {t(
-                    'The webhook returns JSON with ok, code, message, document, and account. Code 200 verifies the account; 201 creates a document; 409 rejects a different account. Other errors use 400/401/405/413/415/422/500/502/503. Apps Script uses HTTP 200 for these JSON responses; platform failures may return Google error pages.'
+                    'The webhook returns JSON with ok, code, message, document, and account. Code 200 verifies the account, 201 creates a document, and 409 rejects a different account. Other errors use 400/401/405/413/415/422/500/502/503. Apps Script returns HTTP 200 for these JSON responses; platform failures may return Google error pages.'
                   )}
                 </p>
                 <label className='google-docs-script'>

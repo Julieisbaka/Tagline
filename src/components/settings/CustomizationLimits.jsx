@@ -70,7 +70,7 @@ export default function CustomizationLimits({ settings }) {
       <SettingsGroup title={t('Theme and extension limits')}>
         <p>
           {t(
-            'Limits apply across theme import, extension loading, and sandbox execution. Applying them reloads extensions. Fixed safety ceilings and permission checks cannot be disabled.'
+            'Limits apply to theme import, extension loading, and sandbox execution. Applying them reloads extensions; safety ceilings and permission checks cannot be disabled.'
           )}
         </p>
         {values &&

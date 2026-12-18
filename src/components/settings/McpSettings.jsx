@@ -76,7 +76,7 @@ export default function McpSettings() {
       <SettingsGroup title={t('Agent access (MCP)')}>
         <p>
           {t(
-            'Lets AI agents and other MCP clients on this computer read, search, and edit the open vault. The server listens only on 127.0.0.1 and requires the access token below.'
+            'Lets AI agents and MCP clients on this computer read, search, and edit the open vault. The server listens only on 127.0.0.1 and requires the token below.'
           )}
         </p>
         <label className='setting-row'>
@@ -101,7 +101,7 @@ export default function McpSettings() {
         </label>
         <p>
           {t(
-            'The server retains access to the open vault and its configured permissions while Tagline runs in the background. Reopen Tagline to manage or stop it. Quitting the app or restarting the computer stops it; it does not start automatically.'
+            'The server keeps access to the open vault while Tagline runs in the background. Reopen Tagline to manage or stop it. Quitting Tagline or restarting the computer stops it; it does not start automatically.'
           )}
         </p>
         {status?.vaultRoot && <p>{t('Background vault: {path}', { path: status.vaultRoot })}</p>}
@@ -138,7 +138,7 @@ export default function McpSettings() {
         </label>
         <p>
           {t(
-            'Token holders can run already-loaded models, including in the background. Load models in Tagline first; agent requests never download them. Inference uses CPU and memory.'
+            'Token holders can run loaded models, including in the background. Load models in Tagline first; agent requests never download them. Inference uses CPU and memory.'
           )}
         </p>
         <label className='setting-row'>

@@ -500,18 +500,18 @@ export default function EvidenceCheckupDialog({
           </label>
           <p className='hint'>
             {t(
-              'Writes checkup comments into notes when you scan or check links. Existing checkup comments are refreshed; other comments are kept.'
+              'Adds checkup comments when you scan or check links. Existing checkup comments are refreshed; other comments are kept.'
             )}
           </p>
         </div>
         <p className='hint evidence-privacy'>
           {t(
-            'Link checks send requests to the cited sites. Dead links are reported only when the page returns 404 or 410, or its domain no longer exists.'
+            'Link checks contact cited sites. A link is reported dead only for 404, 410, or a missing domain.'
           )}
         </p>
         <p className='hint evidence-privacy'>
           {t(
-            'Compare sources sends citation URLs to their sites or Crossref. Only available, certain author, year, title, and publication fields are compared; differences require review.'
+            'Compare sources contacts citation sites or Crossref. It compares only certain author, year, title, and publication fields; differences need review.'
           )}
         </p>
 

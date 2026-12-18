@@ -124,7 +124,7 @@ export default function CustomCssSettings({ settings, update }) {
         </div>
         <p>
           {t(
-            'CSS is saved on this device and applied after you choose Apply CSS. To recover hidden controls, use View > Toggle Developer Tools and disable customCssEnabled in tagline-settings, then reload.'
+            'CSS is saved on this device and applied when you choose Apply CSS. If controls disappear, open View > Toggle Developer Tools, disable customCssEnabled in tagline-settings, and reload.'
           )}
         </p>
         {error && (

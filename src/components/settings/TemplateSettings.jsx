@@ -27,9 +27,7 @@ export default function TemplateSettings({ settings, update, contents = {}, exte
       {templates.length || extensionTemplates.length ? (
         <ul className='template-list'>
           {templates.map((p) => (
-            <li key={p}>
-              {p}
-            </li>
+            <li key={p}>{p}</li>
           ))}
           {extensionTemplates.map((template) => (
             <li key={template.id}>
@@ -42,12 +40,12 @@ export default function TemplateSettings({ settings, update, contents = {}, exte
       )}
       <p className='settings-help'>
         {t(
-          'Document templates support {{date}}, {{time}}, {{title}}, {{path}}, {{content}}, {{properties}}, and {{cursor}}. The first cursor marker positions the JSON source caret. Put {{content}} alone in a paragraph to preserve the original document structure.'
+          'Templates support {{date}}, {{time}}, {{title}}, {{path}}, {{content}}, {{properties}}, and {{cursor}}. The first cursor marker sets the JSON source caret. Put {{content}} alone in a paragraph to preserve the document structure.'
         )}
       </p>
       {extensionTemplates.length > 0 && (
         <p className='settings-help'>
-          {t('Extension templates are bundled and disappear when their extension is disabled.')}
+          {t('Extension templates are bundled and disappear when disabled.')}
         </p>
       )}
     </SettingsGroup>

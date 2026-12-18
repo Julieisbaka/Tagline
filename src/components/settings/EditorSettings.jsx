@@ -28,10 +28,7 @@ export default function EditorSettings({ settings, update }) {
   return (
     <section className='editor-settings'>
       <SettingsGroup title={t('Note editor')}>
-        <SettingRow
-          label={t('Default editor')}
-          description={t('Initial editing mode for JSON documents.')}
-        >
+        <SettingRow label={t('Default editor')} description={t('Initial mode for JSON notes.')}>
           <select
             data-setting='editorMode'
             value={settings.editorMode}
@@ -41,10 +38,7 @@ export default function EditorSettings({ settings, update }) {
             <option value='edit'>{t('JSON source')}</option>
           </select>
         </SettingRow>
-        <SettingRow
-          label={t('Readable line width')}
-          description={t('Limit note text to the width below.')}
-        >
+        <SettingRow label={t('Readable line width')} description={t('Limit note text width.')}>
           <input
             type='checkbox'
             data-setting='readableWidth'
@@ -70,12 +64,12 @@ export default function EditorSettings({ settings, update }) {
         {checkbox(
           'Show formatting toolbar',
           'visualToolbar',
-          'Show formatting buttons above the visual editor.'
+          'Show formatting buttons above the editor.'
         )}
         {checkbox(
           'Visual editor spellcheck',
           'visualSpellcheck',
-          'Underline possible spelling mistakes in the visual editor.'
+          'Underline possible misspellings.'
         )}
         <label className='setting-row'>
           <span>{t('Readable content width (pixels)')}</span>
@@ -94,14 +88,9 @@ export default function EditorSettings({ settings, update }) {
           />
         </label>
         <p className='settings-help'>
-          {t(
-            'Applies to visual, source and reading modes when Readable line width is enabled above.'
-          )}
+          {t('Applies to all editor modes when Readable line width is on.')}
         </p>
-        <SettingRow
-          label={t('Editor line height')}
-          description={t('Spacing between lines of note text.')}
-        >
+        <SettingRow label={t('Editor line height')} description={t('Line spacing for note text.')}>
           <input
             type='number'
             data-setting='visualLineHeight'
@@ -124,7 +113,7 @@ export default function EditorSettings({ settings, update }) {
         </p>
         <SettingRow
           label={t('Focus new flow rows')}
-          description={t('Move the cursor into a newly added flow row.')}
+          description={t('Focus new flow rows as they are added.')}
         >
           <input
             type='checkbox'
@@ -135,10 +124,7 @@ export default function EditorSettings({ settings, update }) {
         </SettingRow>
       </SettingsGroup>
       <SettingsGroup title={t('Flow editor')}>
-        <SettingRow
-          label={t('Default editor')}
-          description={t('Initial editing mode for flow files.')}
-        >
+        <SettingRow label={t('Default editor')} description={t('Initial mode for flow files.')}>
           <select
             data-setting='flowEditorMode'
             value={settings.flowEditorMode}
@@ -151,14 +137,11 @@ export default function EditorSettings({ settings, update }) {
         {checkbox(
           'Flow editor spellcheck',
           'flowSpellcheck',
-          'Underline possible spelling mistakes in flow cells, sheet names, and column headings.'
+          'Underline possible misspellings in flow cells and headings.'
         )}
       </SettingsGroup>
       <SettingsGroup title={t('Canvas editor')}>
-        <SettingRow
-          label={t('Default editor')}
-          description={t('Initial editing mode for canvas files.')}
-        >
+        <SettingRow label={t('Default editor')} description={t('Initial mode for canvas files.')}>
           <select
             data-setting='canvasEditorMode'
             value={settings.canvasEditorMode}
@@ -171,39 +154,32 @@ export default function EditorSettings({ settings, update }) {
         {checkbox(
           'Show canvas minimap',
           'canvasMinimap',
-          'Show an overview of all nodes with the current viewport highlighted.'
+          'Show an overview with the current viewport highlighted.'
         )}
       </SettingsGroup>
       <SettingsGroup title={t('Source editor (CodeMirror)')}>
-        {checkbox(
-          'Show line numbers',
-          'sourceLineNumbers',
-          'Show a numbered gutter beside source text.'
-        )}
+        {checkbox('Show line numbers', 'sourceLineNumbers', 'Show a numbered gutter.')}
         {checkbox(
           'Wrap long lines',
           'sourceLineWrapping',
-          'Fit long source lines to the editor width without changing the file.'
+          'Wrap long lines without changing the file.'
         )}
         {checkbox(
           'Highlight active line',
           'sourceActiveLine',
-          'Shade the source line containing the cursor.'
+          'Highlight the line with the cursor.'
         )}
         {checkbox(
           'Highlight other occurrences of selected text',
           'sourceSelectionMatches',
-          'Mark matching text elsewhere in the source editor when you select a word.'
+          'Highlight other matches when you select text.'
         )}
         {checkbox(
           'Show autocomplete suggestions',
           'sourceAutocomplete',
-          'Suggest completions as you type in source editors.'
+          'Suggest completions as you type.'
         )}
-        <SettingRow
-          label={t('Tab size')}
-          description={t('Number of columns per tab in source editors.')}
-        >
+        <SettingRow label={t('Tab size')} description={t('Columns per tab.')}>
           <input
             type='number'
             data-setting='sourceTabSize'
@@ -221,23 +197,19 @@ export default function EditorSettings({ settings, update }) {
         {checkbox(
           'Indent with tabs instead of spaces',
           'sourceIndentWithTabs',
-          'Use tab characters for new indentation instead of spaces.'
+          'Indent with tab characters.'
         )}
         {checkbox(
           'Highlight matching brackets',
           'sourceBracketMatching',
-          'Mark the matching bracket beside the cursor.'
+          'Highlight the matching bracket.'
         )}
         {checkbox(
           'Automatically close brackets',
           'sourceCloseBrackets',
-          'Insert a matching closing bracket or quote as you type.'
+          'Insert closing brackets and quotes as you type.'
         )}
-        {checkbox(
-          'Enable code folding',
-          'sourceCodeFolding',
-          'Collapse and expand supported sections using the source gutter.'
-        )}
+        {checkbox('Enable code folding', 'sourceCodeFolding', 'Collapse sections from the gutter.')}
       </SettingsGroup>
     </section>
   );

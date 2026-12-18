@@ -135,7 +135,7 @@ export default function QuoteVerificationDialog({ contents, onClose }) {
         </fieldset>
         <p className='hint'>
           {t(
-            'Matches ignore punctuation and case. This cannot verify meaning, context, hidden text, or whether a quote was selectively shortened. Review the original source.'
+            'Matches ignore punctuation and case. This cannot verify meaning, context, hidden text, or selective shortening. Review the original source.'
           )}
         </p>
         <div className='dialog-buttons'>

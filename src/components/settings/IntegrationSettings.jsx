@@ -88,7 +88,7 @@ export default function IntegrationSettings({ settings }) {
         )}
         <p>
           {t(
-            'Downloads Xenova/all-MiniLM-L6-v2 from Hugging Face (about 23 MB). Model files are cached; note contents and search queries stay on this computer. No API key is required for this public model.'
+            'Downloads Xenova/all-MiniLM-L6-v2 (about 23 MB) from Hugging Face. Notes and queries stay on this computer; no API key needed.'
           )}
         </p>
         <label className='setting-row'>
@@ -173,7 +173,7 @@ export default function IntegrationSettings({ settings }) {
       <SettingsGroup title={t('On-demand document summaries')}>
         <p>
           {t(
-            'Uses {model}. The first download requires about 334 MB plus tokenizer files; document text stays on this computer.',
+            'Uses {model}. First download is about 334 MB plus tokenizer files; document text stays on this computer.',
             { model: summary?.model || 'Xenova/long-t5-tglobal-base-16384-book-summary' }
           )}
         </p>
@@ -230,7 +230,7 @@ function PoliticalDebateSettings({ revision }) {
     <SettingsGroup title={t('Hypothesis testing (Political DEBATE)')}>
       <p>
         {t(
-          'An on-demand 0.4B-parameter NLI model (mlburnham/Political_DEBATE_large_v1.0, MIT). It never runs automatically: use the Hypothesis button on a note. The default ONNX download is about 650 MB; other repositories may differ. Analysis stays on this computer.'
+          "On-demand 0.4B-parameter NLI model (mlburnham/Political_DEBATE_large_v1.0, MIT). Runs only from a note's Hypothesis button. Default ONNX download is about 650 MB; analysis stays on this computer."
         )}
       </p>
       <label className='setting-row'>
@@ -317,7 +317,7 @@ function ModelManagement({ onChange }) {
       remove &&
       !(await confirm(
         t(
-          'Remove the cached {model} model files? They must be downloaded again. Local model folders, tokens and search indexes are not deleted.',
+          'Remove cached {model} files? They must be downloaded again. Local model folders, tokens, and search indexes are kept.',
           { model: t(models[index][0]) }
         )
       ))
@@ -340,7 +340,7 @@ function ModelManagement({ onChange }) {
     <SettingsGroup title={t('Model storage')}>
       <p>
         {t(
-          'App-owned cache sizes include partial downloads and older repositories. Local model folders are not included or removed.'
+          'Cache sizes include partial downloads and older repositories. Local model folders are not included or removed.'
         )}
       </p>
       {models.map(([name], index) => (

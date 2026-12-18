@@ -45,7 +45,7 @@ export default function RibbonSettings({ settings, update, contributions = [] })
       <SettingsGroup title={t('Sidebar shortcuts')}>
         <p>
           {t(
-            'Choose and reorder shortcuts here or drag them in the sidebar. Settings stays available.'
+            'Choose and reorder shortcuts here or by dragging them in the sidebar. Settings always stays available.'
           )}
         </p>
         <ol>

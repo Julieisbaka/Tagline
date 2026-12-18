@@ -196,7 +196,7 @@ export default function InstallationSettings() {
         <SettingsGroup title={t('Bug report details')}>
           <p>
             {t(
-              'Copy these details into a bug report. They contain no file paths or personal information.'
+              'Copy these details for a bug report; they contain no personal information or file paths.'
             )}
           </p>
           <textarea
@@ -295,14 +295,14 @@ export default function InstallationSettings() {
         {release?.updateAvailable && !release.download && (
           <p>
             {t(
-              'No compatible in-app download is available for this release. Use View releases to install it manually.'
+              'No compatible in-app download is available. Use View releases to install manually.'
             )}
           </p>
         )}
         {info && !info.packaged && (
           <p>
             {t(
-              'In-app downloads are available only in a packaged installation. Use View releases to get an installer.'
+              'In-app downloads require a packaged installation. Use View releases to get an installer.'
             )}
           </p>
         )}
@@ -314,11 +314,7 @@ export default function InstallationSettings() {
         )}
       </SettingsGroup>
       <SettingsGroup title={t('Uninstall Tagline')}>
-        <p>
-          {t(
-            'Choose whether to keep or remove your profile. Vaults and their revision history are always kept.'
-          )}
-        </p>
+        <p>{t('Keep or remove your profile. Vaults and revision history are always kept.')}</p>
         {uninstallMessage && <p role='status'>{uninstallMessage}</p>}
         {uninstallError && (
           <p className='error-text' role='alert'>
@@ -343,7 +339,7 @@ export default function InstallationSettings() {
       <p>{t('platform.installInstructions')}</p>
       <p>
         {t(
-          'Keep your profile folder to preserve settings, themes, extensions, and downloaded models. Vaults and revision history remain in their own folders. Back up your profile and vaults before updating.'
+          'Keep your profile to preserve settings, themes, extensions, and downloaded models. Vaults and revision history stay in their own folders. Back up before updating.'
         )}
       </p>
       {info && (
@@ -377,9 +373,7 @@ export default function InstallationSettings() {
           >
             <h3 id='uninstall-title'>{t('Uninstall Tagline')}</h3>
             <p>
-              {t(
-                'Your vault files and revision history are stored separately and will not be deleted.'
-              )}
+              {t('Vault files and revision history are stored separately and will not be deleted.')}
             </p>
             <label>
               <input
@@ -402,9 +396,7 @@ export default function InstallationSettings() {
               />
               <span>
                 <strong>{t('Remove profile data')}</strong>
-                <small>
-                  {t('Delete settings, extensions, themes, and downloaded models too.')}
-                </small>
+                <small>{t('Delete settings, extensions, themes, and models too.')}</small>
               </span>
             </label>
             {t('platform.manualUninstall') && <p>{t('platform.manualUninstall')}</p>}

@@ -70,7 +70,7 @@ export default function SettingsPanels({
           <SettingRow
             label={t('Show timer above other windows')}
             description={t(
-              'Show a draggable timer while a speech or prep timer is running or automatic start is armed. Some fullscreen apps may cover it.'
+              'Show a draggable timer during speech, prep, or armed auto-start. Some fullscreen apps may cover it.'
             )}
           >
             <input
@@ -85,7 +85,7 @@ export default function SettingsPanels({
           <SettingRow
             label={t('Use Web Speech API for automatic start')}
             description={t(
-              'Detect speech with your browser speech recognition when automatic start is armed. May require internet access, can be less private, and may be unavailable on some systems. When off, Tagline uses on-device sound detection.'
+              'Use browser speech recognition when auto-start is armed. Needs internet, is less private, and may be unavailable. Off uses on-device sound detection.'
             )}
           >
             <input
@@ -124,26 +124,22 @@ export default function SettingsPanels({
           </label>
           <p className='settings-help'>{t('Use a thicker outline for the focused note editor.')}</p>
           {[
-            ['Reduce motion', 'reduceMotion', 'Minimize interface animations and transitions.'],
-            [
-              'Disable animations',
-              'disableAnimations',
-              'Disable interface animations and transitions.',
-            ],
+            ['Reduce motion', 'reduceMotion', 'Minimize interface animations.'],
+            ['Disable animations', 'disableAnimations', 'Disable interface animations.'],
             [
               'Stronger keyboard focus indicators',
               'strongFocusIndicators',
-              'Make the keyboard-focused control easier to see.',
+              'Make the focused control easier to see.',
             ],
             [
               'Larger interface text',
               'largerInterfaceText',
-              'Enlarge application labels and menus without changing the editor font size.',
+              'Enlarge labels and menus without changing editor text.',
             ],
             [
               'Larger buttons and click targets',
               'largerClickTargets',
-              'Increase the size of controls to make them easier to activate.',
+              'Make controls easier to click.',
             ],
           ].map(([label, key, description]) => (
             <SettingRow key={key} label={t(label)} description={t(description)}>
@@ -158,7 +154,7 @@ export default function SettingsPanels({
         </SettingsGroup>
         <p className='settings-help'>
           {t(
-            'Reduce motion also follows your system preference. Larger targets are at least 48 pixels.'
+            'Reduce motion also follows your system setting. Larger targets are at least 48 pixels.'
           )}
         </p>
       </section>
@@ -209,7 +205,7 @@ export default function SettingsPanels({
       >
         <SettingsGroup title={t('Tabroom')}>
           <div className='settings-integration-entry'>
-            <p>{t('View tournament data by ID or URL and save its JSON backup.')}</p>
+            <p>{t('View tournament data by ID or URL and save a JSON backup.')}</p>
             <div className='integration-buttons'>
               <button onClick={onOpenTabroom}>{t('Open Tabroom')}</button>
             </div>
@@ -219,7 +215,7 @@ export default function SettingsPanels({
           <div className='settings-integration-entry'>
             <p>
               {t(
-                'Browse disclosures, download files, and publish changes using your OpenCaselist account.'
+                'Browse disclosures, download files, and publish changes with your OpenCaselist account.'
               )}
             </p>
             <div className='integration-buttons'>
@@ -242,7 +238,7 @@ export default function SettingsPanels({
           </label>
           <p>
             {t(
-              'Websites use a separate session and identify as Chrome. Disable to use your default browser.'
+              'Websites use a separate session and identify as Chrome. Disable to open them in your default browser.'
             )}
           </p>
           <label className='setting-row'>

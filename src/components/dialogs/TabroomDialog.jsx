@@ -124,7 +124,7 @@ export default function TabroomDialog({ onClose }) {
             </div>
             <p className='tabroom-help'>
               {t(
-                'Your password and cookies stay in the isolated Tabroom browser session. Close the sign-in window when finished. A saved session does not confirm login or tournament permissions.'
+                'Your password and cookies stay in the isolated Tabroom browser session. Close the sign-in window when finished. A saved session does not confirm login or permissions.'
               )}
             </p>
           </div>

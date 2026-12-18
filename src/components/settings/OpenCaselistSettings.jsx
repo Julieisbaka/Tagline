@@ -127,7 +127,7 @@ export default function OpenCaselistSettings() {
       </fieldset>
       <p id={helpId} className='settings-help'>
         {t(
-          'This local password is separate from your OpenCaselist login. Reads and your sign-in session are unchanged. Write access locks after 30 minutes without writes or when Tagline restarts. The current password is required to change or disable protection.'
+          'This local password is separate from your OpenCaselist login. Reads and sign-in are unchanged. Write access locks after 30 minutes without writes or when Tagline restarts. The current password is required to change or disable protection.'
         )}
       </p>
       <p className='settings-help'>

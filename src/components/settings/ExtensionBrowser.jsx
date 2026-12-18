@@ -83,7 +83,7 @@ export default function ExtensionBrowser({ extensions, permissionLabels }) {
     <SettingsGroup title={t('Browse extensions')} className='extension-browser'>
       <p>
         {t(
-          'Find community extensions listed in the Tagline extension registry. Tagline contacts GitHub only when you browse or install.'
+          'Find community extensions in the Tagline registry. Tagline contacts GitHub only when you browse or install.'
         )}
       </p>
       <div className='settings-actions'>

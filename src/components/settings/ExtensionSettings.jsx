@@ -8,13 +8,13 @@ import SettingControl from './SettingControl.jsx';
 import SettingsGroup from './SettingsGroup.jsx';
 
 const PERMISSION_LABELS = {
-  editor: 'Read and edit the active JSON document and visual editor',
+  editor: 'Read and edit the active note and visual editor',
   'vault:read': 'Read notes in the open vault',
   'vault:write': 'Create and change notes in the open vault',
   settings: "Read and change only this extension's declared settings",
   'editor:active-note': 'Watch active-note paths without reading note content',
-  events: 'Subscribe to application events and exchange custom extension events',
-  ui: 'Display panels, status items and shortcuts; add context menus and file actions; open notes and request external links',
+  events: 'Receive app events and exchange custom extension events',
+  ui: 'Show panels, status items, shortcuts, menus, and file actions; open notes and links',
   network: 'Make host-mediated HTTPS requests to reviewed hosts',
   secrets: 'Store and read OS-encrypted secrets such as API keys',
   api: 'Share versioned JSON APIs with other approved extensions',
@@ -131,7 +131,7 @@ function ExtensionSettingsForm({ item, extensions }) {
         ))}
       {item.contributes.settings.some(({ type }) => type === 'secret') && (
         <small>
-          {t('Secret values are encrypted separately and never included in settings export.')}
+          {t('Secrets are encrypted separately and never included in settings export.')}
         </small>
       )}
       {error && (
@@ -259,14 +259,12 @@ export default function ExtensionSettings({ extensions, core = false }) {
       <SettingsGroup title={t(core ? 'Core Plugins' : 'Installed extensions')} collapsible={false}>
         <p>
           {t(
-            'Extensions run in a sandbox without direct network, Node.js, or page access. The network permission can contact only the HTTPS hosts listed on the extension card. Enable only extensions you trust.'
+            'Extensions run in a sandbox without direct network, Node.js, or page access. The network permission reaches only the HTTPS hosts listed on the extension card. Enable only extensions you trust.'
           )}
         </p>
         {!core && (
           <p className='extension-drop-hint'>
-            {t(
-              'Drag an extension folder here to install it. The folder must contain manifest.json.'
-            )}
+            {t('Drag an extension folder here to install it. It must contain manifest.json.')}
           </p>
         )}
         {!core && (
@@ -301,7 +299,7 @@ export default function ExtensionSettings({ extensions, core = false }) {
             {t(
               core
                 ? 'No core plugins available.'
-                : 'No extensions installed. Drag a folder containing manifest.json onto this page.'
+                : 'No extensions installed. Drag a folder with manifest.json here.'
             )}
           </p>
         )}
@@ -330,7 +328,7 @@ export default function ExtensionSettings({ extensions, core = false }) {
                           if (e.target.checked && item.incompatible && !item.forceEnabled) {
                             const ok = await confirm(
                               t(
-                                'This extension requires a different Tagline version ({required}, current {current}). It may not work correctly or could cause problems. Enable it anyway?',
+                                'This extension requires Tagline {required} (current {current}). It may not work correctly. Enable it anyway?',
                                 {
                                   required:
                                     item.engineIncompatible?.required ||
@@ -366,9 +364,7 @@ export default function ExtensionSettings({ extensions, core = false }) {
               )}
               {item.reviewRequired && (
                 <p role='alert'>
-                  {t(
-                    'Review changed permissions, network hosts, and settings before enabling this extension.'
-                  )}
+                  {t('Review changed permissions, network hosts, and settings before enabling.')}
                 </p>
               )}
               {item.permissions?.length > 0 && (
@@ -419,9 +415,7 @@ export default function ExtensionSettings({ extensions, core = false }) {
                 <p role='alert' className='error-text'>
                   {item.incompatibleMessage ||
                     t('This extension is incompatible with this version of Tagline.')}
-                  {!item.forceEnabled && (
-                    <> {t('You can enable it anyway, but it may not work correctly.')}</>
-                  )}
+                  {!item.forceEnabled && <> {t('It may not work correctly if enabled.')}</>}
                 </p>
               )}
               {item.error && !item.incompatible && (

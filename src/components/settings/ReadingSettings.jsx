@@ -166,14 +166,10 @@ export default function ReadingSettings({ settings, update, contents = {} }) {
   return (
     <section className='reading-settings'>
       <SettingsGroup title={t('Personal speech calibration')}>
+        <p>{t('Default estimates are tuned for English and used until you calibrate.')}</p>
         <p>
           {t(
-            'Speaking rate is used without calibration. Default estimates account for pronunciation and pauses and are optimized for English.'
-          )}
-        </p>
-        <p>
-          {t(
-            'Record a timed reading of a document, or import documents and enter your reading time. Choose the full document or highlighted evidence and spoken citations. Only statistics and timing are saved locally.'
+            'Record or import timed readings to calibrate. Only statistics and timing are saved locally.'
           )}
         </p>
         <button disabled={busy} onClick={importSamples}>
@@ -261,7 +257,7 @@ export default function ReadingSettings({ settings, update, contents = {} }) {
         )}
         <p>
           {t(
-            'Readability uses an English formula. Personal effort is relative to your samples (100 = baseline), not a comprehension test. Calibration error does not guarantee accuracy for new speeches.'
+            'Readability uses an English formula. Personal effort is relative to your samples (100 = baseline), not comprehension. Calibration does not guarantee accuracy for new speeches.'
           )}
         </p>
         {samples.map((sample) => (

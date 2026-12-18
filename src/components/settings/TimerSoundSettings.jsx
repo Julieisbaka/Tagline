@@ -83,13 +83,13 @@ export default function TimerSoundSettings({ settings, update }) {
     <section className='timer-sound-settings'>
       <SettingsGroup title={t('Timer sound')}>
         <p>{t('Choose a sound for speech and prep timers.')}</p>
-        <p>{t('Supported formats: MP3, WAV, OGG, M4A, and FLAC. Maximum file size: 10 MB.')}</p>
+        <p>{t('MP3, WAV, OGG, M4A, or FLAC. Maximum 10 MB.')}</p>
         {settings.timerSoundName ? (
           <>
             <p>{t('Custom sound: {name}', { name: settings.timerSoundName })}</p>
             <SettingRow
               label={t('Use custom timer sound')}
-              description={t('Play your selected audio file when a timer ends.')}
+              description={t('Play this sound when a timer ends.')}
             >
               <input
                 type='checkbox'
