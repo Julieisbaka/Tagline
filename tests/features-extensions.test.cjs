@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { tagdoc, heading, paragraph, text } = require('./helpers/tagdoc.cjs');
 
 test('extension worker accepts host messages only through its private port', async () => {
   const sandbox = fs.readFileSync(
@@ -503,7 +504,21 @@ test('utility helpers expose cards, checkup, search, themes and reject unbounded
     'accessed',
   ]);
   assert.equal(extensionHelper('helpers.checkup.normalize', [{}]).staleYears, 5);
-  const cards = extensionHelper('helpers.checkup.scan', [{ 'a.md': cardMarkdown }]);
+  const document = tagdoc([
+    {
+      type: 'card',
+      content: [
+        heading('Climate impact', 4),
+        {
+          type: 'citation',
+          attrs: { author: 'Smith', year: '2024', url: 'https://example.com/a' },
+          content: [text('Smith 2024')],
+        },
+        paragraph('Evidence'),
+      ],
+    },
+  ]);
+  const cards = extensionHelper('helpers.checkup.scan', [{ 'a.tagdoc': document }]);
   assert.equal(cards.length, 1);
   assert.deepEqual(extensionHelper('helpers.checkup.citedUrls', [cards]), [
     'https://example.com/a',
@@ -553,16 +568,20 @@ test('utility helpers expose cards, checkup, search, themes and reject unbounded
   assert.deepEqual(
     Object.keys(
       extensionHelper('helpers.search.filter', [
-        { 'a.md': 'carbon tax policy', 'b.md': 'other', 'c.txt': 'carbon tax' },
-        { tags: { climate: ['a.md'] } },
+        {
+          'a.tagdoc': tagdoc('carbon tax policy', { tags: ['climate'] }),
+          'b.tagdoc': tagdoc('other'),
+          'c.txt': 'carbon tax',
+        },
+        { tags: { climate: ['a.tagdoc'] } },
         'tag:#climate "carbon tax"',
       ])
     ),
-    ['a.md']
+    ['a.tagdoc']
   );
   assert.equal(
     extensionHelper('helpers.search.vault', [
-      { 'a.md': 'carbon tax policy' },
+      { 'a.tagdoc': tagdoc('carbon tax policy') },
       { tags: {} },
       'carbon',
     ]).length,
@@ -574,8 +593,8 @@ test('utility helpers expose cards, checkup, search, themes and reject unbounded
   assert.ok(
     Array.isArray(
       extensionHelper('helpers.search.mergeHybrid', [
-        [{ path: 'a.md', matches: [] }],
-        [{ path: 'b.md', line: 0, text: 'x', score: 1 }],
+        [{ path: 'a.tagdoc', matches: [] }],
+        [{ path: 'b.tagdoc', position: 1, text: 'x', score: 1 }],
         10,
       ])
     )
@@ -594,7 +613,7 @@ test('utility helpers expose cards, checkup, search, themes and reject unbounded
   assert.ok(Array.isArray(extensionHelper('helpers.themes.extensionThemes', [])));
 
   assert.equal(extensionHelper('helpers.vault.isJson', ['a.json']), true);
-  assert.equal(extensionHelper('helpers.vault.isJson', ['a.md']), false);
+  assert.equal(extensionHelper('helpers.vault.isJson', ['a.tagdoc']), false);
   const emptyCanvas = extensionHelper('helpers.canvas.empty', []);
   assert.equal(typeof emptyCanvas, 'string');
   assert.ok(Array.isArray(JSON.parse(emptyCanvas).nodes));
@@ -792,11 +811,11 @@ test('active-note events are path-only, separately permissioned, bounded and dis
   await assert.rejects(host.handle('editor.getActiveNote', []), /Permission "editor"/);
   const id = await host.handle('editor.watchActiveNote', []);
   callbacks.forEach((callback) =>
-    callback({ path: 'Card.md', content: 'not exposed', selection: 'private' })
+    callback({ path: 'Card.tagdoc', content: 'not exposed', selection: 'private' })
   );
   callbacks.forEach((callback) => callback({ path: null }));
   assert.deepEqual(messages, [
-    { type: 'active-note-event', id, event: { path: 'Card.md' } },
+    { type: 'active-note-event', id, event: { path: 'Card.tagdoc' } },
     { type: 'active-note-event', id, event: { path: null } },
   ]);
   assert.equal(await host.handle('editor.unwatchActiveNote', [id]), true);
@@ -1246,9 +1265,9 @@ test('extension vault mutation and watch APIs enforce permissions and clean up s
   let subscriptions = 0;
   let migrationsRun = 0;
   const bridge = {
-    append: async () => 'Card.md',
+    append: async () => 'Card.tagdoc',
     delete: async () => true,
-    rename: async () => 'Renamed.md',
+    rename: async () => 'Renamed.tagdoc',
     flush: async () => true,
     stagedSnapshot: async () => {
       migrationsRun++;
@@ -1264,21 +1283,21 @@ test('extension vault mutation and watch APIs enforce permissions and clean up s
   };
   const host = new ExtensionHost(manifest, '', bridge);
   const calls = [
-    ['vault.append', ['Card.md', 'text']],
-    ['vault.delete', ['Card.md']],
-    ['vault.rename', ['Card.md', 'Renamed.md']],
+    ['vault.append', ['Card.tagdoc', 'text']],
+    ['vault.delete', ['Card.tagdoc']],
+    ['vault.rename', ['Card.tagdoc', 'Renamed.tagdoc']],
     ['vault.flush', []],
     ['vault.stagedSnapshot', []],
-    ['vault.compareAndSwap', ['Card.md', 'old', 'new']],
+    ['vault.compareAndSwap', ['Card.tagdoc', tagdoc('old'), tagdoc('new')]],
     ['vault.watch', []],
   ];
   for (const [method, args] of calls) {
     await assert.rejects(host.handle(method, args), /Permission/);
   }
   manifest.permissions = ['vault:write'];
-  await assert.rejects(host.handle('vault.append', ['Card.md', 'text']), /vault:read/);
+  await assert.rejects(host.handle('vault.append', ['Card.tagdoc', 'text']), /vault:read/);
   await assert.rejects(
-    host.handle('vault.compareAndSwap', ['Card.md', 'old', 'new']),
+    host.handle('vault.compareAndSwap', ['Card.tagdoc', tagdoc('old'), tagdoc('new')]),
     /vault:read/
   );
   manifest.permissions.push('vault:read');
@@ -1287,7 +1306,7 @@ test('extension vault mutation and watch APIs enforce permissions and clean up s
   }
   assert.equal(migrationsRun, 1);
   await assert.rejects(
-    host.handle('vault.compareAndSwap', ['Card.md', null, 'new']),
+    host.handle('vault.compareAndSwap', ['Card.tagdoc', null, tagdoc('new')]),
     /Expected content/
   );
   const id = await host.handle('vault.watch', []);

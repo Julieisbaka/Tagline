@@ -4,8 +4,9 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { listVault, readVaultSnapshot } = require('../electron/vaultFiles.cjs');
 const { temporaryDirectory } = require('./helpers/temporary.cjs');
+const { tagdoc } = require('./helpers/tagdoc.cjs');
 
-test('outline recognizes imported setext headings before the visual editor rewrites Markdown', async () => {
+test('legacy Markdown outlines recognize setext headings', async () => {
   const { outline } = await import('../src/lib/vault/vault.js');
   const source =
     '---\ntitle: Imported\n---\n\nPocket\n======\n\nHat\n---\n\n### Block\n\n#### Tag\n';
@@ -36,17 +37,16 @@ test('platform: vault snapshots preserve document types, sorting, paths, timesta
     await fs.mkdir(path.join(dir, folder));
   }
   const documents = {
-    'b.md': '# Beta',
+    'b.tagdoc': tagdoc('Beta'),
     'A.CANVAS': '{"nodes":[],"edges":[]}',
-    'B.tagdoc':
-      '{"type":"tagline-document","version":1,"metadata":{},"content":{"type":"doc","content":[{"type":"paragraph"}]}}',
+    'C.tagdoc': tagdoc(),
     'Z folder/Flow.flow': '{"sheets":[]}',
-    'Z folder/a.md': 'Nested',
+    'Z folder/a.tagdoc': tagdoc('Nested'),
   };
   for (const [name, text] of Object.entries({
     ...documents,
-    '.secret.md': 'Hidden',
-    '.hidden/Note.md': 'Hidden',
+    '.secret.tagdoc': tagdoc('Hidden'),
+    '.hidden/Note.tagdoc': tagdoc('Hidden'),
     'ignore.txt': 'Not a note',
   })) {
     await fs.writeFile(path.join(dir, name), text);
@@ -56,28 +56,28 @@ test('platform: vault snapshots preserve document types, sorting, paths, timesta
   assert.deepEqual(snapshot.tree, await listVault(dir));
   assert.deepEqual(
     snapshot.tree.map((node) => node.name),
-    ['Empty', 'Z folder', 'A.CANVAS', 'b.md', 'B.tagdoc']
+    ['Empty', 'Z folder', 'A.CANVAS', 'b.tagdoc', 'C.tagdoc']
   );
   assert.deepEqual(
     snapshot.tree[1].children.map((node) => node.path),
-    ['Z folder/a.md', 'Z folder/Flow.flow']
+    ['Z folder/a.tagdoc', 'Z folder/Flow.flow']
   );
   assert.deepEqual(Object.keys(snapshot.contents), [
-    'Z folder/a.md',
+    'Z folder/a.tagdoc',
     'Z folder/Flow.flow',
     'A.CANVAS',
-    'b.md',
-    'B.tagdoc',
+    'b.tagdoc',
+    'C.tagdoc',
   ]);
   assert.equal(snapshot.tree[2].mtime, (await fs.stat(path.join(dir, 'A.CANVAS'))).mtimeMs);
-  assert.equal((await listVault(path.join(dir, 'Z folder'), 'Moved'))[0].path, 'Moved/a.md');
+  assert.equal((await listVault(path.join(dir, 'Z folder'), 'Moved'))[0].path, 'Moved/a.tagdoc');
 });
 
 test('platform: snapshot scans once, reads each file once, and bounds parallel filesystem operations', async (t) => {
   const dir = await fixture(t);
   await fs.mkdir(path.join(dir, 'Folder'));
   for (let i = 0; i < 65; i++) {
-    await fs.writeFile(path.join(dir, 'Folder', `${i}.md`), `Note ${i}`);
+    await fs.writeFile(path.join(dir, 'Folder', `${i}.tagdoc`), tagdoc(`Note ${i}`));
   }
   let directories = 0,
     reads = 0,
@@ -118,7 +118,7 @@ test('platform: snapshot scans once, reads each file once, and bounds parallel f
 test('snapshot reserves its byte budget before concurrent reads', async (t) => {
   const dir = await fixture(t);
   for (let i = 0; i < 30; i++) {
-    await fs.writeFile(path.join(dir, `${i}.md`), 'x');
+    await fs.writeFile(path.join(dir, `${i}.tagdoc`), tagdoc('x'));
   }
 
   // Report the largest allowed file size: only 25 of these fit in 128 MiB.
@@ -151,8 +151,8 @@ test('snapshot reserves its byte budget before concurrent reads', async (t) => {
 
 test('snapshot content cache invalidates on mtime or size changes', async (t) => {
   const dir = await fixture(t);
-  const file = path.join(dir, 'Note.md');
-  await fs.writeFile(file, 'initial');
+  const file = path.join(dir, 'Note.tagdoc');
+  await fs.writeFile(file, tagdoc('initial'));
   await readVaultSnapshot(dir);
   const originalReadFile = fs.readFile;
   let reads = 0;
@@ -164,16 +164,18 @@ test('snapshot content cache invalidates on mtime or size changes', async (t) =>
   await readVaultSnapshot(dir);
   assert.equal(reads, 0);
 
-  await fs.writeFile(file, 'changed');
+  const changed = tagdoc('changed');
+  await fs.writeFile(file, changed);
   const changedMtime = new Date(Date.now() + 5000);
   await fs.utimes(file, changedMtime, changedMtime);
-  assert.equal((await readVaultSnapshot(dir)).contents['Note.md'], 'changed');
+  assert.equal((await readVaultSnapshot(dir)).contents['Note.tagdoc'], changed);
   assert.equal(reads, 1);
 
   const mtime = (await fs.stat(file)).mtime;
-  await fs.writeFile(file, 'different size, same mtime');
+  const resized = tagdoc('different size, same mtime');
+  await fs.writeFile(file, resized);
   await fs.utimes(file, mtime, mtime);
-  assert.equal((await readVaultSnapshot(dir)).contents['Note.md'], 'different size, same mtime');
+  assert.equal((await readVaultSnapshot(dir)).contents['Note.tagdoc'], resized);
   assert.equal(reads, 2);
 });
 
@@ -192,13 +194,13 @@ test('vault lists JSON files and includes their contents in snapshots', async (t
 test('platform: snapshot rejects symlinks and never reads targets outside the vault', async (t) => {
   const dir = await fixture(t);
   const outsideDir = await temporaryDirectory(t, 'tagline-outside-');
-  const outside = path.join(outsideDir, 'Private.md');
-  await fs.writeFile(outside, 'TOP SECRET OUTSIDE CONTENT');
-  await fs.writeFile(path.join(dir, 'Public.md'), 'Public content');
+  const outside = path.join(outsideDir, 'Private.tagdoc');
+  await fs.writeFile(outside, tagdoc('TOP SECRET OUTSIDE CONTENT'));
+  await fs.writeFile(path.join(dir, 'Public.tagdoc'), tagdoc('Public content'));
 
   let link;
   try {
-    link = path.join(dir, 'Leak.md');
+    link = path.join(dir, 'Leak.tagdoc');
     await fs.symlink(outside, link);
   } catch (error) {
     if (error.code !== 'EPERM' && error.code !== 'EACCES') {
@@ -209,23 +211,23 @@ test('platform: snapshot rejects symlinks and never reads targets outside the va
   }
 
   const snapshot = await readVaultSnapshot(dir);
-  assert.deepEqual(Object.keys(snapshot.contents), ['Public.md']);
-  assert.ok(!snapshot.tree.some((node) => node.name === 'Leak.md'));
+  assert.deepEqual(Object.keys(snapshot.contents), ['Public.tagdoc']);
+  assert.ok(!snapshot.tree.some((node) => node.name === 'Leak.tagdoc'));
   assert.ok(!JSON.stringify(snapshot).includes('TOP SECRET'));
   assert.deepEqual(
     (await listVault(dir)).map((node) => node.name),
-    ['Public.md']
+    ['Public.tagdoc']
   );
 });
 
 test('snapshot does not read a file replaced by a symlink after validation', async (t) => {
   const dir = await fixture(t);
   const outsideDir = await temporaryDirectory(t, 'tagline-outside-');
-  const file = path.join(dir, 'Note.md');
-  const outside = path.join(outsideDir, 'Private.md');
-  await fs.writeFile(file, 'Original content');
-  await fs.writeFile(outside, 'TOP SECRET OUTSIDE CONTENT');
-  const probe = path.join(dir, 'Probe.md');
+  const file = path.join(dir, 'Note.tagdoc');
+  const outside = path.join(outsideDir, 'Private.tagdoc');
+  await fs.writeFile(file, tagdoc('Original content'));
+  await fs.writeFile(outside, tagdoc('TOP SECRET OUTSIDE CONTENT'));
+  const probe = path.join(dir, 'Probe.tagdoc');
   try {
     await fs.symlink(outside, probe);
     await fs.unlink(probe);
@@ -264,10 +266,10 @@ test('snapshot does not read a file replaced by a symlink after validation', asy
 test('platform: snapshot propagates filesystem errors instead of returning a partial vault', async (t) => {
   const dir = await fixture(t);
   await assert.rejects(readVaultSnapshot(path.join(dir, 'missing')), { code: 'ENOENT' });
-  await fs.writeFile(path.join(dir, 'Note.md'), 'Note');
+  await fs.writeFile(path.join(dir, 'Note.tagdoc'), tagdoc('Note'));
   const open = fs.open;
   t.mock.method(fs, 'open', async (file, ...args) => {
-    if (file === path.join(dir, 'Note.md')) {
+    if (file === path.join(dir, 'Note.tagdoc')) {
       throw new Error('Cannot read note');
     }
     return open(file, ...args);
@@ -303,7 +305,8 @@ test('first-run language matches supported OS locales and respects saved choices
 });
 
 test('YAML frontmatter supports mappings, preserves exact prefixes and reports invalid metadata', async () => {
-  const { readFrontmatter, splitFrontmatter } = await import('../src/lib/legacyMarkdown/frontmatter.js');
+  const { readFrontmatter, splitFrontmatter } =
+    await import('../src/lib/legacyMarkdown/frontmatter.js');
   const prefix =
     '\uFEFF---\r\n# Keep this comment\r\ntitle: Example\r\nnested:\r\n  choices: [one, two]\r\n---\r\n';
   const body = '\r\n#### Card\r\n==Evidence==\r\n';

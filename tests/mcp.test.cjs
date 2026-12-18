@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
+const { tagdoc, heading, paragraph, text } = require('./helpers/tagdoc.cjs');
 const {
   createMcpHttpServer,
   createMcpService,
@@ -15,8 +16,8 @@ async function withMcp(run, { allowWrites = true, getAllowModels, getLocalModels
   const vault = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-mcp-'));
   await fs.mkdir(path.join(vault, 'Case'), { recursive: true });
   await fs.writeFile(
-    path.join(vault, 'Case', 'Plan.md'),
-    '# Plan\n\nText about Nuclear war\n## Solvency\n'
+    path.join(vault, 'Case', 'Plan.tagdoc'),
+    tagdoc([heading('Plan'), paragraph('Text about Nuclear war'), heading('Solvency', 2)])
   );
   const events = [];
   const service = createMcpService({
@@ -132,7 +133,7 @@ test('MCP tools read, search, write, rename and delete inside the vault', async 
     const read = await call('read_note', { path: 'Case/Plan' });
     assert.match(read.content[0].text, /Nuclear war/);
     const outline = JSON.parse(
-      (await call('get_outline', { path: 'Case/Plan.md' })).content[0].text
+      (await call('get_outline', { path: 'Case/Plan.tagdoc' })).content[0].text
     );
     assert.deepEqual(
       outline.headings.map((heading) => [heading.level, heading.text]),
@@ -141,8 +142,12 @@ test('MCP tools read, search, write, rename and delete inside the vault', async 
         [2, 'Solvency'],
       ]
     );
+    assert.deepEqual(
+      outline.headings.map((heading) => heading.nodePath),
+      [[0], [2]]
+    );
     const found = JSON.parse((await call('search_notes', { query: 'nuclear' })).content[0].text);
-    assert.equal(found.matches[0].line, 3);
+    assert.deepEqual(found.matches[0].nodePath, [1]);
 
     const newDocument = JSON.stringify({
       type: 'tagline-document',
@@ -198,7 +203,7 @@ test('MCP tools read, search, write, rename and delete inside the vault', async 
     await call('delete_path', { path: 'Case/Moved.tagdoc' });
     await assert.rejects(fs.access(movedPath));
     await call('open_note', { path: 'Case/Plan' });
-    assert.ok(events.includes('open:Case/Plan.md'));
+    assert.ok(events.includes('open:Case/Plan.tagdoc'));
     assert.ok(events.filter((event) => event === 'changed').length >= 4);
   });
 });
@@ -206,10 +211,10 @@ test('MCP tools read, search, write, rename and delete inside the vault', async 
 test('MCP tools refuse paths outside the vault and writes in read-only mode', async () => {
   await withMcp(async ({ call }) => {
     for (const bad of [
-      '../outside.md',
+      '../outside.tagdoc',
       'C:\\Windows\\win.ini',
       '/etc/passwd',
-      '.tagline/history.md',
+      '.tagline/history.tagdoc',
     ]) {
       const result = await call('write_note', { path: bad, content: 'x' });
       assert.equal(result.isError, true, bad);
@@ -229,7 +234,7 @@ test('MCP delete refuses paths that normalize to the vault root', async () => {
   await withMcp(async ({ vault, call }) => {
     const result = await call('delete_path', { path: './' });
     assert.equal(result.isError, true);
-    await fs.access(path.join(vault, 'Case', 'Plan.md'));
+    await fs.access(path.join(vault, 'Case', 'Plan.tagdoc'));
   });
 });
 
@@ -237,8 +242,22 @@ test('MCP evidence tools share the app parsers and work in read-only mode', asyn
   await withMcp(
     async ({ vault, call, post }) => {
       await fs.writeFile(
-        path.join(vault, 'Case', 'Cards.md'),
-        '#### Impact\n**Smith 2001** — "Example"\nEvidence.\n\n#### No citation\nEvidence.\n'
+        path.join(vault, 'Case', 'Cards.tagdoc'),
+        tagdoc([
+          {
+            type: 'card',
+            content: [
+              heading('Impact', 4),
+              {
+                type: 'citation',
+                attrs: { author: 'Smith', year: '2001' },
+                content: [text('Smith 2001 — Example')],
+              },
+              paragraph('Evidence.'),
+            ],
+          },
+          { type: 'card', content: [heading('No citation', 4), paragraph('Evidence.')] },
+        ])
       );
       const listed = await (await post({ jsonrpc: '2.0', id: 8, method: 'tools/list' })).json();
       for (const name of ['list_cards', 'extract_citation', 'validate_isbn', 'audit_evidence']) {
@@ -249,7 +268,7 @@ test('MCP evidence tools share the app parsers and work in read-only mode', asyn
       }
       const cards = JSON.parse((await call('list_cards', {})).content[0].text);
       assert.equal(cards.count, 2);
-      assert.equal(cards.cards[0].path, 'Case/Cards.md');
+      assert.equal(cards.cards[0].path, 'Case/Cards.tagdoc');
       assert.equal(cards.cards[0].citation.author, 'Smith');
       const audit = JSON.parse(
         (await call('audit_evidence', { path: 'Case/Cards', staleYears: 5 })).content[0].text
@@ -272,7 +291,7 @@ test('MCP evidence tools share the app parsers and work in read-only mode', asyn
           .valid,
         false
       );
-      assert.equal((await call('list_cards', { path: '../secret.md' })).isError, true);
+      assert.equal((await call('list_cards', { path: '../secret.tagdoc' })).isError, true);
       assert.equal((await call('audit_evidence', { staleYears: 0 })).isError, true);
       assert.equal((await call('extract_citation', { text: 'a'.repeat(100001) })).isError, true);
       assert.equal((await call('list_cards', { offset: -1 })).isError, true);
@@ -324,10 +343,10 @@ test('MCP evidence tools share the app parsers and work in read-only mode', asyn
 test('MCP evidence scans reject oversized notes, excessive headings and links outside the vault', async () => {
   await withMcp(
     async ({ vault, call }) => {
-      const big = path.join(vault, 'Huge.md');
+      const big = path.join(vault, 'Huge.tagdoc');
       await fs.writeFile(big, '');
       await fs.truncate(big, 10 * 1024 * 1024 + 1);
-      assert.equal((await call('list_cards', { path: 'Huge.md' })).isError, true);
+      assert.equal((await call('list_cards', { path: 'Huge.tagdoc' })).isError, true);
       assert.equal((await call('audit_evidence', {})).isError, true);
       await fs.unlink(big);
       await fs.writeFile(path.join(vault, 'Many.md'), '#### card\n'.repeat(5001));
@@ -356,18 +375,18 @@ test('MCP evidence scans reject oversized notes, excessive headings and links ou
       assert.equal((await call('list_cards', { path: 'Many.tagdoc' })).isError, true);
       await fs.unlink(path.join(vault, 'Many.tagdoc'));
       // Windows may require developer mode or elevated privileges to create symlinks.
-      const outside = path.join(path.dirname(vault), `${path.basename(vault)}-outside.md`);
-      await fs.writeFile(outside, '#### Private\n');
+      const outside = path.join(path.dirname(vault), `${path.basename(vault)}-outside.tagdoc`);
+      await fs.writeFile(outside, tagdoc([heading('Private', 4)]));
       try {
         try {
-          await fs.symlink(outside, path.join(vault, 'Outside.md'));
+          await fs.symlink(outside, path.join(vault, 'Outside.tagdoc'));
         } catch (error) {
           if (error.code !== 'EPERM' && error.code !== 'EACCES') {
             throw error;
           }
           return;
         }
-        assert.equal((await call('list_cards', { path: 'Outside.md' })).isError, true);
+        assert.equal((await call('list_cards', { path: 'Outside.tagdoc' })).isError, true);
         // Snapshot-based scans now skip the symlink entirely instead of following it.
         const audit = await call('audit_evidence', {});
         assert.equal(audit.isError, undefined, audit.content?.[0]?.text);
@@ -383,11 +402,11 @@ test('MCP evidence scans reject oversized notes, excessive headings and links ou
 test('MCP search never returns content from symlinks outside the vault', async () => {
   await withMcp(
     async ({ vault, call }) => {
-      const outside = path.join(path.dirname(vault), `${path.basename(vault)}-outside.md`);
-      await fs.writeFile(outside, '#### Private needle');
+      const outside = path.join(path.dirname(vault), `${path.basename(vault)}-outside.tagdoc`);
+      await fs.writeFile(outside, tagdoc('Private needle'));
       try {
         try {
-          await fs.symlink(outside, path.join(vault, 'Outside.md'));
+          await fs.symlink(outside, path.join(vault, 'Outside.tagdoc'));
         } catch (error) {
           if (error.code !== 'EPERM' && error.code !== 'EACCES') {
             throw error;

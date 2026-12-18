@@ -9,12 +9,13 @@ const { registerVaultIpc } = require('../electron/main/ipcVault.cjs');
 const { createVault } = require('../electron/main/vault.cjs');
 const { createRevisionHistory } = require('../electron/revisionHistory.cjs');
 const { createMcpService } = require('../electron/mcp.cjs');
+const { tagdoc } = require('./helpers/tagdoc.cjs');
 
 async function conflictHarness(t, response) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-write-conflict-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
-  const note = path.join(root, 'Note.md');
-  await fs.writeFile(note, 'opened text');
+  const note = path.join(root, 'Note.tagdoc');
+  await fs.writeFile(note, tagdoc('opened text'));
   const handlers = {};
   const questions = [];
   const state = { vaultRoot: root };
@@ -26,7 +27,10 @@ async function conflictHarness(t, response) {
       fs,
       randomUUID,
       resolveInVault: (rel, vaultRoot = state.vaultRoot) => path.join(vaultRoot, rel),
-      readVaultSnapshot: async () => ({ tree: [], contents: { 'Note.md': 'opened text' } }),
+      readVaultSnapshot: async () => ({
+        tree: [],
+        contents: { 'Note.tagdoc': tagdoc('opened text') },
+      }),
       registerMcp: () => ({}),
       assertMainFrameSender() {},
       dialog: {
@@ -40,41 +44,44 @@ async function conflictHarness(t, response) {
     { snapshot: async () => {} }
   );
   await handlers['fs:snapshot']({});
-  await fs.writeFile(note, 'external edit');
+  await fs.writeFile(note, tagdoc('external edit'));
   return { handlers, note, questions };
 }
 
 test('autosave cancels instead of overwriting a file changed outside Tagline', async (t) => {
   const { handlers, note, questions } = await conflictHarness(t, 0);
-  const result = await handlers['fs:write']({}, 'Note.md', 'local edit');
+  const result = await handlers['fs:write']({}, 'Note.tagdoc', tagdoc('local edit'));
   assert.equal(result.conflict, true);
   assert.equal(result.decision, 'canceled');
   assert.match(result.message, /changed outside Tagline/);
   assert.equal(questions.length, 1);
   assert.match(questions[0].message, /changed outside Tagline/);
-  assert.equal(await fs.readFile(note, 'utf8'), 'external edit');
+  assert.equal(await fs.readFile(note, 'utf8'), tagdoc('external edit'));
 });
 
 test('autosave can keep the external version or overwrite it on request', async (t) => {
   const kept = await conflictHarness(t, 1);
-  const keptResult = await kept.handlers['fs:write']({}, 'Note.md', 'local edit');
+  const keptResult = await kept.handlers['fs:write']({}, 'Note.tagdoc', tagdoc('local edit'));
   assert.equal(keptResult.decision, 'disk');
-  assert.equal(keptResult.content, 'external edit');
-  assert.equal(await fs.readFile(kept.note, 'utf8'), 'external edit');
+  assert.equal(keptResult.content, tagdoc('external edit'));
+  assert.equal(await fs.readFile(kept.note, 'utf8'), tagdoc('external edit'));
   // A subsequent autosave is not blocked again by the same stale fingerprint.
-  assert.equal(await kept.handlers['fs:write']({}, 'Note.md', 'reconciled'), true);
-  assert.equal(await fs.readFile(kept.note, 'utf8'), 'reconciled');
+  assert.equal(await kept.handlers['fs:write']({}, 'Note.tagdoc', tagdoc('reconciled')), true);
+  assert.equal(await fs.readFile(kept.note, 'utf8'), tagdoc('reconciled'));
 
   const overwritten = await conflictHarness(t, 2);
-  assert.equal(await overwritten.handlers['fs:write']({}, 'Note.md', 'local edit'), true);
-  assert.equal(await fs.readFile(overwritten.note, 'utf8'), 'local edit');
+  assert.equal(
+    await overwritten.handlers['fs:write']({}, 'Note.tagdoc', tagdoc('local edit')),
+    true
+  );
+  assert.equal(await fs.readFile(overwritten.note, 'utf8'), tagdoc('local edit'));
 });
 
 test('vault file writes serialize so later content always wins', async (t) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-write-race-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
-  const note = path.join(root, 'Note.md');
-  await fs.writeFile(note, 'initial');
+  const note = path.join(root, 'Note.tagdoc');
+  await fs.writeFile(note, tagdoc('initial'));
   const handlers = {};
   let firstRenameStarted;
   const started = new Promise((resolve) => {
@@ -95,10 +102,10 @@ test('vault file writes serialize so later content always wins', async (t) => {
         ...fs,
         rename: async (source, destination) => {
           const content = await fs.readFile(source, 'utf8');
-          if (content === 'first') {
+          if (content === tagdoc('first')) {
             firstRenameStarted();
             await release;
-          } else if (content === 'second') {
+          } else if (content === tagdoc('second')) {
             secondRenameStarted = true;
           }
           return fs.rename(source, destination);
@@ -113,14 +120,14 @@ test('vault file writes serialize so later content always wins', async (t) => {
     { snapshot: async () => {} }
   );
 
-  const first = handlers['fs:write']({}, 'Note.md', 'first');
-  const second = handlers['fs:write']({}, 'Note.md', 'second');
+  const first = handlers['fs:write']({}, 'Note.tagdoc', tagdoc('first'));
+  const second = handlers['fs:write']({}, 'Note.tagdoc', tagdoc('second'));
   await started;
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(secondRenameStarted, false);
   releaseRename();
   await Promise.all([first, second]);
-  assert.equal(await fs.readFile(note, 'utf8'), 'second');
+  assert.equal(await fs.readFile(note, 'utf8'), tagdoc('second'));
 });
 
 test('queued vault writes reject instead of targeting a newly opened vault', async (t) => {
@@ -146,10 +153,10 @@ test('queued vault writes reject instead of targeting a newly opened vault', asy
     { snapshot: async () => {} }
   );
 
-  const writing = handlers['fs:write']({}, 'Note.md', 'old vault');
+  const writing = handlers['fs:write']({}, 'Note.tagdoc', tagdoc('old vault'));
   state.vaultRoot = secondRoot;
   await assert.rejects(writing, /vault changed/i);
-  await assert.rejects(fs.stat(path.join(secondRoot, 'Note.md')), { code: 'ENOENT' });
+  await assert.rejects(fs.stat(path.join(secondRoot, 'Note.tagdoc')), { code: 'ENOENT' });
 });
 
 test('MCP deletes serialize behind writes and reject after a vault switch', async (t) => {
@@ -158,8 +165,8 @@ test('MCP deletes serialize behind writes and reject after a vault switch', asyn
   const firstRoot = path.join(parent, 'first');
   const secondRoot = path.join(parent, 'second');
   await Promise.all([fs.mkdir(firstRoot), fs.mkdir(secondRoot)]);
-  const note = path.join(firstRoot, 'Note.md');
-  await fs.writeFile(note, 'initial');
+  const note = path.join(firstRoot, 'Note.tagdoc');
+  await fs.writeFile(note, tagdoc('initial'));
   const handlers = {};
   const state = { vaultRoot: firstRoot };
   let mcpTrashItem;
@@ -180,7 +187,7 @@ test('MCP deletes serialize behind writes and reject after a vault switch', asyn
       fs: {
         ...fs,
         rename: async (source, destination) => {
-          if ((await fs.readFile(source, 'utf8')) === 'saved') {
+          if ((await fs.readFile(source, 'utf8')) === tagdoc('saved')) {
             firstRenameStarted();
             await release;
           }
@@ -205,7 +212,7 @@ test('MCP deletes serialize behind writes and reject after a vault switch', asyn
     { snapshot: async () => {} }
   );
 
-  const writing = handlers['fs:write']({}, 'Note.md', 'saved');
+  const writing = handlers['fs:write']({}, 'Note.tagdoc', tagdoc('saved'));
   await started;
   const deleting = mcpTrashItem(note, firstRoot);
   await new Promise((resolve) => setImmediate(resolve));
@@ -215,16 +222,16 @@ test('MCP deletes serialize behind writes and reject after a vault switch', asyn
   await writing;
   await assert.rejects(deleting, /vault changed/i);
   assert.equal(trashed, false);
-  assert.equal(await fs.readFile(note, 'utf8'), 'saved');
+  assert.equal(await fs.readFile(note, 'utf8'), tagdoc('saved'));
 });
 
 for (const scenario of ['create', 'append', 'renderer save']) {
   test(`MCP note ${scenario} observes preceding queued writes`, async (t) => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-mcp-note-race-'));
     t.after(() => fs.rm(root, { recursive: true, force: true }));
-    const note = path.join(root, 'Note.md');
+    const note = path.join(root, 'Note.tagdoc');
     if (scenario !== 'create') {
-      await fs.writeFile(note, 'initial');
+      await fs.writeFile(note, tagdoc('initial'));
     }
     const state = { vaultRoot: root };
     const handlers = {};
@@ -263,14 +270,20 @@ for (const scenario of ['create', 'append', 'renderer save']) {
         jsonrpc: '2.0',
         id: 1,
         method: 'tools/call',
-        params: { name, arguments: { path: 'Note.md', content } },
+        params: { name, arguments: { path: 'Note.tagdoc', content } },
       });
     const first =
       scenario === 'renderer save'
-        ? handlers['fs:write']({}, 'Note.md', 'saved')
-        : call(scenario === 'create' ? 'write_note' : 'append_to_note', 'first');
+        ? handlers['fs:write']({}, 'Note.tagdoc', tagdoc('saved'))
+        : call(
+            scenario === 'create' ? 'write_note' : 'append_to_note',
+            scenario === 'create' ? tagdoc('first') : 'first'
+          );
     await waiting;
-    const second = call(scenario === 'create' ? 'write_note' : 'append_to_note', 'second');
+    const second = call(
+      scenario === 'create' ? 'write_note' : 'append_to_note',
+      scenario === 'create' ? tagdoc('second') : 'second'
+    );
     await new Promise((resolve) => setImmediate(resolve));
     release();
     const [firstResult, secondResponse] = await Promise.all([first, second]);
@@ -280,12 +293,19 @@ for (const scenario of ['create', 'append', 'renderer save']) {
       assert.equal(JSON.parse(firstResult.result.content[0].text).created, true);
       assert.equal(secondResult.isError, true);
       assert.match(secondResult.content[0].text, /already exists/i);
-      assert.equal(await fs.readFile(note, 'utf8'), 'first');
+      assert.equal(
+        JSON.parse(await fs.readFile(note, 'utf8')).content.content[0].content[0].text,
+        'first'
+      );
     } else {
       assert.equal(secondResult.isError, undefined);
-      const expected = scenario === 'append' ? 'initial\nfirst\nsecond' : 'saved\nsecond';
-      assert.equal(await fs.readFile(note, 'utf8'), expected);
-      assert.equal(JSON.parse(secondResult.content[0].text).characters, expected.length);
+      const saved = await fs.readFile(note, 'utf8');
+      const paragraphs = JSON.parse(saved).content.content.map((node) => node.content[0].text);
+      assert.deepEqual(
+        paragraphs,
+        scenario === 'append' ? ['initial', 'first', 'second'] : ['saved', 'second']
+      );
+      assert.equal(JSON.parse(secondResult.content[0].text).characters, saved.length);
     }
   });
 }
@@ -297,8 +317,8 @@ test('a vault switch during a save keeps the document and its revision together'
   const second = path.join(parent, 'second');
   await Promise.all([fs.mkdir(first), fs.mkdir(second)]);
   await Promise.all([
-    fs.writeFile(path.join(first, 'Note.md'), 'first old'),
-    fs.writeFile(path.join(second, 'Note.md'), 'second old'),
+    fs.writeFile(path.join(first, 'Note.tagdoc'), tagdoc('first old')),
+    fs.writeFile(path.join(second, 'Note.tagdoc'), tagdoc('second old')),
   ]);
   const state = { vaultRoot: first };
   const { resolveInVault } = createVault({ path, fs, fssync, randomUUID, process }, state);
@@ -324,7 +344,7 @@ test('a vault switch during a save keeps the document and its revision together'
   let started;
   const waiting = new Promise((resolve) => (started = resolve));
   t.mock.method(fs, 'readFile', async (...args) => {
-    if (args[0] === path.join(first, 'Note.md')) {
+    if (args[0] === path.join(first, 'Note.tagdoc')) {
       const result = await originalRead(...args);
       started();
       await blocked;
@@ -333,18 +353,21 @@ test('a vault switch during a save keeps the document and its revision together'
     return originalRead(...args);
   });
 
-  const writing = handlers['fs:write']({}, 'Note.md', 'first new');
+  const writing = handlers['fs:write']({}, 'Note.tagdoc', tagdoc('first new'));
   await waiting;
   state.vaultRoot = second;
   release();
   await writing;
-  assert.equal(await originalRead(path.join(first, 'Note.md'), 'utf8'), 'first new');
-  assert.equal(await originalRead(path.join(second, 'Note.md'), 'utf8'), 'second old');
-  const revisions = await fs.readdir(path.join(first, '.tagline', 'history', 'Note.md'));
+  assert.equal(await originalRead(path.join(first, 'Note.tagdoc'), 'utf8'), tagdoc('first new'));
+  assert.equal(await originalRead(path.join(second, 'Note.tagdoc'), 'utf8'), tagdoc('second old'));
+  const revisions = await fs.readdir(path.join(first, '.tagline', 'history', 'Note.tagdoc'));
   assert.equal(revisions.length, 1);
   assert.equal(
-    await originalRead(path.join(first, '.tagline', 'history', 'Note.md', revisions[0]), 'utf8'),
-    'first old'
+    await originalRead(
+      path.join(first, '.tagline', 'history', 'Note.tagdoc', revisions[0]),
+      'utf8'
+    ),
+    tagdoc('first old')
   );
   await assert.rejects(fs.stat(path.join(second, '.tagline', 'history')), { code: 'ENOENT' });
 });
@@ -357,8 +380,8 @@ for (const operation of ['fs:create', 'fs:mkdir', 'fs:rename']) {
     const second = path.join(parent, 'second');
     await Promise.all([fs.mkdir(first), fs.mkdir(second)]);
     await Promise.all([
-      fs.writeFile(path.join(first, 'Note.md'), 'first old'),
-      fs.writeFile(path.join(second, 'Note.md'), 'second old'),
+      fs.writeFile(path.join(first, 'Note.tagdoc'), tagdoc('first old')),
+      fs.writeFile(path.join(second, 'Note.tagdoc'), tagdoc('second old')),
     ]);
     const state = { vaultRoot: first };
     const { resolveInVault, uniquePath, toPosix } = createVault(
@@ -366,7 +389,7 @@ for (const operation of ['fs:create', 'fs:mkdir', 'fs:rename']) {
       state
     );
     const history = createRevisionHistory({ getVaultRoot: () => state.vaultRoot, resolveInVault });
-    await history.snapshot('Note.md', 'next');
+    await history.snapshot('Note.tagdoc', tagdoc('next'));
     let release;
     const blocked = new Promise((resolve) => (release = resolve));
     let started;
@@ -391,7 +414,7 @@ for (const operation of ['fs:create', 'fs:mkdir', 'fs:rename']) {
             return fs.mkdir(...args);
           },
           stat: async (...args) => {
-            if (operation === 'fs:rename' && args[0] === path.join(first, 'Note.md')) {
+            if (operation === 'fs:rename' && args[0] === path.join(first, 'Note.tagdoc')) {
               await pause();
             }
             return fs.stat(...args);
@@ -402,7 +425,7 @@ for (const operation of ['fs:create', 'fs:mkdir', 'fs:rename']) {
         resolveInVault,
         uniquePath,
         toPosix,
-        NOTE_EXTS: ['.md'],
+        NOTE_EXTS: ['.tagdoc'],
         registerMcp: () => ({}),
         assertMainFrameSender() {},
       },
@@ -412,16 +435,20 @@ for (const operation of ['fs:create', 'fs:mkdir', 'fs:rename']) {
 
     const mutation =
       operation === 'fs:rename'
-        ? handlers[operation]({}, 'Note.md', 'Renamed.md')
+        ? handlers[operation]({}, 'Note.tagdoc', 'Renamed.tagdoc')
         : operation === 'fs:create'
-          ? handlers[operation]({}, 'New.md', 'new')
+          ? handlers[operation]({}, 'New.tagdoc', tagdoc('new'))
           : handlers[operation]({}, 'New', false);
     await waiting;
     state.vaultRoot = second;
     release();
     await mutation;
     const target =
-      operation === 'fs:rename' ? 'Renamed.md' : operation === 'fs:create' ? 'New.md' : 'New';
+      operation === 'fs:rename'
+        ? 'Renamed.tagdoc'
+        : operation === 'fs:create'
+          ? 'New.tagdoc'
+          : 'New';
     await fs.stat(path.join(first, target));
     await assert.rejects(fs.stat(path.join(second, target)), { code: 'ENOENT' });
     if (operation === 'fs:rename') {
@@ -429,10 +456,13 @@ for (const operation of ['fs:create', 'fs:mkdir', 'fs:rename']) {
       assert.equal(revisions.length, 1);
       assert.equal(
         await fs.readFile(path.join(first, '.tagline', 'history', target, revisions[0]), 'utf8'),
-        'first old'
+        tagdoc('first old')
       );
       await assert.rejects(fs.stat(path.join(second, '.tagline', 'history')), { code: 'ENOENT' });
-      assert.equal(await fs.readFile(path.join(second, 'Note.md'), 'utf8'), 'second old');
+      assert.equal(
+        await fs.readFile(path.join(second, 'Note.tagdoc'), 'utf8'),
+        tagdoc('second old')
+      );
     }
   });
 }
@@ -445,8 +475,8 @@ for (const name of ['write_note', 'append_to_note', 'rename_path']) {
     const second = path.join(parent, 'second');
     await Promise.all([fs.mkdir(first), fs.mkdir(second)]);
     await Promise.all([
-      fs.writeFile(path.join(first, 'Note.md'), 'first'),
-      fs.writeFile(path.join(second, 'Note.md'), 'second'),
+      fs.writeFile(path.join(first, 'Note.tagdoc'), tagdoc('first')),
+      fs.writeFile(path.join(second, 'Note.tagdoc'), tagdoc('second')),
     ]);
     const state = { vaultRoot: first };
     const { resolveInVault, toPosix } = createVault(
@@ -464,7 +494,7 @@ for (const name of ['write_note', 'append_to_note', 'rename_path']) {
         randomUUID,
         resolveInVault,
         toPosix,
-        NOTE_EXTS: ['.md'],
+        NOTE_EXTS: ['.tagdoc'],
         registerMcp: (options) => {
           service = createMcpService(options);
           return {};
@@ -481,7 +511,7 @@ for (const name of ['write_note', 'append_to_note', 'rename_path']) {
     const originalStat = fs.stat;
     t.mock.method(fs, 'stat', async (...args) => {
       const result = await originalStat(...args);
-      if (args[0] === path.join(first, 'Note.md')) {
+      if (args[0] === path.join(first, 'Note.tagdoc')) {
         started();
         await blocked;
       }
@@ -489,8 +519,12 @@ for (const name of ['write_note', 'append_to_note', 'rename_path']) {
     });
     const args =
       name === 'rename_path'
-        ? { from: 'Note.md', to: 'Renamed.md' }
-        : { path: 'Note.md', content: 'changed', overwrite: true };
+        ? { from: 'Note.tagdoc', to: 'Renamed.tagdoc' }
+        : {
+            path: 'Note.tagdoc',
+            content: name === 'write_note' ? tagdoc('changed') : 'changed',
+            overwrite: true,
+          };
     const operation = service.handle({
       jsonrpc: '2.0',
       id: 1,
@@ -503,9 +537,9 @@ for (const name of ['write_note', 'append_to_note', 'rename_path']) {
     const { result } = await operation;
     assert.equal(result.isError, true);
     assert.match(result.content[0].text, /vault changed/i);
-    assert.equal(await fs.readFile(path.join(first, 'Note.md'), 'utf8'), 'first');
-    assert.equal(await fs.readFile(path.join(second, 'Note.md'), 'utf8'), 'second');
-    await assert.rejects(fs.stat(path.join(second, 'Renamed.md')), { code: 'ENOENT' });
+    assert.equal(await fs.readFile(path.join(first, 'Note.tagdoc'), 'utf8'), tagdoc('first'));
+    assert.equal(await fs.readFile(path.join(second, 'Note.tagdoc'), 'utf8'), tagdoc('second'));
+    await assert.rejects(fs.stat(path.join(second, 'Renamed.tagdoc')), { code: 'ENOENT' });
   });
 }
 
@@ -534,7 +568,7 @@ test('sample initialization holds the mutation queue and stays in its original v
       fs: {
         ...fs,
         writeFile: async (file, ...args) => {
-          if (file === path.join(first, 'Sample.md')) {
+          if (file === path.join(first, 'Sample.tagdoc')) {
             sampling();
             await sampleBlocked;
           }
@@ -543,7 +577,7 @@ test('sample initialization holds the mutation queue and stays in its original v
       },
       fssync,
       randomUUID,
-      SAMPLE_VAULT: { 'Sample.md': 'sample', 'Other.md': 'other' },
+      SAMPLE_VAULT: { 'Sample.tagdoc': tagdoc('sample'), 'Other.tagdoc': tagdoc('other') },
       resolveInVault: (rel, root = state.vaultRoot) => path.join(root, rel),
       openVault: async (root) => {
         state.vaultRoot = root;
@@ -559,14 +593,14 @@ test('sample initialization holds the mutation queue and stays in its original v
   );
   const sample = handlers['vault:createSample']({});
   await openStarted;
-  const writing = handlers['fs:write']({}, 'Sample.md', 'saved');
+  const writing = handlers['fs:write']({}, 'Sample.tagdoc', tagdoc('saved'));
   releaseOpen();
   await sampleStarted;
-  assert.equal(fssync.existsSync(path.join(first, 'Sample.md')), false);
+  assert.equal(fssync.existsSync(path.join(first, 'Sample.tagdoc')), false);
   releaseSample();
   await Promise.all([sample, writing]);
-  assert.equal(await fs.readFile(path.join(first, 'Sample.md'), 'utf8'), 'saved');
-  assert.equal(await fs.readFile(path.join(first, 'Other.md'), 'utf8'), 'other');
+  assert.equal(await fs.readFile(path.join(first, 'Sample.tagdoc'), 'utf8'), tagdoc('saved'));
+  assert.equal(await fs.readFile(path.join(first, 'Other.tagdoc'), 'utf8'), tagdoc('other'));
 });
 
 test('sample initialization preserves files created concurrently and propagates other errors', async (t) => {
@@ -574,7 +608,7 @@ test('sample initialization preserves files created concurrently and propagates 
   t.after(() => fs.rm(parent, { recursive: true, force: true }));
   const root = path.join(parent, 'Tagline Sample Vault');
   await fs.mkdir(root);
-  await fs.writeFile(path.join(root, 'Existing.md'), 'existing');
+  await fs.writeFile(path.join(root, 'Existing.tagdoc'), tagdoc('existing'));
   const state = {};
   const handlers = {};
   let fail = false;
@@ -587,17 +621,21 @@ test('sample initialization preserves files created concurrently and propagates 
       fs: {
         ...fs,
         writeFile: async (file, ...args) => {
-          if (file === path.join(root, 'Raced.md')) {
+          if (file === path.join(root, 'Raced.tagdoc')) {
             if (fail) {
               throw Object.assign(new Error('write failed'), { code: 'EIO' });
             }
-            await fs.writeFile(file, 'concurrent', { flag: 'wx' });
+            await fs.writeFile(file, tagdoc('concurrent'), { flag: 'wx' });
           }
           return fs.writeFile(file, ...args);
         },
       },
       fssync,
-      SAMPLE_VAULT: { 'Existing.md': 'sample', 'Raced.md': 'sample', 'New.md': 'new' },
+      SAMPLE_VAULT: {
+        'Existing.tagdoc': tagdoc('sample'),
+        'Raced.tagdoc': tagdoc('sample'),
+        'New.tagdoc': tagdoc('new'),
+      },
       resolveInVault: (rel, vaultRoot = state.vaultRoot) => path.join(vaultRoot, rel),
       openVault: async (vaultRoot) => {
         state.vaultRoot = vaultRoot;
@@ -610,9 +648,9 @@ test('sample initialization preserves files created concurrently and propagates 
     {}
   );
   await handlers['vault:createSample']({});
-  assert.equal(await fs.readFile(path.join(root, 'Existing.md'), 'utf8'), 'existing');
-  assert.equal(await fs.readFile(path.join(root, 'Raced.md'), 'utf8'), 'concurrent');
-  assert.equal(await fs.readFile(path.join(root, 'New.md'), 'utf8'), 'new');
+  assert.equal(await fs.readFile(path.join(root, 'Existing.tagdoc'), 'utf8'), tagdoc('existing'));
+  assert.equal(await fs.readFile(path.join(root, 'Raced.tagdoc'), 'utf8'), tagdoc('concurrent'));
+  assert.equal(await fs.readFile(path.join(root, 'New.tagdoc'), 'utf8'), tagdoc('new'));
   fail = true;
   await assert.rejects(handlers['vault:createSample']({}), { code: 'EIO' });
 });
@@ -637,7 +675,7 @@ test('sample initialization rejects a vault switch while opening', async (t) => 
       path,
       fs,
       fssync,
-      SAMPLE_VAULT: { 'Sample.md': 'sample' },
+      SAMPLE_VAULT: { 'Sample.tagdoc': tagdoc('sample') },
       resolveInVault: (rel, root = state.vaultRoot) => path.join(root, rel),
       openVault: async (root) => {
         state.vaultRoot = root;
@@ -656,8 +694,8 @@ test('sample initialization rejects a vault switch while opening', async (t) => 
   state.vaultRoot = second;
   release();
   await assert.rejects(sample, /vault changed/i);
-  await assert.rejects(fs.stat(path.join(second, 'Sample.md')), { code: 'ENOENT' });
-  await assert.rejects(fs.stat(path.join(first, 'Sample.md')), { code: 'ENOENT' });
+  await assert.rejects(fs.stat(path.join(second, 'Sample.tagdoc')), { code: 'ENOENT' });
+  await assert.rejects(fs.stat(path.join(first, 'Sample.tagdoc')), { code: 'ENOENT' });
 });
 
 test('sample initialization remains in its original vault after population starts', async (t) => {
@@ -681,7 +719,7 @@ test('sample initialization remains in its original vault after population start
       fs: {
         ...fs,
         writeFile: async (file, ...args) => {
-          if (file === path.join(first, 'Sample.md')) {
+          if (file === path.join(first, 'Sample.tagdoc')) {
             started();
             await blocked;
           }
@@ -689,7 +727,7 @@ test('sample initialization remains in its original vault after population start
         },
       },
       fssync,
-      SAMPLE_VAULT: { 'Sample.md': 'sample', 'Other.md': 'other' },
+      SAMPLE_VAULT: { 'Sample.tagdoc': tagdoc('sample'), 'Other.tagdoc': tagdoc('other') },
       resolveInVault: (rel, root = state.vaultRoot) => path.join(root, rel),
       openVault: async (root) => {
         state.vaultRoot = root;
@@ -706,8 +744,8 @@ test('sample initialization remains in its original vault after population start
   state.vaultRoot = second;
   release();
   await sample;
-  assert.equal(await fs.readFile(path.join(first, 'Other.md'), 'utf8'), 'other');
-  await assert.rejects(fs.stat(path.join(second, 'Other.md')), { code: 'ENOENT' });
+  assert.equal(await fs.readFile(path.join(first, 'Other.tagdoc'), 'utf8'), tagdoc('other'));
+  await assert.rejects(fs.stat(path.join(second, 'Other.tagdoc')), { code: 'ENOENT' });
 });
 
 test('snapshot fingerprints belong to the vault that was read, not one opened meanwhile', async (t) => {
@@ -717,8 +755,8 @@ test('snapshot fingerprints belong to the vault that was read, not one opened me
   const second = path.join(parent, 'second');
   await Promise.all([fs.mkdir(first), fs.mkdir(second)]);
   await Promise.all([
-    fs.writeFile(path.join(first, 'Note.md'), 'first'),
-    fs.writeFile(path.join(second, 'Note.md'), 'second'),
+    fs.writeFile(path.join(first, 'Note.tagdoc'), tagdoc('first')),
+    fs.writeFile(path.join(second, 'Note.tagdoc'), tagdoc('second')),
   ]);
   const state = { vaultRoot: first };
   const handlers = {};
@@ -737,7 +775,7 @@ test('snapshot fingerprints belong to the vault that was read, not one opened me
       readVaultSnapshot: async () => {
         started();
         await blocked;
-        return { tree: [], contents: { 'Note.md': 'first' } };
+        return { tree: [], contents: { 'Note.tagdoc': tagdoc('first') } };
       },
       registerMcp: () => ({}),
       assertMainFrameSender() {},
@@ -753,8 +791,8 @@ test('snapshot fingerprints belong to the vault that was read, not one opened me
   await snapshot;
   // The next save must not report a conflict against a fingerprint that was
   // never taken from this vault.
-  assert.equal(await handlers['fs:write']({}, 'Note.md', 'updated'), true);
-  assert.equal(await fs.readFile(path.join(second, 'Note.md'), 'utf8'), 'updated');
+  assert.equal(await handlers['fs:write']({}, 'Note.tagdoc', tagdoc('updated')), true);
+  assert.equal(await fs.readFile(path.join(second, 'Note.tagdoc'), 'utf8'), tagdoc('updated'));
 });
 
 test('concurrent forgetRecent calls remove both vaults', async (t) => {
@@ -804,7 +842,7 @@ test('pins writes queued before a vault switch reject instead of targeting the o
   const first = path.join(parent, 'first');
   const second = path.join(parent, 'second');
   await Promise.all([fs.mkdir(first), fs.mkdir(second)]);
-  await fs.writeFile(path.join(first, 'Note.md'), 'initial');
+  await fs.writeFile(path.join(first, 'Note.tagdoc'), tagdoc('initial'));
   const state = { vaultRoot: first };
   const handlers = {};
   let started;
@@ -833,7 +871,7 @@ test('pins writes queued before a vault switch reject instead of targeting the o
     { snapshot: async () => {} }
   );
 
-  const writing = handlers['fs:write']({}, 'Note.md', 'changed');
+  const writing = handlers['fs:write']({}, 'Note.tagdoc', tagdoc('changed'));
   await waiting;
   const pins = handlers['vault:writePins']({}, { favorites: [], pinnedTabs: [] });
   state.vaultRoot = second;
@@ -847,8 +885,8 @@ test('pins writes queued before a vault switch reject instead of targeting the o
 test('a read resumed after a save cannot overwrite that save fingerprint', async (t) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-read-save-race-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
-  const note = path.join(root, 'Note.md');
-  await fs.writeFile(note, 'opened text');
+  const note = path.join(root, 'Note.tagdoc');
+  await fs.writeFile(note, tagdoc('opened text'));
   const state = { vaultRoot: root };
   const handlers = {};
   let started;
@@ -875,7 +913,10 @@ test('a read resumed after a save cannot overwrite that save fingerprint', async
       },
       randomUUID,
       resolveInVault: (rel, vaultRoot = state.vaultRoot) => path.join(vaultRoot, rel),
-      readVaultSnapshot: async () => ({ tree: [], contents: { 'Note.md': 'opened text' } }),
+      readVaultSnapshot: async () => ({
+        tree: [],
+        contents: { 'Note.tagdoc': tagdoc('opened text') },
+      }),
       registerMcp: () => ({}),
       assertMainFrameSender() {},
     },
@@ -885,7 +926,7 @@ test('a read resumed after a save cannot overwrite that save fingerprint', async
 
   await handlers['fs:snapshot']({});
   blockNextOpen = true;
-  const reading = handlers['fs:read']({}, 'Note.md');
+  const reading = handlers['fs:read']({}, 'Note.tagdoc');
   // Fail clearly if a regression takes reads back out of the mutation queue.
   const stalled = new Promise((_, reject) => {
     const timer = setTimeout(
@@ -895,19 +936,19 @@ test('a read resumed after a save cannot overwrite that save fingerprint', async
     timer.unref();
   });
   await Promise.race([waiting, stalled]);
-  const writing = handlers['fs:write']({}, 'Note.md', 'local edit');
+  const writing = handlers['fs:write']({}, 'Note.tagdoc', tagdoc('local edit'));
   release();
   await Promise.all([reading, writing]);
-  assert.equal(await fs.readFile(note, 'utf8'), 'local edit');
+  assert.equal(await fs.readFile(note, 'utf8'), tagdoc('local edit'));
   // With no outside edit, the next save must proceed normally.
-  assert.equal(await handlers['fs:write']({}, 'Note.md', 'next edit'), true);
+  assert.equal(await handlers['fs:write']({}, 'Note.tagdoc', tagdoc('next edit')), true);
 });
 
 test('a conflict decision is rechecked after the dialog closes', async (t) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-dialog-race-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
-  const note = path.join(root, 'Note.md');
-  await fs.writeFile(note, 'original');
+  const note = path.join(root, 'Note.tagdoc');
+  await fs.writeFile(note, tagdoc('original'));
   const state = { vaultRoot: root };
   const handlers = {};
   let started;
@@ -922,7 +963,10 @@ test('a conflict decision is rechecked after the dialog closes', async (t) => {
       fs,
       randomUUID,
       resolveInVault: (rel, vaultRoot = state.vaultRoot) => path.join(vaultRoot, rel),
-      readVaultSnapshot: async () => ({ tree: [], contents: { 'Note.md': 'original' } }),
+      readVaultSnapshot: async () => ({
+        tree: [],
+        contents: { 'Note.tagdoc': tagdoc('original') },
+      }),
       registerMcp: () => ({}),
       assertMainFrameSender() {},
       dialog: {
@@ -938,13 +982,13 @@ test('a conflict decision is rechecked after the dialog closes', async (t) => {
   );
 
   await handlers['fs:snapshot']({});
-  await fs.writeFile(note, 'external one');
-  const writing = handlers['fs:write']({}, 'Note.md', 'local edit');
+  await fs.writeFile(note, tagdoc('external one'));
+  const writing = handlers['fs:write']({}, 'Note.tagdoc', tagdoc('local edit'));
   await waiting;
-  await fs.writeFile(note, 'external two');
+  await fs.writeFile(note, tagdoc('external two'));
   release();
   const result = await writing;
   assert.equal(result.conflict, true);
   assert.equal(result.decision, 'canceled');
-  assert.equal(await fs.readFile(note, 'utf8'), 'external two');
+  assert.equal(await fs.readFile(note, 'utf8'), tagdoc('external two'));
 });

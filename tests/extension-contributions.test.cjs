@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const Ajv = require('ajv');
+const { tagdoc } = require('./helpers/tagdoc.cjs');
 
 const { reviewSignature, validateManifest } = require('../electron/extensions/manifest.cjs');
 
@@ -32,16 +33,16 @@ const rawManifest = () => ({
         title: 'Panel',
         placement: 'sidebar-bottom',
         persistVisibility: true,
-        when: { extensions: ['.md'], mode: 'edit' },
+        when: { extensions: ['.tagdoc'], mode: 'visual' },
       },
     ],
     statusBarItems: [{ id: 'status', title: 'Ready', icon: 'check', command: 'open' }],
     contextMenus: [{ id: 'editor-menu', title: 'Run', context: 'editor', command: 'open' }],
     fileHandlers: [
       {
-        id: 'markdown-handler',
+        id: 'document-handler',
         title: 'Preview',
-        extensions: ['.md'],
+        extensions: ['.tagdoc'],
         command: 'open',
         priority: 12,
       },
@@ -67,7 +68,7 @@ test('manifest validates extension contributions and includes them in explicit r
     title: 'Panel',
     placement: 'sidebar-bottom',
     persistVisibility: true,
-    when: { extensions: ['.md'], mode: 'edit' },
+    when: { extensions: ['.tagdoc'], mode: 'visual' },
   });
 
   assert.deepEqual(manifest.contributes.translations, { en: 'locales/en.json' });
@@ -358,14 +359,22 @@ test('status bar updates and command contexts stay within declared UI capabiliti
   host.frame = {};
   host.port = { postMessage: (message) => sent.push(message) };
   host.registered.add('open');
-  host.run('open', { path: 'Case.md', selection: 'selected text', uri: 'tagline://note/Case.md' });
+  host.run('open', {
+    path: 'Case.tagdoc',
+    selection: 'selected text',
+    uri: 'tagline://note/Case.tagdoc',
+  });
   assert.deepEqual(sent.at(-1), {
     type: 'command',
     command: 'open',
-    context: { path: 'Case.md', selection: 'selected text', uri: 'tagline://note/Case.md' },
+    context: {
+      path: 'Case.tagdoc',
+      selection: 'selected text',
+      uri: 'tagline://note/Case.tagdoc',
+    },
   });
   assert.throws(
-    () => host.run('open', { path: 'x.md', selection: 'x'.repeat(9000) }),
+    () => host.run('open', { path: 'x.tagdoc', selection: 'x'.repeat(9000) }),
     /8,192 bytes/
   );
   assert.throws(() => host.run('missing'), /not registered/);
@@ -380,7 +389,7 @@ test('extension vault creation and UI navigation enforce permissions and URL saf
     {
       create: (path, content) => {
         calls.push(['create', path, content]);
-        return 'Note 1.md';
+        return 'Note 1.tagdoc';
       },
       openNote: (id, path) => {
         calls.push(['open', id, path]);
@@ -392,19 +401,20 @@ test('extension vault creation and UI navigation enforce permissions and URL saf
       },
     }
   );
-  assert.equal(await host.handle('vault.create', ['Note.md', 'text']), 'Note 1.md');
-  await host.handle('ui.openNote', ['Note 1.md']);
+  const document = tagdoc('text');
+  assert.equal(await host.handle('vault.create', ['Note.tagdoc', document]), 'Note 1.tagdoc');
+  await host.handle('ui.openNote', ['Note 1.tagdoc']);
   await host.handle('ui.openExternal', ['https://example.com/']);
   assert.deepEqual(calls, [
-    ['create', 'Note.md', 'text'],
-    ['open', 'test-extension', 'Note 1.md'],
+    ['create', 'Note.tagdoc', document],
+    ['open', 'test-extension', 'Note 1.tagdoc'],
     ['external', 'Test', 'https://example.com/'],
   ]);
   await assert.rejects(host.handle('ui.openExternal', ['http://example.com']), /HTTPS/);
   await assert.rejects(host.handle('ui.openExternal', ['https://user@example.com']), /credentials/);
   await assert.rejects(host.handle('vault.create', ['x'.repeat(1001), 'text']), /1000/);
   const denied = new ExtensionHost({ id: 'denied', permissions: [] }, '', {});
-  await assert.rejects(denied.handle('vault.create', ['a.md', 'text']), /Permission/);
-  await assert.rejects(denied.handle('ui.openNote', ['a.md']), /Permission/);
+  await assert.rejects(denied.handle('vault.create', ['a.tagdoc', document]), /Permission/);
+  await assert.rejects(denied.handle('ui.openNote', ['a.tagdoc']), /Permission/);
   await assert.rejects(denied.handle('ui.openExternal', ['https://example.com']), /Permission/);
 });
