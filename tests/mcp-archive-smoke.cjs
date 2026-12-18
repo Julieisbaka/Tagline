@@ -151,7 +151,10 @@ const assert = require('node:assert/strict');
     copied.add(relative);
     const destination = path.join(stage, 'node_modules', relative);
     await fs.mkdir(path.dirname(destination), { recursive: true });
-    await fs.cp(source, destination, { recursive: true });
+    await fs.cp(source, destination, {
+      recursive: true,
+      filter: (entry) => !entry.split(path.sep).includes('.bin'),
+    });
     for (const name of Object.keys(manifest.dependencies || {})) {
       await copyDependency(name, false, source);
     }

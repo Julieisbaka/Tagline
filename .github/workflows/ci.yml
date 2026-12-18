@@ -105,6 +105,8 @@ jobs:
       - name: Build renderer on cache miss
         if: steps.renderer.outputs.cache-hit != 'true'
         run: npm run build
+      - name: Build extensions
+        run: node scripts/build-extensions.cjs
       - name: Install Electron binary
         run: npx --no install-electron
       - name: Configure Electron sandbox

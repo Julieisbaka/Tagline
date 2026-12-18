@@ -279,7 +279,7 @@ app.getAppPath = () => path.resolve(__dirname, '..');
         assert.equal(
           await js(`(() => { const el = document.querySelector('${lineTip}');
           return document.getElementById(el.getAttribute('aria-describedby')).textContent; })()`),
-          'Show a numbered gutter beside source text.'
+          'Show a numbered gutter.'
         );
         await js(`document.querySelector('${tipButton}').focus()`);
         await click(tipButton);
