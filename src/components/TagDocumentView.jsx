@@ -404,7 +404,11 @@ export default function TagDocumentView({
     if (Number.isInteger(jump.position) && !jump.heading) {
       completedJump.current = jump;
       if (jump.position >= 0 && jump.position <= editor.state.doc.content.size) {
-        editor.chain().focus().setTextSelection(jump.position).scrollIntoView().run();
+        editor.chain().setTextSelection(jump.position).scrollIntoView().run();
+        // ProseMirror's focus syncs the DOM selection immediately; Tiptap's
+        // focus command defers it to requestAnimationFrame, which may not run
+        // while the window is hidden or occluded.
+        editor.view.focus();
       }
       return;
     }
@@ -416,10 +420,10 @@ export default function TagDocumentView({
     if (target) {
       editor
         .chain()
-        .focus()
         .setTextSelection(target.position + 1)
         .scrollIntoView()
         .run();
+      editor.view.focus();
     }
   }, [jump, content, editor, mode, parsed.document, setMode]);
   const commitTitle = () => {

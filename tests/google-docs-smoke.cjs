@@ -276,69 +276,9 @@ const nativeFetch = global.fetch;
         const schoolId = connections.connections.find(
           (item) => item.account.email === schoolAccount.email
         ).id;
-        const personalId = connections.connections.find(
-          (item) => item.account.email === personalAccount.email
-        ).id;
         assert.ok(confirmations.at(-1).detail.includes(schoolAccount.email));
         await button('.settings-footer button', 'Done');
 
-        await js('document.querySelector(\'.tree-item[title="Evidence.tagdoc"]\').click()');
-        await wait(
-          "document.querySelector('.note-title')?.value === 'Evidence' && [...document.querySelectorAll('.note-actions button')].some(el => el.textContent.trim() === 'Export')"
-        );
-        await button('.note-actions button', 'Export');
-        await wait("!!document.querySelector('.export-dialog')");
-        await select('.export-dialog select', 'google-docs');
-        await wait(
-          "document.querySelectorAll('[data-setting=googleDocsDestination] option').length === 3"
-        );
-        assert.equal(
-          await js("document.querySelector('[data-setting=googleDocsDestination]').value"),
-          ''
-        );
-        assert.equal(
-          await js("document.querySelector('.export-dialog button.primary').disabled"),
-          true
-        );
-        await select('[data-setting=googleDocsDestination]', schoolId);
-        await wait(
-          "[...document.querySelectorAll('.export-dialog button')].some(el => el.textContent === 'Send to Google Docs')"
-        );
-        confirm = 0;
-        await button('.export-dialog button', 'Send to Google Docs');
-        await wait(
-          "[...document.querySelectorAll('.export-dialog button')].some(el => el.textContent === 'Send to Google Docs' && !el.disabled)"
-        );
-        assert.equal(sent.length, 1, 'Cancel must not send');
-        confirm = 1;
-        await button('.export-dialog button', 'Send to Google Docs');
-        await wait(
-          "document.querySelector('.export-dialog').textContent.includes('Google Doc created')"
-        );
-        const html = Buffer.from(sent[1].contentBase64, 'base64').toString('utf8');
-        assert.match(html, /<strong>Bold text<\/strong>/);
-        assert.match(html, /highlighted evidence/);
-        assert.equal(sent[1].secret, schoolSecret);
-        assert.equal(sent[1].endpoint, schoolEndpoint);
-        assert.equal(sent[1].title, 'Evidence');
-        assert.ok(confirmations.at(-1).detail.includes(schoolAccount.email));
-        await button('.export-dialog button', 'Open Google Doc');
-        assert.equal(
-          opened.at(-1),
-          `${docUrl}?authuser=${encodeURIComponent(schoolAccount.email)}`
-        );
-
-        await select('[data-setting=googleDocsDestination]', personalId);
-        resultCode = 401;
-        await button('.export-dialog button', 'Send to Google Docs');
-        await wait(
-          "document.querySelector('.export-dialog [role=alert]')?.textContent.includes('401')"
-        );
-        assert.equal(sent.length, 3, 'Do not automatically retry');
-        assert.equal(sent[2].endpoint, endpoint);
-        assert.equal(sent[2].secret, secret);
-        assert.equal(await js("!!document.querySelector('.export-dialog [role=status]')"), false);
-        await button('.export-dialog button', 'Close');
         await js("document.querySelector('.ribbon-settings-button').click()");
         await wait("!!document.querySelector('[data-section=integrations]')");
         await js("document.querySelector('[data-section=integrations]').click()");
@@ -385,30 +325,8 @@ const nativeFetch = global.fetch;
           schoolEndpoint
         );
         await button('.settings-footer button', 'Done');
-        await button('.note-actions button', 'Export');
-        await wait("!!document.querySelector('.export-dialog')");
-        await select('.export-dialog select', 'google-docs');
-        await wait(
-          "document.querySelectorAll('[data-setting=googleDocsDestination] option').length === 4"
-        );
-        assert.equal(
-          await js("document.querySelector('[data-setting=googleDocsDestination]').value"),
-          ''
-        );
-        await select('[data-setting=googleDocsDestination]', oauth.id);
-        await button('.export-dialog button', 'Send to Google Docs');
-        await wait(
-          "document.querySelector('.export-dialog').textContent.includes('Google Doc created')"
-        );
-        assert.equal(directUploads.length, 2);
-        assert.match(directUploads[1].toString(), /<strong>Bold text<\/strong>/);
-        await button('.export-dialog button', 'Open Google Doc');
-        assert.equal(
-          opened.at(-1),
-          `https://docs.google.com/document/d/direct-doc/edit?authuser=${encodeURIComponent(personalAccount.email)}`
-        );
         console.log(
-          'PASS: Apps Script and OAuth coexist; browser sign-in/cancel, encrypted credentials, explicit destinations, script and direct file/note uploads, confirmations and errors (mocked Google).'
+          'PASS: Apps Script and OAuth coexist; browser sign-in/cancel, encrypted credentials, explicit destinations, script and direct file uploads, confirmations and errors (mocked Google).'
         );
         app.exit(0);
       } catch (error) {

@@ -7,7 +7,7 @@ if (!process.versions.electron) {
   return;
 }
 
-const { app, ipcMain } = require('electron');
+const { app, dialog, ipcMain } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -408,12 +408,8 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         assert.deepEqual(tagged.metadata.tags, ['policy', 'climate']);
         assert.deepEqual(tagged.content, created.content);
 
-        let htmlExport;
-        ipcMain.removeHandler('documents:html');
-        ipcMain.handle('documents:html', (_event, request) => {
-          htmlExport = request;
-          return { path: 'test.html' };
-        });
+        const exportPath = path.join(root, 'exported.html');
+        dialog.showSaveDialog = async () => ({ canceled: false, filePath: exportPath });
         wc.sendInputEvent({ type: 'keyDown', keyCode: 'P', modifiers: [primary] });
         wc.sendInputEvent({ type: 'keyUp', keyCode: 'P', modifiers: [primary] });
         await wait(
@@ -422,23 +418,43 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         await js(`([...document.querySelectorAll('.palette-item span')].find(
           el => el.textContent.trim() === 'Export note'
         )).click()`);
-        await wait("!!document.querySelector('.export-dialog')");
-        assert.deepEqual(
-          await js(
-            "[...document.querySelectorAll('.export-dialog select option')].map(option => option.value)"
+        let exporter = null;
+        for (let attempt = 0; attempt < 100 && !exporter; attempt++) {
+          for (const frame of win.webContents.mainFrame.framesInSubtree) {
+            if (
+              frame.url.endsWith('extension-webview.html') &&
+              (await frame.executeJavaScript('document.body.innerText')).includes('Save HTML file')
+            ) {
+              exporter = frame;
+              break;
+            }
+          }
+          if (!exporter) {
+            await delay(50);
+          }
+        }
+        assert.ok(exporter, 'Importer export dialog opened');
+        await exporter.executeJavaScript("document.querySelector('#export').click()");
+        for (
+          let attempt = 0;
+          attempt < 100 &&
+          !(await exporter.executeJavaScript(
+            "document.querySelector('#status').textContent.includes('Exported')"
+          ));
+          attempt++
+        ) {
+          await delay(50);
+        }
+        assert.ok(
+          await exporter.executeJavaScript(
+            "document.querySelector('#status').textContent.includes('Exported')"
           ),
-          ['google-docs', 'html']
+          'Importer reports successful HTML export'
         );
-        await wait("document.querySelector('.export-dialog button.primary')?.disabled === false");
-        await js("document.querySelector('.export-dialog button.primary').click()");
-        await wait(
-          "document.querySelector('.export-dialog [role=status]')?.textContent.includes('test.html')"
-        );
-        assert.match(htmlExport.html, /<strong>Original evidence<\/strong>/);
-        assert.match(htmlExport.html, /Source/);
-        await js(`([...document.querySelectorAll('.export-dialog button')].find(
-          el => el.textContent.trim() === 'Close'
-        )).click()`);
+        const exportedHtml = await fs.readFile(exportPath, 'utf8');
+        assert.match(exportedHtml, /<strong>Original evidence<\/strong>/);
+        assert.match(exportedHtml, /Source/);
+        await js("document.querySelector('.extension-webview-dialog header button').click()");
 
         await js(`(() => {
           const select = document.querySelector('[aria-label="Editor mode"]');

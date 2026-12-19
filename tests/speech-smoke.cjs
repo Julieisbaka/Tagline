@@ -137,7 +137,9 @@ const assert = require('node:assert/strict');
         await js("document.querySelector('.settings-close').click()");
 
         await js('document.querySelector(\'.tree-item[title="Legacy.md"]\').click()');
-        await wait("!!document.querySelector('.preview h1')");
+        await wait(
+          "document.querySelector('.note-view .preview')?.textContent.includes('# Legacy')"
+        );
         assert.equal(
           await js(
             '!!document.querySelector(\'.note-view [contenteditable=true], .note-view textarea, .note-view [aria-label="Editor mode"]\')'

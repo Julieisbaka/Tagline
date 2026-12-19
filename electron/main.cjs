@@ -86,7 +86,8 @@ const { createWindowManager } = require(path.join(__dirname, 'main', 'window.cjs
 const { registerAppIpc } = require(path.join(__dirname, 'main', 'ipcApp.cjs'));
 const { registerVaultIpc } = require(path.join(__dirname, 'main', 'ipcVault.cjs'));
 const vault = createVault({ app, path, fs, fssync, randomUUID, process, dialog }, state);
-const { readConfig, writeConfig, resolveInVault, openVault, cleanupConfigTemps } = vault;
+const { readConfig, writeConfig, updateConfig, resolveInVault, openVault, cleanupConfigTemps } =
+  vault;
 const { createWindow, buildMenu } = createWindowManager(
   {
     app,
@@ -224,6 +225,7 @@ if (primary) {
           shell,
           readConfig,
           writeConfig,
+          updateConfig,
           dialog,
           getWindow: () => state.win,
           safeStorage,

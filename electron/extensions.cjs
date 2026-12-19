@@ -66,6 +66,7 @@ function registerExtensions({
   shell,
   readConfig,
   writeConfig,
+  updateConfig,
   dialog,
   getWindow,
   safeStorage,
@@ -83,6 +84,19 @@ function registerExtensions({
       return handler(...args);
     });
   };
+  // Serializes read-modify-write config updates. The real vault passes its
+  // write-queue-backed updateConfig; direct callers without it get a local queue.
+  let configUpdateQueue = Promise.resolve();
+  const applyConfigUpdate =
+    typeof updateConfig === 'function'
+      ? updateConfig
+      : (mutator) => {
+          const task = configUpdateQueue
+            .catch(() => {})
+            .then(() => writeConfig(mutator({ ...readConfig() })));
+          configUpdateQueue = task;
+          return task;
+        };
   const installTokens = new Map();
   const networkRequestTimes = new Map();
   const pendingAuthorizations = new Map();
@@ -446,9 +460,15 @@ function registerExtensions({
     if (!item) {
       throw new Error('Extension is no longer enabled.');
     }
-    const initialized = readConfig().initializedExtensions;
-    await writeConfig({
-      initializedExtensions: [...new Set([...(Array.isArray(initialized) ? initialized : []), id])],
+    // Multiple extensions can finish first install at once; append inside the
+    // serialized config update so concurrent completions do not overwrite each other.
+    await applyConfigUpdate((current) => {
+      const initialized = current.initializedExtensions;
+      return {
+        initializedExtensions: [
+          ...new Set([...(Array.isArray(initialized) ? initialized : []), id]),
+        ],
+      };
     });
     installTokens.delete(id);
     return true;
