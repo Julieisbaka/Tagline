@@ -1182,7 +1182,14 @@ tagline.commands.register('save-checks', async () => {
         );
         assert.equal(
           await fs.readFile(
-            path.join(vault, '.tagline', 'extensions', 'migrator', 'markdown-originals', 'Legacy.md'),
+            path.join(
+              vault,
+              '.tagline',
+              'extensions',
+              'migrator',
+              'markdown-originals',
+              'Legacy.md'
+            ),
             'utf8'
           ),
           '# Legacy content\n'

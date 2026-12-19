@@ -50,10 +50,12 @@ export function documentTemplateCommands({
       label: baseName(path),
       content: v.contents[path],
     })),
-    ...ext.templates.filter((template) => isTagDocument(template.file)).map((template) => ({
-      ...template,
-      label: `${template.extensionName}: ${template.title}`,
-    })),
+    ...ext.templates
+      .filter((template) => isTagDocument(template.file))
+      .map((template) => ({
+        ...template,
+        label: `${template.extensionName}: ${template.title}`,
+      })),
   ];
   const pick = (callback) => {
     if (!templates.length) {

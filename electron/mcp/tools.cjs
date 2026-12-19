@@ -227,8 +227,7 @@ function createTools(
     {
       name: 'get_outline',
       title: 'Note outline',
-      description:
-        'List TagDocument headings with their levels and node paths.',
+      description: 'List TagDocument headings with their levels and node paths.',
       inputSchema: {
         type: 'object',
         properties: { path: pathProperty('Vault-relative note path.') },

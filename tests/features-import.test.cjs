@@ -12,17 +12,43 @@ test('HTML export preserves structured content and escapes untrusted text and li
       type: 'doc',
       content: [
         { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Climate' }] },
-        { type: 'card', content: [
-          { type: 'citation', attrs: { author: 'Smith', year: '2024' } },
-          { type: 'paragraph', content: [
-            { type: 'text', text: '<script>danger</script>', marks: [{ type: 'bold' }, { type: 'highlight' }] },
-            { type: 'text', text: ' unsafe', marks: [{ type: 'link', attrs: { href: 'javascript:alert(1)' } }] },
-            { type: 'wikiLink', attrs: { target: 'Case', alias: 'Case label' } },
-          ] },
-        ] },
-        { type: 'table', content: [{ type: 'tableRow', content: [
-          { type: 'tableCell', attrs: { colspan: 2 }, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Cell' }] }] },
-        ] }] },
+        {
+          type: 'card',
+          content: [
+            { type: 'citation', attrs: { author: 'Smith', year: '2024' } },
+            {
+              type: 'paragraph',
+              content: [
+                {
+                  type: 'text',
+                  text: '<script>danger</script>',
+                  marks: [{ type: 'bold' }, { type: 'highlight' }],
+                },
+                {
+                  type: 'text',
+                  text: ' unsafe',
+                  marks: [{ type: 'link', attrs: { href: 'javascript:alert(1)' } }],
+                },
+                { type: 'wikiLink', attrs: { target: 'Case', alias: 'Case label' } },
+              ],
+            },
+          ],
+        },
+        {
+          type: 'table',
+          content: [
+            {
+              type: 'tableRow',
+              content: [
+                {
+                  type: 'tableCell',
+                  attrs: { colspan: 2 },
+                  content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Cell' }] }],
+                },
+              ],
+            },
+          ],
+        },
       ],
     },
   });
@@ -110,4 +136,3 @@ test('PDF extracts text directly to valid JSON and explicitly rejects image-only
   await assert.rejects(importPdf(pdf('')), /OCR/);
   await assert.rejects(importPdf(new Uint8Array([1, 2, 3])));
 });
-
