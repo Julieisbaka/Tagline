@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+const { tagdoc, heading, paragraph } = require('./helpers/tagdoc.cjs');
 
 if (!process.versions.electron) {
   const { spawnSync } = require('node:child_process');
@@ -111,7 +112,10 @@ if (first) {
     JSON.stringify({ version: require('../electron/vaultMigrations.cjs').migrations.length })
   );
   fs.mkdirSync(profile, { recursive: true });
-  fs.writeFileSync(path.join(vault, 'Card.md'), '# Saved evidence\n\nKeep this note.\n');
+  fs.writeFileSync(
+    path.join(vault, 'Card.tagdoc'),
+    tagdoc([heading('Saved evidence'), paragraph('Keep this note.')], { title: 'Card' })
+  );
   fs.writeFileSync(
     path.join(profile, 'config.json'),
     JSON.stringify({
@@ -131,7 +135,7 @@ app.on('browser-window-created', (_event, win) => {
         "!!document.querySelector('.onboarding-skip') || JSON.parse(localStorage.getItem('tagline-settings'))?.internalFlags.hasSeenOnboarding"
       );
       await js("document.querySelector('.onboarding-skip')?.click()");
-      await wait('!!document.querySelector(\'.tree-item[title="Card.md"]\')');
+      await wait('!!document.querySelector(\'.tree-item[title="Card.tagdoc"]\')');
       assert.equal(app.getName(), 'Tagline');
       const info = await js('window.api.getInstallationInfo()');
       assert.equal(info.version, version);
@@ -164,7 +168,7 @@ app.on('browser-window-created', (_event, win) => {
         }
         const disk = require('node:fs/promises');
         const writeFile = disk.writeFile;
-        const card = path.join(vault, 'Card.md');
+        const card = path.join(vault, 'Card.tagdoc');
         const original = fs.readFileSync(card, 'utf8');
         disk.writeFile = async (file, ...args) => {
           if (file === card || path.basename(file).startsWith('.tagline-save-')) {
@@ -174,7 +178,7 @@ app.on('browser-window-created', (_event, win) => {
           return writeFile(file, ...args);
         };
         try {
-          await assert.rejects(js("window.api.write('Card.md', 'Unsaved edit')"), /disk full/);
+          await assert.rejects(js("window.api.write('Card.tagdoc', 'Unsaved edit')"), /disk full/);
         } finally {
           disk.writeFile = writeFile;
         }
@@ -227,7 +231,9 @@ app.on('browser-window-created', (_event, win) => {
           : Buffer.from('sentinel');
         fs.writeFileSync(path.join(profile, 'credential-preservation.bin'), credential);
         await js(
-          "window.api.write('Card.md', '# Saved evidence\\n\\nUpdated before upgrade.\\n', 50)"
+          `window.api.write('Card.tagdoc', ${JSON.stringify(
+            tagdoc([heading('Saved evidence'), paragraph('Updated before upgrade.')])
+          )}, 50)`
         );
         fs.writeFileSync(
           path.join(root, 'expected.json'),
@@ -236,7 +242,7 @@ app.on('browser-window-created', (_event, win) => {
             retained,
             encrypted,
             credential: credential.toString('base64'),
-            history: await js("window.api.listHistory('Card.md')"),
+            history: await js("window.api.listHistory('Card.tagdoc')"),
           })
         );
         // Stop the running app from overwriting the fixture with its in-memory state.
@@ -247,7 +253,7 @@ app.on('browser-window-created', (_event, win) => {
           localStorage.setItem('tagline-extension:upgrade-test', '{"saved":"extension data"}');
           localStorage.setItem(${JSON.stringify(`tabs:${vault}`)}, ${JSON.stringify(
             JSON.stringify({
-              tabs: [{ id: 'saved-card', kind: 'file', path: 'Card.md' }],
+              tabs: [{ id: 'saved-card', kind: 'file', path: 'Card.tagdoc' }],
               activeId: 'saved-card',
             })
           )});`);
@@ -289,14 +295,14 @@ app.on('browser-window-created', (_event, win) => {
           { keep: true }
         );
         assert.match(
-          fs.readFileSync(path.join(vault, 'Card.md'), 'utf8'),
+          fs.readFileSync(path.join(vault, 'Card.tagdoc'), 'utf8'),
           /Updated before upgrade/
         );
         assert.equal(
           JSON.parse(fs.readFileSync(path.join(vault, '.tagline', 'vault.json'), 'utf8')).version,
           require('../electron/vaultMigrations.cjs').migrations.length
         );
-        assert.deepEqual(await js("window.api.listHistory('Card.md')"), expected.history);
+        assert.deepEqual(await js("window.api.listHistory('Card.tagdoc')"), expected.history);
         assert.ok(expected.history.length > 0);
         await js("document.querySelector('.ribbon-settings-button').click()");
         await wait("!!document.querySelector('[data-section=installation]')");
@@ -387,7 +393,7 @@ app.on('browser-window-created', (_event, win) => {
         );
         assert.ok(uninstallChoices.includes('Keep profile data'));
         assert.ok(uninstallChoices.includes('Remove profile data'));
-        assert.ok(uninstallChoices.includes('vault files and revision history'));
+        assert.match(uninstallChoices, /vault files and revision history/i);
         assert.equal(
           await js("document.querySelector('.uninstall-dialog input[type=radio]').checked"),
           true
