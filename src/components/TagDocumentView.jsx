@@ -142,7 +142,7 @@ export default function TagDocumentView({
       },
       editorProps: {
         attributes: {
-          class: 'markdown-body visual-document',
+          class: 'document-body visual-document',
           role: 'textbox',
           'aria-multiline': 'true',
           'aria-label': t('Visual document editor'),
@@ -777,7 +777,7 @@ export default function TagDocumentView({
                 </p>
               ) : (
                 <div
-                  className='preview markdown-body'
+                  className='preview document-body'
                   onClick={(event) => {
                     const link = event.target.closest('[data-wiki-link]');
                     if (link) {

@@ -104,7 +104,7 @@ export default memo(function CanvasFilePreview({
   if (isTagDocument(path)) {
     return (
       <div
-        className='canvas-node-preview markdown-body'
+        className='canvas-node-preview document-body'
         onClick={(event) => {
           const link = event.target.closest('[data-wiki-link]');
           if (link) {

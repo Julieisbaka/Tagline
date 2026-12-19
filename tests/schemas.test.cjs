@@ -6,7 +6,14 @@ const Ajv = require('ajv');
 
 const root = path.join(__dirname, '..');
 const directory = path.join(root, 'schemas');
-const names = ['flow', 'extension-manifest', 'theme', 'extension-settings', 'extension-registry'];
+const names = [
+  'tagdoc',
+  'flow',
+  'extension-manifest',
+  'theme',
+  'extension-settings',
+  'extension-registry',
+];
 const schemas = Object.fromEntries(
   names.map((name) => [
     name,
@@ -46,6 +53,7 @@ test('platform: all public schemas compile offline and every editor association 
   }
   assert.equal(settings['files.associations']['*.flow'], 'json');
   assert.equal(settings['files.associations']['*.canvas'], 'json');
+  assert.equal(settings['files.associations']['*.tagdoc'], 'json');
   assert.equal(
     associations.some((item) => item.fileMatch.includes('*.canvas')),
     false,
@@ -55,6 +63,49 @@ test('platform: all public schemas compile offline and every editor association 
     readJson('package.json').build.files.includes('schemas/**/*'),
     'schemas ship with the app for offline use'
   );
+});
+
+test('TagDoc schema validates the documented example and rejects invalid structures', async () => {
+  const { parseTagDocument } = await import('../src/lib/editor/tagDocument.js');
+  const page = fs.readFileSync(path.join(root, 'docs', 'tagdoc-format.mdx'), 'utf8');
+  const example = JSON.parse(page.match(/```json\s+([\s\S]*?)```/)[1]);
+  check('tagdoc', example);
+  assert.deepEqual(parseTagDocument(JSON.stringify(example)), example);
+  const document = {
+    type: 'tagline-document',
+    version: 1,
+    metadata: {},
+    content: { type: 'doc', content: [{ type: 'paragraph' }] },
+  };
+  check('tagdoc', document);
+  parseTagDocument(JSON.stringify(document));
+  for (const invalid of [
+    { ...document, extra: true },
+    { ...document, version: 2 },
+    { ...document, content: { type: 'doc', content: [] } },
+    { ...document, content: { type: 'doc', content: [{ type: 'unknown' }] } },
+    {
+      ...document,
+      content: {
+        type: 'doc',
+        content: [{ type: 'paragraph', content: [{ type: 'text', text: '' }] }],
+      },
+    },
+    {
+      ...document,
+      content: { type: 'doc', content: [{ type: 'citation', attrs: { author: 1 } }] },
+    },
+    {
+      ...document,
+      content: {
+        type: 'doc',
+        content: [{ type: 'card', content: [{ type: 'text', text: 'wrong' }] }],
+      },
+    },
+  ]) {
+    check('tagdoc', invalid, false);
+    assert.throws(() => parseTagDocument(JSON.stringify(invalid)));
+  }
 });
 
 test('flow schema matches supported structures and preserves extension fields', async () => {

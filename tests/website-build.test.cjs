@@ -204,6 +204,17 @@ test('bundled extension guides have their own navigation section', () => {
   }
 });
 
+test('product guides and format references have separate navigation sections', () => {
+  const config = JSON.parse(fs.readFileSync(path.join(rootDir, 'docs', 'docs.json'), 'utf8'));
+  const guides = config.navigation.groups.find((group) => group.group === 'Product guides');
+  const reference = config.navigation.groups.find((group) => group.group === 'Reference');
+  assert.ok(guides.pages.includes('notes-and-evidence'));
+  assert.ok(!guides.pages.includes('tagdoc-format'));
+  assert.ok(reference.pages.includes('tagdoc-format'));
+  assert.ok(reference.pages.includes('extension-api'));
+  assert.ok(!reference.pages.includes('notes-and-evidence'));
+});
+
 test('website and repository documentation links target existing Mintlify pages and anchors', () => {
   const config = JSON.parse(fs.readFileSync(path.join(rootDir, 'docs', 'docs.json'), 'utf8'));
   const pages = new Set(config.navigation.groups.flatMap((group) => group.pages));

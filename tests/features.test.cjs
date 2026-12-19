@@ -127,39 +127,6 @@ test('palette exposes configured workspace actions only in the matching editor',
   }
 });
 
-test('template placeholders use literal target paths, Markdown bodies and raw YAML properties', async () => {
-  const { fillTemplate } = await import('../src/lib/legacyMarkdown/template.js');
-  const prefix = '---\r\n# Keep this\r\ntitle: "Speech"\r\nspeaker: "Aff"\r\n---\r\n';
-  const body = '# Evidence\n\nLiteral {{title}} and $& and {{path}}.\n';
-  assert.equal(
-    fillTemplate('{{path}}\n{{properties}}{{content}}', 'Target', {
-      path: 'Cards/Target.md',
-      content: prefix + body,
-    }),
-    'Cards/Target.md\n# Keep this\r\ntitle: "Speech"\r\nspeaker: "Aff"\r\n' + body
-  );
-  assert.equal(
-    fillTemplate('{{path}}|{{content}}|{{properties}}', 'New', { path: 'New.md' }),
-    'New.md||'
-  );
-  assert.equal(
-    fillTemplate('{{content}}|{{properties}}', 'Plain', { content: '# Plain' }),
-    '# Plain|'
-  );
-  assert.equal(
-    fillTemplate('{{title}} {{title}} {{unknown}}', '$& {{path}}'),
-    '$& {{path}} $& {{path}} {{unknown}}'
-  );
-  assert.match(fillTemplate('{{date}} {{time}}', ''), /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
-  assert.equal(fillTemplate('{{path}}{{content}}{{properties}}', 'Legacy'), '');
-  const invalid = '---\nbroken: [\n---\n# Body';
-  assert.equal(
-    fillTemplate('{{properties}}{{content}}', '', { content: invalid }),
-    'broken: [\n# Body',
-    'raw properties are not parsed or rewritten'
-  );
-});
-
 test('sidebar shortcut order is normalized and drag reordering is stable', async () => {
   const { DEFAULT_RIBBON_ITEMS, moveRibbonItem, normalizeRibbonItems } =
     await import('../src/lib/settings/ribbonItems.js');

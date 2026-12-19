@@ -38,7 +38,7 @@ const { rendererWait } = require('./helpers/wait.cjs');
   let chosen = files[0];
   let cancel = false;
   dialog.showOpenDialog = async (_window, options) => {
-    assert.deepEqual(options.filters[0].extensions, ['docx', 'pdf']);
+    assert.deepEqual(options.filters[0].extensions, ['docx', 'pdf', 'md']);
     return { canceled: cancel, filePaths: [chosen] };
   };
   dialog.showSaveDialog = async () => ({

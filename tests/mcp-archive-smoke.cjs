@@ -100,12 +100,12 @@ const assert = require('node:assert/strict');
     await fs.copyFile(path.join(root, 'src', 'lib', file), path.join(stage, 'src', 'lib', file));
   }
   assert.ok(config.build.files.includes('src/lib/evidence/citationExtraction/**/*'));
-  assert.ok(config.build.files.includes('extensions/migrator/**/*'));
+  assert.ok(config.build.files.includes('extensions/importer/**/*'));
   await require('../scripts/build-extensions.cjs').buildExtensions();
   await fs.mkdir(path.join(stage, 'extensions'), { recursive: true });
   await fs.cp(
-    path.join(root, 'extensions', 'migrator'),
-    path.join(stage, 'extensions', 'migrator'),
+    path.join(root, 'extensions', 'importer'),
+    path.join(stage, 'extensions', 'importer'),
     {
       recursive: true,
     }
@@ -176,13 +176,13 @@ const assert = require('node:assert/strict');
     path.join(archive, 'electron', 'extensions', 'stagedChanges.cjs')
   );
   const source = await fs.readFile(
-    path.join(archive, 'extensions', 'migrator', 'bundle.js'),
+    path.join(archive, 'extensions', 'importer', 'bundle.js'),
     'utf8'
   );
   const commands = new Map();
   const staged = createStagedChanges({
     getVaultRoot: () => migrationVault,
-    authorize: async () => ({ name: 'Migrator' }),
+    authorize: async () => ({ name: 'Importer' }),
     confirm: async () => ({ response: 0 }),
   });
   let migrated;
@@ -191,6 +191,9 @@ const assert = require('node:assert/strict');
     TextDecoder,
     URL,
     Uint8Array,
+    Blob,
+    Response,
+    DOMException,
     crypto: require('node:crypto').webcrypto,
     atob,
     btoa,
@@ -198,15 +201,16 @@ const assert = require('node:assert/strict');
     clearTimeout,
     console,
     tagline: {
+      dialogs: { onMessage: async () => {} },
       commands: { register: async (id, handler) => commands.set(id, handler) },
       vault: {
-        stagedSnapshot: () => staged.snapshot('migrator'),
-        applyStagedChanges: async (request) => (migrated = await staged.apply('migrator', request)),
+        stagedSnapshot: () => staged.snapshot('importer'),
+        applyStagedChanges: async (request) => (migrated = await staged.apply('importer', request)),
       },
     },
   });
   await require('node:vm').runInContext(`(async () => { ${source}\n })()`, context);
-  await commands.get('convert-documents')();
+  await commands.get('import-markdown-vault')();
   assert.equal(
     JSON.parse(await fs.readFile(path.join(migrationVault, 'Note.tagdoc'), 'utf8')).type,
     'tagline-document'
@@ -215,7 +219,7 @@ const assert = require('node:assert/strict');
   assert.equal(
     JSON.parse(
       await fs.readFile(
-        path.join(migrationVault, '.tagline/extensions/migrator/markdown-to-json.json'),
+        path.join(migrationVault, '.tagline/extensions/importer/markdown-to-json.json'),
         'utf8'
       )
     ).summary.converted,

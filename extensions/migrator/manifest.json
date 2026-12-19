@@ -10,10 +10,6 @@
   "contributes": {
     "commands": [
       {
-        "id": "convert-documents",
-        "title": "Convert legacy documents to JSON"
-      },
-      {
         "id": "open-migrator",
         "title": "Open Migrator"
       }

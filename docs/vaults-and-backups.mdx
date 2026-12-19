@@ -5,7 +5,7 @@ description: 'Manage Tagline vaults, make backups, restore file history, and rec
 
 ## Know where your work lives {#where}
 
-A vault is a folder on your computer. New notes are structured Tagline JSON `.tagdoc` files; flows and canvases are `.flow` and `.canvas` files. Tagline JSON documents support visual and JSON-source editing. Legacy Markdown `.md` files remain readable, but are no longer editable in Tagline. The vault also contains a hidden `.tagline` folder with information such as revision history and migration reports. Include hidden files when copying it.
+A vault is a folder on your computer. New notes are structured Tagline JSON `.tagdoc` files; flows and canvases are `.flow` and `.canvas` files. Tagline JSON documents support visual and JSON-source editing. The vault also contains a hidden `.tagline` folder with information such as revision history and migration reports. Include hidden files when copying it.
 
 Symbolic links (including junctions) are not followed when Tagline reads a vault. A link with a document extension inside the vault is skipped by the file tree, snapshots, and search, so files outside the vault cannot be read through it. Paths using `..`, absolute paths, or links that resolve outside the vault are rejected for reads, writes, renames, and deletes.
 
@@ -45,10 +45,6 @@ If a flow or canvas becomes invalid, Tagline may offer to restore the most recen
 ## Upgrade or restore a vault {#migration}
 
 Some older vaults need only metadata adoption and can open without a wizard. When a data-transforming upgrade is required, Tagline shows a migration wizard before opening the vault. Pause sync, close other editors, review the steps, and choose **Back up and upgrade**. Tagline upgrades a separate copy and keeps the original beside the vault as `.tagline-backup-<id>` (with a suffix if needed). **Cancel** leaves the vault unchanged.
-
-Opening a vault does not automatically convert Markdown. Use [Migrator](/migrator) to
-review and convert eligible notes. It leaves unsupported notes unchanged, records a
-report, and keeps a sibling backup. Keep an independent backup as well.
 
 Check the upgraded vault before resuming sync. To restore the original, close Tagline, preserve a copy of the upgraded folder if it contains work you need, and replace the vault folder with the backup. Keep independent backups even after the upgrade works.
 

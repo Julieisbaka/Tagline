@@ -6,7 +6,7 @@ import Highlight from '@tiptap/extension-highlight';
 import { TableKit } from '@tiptap/extension-table';
 import TaskItem from '@tiptap/extension-task-item';
 import TaskList from '@tiptap/extension-task-list';
-import { Underline as BaseUnderline } from '@tiptap/extension-underline';
+import { Underline } from '@tiptap/extension-underline';
 import { Blockquote } from '@tiptap/extension-blockquote';
 import { Bold } from '@tiptap/extension-bold';
 import { Code } from '@tiptap/extension-code';
@@ -82,38 +82,6 @@ export const WikiLink = Node.create({
       }),
     ];
   },
-  markdownTokenizer: {
-    name: 'wikiLink',
-    level: 'inline',
-    start: (src) => src.search(/!?\[\[/),
-    tokenize(src) {
-      const m = /^(!?)\[\[([^\]|#]+)(?:#([^\]|]*))?(?:\|([^\]]*))?\]\]/.exec(src);
-      if (m) {
-        return {
-          type: 'wikiLink',
-          raw: m[0],
-          target: m[2],
-          heading: m[3] || '',
-          alias: m[4] || '',
-          embed: !!m[1],
-        };
-      }
-      return undefined;
-    },
-  },
-  parseMarkdown: (token) => ({
-    type: 'wikiLink',
-    attrs: {
-      target: token.target,
-      heading: token.heading,
-      alias: token.alias,
-      embed: token.embed,
-    },
-  }),
-  renderMarkdown: (node) => {
-    const a = node.attrs;
-    return `${a.embed ? '!' : ''}[[${a.target}${a.heading ? '#' + a.heading : ''}${a.alias ? '|' + a.alias : ''}]]`;
-  },
 });
 
 export const EvidenceCheckupComment = Node.create({
@@ -146,55 +114,6 @@ export const EvidenceCheckupComment = Node.create({
       },
       `Evidence checkup: ${node.attrs.text}`,
     ];
-  },
-  markdownTokenizer: {
-    name: 'evidenceCheckupComment',
-    level: 'block',
-    start: (src) => src.indexOf('<!-- Evidence checkup ('),
-    tokenize(src) {
-      const match =
-        /^<!-- Evidence checkup \((citation|link|source|recut)\): ([^\r\n]*?) -->(?:\r?\n|$)/.exec(
-          src
-        );
-      if (!match) {
-        return undefined;
-      }
-      return { type: 'evidenceCheckupComment', raw: match[0], category: match[1], text: match[2] };
-    },
-  },
-  parseMarkdown: (token) => ({
-    type: 'evidenceCheckupComment',
-    attrs: { category: token.category, text: token.text },
-  }),
-  renderMarkdown: (node) =>
-    `<!-- Evidence checkup (${node.attrs.category}): ${node.attrs.text} -->`,
-});
-
-const Underline = BaseUnderline.extend({
-  markdownTokenizer: {
-    name: 'underline',
-    level: 'inline',
-    start(src) {
-      return src.indexOf('++');
-    },
-    tokenize(src, _tokens, lexer) {
-      const match = /^(\+\+)(?!\s)([\s\S]*?[^+\s])(\+\+)/.exec(src);
-      if (!match) {
-        return undefined;
-      }
-      return {
-        type: 'underline',
-        raw: match[0],
-        text: match[2],
-        tokens: lexer.inlineTokens(match[2]),
-      };
-    },
-  },
-  parseMarkdown(token, helpers) {
-    return helpers.applyMark('underline', helpers.parseInline(token.tokens || []));
-  },
-  renderMarkdown(node, helpers) {
-    return `++${helpers.renderChildren(node)}++`;
   },
 });
 
@@ -248,17 +167,6 @@ export const CardMarker = Node.create({
       `Card ${node.attrs.kind}`,
     ];
   },
-  markdownTokenizer: {
-    name: 'cardMarker',
-    level: 'block',
-    start: (src) => src.indexOf('<!-- card:'),
-    tokenize(src) {
-      const match = /^<!-- card:(start|end) -->(?:\r?\n|$)/.exec(src);
-      return match ? { type: 'cardMarker', raw: match[0], kind: match[1] } : undefined;
-    },
-  },
-  parseMarkdown: (token) => ({ type: 'cardMarker', attrs: { kind: token.kind } }),
-  renderMarkdown: (node) => `<!-- card:${node.attrs.kind} -->`,
 });
 
 /**

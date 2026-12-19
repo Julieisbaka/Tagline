@@ -1,32 +1,8 @@
-import { spokenText } from '../speech/readTime.js';
-
 export const HYPOTHESIS_TEMPLATES = [
   { id: 'stance', label: 'The author of this text believes {}.' },
   { id: 'topic', label: 'This text is about {}.' },
   { id: 'custom', label: 'Custom hypothesis' },
 ];
-
-/**
- * Convert Markdown evidence into plain prose for local entailment analysis.
- * This function strips out Markdown syntax, code blocks, and frontmatter, producing a clean, readable text suitable for entailment evaluation.
- * @param {string} markdown
- * @returns {string}
- */
-export function premiseText(markdown) {
-  const withoutFrontmatter = markdown.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, '');
-  return spokenText(
-    withoutFrontmatter
-      .replace(/```[\s\S]*?```/g, '')
-      .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
-      .replace(/\[\[([^\]]+)\]\]/g, '$1')
-      .replace(/^[ \t]{0,3}(?:#{1,6}\s+|>[ \t]?|[-*+][ \t]+|\d+[.)][ \t]+)/gm, '')
-      .replace(/(\*\*|__|==|~~|\*|_)(?=\S)([\s\S]*?\S)\1/g, '$2')
-      .replace(/`([^`]*)`/g, '$1')
-  )
-    .replace(/[ \t]+/g, ' ')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-}
 
 /**
  * Build one hypothesis per nonblank line using a built-in template.

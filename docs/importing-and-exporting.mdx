@@ -1,11 +1,11 @@
 ---
 title: "Importer"
-description: "Import DOCX and PDF files directly into Tagline JSON documents, and export notes to standalone HTML."
+description: "Import DOCX, PDF, and Markdown documents, and export notes to standalone HTML."
 ---
 
 ## Choose a format {#requirements}
 
-The bundled **Importer** extension imports DOCX and text-based PDF files into
+The bundled **Importer** extension imports DOCX, text-based PDF, and Markdown files into
 `.tagdoc` documents and exports Tagline documents as HTML.
 
 Import creates a new note without changing the source file. Export creates a separate
@@ -16,13 +16,13 @@ output, not a live synchronization. Keep original files and independent backups.
 ### Managing the extension {#importer}
 
 Importer is enabled by default. Manage it in **Settings &gt; Extensions &gt; Core Plugins**.
-It requests `files`, `ui`, `editor`, `vault:write`, and `api` permissions and runs in
+It requests `files`, `ui`, `editor`, `vault:read`, `vault:write`, and `api` permissions and runs in
 the extension sandbox. File access is limited to files selected through system dialogs.
 
 ## Import a document {#import}
 
 1. Choose **Import document** from the command palette or ribbon.
-2. Select a DOCX or PDF file up to 20 MB.
+2. Select a DOCX, PDF, or `.md` file up to 20 MB.
 3. Review the JSON preview and conversion warnings.
 4. Choose a note name and select **Add to vault**. Check the resulting note against the original.
 
@@ -37,9 +37,17 @@ without extractable text are reported. Scanned documents need OCR outside Taglin
 Password-protected PDFs are not supported. PDF imports allow up to 1,000 pages and
 1,000,000 extracted text characters; extension execution and result-size limits also apply.
 
-For reading-time calibration, import DOCX/PDF into the vault first and select the
-resulting note in Reading settings. Direct sample-file selection supports plain text,
-legacy Markdown, and `.tagdoc`.
+Markdown imports require the content to round-trip through the converter without
+changes. Unsupported content or metadata is rejected rather than silently discarded.
+
+## Import Markdown documents in a vault {#markdown-vault}
+
+Run **Import Markdown vault documents** from the command palette. Review the staged
+changes and confirm **Back up and apply**. The importer converts eligible `.md` files,
+updates supported references, and leaves unsupported files unchanged. It retains exact
+originals in `.tagline/extensions/importer/markdown-originals/`, writes a report to
+`.tagline/extensions/importer/markdown-to-json.json`, and keeps a sibling vault backup.
+Review the report and converted documents before resuming sync.
 
 ## Export the current note {#export}
 

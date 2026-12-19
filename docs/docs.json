@@ -15,19 +15,20 @@
         "pages": [
           "index",
           "getting-started",
-          "features",
-          "vaults-and-backups"
+          "features"
         ]
       },
       {
-        "group": "Research and prepare",
+        "group": "Product guides",
         "pages": [
+          "vaults-and-backups",
           "notes-and-evidence",
           "search-and-citations",
           "evidence-quality",
           "speech-workflows",
           "flows-and-canvases",
-          "keyboard-shortcuts"
+          "google-docs",
+          "customization"
         ]
       },
       {
@@ -40,16 +41,11 @@
         ]
       },
       {
-        "group": "Connect and customize",
+        "group": "Reference",
         "pages": [
-          "google-docs",
+          "keyboard-shortcuts",
           "integrations",
-          "customization"
-        ]
-      },
-      {
-        "group": "Developer reference",
-        "pages": [
+          "tagdoc-format",
           "theme-api",
           "extension-api",
           "json-formats"

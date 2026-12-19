@@ -31,8 +31,6 @@ Switch modes from the document header. Visual mode provides headings, text forma
 
 In Read mode, use **Show highlighted text only** to show highlighted passages; headings stay visible while other paragraph text, including citation text, is collapsed. The status bar reports card and word counts and an estimated reading time for highlighted evidence and citation leads.
 
-To convert an older vault’s Markdown, enable Migrator and run **Convert legacy documents to JSON** from the command palette; it stages a backup-preserving conversion with a per-file report. Unsafe conversions remain as read-only plain text. Legacy Markdown editing is retired. See [conversion and recovery](/vaults-and-backups#migration).
-
 Spellcheck is optional and configured separately for Visual and Flow editors in **Settings \> Editors**. JSON source does not use spellcheck. Electron's Hunspell dictionaries are used on Windows and Linux; Electron uses the macOS system spellchecker on macOS. Right-click an underlined word to choose a suggestion or add it to the dictionary. Manage custom words in the **Custom dictionary** section of Editors settings.
 
 ## Format a debate card {#evidence-card}
@@ -85,7 +83,7 @@ To link to a note from outside Tagline, right-click its file in the explorer and
 
 ## Templates and revision history {#templates-history}
 
-Place `.tagdoc` templates in the configured template folder. Use the command palette to create a note from a template, insert its body in Visual or JSON source mode, or apply its properties and keep, append, or replace the current body. In JSON source, place the caret inside the document body's `content` array: insertion adds blocks at an array boundary, or after the block containing the caret. It preserves existing blocks and metadata and formats the JSON; it does not insert raw text inside a JSON string. Existing properties take precedence; insertion does not change properties. Convert older templates with Migrator before using them.
+Place `.tagdoc` templates in the configured template folder. Use the command palette to create a note from a template, insert its body in Visual or JSON source mode, or apply its properties and keep, append, or replace the current body. In JSON source, place the caret inside the document body's `content` array: insertion adds blocks at an array boundary, or after the block containing the caret. It preserves existing blocks and metadata and formats the JSON; it does not insert raw text inside a JSON string. Existing properties take precedence; insertion does not change properties.
 
 Template text and string attributes support `{{title}}`, `{{path}}`, `{{date}}`, `{{time}}`, `{{content}}`, and `{{properties}}`. Date and time accept formats such as `{{date:YYYY-MM-DD}}`. A paragraph containing only `{{content}}` inserts the current document's structured blocks; elsewhere it inserts plain text. `{{properties}}` inserts JSON text. All `{{cursor}}` markers are removed. In JSON source insertion, the first marker positions the caret; creating a note or applying a template with a marker automatically opens JSON source at that position. Visual insertion places the caret at the first text marker without changing editor mode; markers in attributes are removed. A marker-only text node is removed to keep the document valid; its caret falls back to the enclosing block.
 

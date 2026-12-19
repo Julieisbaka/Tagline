@@ -6,8 +6,8 @@ import { parseCanvas } from '../../electron/canvas.mjs';
 import { parseFlow } from '../../electron/flow.mjs';
 import { sha256 } from '@noble/hashes/sha256';
 
-export const REPORT = '.tagline/extensions/migrator/markdown-to-json.json';
-const ORIGINALS = '.tagline/extensions/migrator/markdown-originals';
+export const REPORT = '.tagline/extensions/importer/markdown-to-json.json';
+const ORIGINALS = '.tagline/extensions/importer/markdown-originals';
 const encoder = new TextEncoder();
 const decode = (base64) => Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
 const encode = (bytes) => {

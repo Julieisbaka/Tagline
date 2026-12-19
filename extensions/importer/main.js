@@ -1,6 +1,8 @@
 import { importDocx } from './docx.js';
 import { exportHtml } from './html.js';
 import { importPdf } from './pdf.js';
+import { migrateMarkdown } from './documentMigration.js';
+import { convertMarkdownVault, REPORT } from './vaultMigration.js';
 
 const DIALOG = 'transfer-dialog';
 let pendingImport = null;
@@ -33,12 +35,12 @@ textarea{min-height:180px;font:12px ui-monospace,monospace}
 <h2>${mode === 'import' ? 'Import document' : 'Export HTML'}</h2>
 <p>${
   mode === 'import'
-    ? 'Select a DOCX or PDF file, review the converted JSON and warnings, then add it to the open vault. The source file is not modified.'
+    ? 'Select a DOCX, PDF or Markdown file, review the converted JSON and warnings, then add it to the open vault. The source file is not modified.'
     : 'Export the active JSON document, including the latest editor contents, to a standalone HTML file.'
 }</p>
 ${
   mode === 'import'
-    ? '<button id="choose">Choose DOCX or PDF</button><label for="name">Note name</label><input id="name" disabled><label for="preview">Tagline document JSON preview</label><textarea id="preview" readonly disabled></textarea><div id="warnings" role="status"></div><button id="save" disabled>Add to vault</button>'
+    ? '<button id="choose">Choose DOCX, PDF or Markdown</button><label for="name">Note name</label><input id="name" disabled><label for="preview">Tagline document JSON preview</label><textarea id="preview" readonly disabled></textarea><div id="warnings" role="status"></div><button id="save" disabled>Add to vault</button>'
     : `<p id="title">${escapeHtml(exportTitle)}</p><button id="export">Save HTML file</button>`
 }
 <div id="status" role="alert"></div>
@@ -87,21 +89,24 @@ await tagline.dialogs.onMessage(DIALOG, async (message) => {
   try {
     if (message?.action === 'choose') {
       const selected = await tagline.files.choose({
-        title: 'Choose a DOCX or PDF document',
-        extensions: ['docx', 'pdf'],
+        title: 'Choose a DOCX, PDF or Markdown document',
+        extensions: ['docx', 'pdf', 'md'],
       });
       if (selected.canceled) {
         return;
       }
+      pendingImport = null;
       const extension = selected.name.split('.').pop().toLowerCase();
       const imported =
         extension === 'docx'
           ? importDocx(selected.bytes)
           : extension === 'pdf'
             ? await importPdf(selected.bytes)
-            : null;
+            : extension === 'md'
+              ? migrateMarkdown(new TextDecoder('utf-8', { fatal: true }).decode(selected.bytes))
+              : null;
       if (!imported) {
-        throw new Error('Choose a DOCX or PDF document.');
+        throw new Error('Choose a DOCX, PDF or Markdown document.');
       }
       pendingImport = {
         name: selected.name.replace(/\.[^.]+$/, ''),
@@ -161,3 +166,16 @@ await tagline.dialogs.onMessage(DIALOG, async (message) => {
 
 await tagline.commands.register('import-document', () => show('import'));
 await tagline.commands.register('export-html', () => show('export'));
+await tagline.commands.register('import-markdown-vault', async () => {
+  const snapshot = await tagline.vault.stagedSnapshot();
+  const result = await convertMarkdownVault(snapshot);
+  const committed = await tagline.vault.applyStagedChanges({
+    token: snapshot.token,
+    title: 'Import Markdown vault documents',
+    description: `${result.summary}\nReport: ${REPORT}`,
+    changes: result.changes,
+  });
+  if (committed.canceled) {
+    await tagline.notify('Import canceled. No documents were changed.');
+  }
+});

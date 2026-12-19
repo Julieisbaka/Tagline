@@ -1,6 +1,17 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
+test('published TagDoc example is a valid structured document', async () => {
+  const fs = require('node:fs/promises');
+  const path = require('node:path');
+  const { parseTagDocument } = await import('../src/lib/editor/tagDocument.js');
+  const page = await fs.readFile(path.join(__dirname, '../docs/tagdoc-format.mdx'), 'utf8');
+  const example = /```json\s*\n([\s\S]*?)\n```/.exec(page);
+  assert.ok(example, 'TagDoc reference must include a JSON example');
+  const document = parseTagDocument(example[1]);
+  assert.equal(document.content.content[0].type, 'card');
+});
+
 test('JSON document preserves metadata and structured evidence on a round trip', async () => {
   const { createTagDocument, parseTagDocument, serializeTagDocument } =
     await import('../src/lib/editor/tagDocument.js');

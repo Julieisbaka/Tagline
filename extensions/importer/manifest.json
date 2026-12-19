@@ -3,20 +3,24 @@
   "id": "importer",
   "name": "Importer",
   "version": "0.4.0-dev",
-  "description": "Import DOCX and PDF documents and export Tagline documents as standalone HTML.",
+  "description": "Import DOCX, PDF, and Markdown documents and export standalone HTML.",
   "authors": ["Tagline contributors"],
   "main": "bundle.js",
-  "permissions": ["api", "editor", "files", "ui", "vault:write"],
+  "permissions": ["api", "editor", "files", "ui", "vault:read", "vault:write"],
   "contributes": {
     "commands": [
       { "id": "import-document", "title": "Import document" },
+      { "id": "import-markdown-vault", "title": "Import Markdown vault documents" },
       { "id": "export-html", "title": "Export note as HTML" }
     ],
-    "dialogs": [
-      { "id": "transfer-dialog", "title": "Importer", "size": "large" }
-    ],
+    "dialogs": [{ "id": "transfer-dialog", "title": "Importer", "size": "large" }],
     "ribbonItems": [
-      { "id": "import-document", "title": "Import document", "icon": "download", "command": "import-document" }
+      {
+        "id": "import-document",
+        "title": "Import document",
+        "icon": "download",
+        "command": "import-document"
+      }
     ]
   }
 }

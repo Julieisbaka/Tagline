@@ -1,9 +1,14 @@
 {
   "files.associations": {
     "*.flow": "json",
-    "*.canvas": "json"
+    "*.canvas": "json",
+    "*.tagdoc": "json"
   },
   "json.schemas": [
+    {
+      "fileMatch": ["*.tagdoc"],
+      "url": "./schemas/tagdoc.schema.json"
+    },
     {
       "fileMatch": [
         "*.flow"

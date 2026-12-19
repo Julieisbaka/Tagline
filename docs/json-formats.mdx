@@ -9,6 +9,7 @@ Tagline includes draft-07 JSON Schemas for its user-authored and exchanged forma
 
 | Format | Schema | Where it is used |
 | --- | --- | --- |
+| TagDoc (`.tagdoc`) | [tagdoc.schema.json](https://github.com/Julieisbaka/Tagline/blob/main/schemas/tagdoc.schema.json) | Structured notes and evidence. |
 | Speech flow (`.flow`) | [flow.schema.json](https://github.com/Julieisbaka/Tagline/blob/main/schemas/flow.schema.json) | Multi-sheet debate speech grids. |
 | Extension manifest | [extension-manifest.schema.json](https://github.com/Julieisbaka/Tagline/blob/main/schemas/extension-manifest.schema.json) | Extension identity, entry points, contributions, and permissions. |
 | Theme | [theme.schema.json](https://github.com/Julieisbaka/Tagline/blob/main/schemas/theme.schema.json) | Imported/exported themes and themes contributed by extensions. |
@@ -17,7 +18,7 @@ Tagline includes draft-07 JSON Schemas for its user-authored and exchanged forma
 
 Canvas files use the separate [JSON Canvas 1.0 specification](https://jsoncanvas.org/spec/1.0/). Tagline stores them as `.canvas` files inside the vault.
 
-Tagline notes use `.tagdoc` files: a version-1 JSON envelope with `type`, `version`, `metadata`, and a Tiptap `content` document. Tagline validates them in the app and lets you edit the JSON directly in source mode; no downloadable schema is published for this format.
+Tagline notes use `.tagdoc` files: a version-1 JSON envelope containing a Tiptap document. See the [TagDoc format reference](/tagdoc-format) for syntax and rendering guidance.
 
 ## Flow version 2 {#flow-v2}
 
@@ -38,7 +39,7 @@ Version 1 files remain supported. Opening one does not migrate it; visual editor
 
 ## Enable validation and completion in VS Code {#editor-support}
 
-The Tagline repository includes VS Code settings that associate speech flows, bundled/demo themes, extension manifests, and exported settings with their schemas. When working in another workspace, copy the schemas together and define matching `json.schemas` associations.
+The Tagline repository includes VS Code settings that associate TagDoc files, speech flows, bundled/demo themes, extension manifests, and exported settings with their schemas. When working in another workspace, copy the schemas together and define matching `json.schemas` associations.
 
 For example, this setting associates every `.flow` file in the workspace with a local copy of the flow schema:
 
@@ -74,6 +75,7 @@ Alternatively, add a `$schema` property near the top of a JSON document. This ex
 ```
 
 References are relative to each schema's location rather than an absolute remote ID, so a copied schema folder can be used offline. Some application import/export paths normalize files; do not rely on `$schema` being retained by every exporter.
+TagDoc does not permit a `$schema` field in its envelope; use an editor association instead.
 
 <Note>
   **Related:** See [themes](/customization#themes), the [extension overview](/customization#extensions), and the [Extension API reference](/extension-api) for application setup and development.

@@ -26,18 +26,18 @@ async function fixture(t) {
 
 async function convertFixture(root, prompts = []) {
   const { createStagedChanges } = require('../electron/extensions/stagedChanges.cjs');
-  const { convertMarkdownVault } = await import('../extensions/migrator/vaultMigration.js');
+  const { convertMarkdownVault } = await import('../extensions/importer/vaultMigration.js');
   const staged = createStagedChanges({
     getVaultRoot: () => root,
-    authorize: async () => ({ name: 'Migrator' }),
+    authorize: async () => ({ name: 'Importer' }),
     confirm: async (options) => {
       prompts.push(options);
       return { response: 0 };
     },
   });
-  const snapshot = await staged.snapshot('migrator');
+  const snapshot = await staged.snapshot('importer');
   const result = await convertMarkdownVault(snapshot);
-  const committed = await staged.apply('migrator', {
+  const committed = await staged.apply('importer', {
     token: snapshot.token,
     title: 'Convert legacy documents to JSON',
     description: result.summary,
@@ -508,7 +508,7 @@ test('JSON wizard preserves originals, reports skipped content, and rewrites doc
   const prompts = [];
   await convertFixture(root, prompts);
   assert.equal(prompts.length, 2);
-  const { REPORT } = await import('../extensions/migrator/vaultMigration.js');
+  const { REPORT } = await import('../extensions/importer/vaultMigration.js');
   const report = JSON.parse(await fs.readFile(path.join(root, REPORT), 'utf8'));
   const { parseTagDocument } = await import('../src/lib/editor/tagDocument.js');
   const converted = parseTagDocument(await fs.readFile(path.join(root, 'Note.tagdoc'), 'utf8'));

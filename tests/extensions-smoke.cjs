@@ -570,7 +570,7 @@ tagline.commands.register('save-checks', async () => {
         );
         assert.equal((await extensionStorage('demo')).installRuns, 1);
         const migratorCheck = await js(`(async () => {
-          const loaded = await window.api.loadExtension('migrator');
+          const loaded = await window.api.loadExtension('importer');
           const frame = document.createElement('iframe');
           frame.setAttribute('sandbox', 'allow-scripts');
           frame.style.display = 'none';
@@ -579,13 +579,13 @@ tagline.commands.register('save-checks', async () => {
           let timer;
           try {
             return await new Promise((resolve, reject) => {
-              timer = setTimeout(() => reject(new Error('Migrator worker timed out')), 20000);
+              timer = setTimeout(() => reject(new Error('Importer worker timed out')), 20000);
               channel.port1.onmessage = async ({data}) => {
                 try {
                   if (data.type === 'failed' || data.type === 'error') throw new Error(data.message);
                   if (data.type === 'call') {
                     let value = true;
-                    if (data.method === 'vault.stagedSnapshot') value = await window.api.extensionStagedSnapshot('migrator');
+                    if (data.method === 'vault.stagedSnapshot') value = await window.api.extensionStagedSnapshot('importer');
                     if (data.method === 'vault.applyStagedChanges') {
                       const changes = data.args[0].changes;
                       resolve({ converted: changes.some(item => item.path === 'Legacy.tagdoc'),
@@ -595,7 +595,7 @@ tagline.commands.register('save-checks', async () => {
                     }
                     channel.port1.postMessage({type:'result',id:data.id,value});
                   } else if (data.type === 'ready') {
-                    channel.port1.postMessage({type:'command',command:'convert-documents'});
+                    channel.port1.postMessage({type:'command',command:'import-markdown-vault'});
                   }
                 } catch (error) { reject(error); }
               };
@@ -1138,13 +1138,13 @@ tagline.commands.register('save-checks', async () => {
           }
           return originalMessageBox(...args);
         };
-        await palette('Migrator: Convert legacy documents to JSON');
-        await toast('Conversion canceled');
+        await palette('Importer: Import Markdown vault documents');
+        await toast('Import canceled');
         assert.equal(lockedDuringConfirmation, true);
         assert.equal(await js('document.body.inert'), false);
         acceptMigration = true;
         const reloaded = new Promise((resolve) => wc.once('did-finish-load', resolve));
-        await palette('Migrator: Convert legacy documents to JSON');
+        await palette('Importer: Import Markdown vault documents');
         await reloaded;
         await wait(
           '!!document.querySelector(\'.tree-item[title="Legacy.tagdoc"]\')',
@@ -1161,7 +1161,7 @@ tagline.commands.register('save-checks', async () => {
               vault,
               '.tagline',
               'extensions',
-              'migrator',
+              'importer',
               'markdown-originals',
               'Legacy.md'
             ),

@@ -1,0 +1,323 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "TagDoc",
+  "type": "object",
+  "required": ["type", "version", "metadata", "content"],
+  "additionalProperties": false,
+  "properties": {
+    "type": { "const": "tagline-document" },
+    "version": { "const": 1 },
+    "metadata": { "type": "object" },
+    "content": {
+      "allOf": [{ "$ref": "#/definitions/node" }, { "properties": { "type": { "const": "doc" } } }]
+    }
+  },
+  "definitions": {
+    "mark": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "enum": ["link", "bold", "code", "italic", "strike", "underline", "highlight"] },
+        "attrs": { "type": "object" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "link" } } },
+          "then": {
+            "properties": {
+              "attrs": { "propertyNames": { "enum": ["href", "target", "rel", "class", "title"] } }
+            }
+          },
+          "else": { "properties": { "attrs": { "maxProperties": 0 } } }
+        }
+      ]
+    },
+    "block": {
+      "allOf": [
+        { "$ref": "#/definitions/node" },
+        {
+          "properties": {
+            "type": {
+              "enum": [
+                "paragraph",
+                "blockquote",
+                "bulletList",
+                "codeBlock",
+                "heading",
+                "horizontalRule",
+                "orderedList",
+                "table",
+                "taskList",
+                "evidenceCheckupComment",
+                "cardMarker",
+                "card",
+                "citation"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "inline": {
+      "allOf": [
+        { "$ref": "#/definitions/node" },
+        { "properties": { "type": { "enum": ["text", "hardBreak", "wikiLink"] } } }
+      ]
+    },
+    "node": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "doc",
+            "paragraph",
+            "blockquote",
+            "bulletList",
+            "codeBlock",
+            "hardBreak",
+            "heading",
+            "horizontalRule",
+            "listItem",
+            "orderedList",
+            "text",
+            "table",
+            "tableCell",
+            "tableHeader",
+            "tableRow",
+            "taskList",
+            "taskItem",
+            "wikiLink",
+            "evidenceCheckupComment",
+            "cardMarker",
+            "card",
+            "citation"
+          ]
+        },
+        "attrs": { "type": "object" },
+        "content": { "type": "array", "items": { "$ref": "#/definitions/node" } },
+        "marks": { "type": "array", "items": { "$ref": "#/definitions/mark" } },
+        "text": { "type": "string" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "text" } } },
+          "then": {
+            "required": ["text"],
+            "properties": { "text": { "minLength": 1 } },
+            "not": { "required": ["content"] }
+          },
+          "else": { "not": { "required": ["text"] } }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "text",
+                  "hardBreak",
+                  "horizontalRule",
+                  "wikiLink",
+                  "evidenceCheckupComment",
+                  "cardMarker"
+                ]
+              }
+            }
+          },
+          "then": { "properties": { "content": { "maxItems": 0 } } }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": { "enum": ["doc", "blockquote", "card", "tableCell", "tableHeader"] }
+            }
+          },
+          "then": {
+            "required": ["content"],
+            "properties": {
+              "content": { "minItems": 1, "items": { "$ref": "#/definitions/block" } }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "enum": ["paragraph", "heading", "citation"] } } },
+          "then": { "properties": { "content": { "items": { "$ref": "#/definitions/inline" } } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "codeBlock" } } },
+          "then": {
+            "properties": {
+              "content": {
+                "items": {
+                  "allOf": [
+                    { "$ref": "#/definitions/node" },
+                    { "properties": { "type": { "const": "text" }, "marks": { "maxItems": 0 } } }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "enum": ["bulletList", "orderedList"] } } },
+          "then": {
+            "required": ["content"],
+            "properties": {
+              "content": {
+                "minItems": 1,
+                "items": {
+                  "allOf": [
+                    { "$ref": "#/definitions/node" },
+                    { "properties": { "type": { "const": "listItem" } } }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "taskList" } } },
+          "then": {
+            "required": ["content"],
+            "properties": {
+              "content": {
+                "minItems": 1,
+                "items": {
+                  "allOf": [
+                    { "$ref": "#/definitions/node" },
+                    { "properties": { "type": { "const": "taskItem" } } }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "enum": ["listItem", "taskItem"] } } },
+          "then": {
+            "required": ["content"],
+            "properties": {
+              "content": {
+                "minItems": 1,
+                "items": { "$ref": "#/definitions/block" },
+                "contains": { "properties": { "type": { "const": "paragraph" } } }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "table" } } },
+          "then": {
+            "required": ["content"],
+            "properties": {
+              "content": {
+                "minItems": 1,
+                "items": {
+                  "allOf": [
+                    { "$ref": "#/definitions/node" },
+                    { "properties": { "type": { "const": "tableRow" } } }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "tableRow" } } },
+          "then": {
+            "properties": {
+              "content": {
+                "items": {
+                  "allOf": [
+                    { "$ref": "#/definitions/node" },
+                    { "properties": { "type": { "enum": ["tableCell", "tableHeader"] } } }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "heading" } } },
+          "then": { "properties": { "attrs": { "propertyNames": { "enum": ["level"] } } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "codeBlock" } } },
+          "then": { "properties": { "attrs": { "propertyNames": { "enum": ["language"] } } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "orderedList" } } },
+          "then": { "properties": { "attrs": { "propertyNames": { "enum": ["start", "type"] } } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "taskItem" } } },
+          "then": { "properties": { "attrs": { "propertyNames": { "enum": ["checked"] } } } }
+        },
+        {
+          "if": { "properties": { "type": { "enum": ["tableCell", "tableHeader"] } } },
+          "then": {
+            "properties": {
+              "attrs": { "propertyNames": { "enum": ["colspan", "rowspan", "colwidth", "align"] } }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "wikiLink" } } },
+          "then": {
+            "properties": {
+              "attrs": { "propertyNames": { "enum": ["target", "heading", "alias", "embed"] } }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "evidenceCheckupComment" } } },
+          "then": {
+            "properties": { "attrs": { "propertyNames": { "enum": ["category", "text"] } } }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "cardMarker" } } },
+          "then": { "properties": { "attrs": { "propertyNames": { "enum": ["kind"] } } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "citation" } } },
+          "then": {
+            "properties": {
+              "attrs": {
+                "additionalProperties": { "type": "string" },
+                "propertyNames": {
+                  "enum": ["author", "year", "title", "publication", "url", "accessed"]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "doc",
+                  "paragraph",
+                  "blockquote",
+                  "bulletList",
+                  "hardBreak",
+                  "horizontalRule",
+                  "listItem",
+                  "text",
+                  "table",
+                  "tableRow",
+                  "taskList",
+                  "card"
+                ]
+              }
+            }
+          },
+          "then": { "properties": { "attrs": { "maxProperties": 0 } } }
+        }
+      ]
+    }
+  }
+}

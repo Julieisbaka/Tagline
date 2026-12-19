@@ -2,7 +2,7 @@ import { MarkdownManager } from '@tiptap/markdown';
 import { isAlias, isMap, isPair, isScalar, parseDocument, visit } from 'yaml';
 import { readFrontmatter } from '../../src/lib/legacyMarkdown/frontmatter.js';
 import { createTagDocument, serializeTagDocument } from '../../src/lib/editor/tagDocument.js';
-import { visualExtensions } from '../../src/lib/editor/visualExtensions.js';
+import { markdownExtensions } from './markdownExtensions.js';
 
 function canonicalDecimal(source) {
   const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(source.replace(/_/g, ''));
@@ -106,7 +106,7 @@ export function migrateMarkdown(source) {
   }
   const properties = convertMetadata(metadata);
   const markdown = new MarkdownManager({
-    extensions: visualExtensions(),
+    extensions: markdownExtensions(),
     markedOptions: { gfm: true, breaks: true },
   });
   const body = metadata.body.replace(/\r\n/g, '\n');

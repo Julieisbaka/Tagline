@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
 test('Markdown conversion preserves formatting and properties without guessing citations', async () => {
-  const { migrateMarkdown } = await import('../extensions/migrator/documentMigration.js');
+  const { migrateMarkdown } = await import('../extensions/importer/documentMigration.js');
   const { serializeTagDocument, parseTagDocument } =
     await import('../src/lib/editor/tagDocument.js');
   const source =
@@ -20,7 +20,7 @@ test('Markdown conversion preserves formatting and properties without guessing c
 });
 
 test('unmarked and malformed card boundaries remain unchanged with warnings', async () => {
-  const { migrateMarkdown } = await import('../extensions/migrator/documentMigration.js');
+  const { migrateMarkdown } = await import('../extensions/importer/documentMigration.js');
   const unmarked = migrateMarkdown('#### Possible claim\n\nText');
   assert.equal(unmarked.document.content.content[0].type, 'heading');
   assert.match(unmarked.warnings[0], /may be a card/);
@@ -38,7 +38,7 @@ test('unmarked and malformed card boundaries remain unchanged with warnings', as
 });
 
 test('conversion rejects Markdown and YAML that cannot be preserved safely', async () => {
-  const { migrateMarkdown } = await import('../extensions/migrator/documentMigration.js');
+  const { migrateMarkdown } = await import('../extensions/importer/documentMigration.js');
   for (const source of [
     '![Diagram](image.png)',
     '[Label][source]\n\n[source]: https://example.com',
@@ -55,9 +55,26 @@ test('conversion rejects Markdown and YAML that cannot be preserved safely', asy
 });
 
 test('empty Markdown becomes a valid empty Tiptap document', async () => {
-  const { migrateMarkdown } = await import('../extensions/migrator/documentMigration.js');
+  const { migrateMarkdown } = await import('../extensions/importer/documentMigration.js');
   assert.deepEqual(migrateMarkdown('').document.content, {
     type: 'doc',
     content: [{ type: 'paragraph' }],
+  });
+});
+
+test('Importer preserves custom links, underline, and evidence-review annotations', async () => {
+  const { migrateMarkdown } = await import('../extensions/importer/documentMigration.js');
+  const [link] = migrateMarkdown('[[Note#Heading|Alias]]').document.content.content;
+  assert.deepEqual(link.content[0], {
+    type: 'wikiLink',
+    attrs: { target: 'Note', heading: 'Heading', alias: 'Alias', embed: false },
+  });
+  const [paragraph] = migrateMarkdown('++underline++').document.content.content;
+  assert.deepEqual(paragraph.content[0].marks, [{ type: 'underline' }]);
+  const [comment] = migrateMarkdown('<!-- Evidence checkup (link): review -->').document.content
+    .content;
+  assert.deepEqual(comment, {
+    type: 'evidenceCheckupComment',
+    attrs: { category: 'link', text: 'review' },
   });
 });
