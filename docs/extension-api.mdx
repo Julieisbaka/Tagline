@@ -294,7 +294,7 @@ Selection offsets are ProseMirror positions in visual mode (text usually starts 
 
 Approved Tiptap commands include formatting (`toggleBold`, `toggleItalic`, `toggleUnderline`, `toggleHighlight`, `toggleStrike`, `toggleCode`, `toggleHeading`, `setParagraph`, `clearNodes`), blocks and lists (`toggleCodeBlock`, `setHardBreak`, `setHorizontalRule`, `toggleBulletList`, `toggleOrderedList`, `toggleBlockquote`, `toggleTaskList`), tables (`insertTable`, `addColumnBefore`, `addColumnAfter`, `deleteColumn`, `addRowBefore`, `addRowAfter`, `deleteRow`, `toggleHeaderRow`, `toggleHeaderColumn`, `toggleHeaderCell`, `mergeCells`, `splitCell`, `deleteTable`), and history (`undo`, `redo`, `unsetAllMarks`). Only `toggleHeading` accepts `{ level: 1..6 }`; `insertTable` accepts `{ rows: 1..20, cols: 1..20, withHeaderRow: boolean }`.
 
-Extensions cannot register arbitrary Tiptap, CodeMirror, or Marked JavaScript plugins: extension code stays in the worker sandbox and is never executed in the editor or app renderer. The restricted editor surface is the approved Tiptap command list, host-validated editor diagnostics (rendered in the source and visual editors), and permission-free Markdown parsing helpers. Use these APIs for editor integration without injecting executable code into Tagline's editors.
+Extensions cannot register arbitrary Tiptap or CodeMirror plugins: extension code stays in the worker sandbox and is never executed in the editor or app renderer. Use the approved Tiptap commands and host-validated editor diagnostics to integrate with the editor.
 
 Use `tagline.editor.onActiveNoteChanged(callback)` with the separate `editor:active-note` permission to subscribe to `{ path }` changes only. It does not provide an initial snapshot; call `getActiveNote()` only when full editor access is needed and approved. Unloading the extension unsubscribes automatically.
 
@@ -506,16 +506,8 @@ const path = await tagline.helpers.path.join('Research', 'Energy.tagdoc');
 const document = await tagline.helpers.document.parse(source);
 const headings = await tagline.helpers.document.outline(source);
 const evidence = await tagline.helpers.document.spokenText(source, 'evidence');
-const text = await tagline.helpers.markdown.toText('**Evidence**');
-const outline = await tagline.helpers.markdown.outline('# Case\n\n#### Card');
-const metadata = await tagline.helpers.markdown.frontmatter(markdown);
-const card = await tagline.helpers.cards.getAt(markdown, 0);
-const stats = await tagline.helpers.cards.stats(card.text);
-const timing = await tagline.helpers.speech.estimate(card.text, 250);
-const citation = await tagline.helpers.citations.create({ author: 'Smith', year: '2024' });
-const filled = await tagline.helpers.templates.fill('Case: {{title}} by {{author}}', 'Energy', {
-  vars: { author: 'Kim' },
-});
+const timing = await tagline.helpers.speech.estimate(evidence, 250);
+const citation = await tagline.helpers.citations.validate({ author: 'Smith', year: '2024' });
 const templatePaths = await tagline.helpers.templates.list();
 const templateText = await tagline.helpers.templates.read(templatePaths[0]);
 const filledDocument = await tagline.helpers.templates.fillDocument(templateText, 'Energy');
@@ -524,30 +516,29 @@ const filledDocument = await tagline.helpers.templates.fillDocument(templateText
 `document.parse`, `serialize`, `text`, `outline`, `links`, `stats`, and
 `spokenText(source, scope)` operate on validated `.tagdoc` JSON. Scope is `full` or
 `evidence`; outline positions are ProseMirror positions, not JSON line numbers.
-Markdown outline line numbers are zero-based and include frontmatter.
 
 | Namespace                                        | Pure helper methods                                                                                                                                                                                                                                               |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `path`                                           | `join`, `normalize`, `basename`, `dirname`, `extname`.                                                                                                                                                                                                            |
-| `markdown`, `vault`                              | Markdown text/frontmatter/outline/link helpers; vault path classification, naming, indexing, flattening, link rewriting, and fuzzy scoring. These helpers parse supplied data and do not read files.                                                              |
-| `cards`, `speech`                                | Card lookup/statistics/spoken evidence/duration formatting; speech text, analysis, estimates, reading time, sample validation/calibration, and assessment.                                                                                                        |
-| `templates`, `citations`, `search`               | Template filling, citation Markdown creation, and fuzzy relevance scoring.                                                                                                                                                                                        |
+| `vault`                                          | Vault path classification, naming, indexing, flattening, link resolution, and fuzzy scoring. These helpers parse supplied data and do not read files.                                                                                                             |
+| `cards`, `speech`                                | Evidence matching and duration formatting; speech text, analysis, estimates, reading time, sample validation/calibration, and assessment.                                                                                                                         |
+| `templates`, `citations`, `search`               | Structured template filling, citation validation, and fuzzy relevance scoring.                                                                                                                                                                                   |
 | `calendar`                                       | `dateValue`, `parseDate`, `moveMonth`, `monthDays`. Date strings must be strict `YYYY-MM-DD`; month grids start on Sunday.                                                                                                                                        |
 | `flowCells`                                      | `bounds`, `copy`, `parse`, `paste`. Cell positions are zero-based, bounds inclusive, and paste returns a copy.                                                                                                                                                    |
-| `folders`, `frontmatter`                         | `folders.paths`, `folders.normalize`, `frontmatter.split`, `frontmatter.read`.                                                                                                                                                                                    |
+| `folders`                                       | `folders.paths`, `folders.normalize`.                                                                                                                                                                                                                             |
 | `canvas`, `flow`                                 | Canvas parse/serialize, node and edge creation, group membership, ID creation, link resolution, file suggestions, and movement; flow parse/serialize/create and `setCell`. They return new values. Canvas relations are `supports`, `answers`, and `contradicts`. |
 | `countdown`, `language`, `keybindings`, `layout` | Deadline countdown; built-in and extension-contributed language selection; shortcut validation/display; ribbon and workspace item normalization/movement.                                                                                                         |
-| `nli`                                            | `premise`, `hypotheses`, `label` for preparing text and mapping probabilities to Tagline entailment labels.                                                                                                                                                       |
+| `nli`                                            | `hypotheses`, `label` for preparing text and mapping probabilities to Tagline entailment labels.                                                                                                                                                                  |
 
-`templates.fill(template, title, context)` recognizes `{{date}}`, `{{time}}` (both local time, with optional formats such as `{{date:dddd, MMMM D}}` or `{{time:hh:mm A}}`), `{{title}}`, `{{path}}`, `{{content}}`, and `{{properties}}`. Pass a target vault-relative path and full Markdown content in `context`; content expands to the body without frontmatter and properties to the original YAML without delimiter lines. Pass `context.vars`, an object of string values (at most 100), to fill custom placeholders such as `{{author}}`; built-in names cannot be overridden. Values substitute literally in one pass, omitted values become empty strings, and unknown placeholders remain unchanged. `templates.list(folder?)` returns `.tagdoc` paths from the configured template folder (or `folder`), and `templates.read(path)` returns the file contents; both require the `vault:read` permission. `fill` remains a text helper and does not safely substitute values into serialized JSON.
+`templates.list(folder?)` returns `.tagdoc` paths from the configured template folder (or `folder`), and `templates.read(path)` returns the file contents; both require the `vault:read` permission.
 
 `templates.fillDocument(template, title, context)` validates `.tagdoc` JSON and returns filled `.tagdoc` JSON. A standalone `{{content}}` paragraph inserts structured blocks from `context.content`; other occurrences expand to plain document text. `{{properties}}` expands to metadata as JSON text. Use `context.vars` for additional string values.
 
 Additional bounds include 10,000 supplied paths for link resolution; 10,000 document paths and 1,000,000 total text characters; 1,000 entries for layout catalogs and ID arrays; 10,000 folder-tree nodes and 100 levels; and 100,000 flow cells. Speech estimates accept 50 - 1,000 words per minute, and calibration accepts up to 100 validated samples.
 
-Invalid or oversized inputs reject rather than being silently truncated. Markdown text, links, card analysis, and speech timing exclude frontmatter; link extraction skips fenced and inline code.
+Invalid or oversized inputs reject rather than being silently truncated.
 
-`helpers.checkup.scan` accepts Markdown and `.tagdoc` documents. Structured cards include a
+`helpers.checkup.scan` accepts `.tagdoc` documents. Structured cards include a
 zero-based `nodePath` into the JSON content tree; their negative `lineIndex` values identify cards
 within that document and are not source line numbers.
 
@@ -557,10 +548,9 @@ The bridge also exposes these helpers without a permission:
 
 | Namespace     | Helpers                                                                                                                                                                                             |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cards`       | `detect(markdown)`, `containsEvidence(document, text)`.                                                                                                                                             |
+| `cards`       | `containsEvidence(document, text)`.                                                                                                                                                                 |
 | `checkup`     | `fields()`, `defaults()`, `normalize(options)`, `scan(documents)`, `citedUrls(cards)`, `audit(cards, options, now)`, `linkIssues(cards, results)`, `sourceIssues(cards, results)`.                  |
-| `citations`   | `extract`, `isValidIsbn`, `expandTwoDigitYear`, `create`, `spoken`.                                                                                                                                 |
-| `frontmatter` | `read(markdown)`.                                                                                                                                                                                   |
+| `citations`   | `validate`, `isValidIsbn`, `expandTwoDigitYear`.                                                                                                                                                    |
 | `keybindings` | `all()`, `binding(id, overrides, extra)`, `reserved(shortcut, id)`, `event(event, platform)`, `matches(event, shortcut, platform)`, `conflict(id, shortcut, overrides, extra)`, `editor(shortcut)`. |
 | `language`    | `languages()`.                                                                                                                                                                                      |
 | `layout`      | `ribbonItems()`, `defaultRibbonItems()`, `fileActions()`, `statusItems()`.                                                                                                                          |

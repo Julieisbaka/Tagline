@@ -82,7 +82,7 @@
     "id": "highlight-only",
     "label": "Toggle highlighted-only reading",
     "action": "toggleHighlightOnly",
-    "markdown": true,
+    "tagDocument": true,
     "scope": "app",
     "key": "Mod+Shift+H",
     "note": true
@@ -148,20 +148,6 @@
     "id": "toggle-right",
     "label": "Toggle right sidebar",
     "action": "toggleRight",
-    "scope": "app",
-    "key": ""
-  },
-  {
-    "id": "speech-open",
-    "label": "Speech doc: open current speech doc",
-    "action": "openSpeechDoc",
-    "scope": "app",
-    "key": ""
-  },
-  {
-    "id": "speech-new",
-    "label": "Speech doc: start a new speech doc",
-    "action": "newSpeechDoc",
     "scope": "app",
     "key": ""
   },
@@ -252,16 +238,7 @@
     "scope": "app",
     "key": "",
     "note": true,
-    "markdown": true
-  },
-  {
-    "id": "format-markup",
-    "label": "Format markup: standardize highlights and bold",
-    "action": "formatMarkup",
-    "scope": "app",
-    "key": "",
-    "note": true,
-    "markdown": true
+    "tagDocument": true
   },
   {
     "id": "insert-template",
@@ -270,7 +247,7 @@
     "scope": "app",
     "key": "",
     "note": true,
-    "markdown": true
+    "tagDocument": true
   },
   {
     "id": "apply-template",
@@ -279,16 +256,7 @@
     "scope": "app",
     "key": "",
     "note": true,
-    "markdown": true
-  },
-  {
-    "id": "set-speech",
-    "label": "Speech doc: use current file as speech doc",
-    "action": "setCurrentAsSpeechDoc",
-    "scope": "app",
-    "key": "",
-    "note": true,
-    "markdown": true
+    "tagDocument": true
   },
   {
     "id": "rename",

@@ -43,21 +43,14 @@ tagline.commands.register('capabilities', async () => {
   await tagline.storage.set('tagdocHelperCheck', await tagline.helpers.vault.isTagDocument('Card.tagdoc'));
   const documentSource = JSON.stringify({ type: 'tagline-document', version: 1, metadata: {}, content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Structured evidence' }] }] } });
   await tagline.storage.set('documentHelperCheck', await tagline.helpers.document.text(documentSource));
-  await tagline.storage.set('textCheck', await tagline.helpers.markdown.toText('**Evidence**'));
   await tagline.storage.set('helperLibraryCheck', {
-    slug: await tagline.helpers.markdown.slugify('Climate Impact'),
-    outline: await tagline.helpers.markdown.outline('# Case\\n\\n#### Card'),
-    links: await tagline.helpers.markdown.extractLinks('[[Card]]'),
-    card: await tagline.helpers.cards.getAt('#### Card\\n\\n==Evidence==', 10),
     speech: (await tagline.helpers.speech.estimate('Evidence matters.')).spokenWords,
     duration: await tagline.helpers.cards.formatDuration(90),
-    citation: await tagline.helpers.citations.create({ author: 'Smith', year: '2024', title: 'A claim' }),
-    citationExtract: (await tagline.helpers.citations.extract('**Smith 2024** — "Study"')).citation.year,
+    citation: await tagline.helpers.citations.validate({ author: 'Smith', year: '2024', title: 'A claim' }),
     isbnValid: await tagline.helpers.citations.isValidIsbn('978-0-201-89683-1'),
     isbnInvalid: await tagline.helpers.citations.isValidIsbn('978-0-201-89683-2'),
     expandedYear: await tagline.helpers.citations.expandTwoDigitYear(24, 2026),
     score: await tagline.helpers.search.fuzzyScore('deb', 'debate'),
-    template: await tagline.helpers.templates.fill('{{title}}', 'Case'),
     secondsRemaining: await tagline.helpers.countdown.remainingAt(20_000, 10_000),
     language: await tagline.helpers.language.initial('invalid', ['es-MX']),
     shortcut: await tagline.helpers.keybindings.display('Mod+K', 'win32'),
@@ -67,10 +60,6 @@ tagline.commands.register('capabilities', async () => {
     date: await tagline.helpers.calendar.dateValue('2024-01-02'),
     flowCells: await tagline.helpers.flowCells.parse('a\\tb'),
     folders: await tagline.helpers.folders.paths([{ type: 'folder', path: 'Evidence', children: [] }]),
-    frontmatter: (await tagline.helpers.frontmatter.split('---\\ntitle: Speech\\n---\\n# Speech')).body,
-    vaultLinks: await tagline.helpers.vault.extractLinks('[[Card]]'),
-    vaultOutline: await tagline.helpers.vault.outline('# Case'),
-    premise: await tagline.helpers.nli.premise('**Evidence**'),
     canvasLink: await tagline.helpers.canvas.resolveLink('[[Round.flow|Round]]', ['Round.flow']),
     suggestions: await tagline.helpers.canvas.suggestFiles(['Card.tagdoc', 'Round.flow'], 'Card'),
     canvasId: await tagline.helpers.canvas.createId(),
@@ -785,24 +774,14 @@ tagline.commands.register('save-checks', async () => {
         assert.equal(capabilities.helperCheck, 'Card.tagdoc');
         assert.equal(capabilities.tagdocHelperCheck, true);
         assert.equal(capabilities.documentHelperCheck, 'Structured evidence');
-        assert.equal(capabilities.textCheck, 'Evidence');
         assert.deepEqual(capabilities.helperLibraryCheck, {
-          slug: 'climate-impact',
-          outline: [
-            { level: 1, text: 'Case', line: 0 },
-            { level: 4, text: 'Card', line: 2 },
-          ],
-          links: ['Card'],
-          card: { text: '#### Card\n\n==Evidence==', level: 4, title: 'Card' },
           speech: 2,
           duration: '1:30',
-          citation: '**Smith 2024** — "A claim"',
-          citationExtract: '2024',
+          citation: { author: 'Smith', year: '2024', title: 'A claim' },
           isbnValid: true,
           isbnInvalid: false,
           expandedYear: 2024,
           score: 999.4,
-          template: 'Case',
           secondsRemaining: 10,
           language: 'es',
           shortcut: 'Ctrl+K',
@@ -812,10 +791,6 @@ tagline.commands.register('save-checks', async () => {
           date: '2024-01-02',
           flowCells: [['a', 'b']],
           folders: ['Evidence'],
-          frontmatter: '# Speech',
-          vaultLinks: ['Card'],
-          vaultOutline: [{ level: 1, text: 'Case', line: 0 }],
-          premise: 'Evidence',
           canvasLink: { type: 'file', path: 'Round.flow', heading: '', label: 'Round' },
           suggestions: ['Card.tagdoc'],
           canvasId: capabilities.helperLibraryCheck.canvasId,

@@ -149,11 +149,7 @@ export function buildCommands(ctx, overrides = {}) {
     if (available.some((command) => command.id === item.id)) {
       continue;
     }
-    if (
-      item.markdown &&
-      !ctx.isMarkdown &&
-      !(['insert-template', 'apply-template'].includes(item.id) && ctx.isTagDocument)
-    ) {
+    if ((item.tagDocument && !ctx.isTagDocument) || (item.id === 'export-note' && !ctx.canExport)) {
       continue;
     }
     if (item.id === 'test-hypothesis' && !ctx.isTagDocument) {

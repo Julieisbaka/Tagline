@@ -1,6 +1,5 @@
 import { EMPTY_CANVAS } from '../canvas/canvas.js';
 import { containsEvidence } from '../evidence/card.js';
-import { detectCards } from '../evidence/cardDetection.js';
 import {
   CITATION_FIELDS,
   DEFAULT_CHECKUP,
@@ -11,7 +10,6 @@ import {
   scanCards,
   sourceIssues,
 } from '../evidence/evidenceCheckup.js';
-import { readFrontmatter } from '../legacyMarkdown/frontmatter.js';
 import {
   KEYBINDINGS,
   binding,
@@ -73,8 +71,6 @@ import {
  */
 export function extensionUtilityHelper(method, args) {
   switch (method) {
-    case 'helpers.cards.detect':
-      return detectCards(text(args[0], 'Markdown'));
     case 'helpers.cards.containsEvidence':
       return containsEvidence(text(args[0], 'Document'), text(args[1], 'Text'));
     case 'helpers.checkup.fields':
@@ -97,8 +93,6 @@ export function extensionUtilityHelper(method, args) {
       return linkIssues(cards(args[0]), results(args[1]));
     case 'helpers.checkup.sourceIssues':
       return sourceIssues(cards(args[0]), results(args[1]));
-    case 'helpers.frontmatter.read':
-      return readFrontmatter(text(args[0], 'Markdown'));
     case 'helpers.keybindings.all':
       return KEYBINDINGS;
     case 'helpers.keybindings.binding':

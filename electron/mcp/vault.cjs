@@ -1,6 +1,6 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { NOTE_EXTS } = require('../vaultFiles.cjs');
+const MCP_DOCUMENT_EXTS = ['.tagdoc', '.flow', '.canvas', '.json'];
 
 const MAX_NOTE_CHARACTERS = 2_000_000;
 
@@ -15,21 +15,6 @@ function flatten(nodes, out = []) {
     }
   }
   return out;
-}
-
-function outline(text) {
-  const headings = [];
-  let fence = false;
-  text.split(/\r?\n/).forEach((line, index) => {
-    if (/^\s*(```|~~~)/.test(line)) {
-      fence = !fence;
-    }
-    const match = !fence && /^(#{1,6})\s+(.*\S)\s*$/.exec(line);
-    if (match) {
-      headings.push({ level: match[1].length, text: match[2], line: index + 1 });
-    }
-  });
-  return headings;
 }
 
 function createVaultContext({
@@ -68,8 +53,14 @@ function createVaultContext({
     if (!name && !allowRoot) {
       throw new ToolError('A vault-relative path is required.');
     }
-    if (note && name && !NOTE_EXTS.includes(path.posix.extname(name).toLowerCase())) {
-      name += '.tagdoc';
+    if (note && name) {
+      const extension = path.posix.extname(name).toLowerCase();
+      if (extension === '.md') {
+        throw new ToolError('Convert legacy notes to Tagline documents before using agent access.');
+      }
+      if (!MCP_DOCUMENT_EXTS.includes(extension)) {
+        name += '.tagdoc';
+      }
     }
     const base = vaultRoot ?? root();
     let full;
@@ -126,30 +117,21 @@ function createVaultContext({
   };
   const readNote = async (rel) => {
     const target = resolve(rel, { note: true });
-    const hasKnownExtension = NOTE_EXTS.includes(
-      path.posix.extname(rel.replaceAll('\\', '/')).toLowerCase()
-    );
-    const candidates = [target];
-    if (!hasKnownExtension) {
-      candidates.push(resolve(`${rel}.md`, { note: true }));
-    }
-    for (const candidate of candidates) {
-      try {
-        const text = await fs.readFile(candidate.full, 'utf8');
-        if (text.length > MAX_NOTE_CHARACTERS) {
-          throw new ToolError(`Note content exceeds ${MAX_NOTE_CHARACTERS} characters.`);
-        }
-        return { ...candidate, text };
-      } catch (error) {
-        if (error.code !== 'ENOENT' && error.code !== 'EISDIR') {
-          throw error;
-        }
+    try {
+      const text = await fs.readFile(target.full, 'utf8');
+      if (text.length > MAX_NOTE_CHARACTERS) {
+        throw new ToolError(`Note content exceeds ${MAX_NOTE_CHARACTERS} characters.`);
       }
+      return { ...target, text };
+    } catch (error) {
+      if (error.code !== 'ENOENT' && error.code !== 'EISDIR') {
+        throw error;
+      }
+      throw new ToolError(`Note not found: ${target.rel}`);
     }
-    throw new ToolError(`Note not found: ${target.rel}`);
   };
 
   return { root, resolve, requireWrites, requireModels, exists, checkContent, readNote };
 }
 
-module.exports = { ToolError, flatten, outline, createVaultContext };
+module.exports = { ToolError, flatten, MCP_DOCUMENT_EXTS, createVaultContext };

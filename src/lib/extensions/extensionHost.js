@@ -442,9 +442,7 @@ export class ExtensionHost {
       case 'helpers.flowCells.paste':
       case 'helpers.folders.paths':
       case 'helpers.folders.normalize':
-      case 'helpers.frontmatter.split':
       case 'helpers.vault.isFlow':
-      case 'helpers.vault.isMarkdown':
       case 'helpers.vault.isTagDocument':
       case 'helpers.vault.isCanvas':
       case 'helpers.vault.baseName':
@@ -452,14 +450,9 @@ export class ExtensionHost {
       case 'helpers.vault.dirName':
       case 'helpers.vault.joinPath':
       case 'helpers.vault.index':
-      case 'helpers.vault.extractLinks':
       case 'helpers.vault.resolveLink':
-      case 'helpers.vault.outline':
       case 'helpers.vault.flattenTree':
-      case 'helpers.vault.rewriteLinks':
       case 'helpers.vault.fuzzyScore':
-      case 'helpers.citations.spoken':
-      case 'helpers.citations.extract':
       case 'helpers.citations.isValidIsbn':
       case 'helpers.citations.expandTwoDigitYear':
       case 'helpers.speech.text':
@@ -467,10 +460,8 @@ export class ExtensionHost {
       case 'helpers.speech.validateSample':
       case 'helpers.speech.calibrate':
       case 'helpers.speech.assess':
-      case 'helpers.nli.premise':
       case 'helpers.nli.hypotheses':
       case 'helpers.nli.label':
-      case 'helpers.markdown.toText':
       case 'helpers.document.parse':
       case 'helpers.document.serialize':
       case 'helpers.document.text':
@@ -478,19 +469,10 @@ export class ExtensionHost {
       case 'helpers.document.links':
       case 'helpers.document.stats':
       case 'helpers.document.spokenText':
-      case 'helpers.markdown.frontmatter':
-      case 'helpers.markdown.slugify':
-      case 'helpers.markdown.outline':
-      case 'helpers.markdown.extractLinks':
-      case 'helpers.markdown.resolveLink':
-      case 'helpers.cards.getAt':
-      case 'helpers.cards.stats':
-      case 'helpers.cards.spokenEvidence':
       case 'helpers.cards.formatDuration':
       case 'helpers.search.fuzzyScore':
-      case 'helpers.templates.fill':
       case 'helpers.templates.fillDocument':
-      case 'helpers.citations.create':
+      case 'helpers.citations.validate':
       case 'helpers.speech.analyze':
       case 'helpers.speech.estimate':
       case 'helpers.canvas.parse':
@@ -502,7 +484,6 @@ export class ExtensionHost {
       case 'helpers.canvas.suggestFiles':
       case 'helpers.canvas.createId':
       case 'helpers.canvas.moveNodes':
-      case 'helpers.cards.detect':
       case 'helpers.cards.containsEvidence':
       case 'helpers.checkup.fields':
       case 'helpers.checkup.defaults':
@@ -512,7 +493,6 @@ export class ExtensionHost {
       case 'helpers.checkup.audit':
       case 'helpers.checkup.linkIssues':
       case 'helpers.checkup.sourceIssues':
-      case 'helpers.frontmatter.read':
       case 'helpers.keybindings.all':
       case 'helpers.keybindings.binding':
       case 'helpers.keybindings.reserved':

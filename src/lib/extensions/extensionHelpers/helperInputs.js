@@ -1,6 +1,4 @@
 import { parseDate } from '../../shared/calendar.js';
-import { splitFrontmatter } from '../../legacyMarkdown/frontmatter.js';
-import { legacyMarkdown } from '../../legacyMarkdown/legacyParser.js';
 
 /**
  * Maximum input text accepted by extension pure-text helpers.
@@ -70,46 +68,6 @@ export function pathHelper(operation, args) {
 }
 
 /**
- * Convert Markdown to plain text, excluding HTML and YAML metadata.
- * @param {string} markdown
- * @returns {string}
- */
-export function markdownToText(markdown) {
-  /**
-   * Collect readable inline text from a Markdown lexer token.
-   * @param {object} token
-   * @returns {string}
-   */
-  const collect = (token) => {
-    if (token.type === 'html') {
-      return '';
-    }
-    if (token.type === 'image') {
-      return token.text || '';
-    }
-    if (token.type === 'table') {
-      return [...token.header, ...token.rows.flat()].map((cell) => collect(cell)).join(' ');
-    }
-    if (token.items) {
-      return token.items.map(collect).join('\n');
-    }
-    if (token.tokens) {
-      return token.tokens.map(collect).join('');
-    }
-    return token.text || (token.type === 'br' ? '\n' : '');
-  };
-  return legacyMarkdown
-    .lexer(splitFrontmatter(markdown).body)
-    .filter((token) => token.type !== 'space')
-    .map(collect)
-    .filter(Boolean)
-    .join('\n')
-    .replace(/[ \t]+/g, ' ')
-    .replace(/[ \t]*\n[ \t]*/g, '\n')
-    .trim();
-}
-
-/**
  * Validate text arguments passed to extension utility helpers.
  * @param {*} value
  * @param {string} label
@@ -120,37 +78,6 @@ export function requireHelperText(value, label) {
     throw new Error(`${label} must be text up to ${MAX_HELPER_TEXT} characters.`);
   }
   return value;
-}
-
-/**
- * Validate optional Markdown reference definitions supplied to citation extraction.
- * @param {*} value
- * @returns {object}
- */
-export function requireReferences(value) {
-  if (value === undefined) {
-    return {};
-  }
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error('References must be an object mapping labels to { href }.');
-  }
-  const entries = Object.entries(value);
-  if (entries.length > 10_000) {
-    throw new Error('References must contain at most 10,000 entries.');
-  }
-  const references = {};
-  for (const [key, entry] of entries) {
-    if (
-      !entry ||
-      typeof entry !== 'object' ||
-      typeof entry.href !== 'string' ||
-      entry.href.length > 10_000
-    ) {
-      throw new Error('Each reference must include an href string up to 10,000 characters.');
-    }
-    references[key] = { href: entry.href };
-  }
-  return references;
 }
 
 /**
@@ -195,6 +122,9 @@ export function requireDocuments(value) {
     throw new Error('Documents must be a path-to-text object.');
   }
   const entries = Object.entries(value);
+  if (entries.some(([path]) => /\.md$/i.test(path))) {
+    throw new Error('Convert legacy notes to Tagline documents before using document helpers.');
+  }
   if (
     entries.length > 10_000 ||
     entries.some(

@@ -102,7 +102,6 @@ tagline.webviews.onMessage(surface, async (message) => {
         .trim()
         .replace(/\s+/g, ' ');
       if (!heading || !excerpt.trim()) {throw new Error('Enter a card tag and source excerpt.');}
-      await tagline.helpers.citations.create(message.citation);
       const name =
         heading
           .replace(/[\\/:*?"<>|\x00-\x1f]/g, '-')
@@ -112,7 +111,7 @@ tagline.webviews.onMessage(surface, async (message) => {
       const citationAttrs = Object.fromEntries(
         citationFields.map((field) => [field, message.citation[field] ?? ''])
       );
-      await tagline.helpers.citations.create(citationAttrs);
+      await tagline.helpers.citations.validate(citationAttrs);
       const citationText = [
         [citationAttrs.author, citationAttrs.year].filter(Boolean).join(' '),
         citationAttrs.title,

@@ -1,7 +1,5 @@
 import {
-  markdownToText,
   requireHelperText,
-  requireReferences,
   requirePaths,
   requireIds,
   requireDocuments,
@@ -10,7 +8,7 @@ import {
   requireFolderTree,
   requireDate,
 } from './extensionHelpers/helperInputs.js';
-export { MAX_HELPER_TEXT, markdownToText, pathHelper } from './extensionHelpers/helperInputs.js';
+export { MAX_HELPER_TEXT, pathHelper } from './extensionHelpers/helperInputs.js';
 import { EMPTY_FLOW, parseFlow, serializeFlow, setFlowCell } from '../../../electron/flow.mjs';
 import { dateValue, monthDays, moveMonth, parseDate } from '../shared/calendar.js';
 import {
@@ -24,7 +22,7 @@ import {
   serializeCanvas,
   suggestCanvasFiles,
 } from '../canvas/canvas.js';
-import { cardStats, formatDuration, getSectionAt, spokenEvidence } from '../evidence/card.js';
+import { formatDuration } from '../evidence/card.js';
 import {
   parseTagDocument,
   serializeTagDocument,
@@ -33,20 +31,14 @@ import {
 } from '../editor/tagDocument.js';
 import { tagDocumentSpeechText, tagDocumentStats } from '../speech/tagDocumentSpeech.js';
 import { fillDocumentTemplate } from '../editor/documentTemplate.js';
-import { createCitation, spokenCitations } from '../evidence/citation.js';
-import {
-  expandTwoDigitYear,
-  extractCardCitation,
-  isValidIsbn,
-} from '../evidence/citationExtraction.js';
+import { createCitation } from '../evidence/citation.js';
+import { expandTwoDigitYear, isValidIsbn } from '../evidence/citationExtraction.js';
 import { remainingAt } from '../speech/countdown.js';
 import { cellBounds, copyFlowCells, parseFlowCells, pasteFlowCells } from '../flow/flowCells.js';
 import { folderPaths, normalizeFolders } from '../vault/folderPaths.js';
-import { readFrontmatter, splitFrontmatter } from '../legacyMarkdown/frontmatter.js';
 import { displayBinding, validBinding } from '../commands/keybindings.js';
 import { initialLanguage, systemLanguage } from '../i18n/localization.js';
-import { slugify } from '../legacyMarkdown/markdown.js';
-import { buildHypotheses, entailmentLabel, premiseText } from '../evidence/nli.js';
+import { buildHypotheses, entailmentLabel } from '../evidence/nli.js';
 import {
   calibrateReading,
   readingAssessment,
@@ -56,23 +48,18 @@ import {
   validateReadingSample,
 } from '../speech/readTime.js';
 import { moveRibbonItem, normalizeRibbonItems } from '../settings/ribbonItems.js';
-import { fillTemplate } from '../legacyMarkdown/template.js';
 import {
   baseName,
   buildIndex,
   dirName,
   displayName,
-  extractLinks,
   flattenTree,
   fuzzyScore,
   isCanvas,
   isFlow,
-  isMarkdown,
   isTagDocument,
   joinPath,
-  outline,
   resolveLink,
-  rewriteLinks,
 } from '../vault/vault.js';
 import { moveWorkspaceItem, normalizeWorkspaceItems } from '../settings/workspaceItems.js';
 import { extensionUtilityHelper } from './extensionUtilityHelpers.js';
@@ -248,12 +235,8 @@ export function extensionHelper(method, args) {
         args[1] === true,
         requirePaths(args[2] ?? [])
       );
-    case 'helpers.frontmatter.split':
-      return splitFrontmatter(requireHelperText(args[0], 'Markdown'));
     case 'helpers.vault.isFlow':
       return isFlow(requireHelperText(args[0], 'Path'));
-    case 'helpers.vault.isMarkdown':
-      return isMarkdown(requireHelperText(args[0], 'Path'));
     case 'helpers.vault.isTagDocument':
       return isTagDocument(requireHelperText(args[0], 'Path'));
     case 'helpers.vault.isCanvas':
@@ -271,25 +254,12 @@ export function extensionHelper(method, args) {
       );
     case 'helpers.vault.index':
       return buildIndex(requireDocuments(args[0]));
-    case 'helpers.vault.extractLinks':
-      return extractLinks(requireHelperText(args[0], 'Markdown'));
     case 'helpers.vault.resolveLink':
       return resolveLink(requireHelperText(args[0], 'Link target'), requirePaths(args[1]));
-    case 'helpers.vault.outline':
-      return outline(requireHelperText(args[0], 'Markdown'));
     case 'helpers.vault.flattenTree':
       return flattenTree(requireFolderTree(args[0]));
-    case 'helpers.vault.rewriteLinks':
-      return rewriteLinks(
-        requireHelperText(args[0], 'Markdown'),
-        requireHelperText(args[1], 'Old path'),
-        requireHelperText(args[2], 'New path'),
-        requirePaths(args[3])
-      );
     case 'helpers.vault.fuzzyScore':
       return fuzzyScore(requireHelperText(args[0], 'Query'), requireHelperText(args[1], 'Text'));
-    case 'helpers.citations.spoken':
-      return spokenCitations(requireHelperText(args[0], 'Markdown'));
     case 'helpers.speech.text':
       return spokenText(requireHelperText(args[0], 'Text'));
     case 'helpers.speech.readingSeconds': {
@@ -312,8 +282,6 @@ export function extensionHelper(method, args) {
         );
       }
       return readingAssessment(args[0], args[1] === undefined ? 375 : args[1], args[2] ?? null);
-    case 'helpers.nli.premise':
-      return premiseText(requireHelperText(args[0], 'Markdown'));
     case 'helpers.nli.hypotheses':
       return buildHypotheses(
         requireHelperText(args[0], 'Template ID'),
@@ -382,35 +350,6 @@ export function extensionHelper(method, args) {
         args[3],
         requireHelperText(args[4], 'Cell text')
       );
-    case 'helpers.markdown.toText':
-      return markdownToText(requireHelperText(args[0], 'Markdown'));
-    case 'helpers.markdown.frontmatter': {
-      const metadata = readFrontmatter(requireHelperText(args[0], 'Markdown'));
-      if (metadata.error) {
-        throw new Error(`Invalid YAML frontmatter: ${metadata.error}`);
-      }
-      return { data: metadata.data, body: metadata.body, prefix: metadata.prefix };
-    }
-    case 'helpers.markdown.slugify':
-      return slugify(requireHelperText(args[0], 'Heading'));
-    case 'helpers.markdown.outline':
-      return outline(requireHelperText(args[0], 'Markdown'));
-    case 'helpers.markdown.extractLinks':
-      return extractLinks(requireHelperText(args[0], 'Markdown'));
-    case 'helpers.markdown.resolveLink':
-      return resolveLink(requireHelperText(args[0], 'Link target'), requirePaths(args[1]));
-    case 'helpers.cards.getAt': {
-      const content = requireHelperText(args[0], 'Markdown');
-      const offset = args[1];
-      if (!Number.isSafeInteger(offset) || offset < 0 || offset > content.length) {
-        throw new Error('Offset must be an integer within the Markdown text.');
-      }
-      return getSectionAt(content, offset);
-    }
-    case 'helpers.cards.stats':
-      return cardStats(requireHelperText(args[0], 'Card'));
-    case 'helpers.cards.spokenEvidence':
-      return spokenEvidence(requireHelperText(args[0], 'Card'));
     case 'helpers.cards.formatDuration': {
       const seconds = args[0];
       if (!Number.isFinite(seconds) || seconds < 0 || seconds > 1_000_000_000) {
@@ -420,7 +359,6 @@ export function extensionHelper(method, args) {
     }
     case 'helpers.search.fuzzyScore':
       return fuzzyScore(requireHelperText(args[0], 'Query'), requireHelperText(args[1], 'Text'));
-    case 'helpers.templates.fill':
     case 'helpers.templates.fillDocument': {
       const context = args[2] === undefined ? {} : args[2];
       if (!context || typeof context !== 'object' || Array.isArray(context)) {
@@ -444,14 +382,12 @@ export function extensionHelper(method, args) {
         content: requireHelperText(context.content === undefined ? '' : context.content, 'Content'),
         vars: Object.fromEntries(entries),
       };
-      return method === 'helpers.templates.fillDocument'
-        ? requireHelperText(
-            serializeTagDocument(fillDocumentTemplate(source, title, options)),
-            'Document'
-          )
-        : fillTemplate(source, title, options);
+      return requireHelperText(
+        serializeTagDocument(fillDocumentTemplate(source, title, options)),
+        'Document'
+      );
     }
-    case 'helpers.citations.create': {
+    case 'helpers.citations.validate': {
       const input = args[0];
       if (!input || typeof input !== 'object' || Array.isArray(input)) {
         throw new Error('Citation details must be an object.');
@@ -469,13 +405,9 @@ export function extensionHelper(method, args) {
       if (typeof details.author !== 'string' || typeof details.year !== 'string') {
         throw new Error('Citation author and year are required text fields.');
       }
-      return createCitation(details);
+      createCitation(details);
+      return details;
     }
-    case 'helpers.citations.extract':
-      return extractCardCitation(
-        requireHelperText(args[0], 'Markdown'),
-        requireReferences(args[1])
-      );
     case 'helpers.citations.isValidIsbn':
       return isValidIsbn(requireHelperText(args[0], 'ISBN'));
     case 'helpers.citations.expandTwoDigitYear': {

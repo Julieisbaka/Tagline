@@ -1,7 +1,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { NOTE_EXTS, listVault, readVaultSnapshot } = require('../vaultFiles.cjs');
-const { ToolError, flatten, outline } = require('./vault.cjs');
+const { listVault, readVaultSnapshot } = require('../vaultFiles.cjs');
+const { ToolError, flatten, MCP_DOCUMENT_EXTS } = require('./vault.cjs');
 
 async function tagDocumentApi() {
   return import('../../src/lib/editor/tagDocument.js');
@@ -86,7 +86,7 @@ function createTools(
           vaultName: base ? path.basename(base) : null,
           allowWrites: !!getAllowWrites(),
           allowModels: !!getAllowModels(),
-          noteExtensions: NOTE_EXTS,
+          noteExtensions: MCP_DOCUMENT_EXTS,
         };
       },
     },
@@ -195,8 +195,10 @@ function createTools(
       run: async ({ folder } = {}) => {
         const { rel } = resolve(folder ?? '', { allowRoot: true });
         const prefix = rel ? `${rel}/` : '';
-        const files = flatten(await listVault(root())).filter((file) =>
-          file.path.startsWith(prefix)
+        const files = flatten(await listVault(root())).filter(
+          (file) =>
+            file.path.startsWith(prefix) &&
+            MCP_DOCUMENT_EXTS.includes(path.extname(file.path).toLowerCase())
         );
         return {
           count: files.length,
@@ -236,31 +238,31 @@ function createTools(
       annotations: { readOnlyHint: true },
       run: async ({ path: rel } = {}) => {
         const note = await readNote(rel);
-        if (path.extname(note.rel).toLowerCase() === '.tagdoc') {
-          const { parseTagDocument } = await tagDocumentApi();
-          const document = parseTagDocument(note.text);
-          const headings = [];
-          const visit = (node, nodePath) => {
-            if (node.type === 'heading') {
-              headings.push({
-                level: node.attrs?.level || 1,
-                text: tagNodeText(node).trim(),
-                nodePath,
-              });
-            }
-            (node.content || []).forEach((child, index) => visit(child, [...nodePath, index]));
-          };
-          visit(document.content, []);
-          return { path: note.rel, headings };
+        if (path.extname(note.rel).toLowerCase() !== '.tagdoc') {
+          throw new ToolError('Note outlines require a Tagline document.');
         }
-        return { path: note.rel, headings: outline(note.text) };
+        const { parseTagDocument } = await tagDocumentApi();
+        const document = parseTagDocument(note.text);
+        const headings = [];
+        const visit = (node, nodePath) => {
+          if (node.type === 'heading') {
+            headings.push({
+              level: node.attrs?.level || 1,
+              text: tagNodeText(node).trim(),
+              nodePath,
+            });
+          }
+          (node.content || []).forEach((child, index) => visit(child, [...nodePath, index]));
+        };
+        visit(document.content, []);
+        return { path: note.rel, headings };
       },
     },
     {
       name: 'search_notes',
       title: 'Search notes',
       description:
-        'Case-insensitive text search across vault documents. JSON documents return matching text blocks with node paths; legacy Markdown returns matching lines.',
+        'Case-insensitive text search across vault documents. Tagline documents return matching text blocks with node paths.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -277,8 +279,11 @@ function createTools(
         const max = Math.min(Math.max(Number.isInteger(limit) ? limit : 25, 1), 100);
         const needle = query.toLowerCase();
         const matches = [];
-        const { contents } = await readVaultSnapshot(root());
+        const { contents } = await readVaultSnapshot(root(), { extensions: MCP_DOCUMENT_EXTS });
         for (const [file, text] of Object.entries(contents)) {
+          if (!MCP_DOCUMENT_EXTS.includes(path.extname(file).toLowerCase())) {
+            continue;
+          }
           if (file.toLowerCase().includes(needle)) {
             matches.push({ path: file, line: 0, text: '(file name)' });
           }
@@ -456,6 +461,11 @@ function createTools(
         if (!stat) {
           throw new ToolError(`Not found: ${source.rel}`);
         }
+        if (stat.isFile() && /\.md$/i.test(source.rel)) {
+          throw new ToolError(
+            'Convert legacy notes to Tagline documents before using agent access.'
+          );
+        }
         const destination = resolve(to, { note: stat.isFile(), vaultRoot: source.root });
         const result = await renamePath(source.rel, destination.rel, source.root);
         if (!result.ok) {
@@ -480,6 +490,11 @@ function createTools(
         const target = resolve(rel);
         if (!(await exists(target.full))) {
           throw new ToolError(`Not found: ${target.rel}`);
+        }
+        if (/\.md$/i.test(target.rel) && (await fs.stat(target.full)).isFile()) {
+          throw new ToolError(
+            'Convert legacy notes to Tagline documents before using agent access.'
+          );
         }
         await trashItem(target.full, target.root);
         notifyChanged();

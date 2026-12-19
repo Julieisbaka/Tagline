@@ -445,17 +445,9 @@
             normalize: (path, isFolder, existing = []) =>
               call('helpers.folders.normalize', path, isFolder, existing),
           }),
-          frontmatter: Object.freeze({
-            /** Split YAML frontmatter without parsing or changing its original text. @returns {Promise<object>} */
-            split: (markdown) => call('helpers.frontmatter.split', markdown),
-            /** Read YAML frontmatter, returning data, body, prefix, and any parse error. @returns {Promise<object>} */
-            read: (markdown) => call('helpers.frontmatter.read', markdown),
-          }),
           vault: Object.freeze({
             /** Test whether a path has the .flow extension, case-insensitively. @returns {Promise<boolean>} */
             isFlow: (path) => call('helpers.vault.isFlow', path),
-            /** Test whether a path has the .md extension, case-insensitively. @returns {Promise<boolean>} */
-            isMarkdown: (path) => call('helpers.vault.isMarkdown', path),
             /** Test whether a path has the .tagdoc extension, case-insensitively. @returns {Promise<boolean>} */
             isTagDocument: (path) => call('helpers.vault.isTagDocument', path),
             /** Test whether a path has the .canvas extension, case-insensitively. @returns {Promise<boolean>} */
@@ -471,19 +463,12 @@
             dirName: (path) => call('helpers.vault.dirName', path),
             /** Join a vault-relative directory and name. @returns {Promise<string>} */
             joinPath: (directory, name) => call('helpers.vault.joinPath', directory, name),
-            /** Build links, backlinks, tags, and unresolved links from supplied Markdown. @returns {Promise<object>} */
+            /** Build links, backlinks, tags, and unresolved links from supplied documents. @returns {Promise<object>} */
             index: (documents) => call('helpers.vault.index', documents),
-            /** Extract wiki-link target names outside code. @returns {Promise<string[]>} */
-            extractLinks: (markdown) => call('helpers.vault.extractLinks', markdown),
             /** Resolve a note name or exact path against supplied vault paths. @returns {Promise<string|null>} */
             resolveLink: (target, paths) => call('helpers.vault.resolveLink', target, paths),
-            /** Extract headings as {level,text,line}, skipping fenced code. @returns {Promise<object[]>} */
-            outline: (markdown) => call('helpers.vault.outline', markdown),
             /** Flatten a bounded vault tree into file paths. @returns {Promise<string[]>} */
             flattenTree: (tree) => call('helpers.vault.flattenTree', tree),
-            /** Rewrite links that resolve to oldPath, preserving headings and aliases. @returns {Promise<string>} */
-            rewriteLinks: (markdown, oldPath, newPath, paths) =>
-              call('helpers.vault.rewriteLinks', markdown, oldPath, newPath, paths),
             /** Score a query against text using Tagline's fuzzy matcher. @returns {Promise<number>} */
             fuzzyScore: (query, text) => call('helpers.vault.fuzzyScore', query, text),
           }),
@@ -497,43 +482,16 @@
             stats: (source) => call('helpers.document.stats', source),
             spokenText: (source, scope) => call('helpers.document.spokenText', source, scope),
           }),
-          markdown: Object.freeze({
-            /** Convert Markdown to readable plain text. @returns {Promise<string>} */
-            toText: (markdown) => call('helpers.markdown.toText', markdown),
-            /** Read YAML metadata and Markdown body as {data,body,prefix}; reject invalid YAML. @returns {Promise<object>} */
-            frontmatter: (markdown) => call('helpers.markdown.frontmatter', markdown),
-            /** Produce Tagline's heading anchor slug. @returns {Promise<string>} */
-            slugify: (heading) => call('helpers.markdown.slugify', heading),
-            /** Extract headings as {level,text,line}, skipping fenced code. @returns {Promise<object[]>} */
-            outline: (markdown) => call('helpers.markdown.outline', markdown),
-            /** Extract wiki-link target names outside code. @returns {Promise<string[]>} */
-            extractLinks: (markdown) => call('helpers.markdown.extractLinks', markdown),
-            /** Resolve a note name or exact path against supplied vault paths. @returns {Promise<string|null>} */
-            resolveLink: (target, paths) => call('helpers.markdown.resolveLink', target, paths),
-          }),
           cards: Object.freeze({
-            /** Find the card section at a Markdown character offset. @returns {Promise<object|null>} */
-            getAt: (markdown, offset) => call('helpers.cards.getAt', markdown, offset),
-            /** Count cards, words and highlighted evidence in Markdown. @returns {Promise<object>} */
-            stats: (markdown) => call('helpers.cards.stats', markdown),
-            /** Extract highlighted evidence and citation text for speaking. @returns {Promise<string>} */
-            spokenEvidence: (markdown) => call('helpers.cards.spokenEvidence', markdown),
             /** Format a nonnegative duration in seconds as minutes:seconds. @returns {Promise<string>} */
             formatDuration: (seconds) => call('helpers.cards.formatDuration', seconds),
-            /** Detect card headings and boundaries in Markdown. @returns {Promise<object[]>} */
-            detect: (markdown) => call('helpers.cards.detect', markdown),
             /** Test whether a document contains the supplied evidence text. @returns {Promise<boolean>} */
             containsEvidence: (document, text) =>
               call('helpers.cards.containsEvidence', document, text),
           }),
           citations: Object.freeze({
-            /** Format citation details into Markdown. @returns {Promise<string>} */
-            create: (details) => call('helpers.citations.create', details),
-            /** Extract author/year citation leads for spoken evidence. @returns {Promise<string>} */
-            spoken: (markdown) => call('helpers.citations.spoken', markdown),
-            /** Extract a card citation, returning { citation, uncertainFields }. @returns {Promise<object>} */
-            extract: (markdown, references) =>
-              call('helpers.citations.extract', markdown, references),
+            /** Validate citation fields and return the validated details. @returns {Promise<object>} */
+            validate: (details) => call('helpers.citations.validate', details),
             /** Validate an ISBN-10 or ISBN-13 check digit. @returns {Promise<boolean>} */
             isValidIsbn: (value) => call('helpers.citations.isValidIsbn', value),
             /** Expand a two-digit year to 20xx, rolling back to 19xx when still in the future. @returns {Promise<number>} */
@@ -567,7 +525,7 @@
             defaults: () => call('helpers.checkup.defaults'),
             /** Normalize partial checkup options with defaults and bounds. @returns {Promise<object>} */
             normalize: (options) => call('helpers.checkup.normalize', options),
-            /** Scan Markdown documents for cards and citations. @returns {Promise<object[]>} */
+            /** Scan documents for cards and citations. @returns {Promise<object[]>} */
             scan: (documents) => call('helpers.checkup.scan', documents),
             /** Collect unique cited URLs from scanned cards. @returns {Promise<string[]>} */
             citedUrls: (cards) => call('helpers.checkup.citedUrls', cards),
@@ -597,9 +555,6 @@
             contrast: (theme) => call('helpers.themes.contrast', theme),
           }),
           templates: Object.freeze({
-            /** Expand date/time (with {{date:FORMAT}}), title, path, content, properties and custom {{name}} placeholders; context is optional {path,content,vars} where vars maps names to strings. @returns {Promise<string>} */
-            fill: (template, title, context) =>
-              call('helpers.templates.fill', template, title, context),
             fillDocument: (template, title, context) =>
               call('helpers.templates.fillDocument', template, title, context),
             /** List Tagline document templates in the configured folder, or the optional folder. Requires vault:read. @returns {Promise<string[]>} */
@@ -627,8 +582,6 @@
               call('helpers.speech.assess', stats, wordsPerMinute, profile),
           }),
           nli: Object.freeze({
-            /** Convert Markdown to plain premise text for analysis. @returns {Promise<string>} */
-            premise: (markdown) => call('helpers.nli.premise', markdown),
             /** Build hypotheses from a built-in template and newline-separated statements. @returns {Promise<string[]>} */
             hypotheses: (templateId, lines) => call('helpers.nli.hypotheses', templateId, lines),
             /** List hypothesis templates. @returns {Promise<object[]>} */

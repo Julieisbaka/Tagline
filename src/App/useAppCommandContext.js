@@ -39,7 +39,6 @@ export function useAppCommandContext({
   modal,
   setHighlightOnly,
 }) {
-  const retiredMarkdown = () => notify(t('This Markdown workflow is retired. Use JSON documents.'));
   const templateContext = useRef(null);
   templateContext.current = { root: v.vault?.root, activePath, mode };
   const templates = documentTemplateCommands({
@@ -59,14 +58,12 @@ export function useAppCommandContext({
     templateContext,
   });
   const ctx = {
-    retiredCommands: ['speech-open', 'speech-new'],
     createCitation: () => setModal({ type: 'citation' }),
     evidenceCheckup: () => setModal({ type: 'evidence' }),
     quoteVerification: () => setModal({ type: 'quote-verification' }),
     hasNote: !!activePath && activeContent !== undefined,
     isTagDocument: !!activePath && isTagDocument(activePath),
     canExport: !!activePath && isTagDocument(activePath) && activeContent !== undefined,
-    isMarkdown: false,
     canCanvas: !!activePath && isCanvas(activePath) && mode !== 'edit',
     canFlow: !!activePath && isFlow(activePath) && mode !== 'edit',
     workspaceAction: (action) =>
@@ -103,7 +100,6 @@ export function useAppCommandContext({
     newCanvas: () => actions.newCanvas(),
     newFolder: () => actions.newFolder(),
     ...templates,
-    formatMarkup: retiredMarkdown,
     openGraph: tabs.openGraph,
     openSettings: actions.settings,
     openBrowser: () => {
@@ -119,8 +115,6 @@ export function useAppCommandContext({
     openExtensionsSettings: () => setModal({ type: 'settings', section: 'extensions' }),
     toggleLeft: () => setShowLeft((s) => !s),
     toggleRight: () => setShowRight((s) => !s),
-    openSpeechDoc: retiredMarkdown,
-    newSpeechDoc: retiredMarkdown,
     switchVault: v.chooseVault,
     createSample: v.createSample,
     reload: v.reload,
@@ -324,10 +318,8 @@ export function useAppCommandContext({
       if (
         command &&
         (!command.note || c.hasNote) &&
-        (!command.markdown ||
-          c.isMarkdown ||
-          (['highlight-only', 'insert-template', 'apply-template'].includes(command.id) &&
-            c.isTagDocument)) &&
+        (!command.tagDocument || c.isTagDocument) &&
+        (command.id !== 'export-note' || c.canExport) &&
         (v.vault || ['settings', 'citation', 'vault-open'].includes(command.id))
       ) {
         e.preventDefault();

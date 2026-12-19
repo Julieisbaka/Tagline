@@ -5,7 +5,7 @@ globalThis.window = { api: { platform: 'win32', systemLanguages: ['en-US'] } };
 
 const base = {
   hasNote: true,
-  isMarkdown: true,
+  isTagDocument: true,
   pinnedTab: false,
   togglePinTab: () => {},
   closeUnpinnedTabs: () => {},
@@ -55,11 +55,11 @@ test('a punctuation-only palette query matches nothing', async () => {
   assert.equal(commandScore('', item), 1);
 });
 
-test('retired Markdown workflows cannot be reintroduced by keybinding palette entries', async () => {
+test('retired workflows cannot be reintroduced by keybinding palette entries', async () => {
   const { buildCommands } = await import('../src/lib/commands/commands.js');
   const list = buildCommands({
     ...base,
-    isMarkdown: false,
+    isTagDocument: false,
     retiredCommands: ['from-template', 'speech-open', 'speech-new'],
     newFromTemplate() {},
     openSpeechDoc() {},
@@ -82,7 +82,6 @@ test('JSON document export is available without re-enabling Markdown-only comman
   const { buildCommands } = await import('../src/lib/commands/commands.js');
   const list = buildCommands({
     ...base,
-    isMarkdown: false,
     isTagDocument: true,
     canExport: true,
     readMode() {},
@@ -97,7 +96,6 @@ test('JSON document export is available without re-enabling Markdown-only comman
   assert.equal(
     buildCommands({
       ...base,
-      isMarkdown: false,
       isTagDocument: false,
       canExport: false,
     }).some((item) => item.id === 'export-note'),

@@ -26,7 +26,7 @@ async function start(fetch) {
     },
     extension: { readFile: (name) => fs.readFile(path.join(root, name), 'utf8') },
     network: { fetch },
-    helpers: { citations: { create: async (details) => `Citation: ${details.author}` } },
+    helpers: { citations: { validate: async (details) => details } },
     vault: {
       create: async (name, content) => {
         writes.push({ name, content });

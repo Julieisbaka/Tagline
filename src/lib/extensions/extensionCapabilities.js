@@ -1,9 +1,4 @@
-export {
-  MAX_HELPER_TEXT,
-  extensionHelper,
-  markdownToText,
-  pathHelper,
-} from './extensionHelpers.js';
+export { MAX_HELPER_TEXT, extensionHelper, pathHelper } from './extensionHelpers.js';
 
 export const EDITOR_COMMANDS = Object.freeze([
   'toggleBold',

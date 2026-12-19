@@ -22,7 +22,7 @@ function loadIgnoreRules(dir) {
 }
 const FILE_CONCURRENCY = 16;
 
-async function loadVault(dir, base, includeContents) {
+async function loadVault(dir, base, includeContents, extensions = NOTE_EXTS) {
   const tree = [];
   const root = path.resolve(dir);
   // Resolve the vault root once so every entry can be checked against the real
@@ -65,7 +65,7 @@ async function loadVault(dir, base, includeContents) {
         const children = [];
         directory.nodes.push({ type: 'folder', path: rel, name: entry.name, children });
         directories.push({ dir: full, base: rel, nodes: children });
-      } else if (NOTE_EXTS.includes(path.extname(entry.name).toLowerCase())) {
+      } else if (extensions.includes(path.extname(entry.name).toLowerCase())) {
         const node = { type: 'file', path: rel, name: entry.name };
         directory.nodes.push(node);
         files.push({ full, node, nodes: directory.nodes });
@@ -224,8 +224,8 @@ async function loadVault(dir, base, includeContents) {
 async function listVault(dir, base = '') {
   return (await loadVault(dir, base, false)).tree;
 }
-async function readVaultSnapshot(dir) {
-  return loadVault(dir, '', true);
+async function readVaultSnapshot(dir, { extensions = NOTE_EXTS } = {}) {
+  return loadVault(dir, '', true, extensions);
 }
 
 module.exports = { NOTE_EXTS, listVault, readVaultSnapshot };

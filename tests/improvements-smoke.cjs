@@ -165,6 +165,10 @@ const { tagdoc, heading, paragraph, text, wikiLink } = require('./helpers/tagdoc
           'no native date control remains'
         );
         await input('[name=accessed]', '2024-01-31');
+        assert.equal(
+          await js("document.querySelector('.citation-preview').textContent"),
+          'Smith 2024, A study, Accessed 2024-01-31'
+        );
         const openCalendar = () =>
           js('document.querySelector(\'.date-picker [aria-label="Choose date"]\').click()');
         const dialogHeight = await js("document.querySelector('.citation-dialog').offsetHeight");

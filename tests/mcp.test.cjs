@@ -11,6 +11,7 @@ const {
   registerMcp,
 } = require('../electron/mcp.cjs');
 const { registerExtensions } = require('../electron/extensions.cjs');
+const { readVaultSnapshot } = require('../electron/vaultFiles.cjs');
 
 async function withMcp(run, { allowWrites = true, getAllowModels, getLocalModels } = {}) {
   const vault = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-mcp-'));
@@ -125,6 +126,68 @@ test('MCP initialize negotiates protocol and lists tools and resources', async (
     assert.match(read.result.contents[0].text, /Solvency/);
     const unknown = await (await post({ jsonrpc: '2.0', id: 5, method: 'nope' })).json();
     assert.equal(unknown.error.code, -32601);
+  });
+});
+
+test('MCP excludes legacy notes from normal document operations', async () => {
+  await withMcp(async ({ vault, post, call }) => {
+    await fs.writeFile(path.join(vault, 'Old.md'), '#### LegacyOnly\nEvidence');
+    const notes = JSON.parse((await call('list_notes', {})).content[0].text);
+    assert.ok(!notes.notes.some((note) => note.path === 'Old.md'));
+    const search = JSON.parse(
+      (await call('search_notes', { query: 'LegacyOnly' })).content[0].text
+    );
+    assert.equal(search.count, 0);
+    for (const [name, args] of [
+      ['read_note', { path: 'Old.md' }],
+      ['read_note', { path: 'Old' }],
+      ['get_outline', { path: 'Old.md' }],
+      ['list_cards', { path: 'Old.md' }],
+      ['rename_path', { from: 'Old.md', to: 'Renamed' }],
+      ['delete_path', { path: 'Old.md' }],
+    ]) {
+      assert.equal((await call(name, args)).isError, true, name);
+    }
+    assert.equal(
+      await fs.readFile(path.join(vault, 'Old.md'), 'utf8'),
+      '#### LegacyOnly\nEvidence'
+    );
+    const resources = await (
+      await post({ jsonrpc: '2.0', id: 21, method: 'resources/list' })
+    ).json();
+    assert.ok(!resources.result.resources.some((item) => item.name === 'Old.md'));
+    const read = await (
+      await post({
+        jsonrpc: '2.0',
+        id: 22,
+        method: 'resources/read',
+        params: { uri: 'tagline://note/Old.md' },
+      })
+    ).json();
+    assert.ok(read.error);
+  });
+});
+
+test('filtered vault snapshots do not open excluded legacy files', async () => {
+  await withMcp(async ({ vault }) => {
+    const legacy = path.join(vault, 'Old.md');
+    await fs.writeFile(legacy, 'legacy');
+    const open = fs.open;
+    let legacyOpened = false;
+    fs.open = async (file, ...args) => {
+      if (file === legacy) {
+        legacyOpened = true;
+      }
+      return open(file, ...args);
+    };
+    try {
+      const { contents } = await readVaultSnapshot(vault, { extensions: ['.tagdoc'] });
+      assert.equal(legacyOpened, false);
+      assert.ok(contents['Case/Plan.tagdoc']);
+      assert.equal(contents['Old.md'], undefined);
+    } finally {
+      fs.open = open;
+    }
   });
 });
 
@@ -260,7 +323,7 @@ test('MCP evidence tools share the app parsers and work in read-only mode', asyn
         ])
       );
       const listed = await (await post({ jsonrpc: '2.0', id: 8, method: 'tools/list' })).json();
-      for (const name of ['list_cards', 'extract_citation', 'validate_isbn', 'audit_evidence']) {
+      for (const name of ['list_cards', 'validate_isbn', 'audit_evidence']) {
         assert.equal(
           listed.result.tools.find((tool) => tool.name === name).annotations.readOnlyHint,
           true
@@ -277,10 +340,10 @@ test('MCP evidence tools share the app parsers and work in read-only mode', asyn
       assert.ok(audit.issues.some((issue) => issue.kind === 'stale_date'));
       assert.ok(audit.issues.some((issue) => issue.kind === 'missing_citation'));
       assert.ok(!audit.issues.some((issue) => issue.kind === 'dead_link'));
-      const citation = JSON.parse(
-        (await call('extract_citation', { text: '**Smith 2024** — "Example"' })).content[0].text
+      assert.equal(
+        listed.result.tools.some((tool) => tool.name === 'extract_citation'),
+        false
       );
-      assert.equal(citation.citation.author, 'Smith');
       assert.equal(
         JSON.parse((await call('validate_isbn', { isbn: '978-0-201-89683-1' })).content[0].text)
           .valid,
@@ -293,7 +356,6 @@ test('MCP evidence tools share the app parsers and work in read-only mode', asyn
       );
       assert.equal((await call('list_cards', { path: '../secret.tagdoc' })).isError, true);
       assert.equal((await call('audit_evidence', { staleYears: 0 })).isError, true);
-      assert.equal((await call('extract_citation', { text: 'a'.repeat(100001) })).isError, true);
       assert.equal((await call('list_cards', { offset: -1 })).isError, true);
       assert.equal((await call('list_cards', { path: 'example.flow' })).isError, true);
       const page = JSON.parse((await call('list_cards', { limit: 1, offset: 1 })).content[0].text);
@@ -349,11 +411,6 @@ test('MCP evidence scans reject oversized notes, excessive headings and links ou
       assert.equal((await call('list_cards', { path: 'Huge.tagdoc' })).isError, true);
       assert.equal((await call('audit_evidence', {})).isError, true);
       await fs.unlink(big);
-      await fs.writeFile(path.join(vault, 'Many.md'), '#### card\n'.repeat(5001));
-      assert.equal((await call('list_cards', { path: 'Many.md' })).isError, true);
-      await fs.writeFile(path.join(vault, 'Many.md'), '#### card\r'.repeat(5001));
-      assert.equal((await call('list_cards', { path: 'Many.md' })).isError, true);
-      await fs.unlink(path.join(vault, 'Many.md'));
       await fs.writeFile(path.join(vault, 'Many.tagdoc'), '{"type":"card"}'.repeat(5001));
       assert.equal((await call('list_cards', { path: 'Many.tagdoc' })).isError, true);
       const manyCards = {

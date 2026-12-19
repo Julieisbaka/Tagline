@@ -6,7 +6,7 @@ const { createTools } = require('./tools.cjs');
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_RESOURCES = 500;
 const URI_PREFIX = 'tagline://note/';
-const RESOURCE_EXTENSIONS = /\.(md|tagdoc|flow|canvas|json)$/i;
+const RESOURCE_EXTENSIONS = /\.(tagdoc|flow|canvas|json)$/i;
 
 function createMcpService({
   getVaultRoot,
@@ -77,7 +77,7 @@ function createMcpService({
       resources: files.map((file) => ({
         uri: URI_PREFIX + encodeURI(file.path),
         name: file.path,
-        mimeType: file.path.toLowerCase().endsWith('.md') ? 'text/markdown' : 'application/json',
+        mimeType: 'application/json',
       })),
     };
   }
@@ -93,7 +93,7 @@ function createMcpService({
         contents: [
           {
             uri,
-            mimeType: note.rel.toLowerCase().endsWith('.md') ? 'text/markdown' : 'application/json',
+            mimeType: 'application/json',
             text: note.text,
           },
         ],
@@ -112,7 +112,7 @@ function createMcpService({
           capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
           serverInfo: { name: 'tagline', title: 'Tagline', version },
           instructions:
-            'Tagline is a local debate research vault of JSON TagDocuments, .flow and .canvas files. New notes use .tagdoc; legacy Markdown notes remain readable. Paths are vault-relative.',
+            'Tagline is a local debate research vault of JSON TagDocuments, .flow and .canvas files. Paths are vault-relative.',
         };
       }
       case 'ping':

@@ -103,15 +103,8 @@ test('extension capabilities validate selection, command, helper, event and UI c
   );
   registerLanguages(spanishManifest.contributes.languages);
   t.after(() => registerLanguages([]));
-  const {
-    applicationEvents,
-    createEventBus,
-    extensionHelper,
-    pathHelper,
-    markdownToText,
-    requirePayload,
-  } = await import('../src/lib/extensions/extensionCapabilities.js');
-  const cardMarkdown = '#### Climate impact\n\n**Smith 2024**\n\n==The impact is significant.==';
+  const { applicationEvents, createEventBus, extensionHelper, pathHelper, requirePayload } =
+    await import('../src/lib/extensions/extensionCapabilities.js');
   const source = JSON.stringify({
     type: 'tagline-document',
     version: 1,
@@ -156,7 +149,6 @@ test('extension capabilities validate selection, command, helper, event and UI c
     documentHost.handle('helpers.templates.read', ['Templates/Case.tagdoc']),
     /Permission/
   );
-  assert.equal(extensionHelper('helpers.markdown.slugify', ['Climate Impact']), 'climate-impact');
   assert.equal(extensionHelper('helpers.countdown.remainingAt', [20_000, 10_000]), 10);
   assert.equal(extensionHelper('helpers.language.system', [['es-MX', 'en']]), 'es');
   assert.equal(extensionHelper('helpers.language.initial', ['invalid', ['es-MX']]), 'es');
@@ -181,14 +173,10 @@ test('extension capabilities validate selection, command, helper, event and UI c
     extensionHelper('helpers.layout.moveWorkspace', [['cards', 'words'], 'words', 'cards']),
     ['words', 'cards']
   );
-  assert.deepEqual(extensionHelper('helpers.vault.extractLinks', ['[[Evidence]]']), ['Evidence']);
   assert.equal(
     extensionHelper('helpers.vault.resolveLink', ['Evidence', ['Evidence.md']]),
     'Evidence.md'
   );
-  assert.deepEqual(extensionHelper('helpers.vault.outline', ['# Evidence']), [
-    { level: 1, text: 'Evidence', line: 0 },
-  ]);
   assert.throws(
     () =>
       extensionHelper('helpers.flowCells.copy', [
@@ -216,59 +204,18 @@ test('extension capabilities validate selection, command, helper, event and UI c
     new ExtensionHost({ permissions: [] }, '', {}).handle('helpers.markdownToText', ['text']),
     /Unknown/
   );
-  assert.deepEqual(extensionHelper('helpers.markdown.outline', [`# Case\n${cardMarkdown}`]), [
-    { level: 1, text: 'Case', line: 0 },
-    { level: 4, text: 'Climate impact', line: 1 },
-  ]);
-  assert.deepEqual(extensionHelper('helpers.markdown.extractLinks', ['[[Evidence]]']), [
-    'Evidence',
-  ]);
-  const metadata = '---\ntitle: Speech\n---\n# Speech';
-  assert.deepEqual(
-    await new ExtensionHost({ permissions: [] }, '', {}).handle('helpers.markdown.frontmatter', [
-      metadata,
-    ]),
-    { data: { title: 'Speech' }, body: '# Speech', prefix: '---\ntitle: Speech\n---\n' }
-  );
-  assert.equal(markdownToText(metadata), 'Speech');
-  assert.throws(
-    () => extensionHelper('helpers.markdown.frontmatter', ['---\nbroken: [\n---']),
-    /Invalid YAML/
-  );
-  assert.equal(
-    extensionHelper('helpers.markdown.resolveLink', ['Evidence', ['Evidence.md']]),
-    'Evidence.md'
-  );
-  assert.equal(extensionHelper('helpers.cards.getAt', [cardMarkdown, 24]).title, 'Climate impact');
-  assert.equal(
-    extensionHelper('helpers.cards.spokenEvidence', [cardMarkdown]),
-    'The impact is significant.\nSmith 2024'
-  );
-  assert.equal(extensionHelper('helpers.cards.stats', [cardMarkdown]).cards, 1);
+  await assert.rejects(documentHost.handle('helpers.markdown.outline', ['# Case']), /Unknown/);
+  await assert.rejects(documentHost.handle('helpers.frontmatter.read', ['text']), /Unknown/);
   assert.equal(extensionHelper('helpers.cards.formatDuration', [90]), '1:30');
-  assert.equal(
-    extensionHelper('helpers.citations.create', [
+  assert.deepEqual(
+    extensionHelper('helpers.citations.validate', [
       { author: 'Smith', year: '2024', title: 'A claim' },
     ]),
-    '**Smith 2024** — "A claim"'
+    { author: 'Smith', year: '2024', title: 'A claim' }
   );
-  const extracted = extensionHelper('helpers.citations.extract', ['**Smith 2024** — "Study"']);
-  assert.deepEqual(extracted.citation, {
-    author: 'Smith',
-    year: '2024',
-    title: 'Study',
-    publication: '',
-    url: '',
-    accessed: '',
-  });
-  assert.deepEqual(extracted.uncertainFields, []);
-  assert.equal(typeof extracted.fieldConfidence, 'object');
-  assert.equal(
-    extensionHelper('helpers.citations.extract', [
-      '**Smith 2024** — [article][source]',
-      { source: { href: 'https://example.com/a' } },
-    ]).citation.url,
-    'https://example.com/a'
+  assert.throws(
+    () => extensionHelper('helpers.citations.validate', [{ author: 'Smith', year: 'bad' }]),
+    /author and a year/
   );
   assert.equal(extensionHelper('helpers.citations.isValidIsbn', ['978-0-201-89683-1']), true);
   assert.equal(extensionHelper('helpers.citations.isValidIsbn', ['978-0-201-89683-2']), false);
@@ -278,28 +225,10 @@ test('extension capabilities validate selection, command, helper, event and UI c
     () => extensionHelper('helpers.citations.expandTwoDigitYear', [100]),
     /Year must be/
   );
-  assert.throws(
-    () => extensionHelper('helpers.citations.extract', ['**Smith 2024**', []]),
-    /References/
-  );
-  assert.throws(
-    () =>
-      extensionHelper('helpers.citations.extract', ['**Smith 2024**', { source: { href: 42 } }]),
-    /href/
-  );
   assert.equal(extensionHelper('helpers.search.fuzzyScore', ['deb', 'debate']), 999.4);
-  assert.equal(extensionHelper('helpers.templates.fill', ['{{title}}', 'Case']), 'Case');
-  assert.equal(
-    extensionHelper('helpers.templates.fill', [
-      '{{path}}\n{{properties}}\n{{content}}',
-      'Case',
-      { path: 'Cards/Case.md', content: '---\ntitle: Case\n---\n# Case' },
-    ]),
-    'Cards/Case.md\ntitle: Case\n\n# Case'
-  );
   for (const context of [null, [], 'bad', { path: 42 }, { content: false }]) {
     assert.throws(
-      () => extensionHelper('helpers.templates.fill', ['', 'Case', context]),
+      () => extensionHelper('helpers.templates.fillDocument', [source, 'Case', context]),
       /Template context|Path|Content/
     );
   }
@@ -322,7 +251,6 @@ test('extension capabilities validate selection, command, helper, event and UI c
       ]),
     /Speaking rate/
   );
-  assert.throws(() => extensionHelper('helpers.cards.getAt', [cardMarkdown, -1]), /Offset/);
   assert.throws(() => extensionHelper('helpers.speech.estimate', ['words', 0]), /Speaking rate/);
   const calls = [];
   const sent = [];
@@ -415,10 +343,6 @@ test('extension capabilities validate selection, command, helper, event and UI c
   assert.equal(pathHelper('extname', ['.hidden']), '');
   assert.throws(() => pathHelper('normalize', ['../../secret']), /escapes/);
   assert.throws(() => pathHelper('normalize', ['C:\\secret']), /relative/);
-  assert.equal(
-    markdownToText('# Heading\n\n**Evidence** [source](https://example.com)'),
-    'Heading\nEvidence source'
-  );
   assert.doesNotThrow(() => requirePayload('x'.repeat(131070)));
   assert.throws(() => requirePayload('x'.repeat(131071)), /131,072 bytes/);
   assert.throws(() => requirePayload('🙂'.repeat(32768)), /131,072 bytes/);
@@ -487,9 +411,6 @@ test('dialog surface calls require declared IDs, HTML, and the ordinary UI grant
 test('utility helpers expose cards, checkup, search, themes and reject unbounded input', async () => {
   const { extensionHelper } = await import('../src/lib/extensions/extensionCapabilities.js');
   const cardMarkdown = '#### Climate impact\n\n**Smith 2024** — "Study", https://example.com/a\n';
-  const detected = extensionHelper('helpers.cards.detect', [cardMarkdown]);
-  assert.equal(detected.length, 1);
-  assert.equal(detected[0].title, 'Climate impact');
   assert.equal(
     extensionHelper('helpers.cards.containsEvidence', [cardMarkdown, 'Climate impact']),
     true
@@ -520,6 +441,10 @@ test('utility helpers expose cards, checkup, search, themes and reject unbounded
   ]);
   const cards = extensionHelper('helpers.checkup.scan', [{ 'a.tagdoc': document }]);
   assert.equal(cards.length, 1);
+  assert.throws(
+    () => extensionHelper('helpers.checkup.scan', [{ 'old.md': '#### Card' }]),
+    /Convert legacy notes/
+  );
   assert.deepEqual(extensionHelper('helpers.checkup.citedUrls', [cards]), [
     'https://example.com/a',
   ]);
@@ -531,10 +456,6 @@ test('utility helpers expose cards, checkup, search, themes and reject unbounded
   assert.ok(issues.some((issue) => issue.kind === 'missing_fields'));
   assert.deepEqual(extensionHelper('helpers.checkup.linkIssues', [cards, {}]), []);
   assert.deepEqual(extensionHelper('helpers.checkup.sourceIssues', [cards, {}]), []);
-
-  const metadata = extensionHelper('helpers.frontmatter.read', ['---\nname: Test\n---\nBody']);
-  assert.equal(metadata.data.name, 'Test');
-  assert.ok(metadata.body.includes('Body'));
 
   const bindings = extensionHelper('helpers.keybindings.all', []);
   assert.ok(Array.isArray(bindings) && bindings.length > 0);
@@ -618,7 +539,7 @@ test('utility helpers expose cards, checkup, search, themes and reject unbounded
   assert.equal(typeof emptyCanvas, 'string');
   assert.ok(Array.isArray(JSON.parse(emptyCanvas).nodes));
 
-  assert.throws(() => extensionHelper('helpers.cards.detect', ['x'.repeat(100_001)]), /100,?000/);
+  assert.throws(() => extensionHelper('helpers.document.text', ['x'.repeat(100_001)]), /100,?000/);
   assert.throws(
     () => extensionHelper('helpers.keybindings.event', [{ key: 's' }, 'plan9']),
     /platform/i

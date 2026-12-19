@@ -43,7 +43,6 @@ const assert = require('node:assert/strict');
     path.join(vault, '.tagline', 'vault.json'),
     JSON.stringify({ version: require('../electron/vaultMigrations.cjs').migrations.length })
   );
-  await fs.writeFile(path.join(vault, 'Card.md'), '#### Impact\n**Smith 2001** — "Example"\n');
   await fs.writeFile(
     path.join(vault, 'Card.tagdoc'),
     JSON.stringify({
@@ -224,16 +223,11 @@ const assert = require('node:assert/strict');
   );
   const service = createMcpService({ getVaultRoot: () => vault, getAllowWrites: () => false });
   for (const [name, args, check] of [
-    ['list_cards', {}, (value) => assert.equal(value.count, 2)],
+    ['list_cards', {}, (value) => assert.equal(value.count, 1)],
     [
       'list_cards',
       { path: 'Card.tagdoc' },
       (value) => assert.equal(value.cards[0].citation.author, 'Jones'),
-    ],
-    [
-      'extract_citation',
-      { text: '**Smith 2001**' },
-      (value) => assert.equal(value.citation.author, 'Smith'),
     ],
     ['validate_isbn', { isbn: '9780201896831' }, (value) => assert.equal(value.valid, true)],
     [

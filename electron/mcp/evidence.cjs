@@ -6,7 +6,6 @@ const { ToolError, flatten } = require('./vault.cjs');
 const MAX_EVIDENCE_BYTES = 10 * 1024 * 1024;
 const MAX_EVIDENCE_FILES = 1000;
 const MAX_EVIDENCE_HEADINGS = 5000;
-const MAX_CITATION_CHARACTERS = 100_000;
 
 function createEvidenceTools({ root, resolve }) {
   const pathProperty = (description) => ({ type: 'string', description });
@@ -52,32 +51,15 @@ function createEvidenceTools({ root, resolve }) {
   async function evidenceCards(rel) {
     let files;
     if (rel !== undefined) {
-      let note = resolve(rel, { note: true });
-      if (
-        !/\.(md|tagdoc)$/i.test(rel.replaceAll('\\', '/')) &&
-        path.extname(rel.replaceAll('\\', '/')) === '' &&
-        !(await fs.stat(note.full).then(
-          () => true,
-          (error) => {
-            if (error.code === 'ENOENT') {
-              return false;
-            }
-            throw error;
-          }
-        ))
-      ) {
-        note = resolve(`${rel}.md`, { note: true });
-      }
-      if (!/\.(md|tagdoc)$/i.test(note.rel)) {
-        throw new ToolError('Evidence scanning requires a Markdown or JSON note.');
+      const note = resolve(rel, { note: true });
+      if (!/\.tagdoc$/i.test(note.rel)) {
+        throw new ToolError('Evidence scanning requires a Tagline document.');
       }
       const content = await readEvidenceNote(note.full, root(), MAX_EVIDENCE_BYTES);
       files = { [note.rel]: content.text };
     } else {
       const base = root();
-      const notes = flatten(await listVault(base)).filter((file) =>
-        /\.(md|tagdoc)$/i.test(file.path)
-      );
+      const notes = flatten(await listVault(base)).filter((file) => /\.tagdoc$/i.test(file.path));
       if (notes.length > MAX_EVIDENCE_FILES) {
         throw new ToolError('Too many notes to scan at once. Specify a note path.');
       }
@@ -94,11 +76,8 @@ function createEvidenceTools({ root, resolve }) {
       }
     }
     let apparentHeadings = 0;
-    for (const [file, content] of Object.entries(files)) {
-      // Conservative preflight also counts headings inside fences; avoid parsing huge card sets.
-      const headings = /\.tagdoc$/i.test(file)
-        ? /"type"\s*:\s*"card"/g
-        : /(?:^|[\r\n]) {0,3}####(?=[ \t\r\n]|$)/g;
+    for (const content of Object.values(files)) {
+      const headings = /"type"\s*:\s*"card"/g;
       while (headings.test(content)) {
         apparentHeadings++;
         if (apparentHeadings > MAX_EVIDENCE_HEADINGS) {
@@ -146,26 +125,6 @@ function createEvidenceTools({ root, resolve }) {
       },
     },
     {
-      name: 'extract_citation',
-      title: 'Extract citation',
-      description:
-        'Extract a citation candidate and uncertain fields from Markdown card text. Does not verify the source.',
-      inputSchema: {
-        type: 'object',
-        properties: { text: { type: 'string', maxLength: MAX_CITATION_CHARACTERS } },
-        required: ['text'],
-      },
-      annotations: { readOnlyHint: true },
-      run: async ({ text } = {}) => {
-        if (typeof text !== 'string' || text.length > MAX_CITATION_CHARACTERS) {
-          throw new ToolError(
-            `text must be a string of at most ${MAX_CITATION_CHARACTERS} characters.`
-          );
-        }
-        return (await citations()).extractCardCitation(text);
-      },
-    },
-    {
       name: 'validate_isbn',
       title: 'Validate ISBN',
       description: 'Validate an ISBN-10 or ISBN-13 checksum. This does not look up the book.',
@@ -190,7 +149,7 @@ function createEvidenceTools({ root, resolve }) {
       inputSchema: {
         type: 'object',
         properties: {
-          path: pathProperty('Optional vault-relative Markdown or JSON note path.'),
+          path: pathProperty('Optional vault-relative Tagline document path.'),
           staleYears: { type: 'integer', minimum: 1, maximum: 100 },
           offset: { type: 'integer', minimum: 0 },
           limit: { type: 'integer', minimum: 1, maximum: 2000 },
