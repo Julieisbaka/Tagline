@@ -27,9 +27,10 @@ module.exports = async function runScenario({
       };
     }
   })()`);
-  // The graph now renders every supported document, so the two linked notes are
-  // joined by the vault's Flow and Canvas files.
-  await wait('window.graphPaint?.nodes.length === 6');
+  await wait(`window.graphPaint?.nodes.length ===
+    [...document.querySelectorAll('.tree-item[title]')]
+      .filter((item) => /\\.(tagdoc|md|flow|canvas)$/i.test(item.title)).length`);
+  assert.ok((await js('window.graphPaint.nodes.length')) >= 2, 'graph renders vault documents');
   await delay(1000);
   const originalNode = await js('window.graphPaint.nodes[0]');
   const gp =
@@ -158,7 +159,7 @@ module.exports = async function runScenario({
   }
   const previewCanvas = {
     nodes: [
-      { id: 'embedded', type: 'file', file: 'Alpha.md', x: 0, y: 0, width: 280, height: 240 },
+      { id: 'embedded', type: 'file', file: 'Alpha.tagdoc', x: 0, y: 0, width: 280, height: 240 },
       {
         id: 'linked',
         type: 'link',

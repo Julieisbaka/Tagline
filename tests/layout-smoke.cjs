@@ -12,6 +12,7 @@ const { app, ipcMain } = require('electron');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises'),
   path = require('node:path');
+const { tagdoc, heading, paragraph, text } = require('./helpers/tagdoc.cjs');
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   const root = process.env.SHOT_ROOT,
@@ -24,15 +25,53 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
     path.join(vault, '.tagline', 'vault.json'),
     JSON.stringify({ version: require('../electron/vaultMigrations.cjs').migrations.length })
   );
-  let body = '# Long doc\n\n';
-  for (let i = 0; i < 60; i++) {
-    body += `#### Card ${i}\n\n**Smith ${i}**\n\n==Evidence paragraph ${i} with some highlighted text.== More.\n\n`;
-  }
-  body +=
-    '#### Source one\n**Smith 2020** — "Study", [source](https://example.com/a)\n==They is effective.==\n\n' +
-    '#### Source two\n**Smith 2020** — "Study", [source](https://example.com/a)\n\n' +
-    '#### Source unavailable\n**Jones 2021** — [source](https://example.com/b)\n';
-  await fs.writeFile(path.join(vault, 'Doc.md'), body);
+  const cards = Array.from({ length: 60 }, (_, i) => ({
+    type: 'card',
+    content: [
+      heading(`Card ${i}`, 4),
+      {
+        type: 'citation',
+        attrs: { author: 'Smith', year: String(i) },
+        content: [text(`Smith ${i}`)],
+      },
+      paragraph([
+        text(`Evidence paragraph ${i} with some highlighted text.`, [{ type: 'highlight' }]),
+        text(' More.'),
+      ]),
+    ],
+  }));
+  cards.push(
+    ...[
+      ['Source one', 'Smith', '2020', 'https://example.com/a', 'They is effective.'],
+      ['Source two', 'Smith', '2020', 'https://example.com/a', 'Source comparison.'],
+      ['Source unavailable', 'Jones', '2021', 'https://example.com/b', 'Unavailable source.'],
+    ].map(([title, author, year, url, quote]) => ({
+      type: 'card',
+      content: [
+        heading(title, 4),
+        {
+          type: 'citation',
+          attrs: { author, year, title: 'Study', url },
+          content: [text(`${author} ${year} — "Study"`)],
+        },
+        paragraph([text(quote, [{ type: 'highlight' }])]),
+      ],
+    }))
+  );
+  cards.push({
+    type: 'card',
+    content: [
+      heading('Ambiguous citation', 4),
+      {
+        type: 'citation',
+        attrs: { author: 'Smith', year: '2020' },
+        content: [text('Smith 2020 — "An uncertain source"')],
+      },
+      paragraph('Review citation fields.'),
+    ],
+  });
+  const body = tagdoc([heading('Long doc'), ...cards]);
+  await fs.writeFile(path.join(vault, 'Doc.tagdoc'), body);
   await fs.writeFile(
     path.join(vault, 'Map.canvas'),
     JSON.stringify(
@@ -260,10 +299,10 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
         );
         assert.equal(
           await js(
-            "document.querySelector('.evidence-results').textContent.includes('Uncertain citation fields')"
+            "document.querySelector('.evidence-results').textContent.includes('Incomplete citation')"
           ),
           true,
-          'ambiguous citation fields are visible in scan results'
+          'incomplete citation fields are visible in scan results'
         );
         assert.deepEqual(sourceRequests, [], 'source metadata is not requested by a scan');
         assert.equal(
@@ -304,7 +343,7 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
           'source errors are visible'
         );
         assert.equal(
-          await fs.readFile(path.join(vault, 'Doc.md'), 'utf8'),
+          await fs.readFile(path.join(vault, 'Doc.tagdoc'), 'utf8'),
           body,
           'comparison does not write comments by default'
         );
@@ -365,9 +404,18 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
           await delay(100);
         }
         await js(
-          `(() => { const item = document.querySelector('.tree-item[title="Doc.md"]'); item.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 140, clientY: 160 })); })()`
+          `(() => { const item = document.querySelector('.tree-item[title="Doc.tagdoc"]'); item.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 140, clientY: 160 })); })()`
         );
         await delay(100);
+        win.focus();
+        for (let i = 0; i < 100 && !(await js('document.hasFocus()')); i++) {
+          await delay(50);
+        }
+        assert.equal(
+          await js('document.hasFocus()'),
+          true,
+          'window is focused before clipboard use'
+        );
         await js(
           `(() => [...document.querySelectorAll('.context-menu button')].find((button) => button.textContent.includes('Copy note path')).click())()`
         );
@@ -419,12 +467,12 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
           true,
           'argument map is rendered inside the canvas editor'
         );
-        await js(`document.querySelector('.tree-item[title="Doc.md"]').dispatchEvent(
+        await js(`document.querySelector('.tree-item[title="Doc.tagdoc"]').dispatchEvent(
           new MouseEvent('click', { bubbles: true, ctrlKey: true }))`);
         await delay(250);
         assert.deepEqual(
           await js("[...document.querySelectorAll('.tab')].map(tab => tab.title)"),
-          ['Map.canvas', 'Doc.md'],
+          ['Map.canvas', 'Doc.tagdoc'],
           'Ctrl-click opens a second file tab'
         );
         await js(`(() => {
@@ -440,13 +488,13 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
         await delay(150);
         assert.deepEqual(
           await js("[...document.querySelectorAll('.tab')].map(tab => tab.title)"),
-          ['Doc.md', 'Map.canvas'],
+          ['Doc.tagdoc', 'Map.canvas'],
           'dropping a tab on the right half moves it after the target'
         );
         assert.deepEqual(
           await js(`JSON.parse(localStorage.getItem(
           Object.keys(localStorage).find(key => key.startsWith('tabs:')))).tabs.map(tab => tab.path)`),
-          ['Doc.md', 'Map.canvas'],
+          ['Doc.tagdoc', 'Map.canvas'],
           'tab order persists for the current vault'
         );
         for (const [w, h] of [
@@ -467,7 +515,7 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
         win.show({ focus: false });
         await delay(800);
         await js(`(() => {
-          const tab = document.querySelector('.tab[title="Doc.md"]');
+          const tab = document.querySelector('.tab[title="Doc.tagdoc"]');
           if (tab) tab.click();
           const mode = document.querySelector('[aria-label="Editor mode"]');
           if (mode.value === 'read') {
@@ -552,7 +600,7 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
         })()`);
         await js('document.querySelector(\'.tab[title="Map.canvas"]\').click()');
         await delay(100);
-        await js('document.querySelector(\'.tab[title="Doc.md"]\').click()');
+        await js('document.querySelector(\'.tab[title="Doc.tagdoc"]\').click()');
         await delay(250);
         assert.equal(
           await js("document.querySelector('.note-splitter').getAttribute('aria-valuenow')"),
@@ -758,7 +806,7 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
           const pane = document.querySelector('.note-preview-pane');
           pane.scrollTop = 300;
           pane.dispatchEvent(new Event('scroll'));
-          document.querySelector('.tab[title="Doc.md"] .tab-close').click();
+          document.querySelector('.tab[title="Doc.tagdoc"] .tab-close').click();
         })()`);
         await delay(400);
         assert.deepEqual(
@@ -767,12 +815,12 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
           ['Map.canvas'],
           'flushing a closed tab does not reopen it'
         );
-        await js(`document.querySelector('.tree-item[title="Doc.md"]').dispatchEvent(
+        await js(`document.querySelector('.tree-item[title="Doc.tagdoc"]').dispatchEvent(
           new MouseEvent('click', { bubbles: true, ctrlKey: true }))`);
         await delay(250);
         assert.deepEqual(
           await js("[...document.querySelectorAll('.tab')].map(tab => tab.title)"),
-          ['Map.canvas', 'Doc.md'],
+          ['Map.canvas', 'Doc.tagdoc'],
           'a closed tab with pending preview scroll can be reopened'
         );
         assert.equal(

@@ -3,6 +3,7 @@ if (!process.versions.electron) {
   const fs = require('node:fs'),
     path = require('node:path'),
     os = require('node:os');
+  const { tagdoc, heading } = require('./helpers/tagdoc.cjs');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tagline-localization-'));
   try {
     for (const locale of ['es-MX', 'ja-JP', 'saved-en']) {
@@ -15,7 +16,7 @@ if (!process.versions.electron) {
           path.join(vault, '.tagline', 'vault.json'),
           JSON.stringify({ version: require('../electron/vaultMigrations.cjs').migrations.length })
         );
-        fs.writeFileSync(path.join(vault, 'Note.md'), '# Note');
+        fs.writeFileSync(path.join(vault, 'Note.tagdoc'), tagdoc([heading('Note')]));
         fs.writeFileSync(
           path.join(profile, 'config.json'),
           JSON.stringify({ lastVault: vault, modelAutoload: false })

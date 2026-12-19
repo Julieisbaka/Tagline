@@ -236,7 +236,9 @@ export default function FlowGrid({
           ...cells.map((cell) => {
             const style = getComputedStyle(cell);
             // Avoid resizing for invisible blank lines when editing an empty cell.
-            if (cell instanceof HTMLTextAreaElement && !cell.value.trim()) {
+            const content =
+              cell instanceof HTMLTextAreaElement ? cell.value : (cell.textContent ?? '');
+            if (!content.trim()) {
               return parseFloat(style.minHeight) || 0;
             }
             return (

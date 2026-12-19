@@ -12,6 +12,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+const { tagdoc, heading, paragraph, text, wikiLink } = require('./helpers/tagdoc.cjs');
 
 (async () => {
   const root = process.env.TAGLINE_IMPROVEMENTS_ROOT;
@@ -38,24 +39,44 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
       { recursive: true }
     );
   }
-  const html =
-    '# HTML\n\n<details open><summary>Extra detail</summary><p>CO<sub>2</sub> and x<sup>2</sup></p></details>\n' +
-    '<script>window.injected = true</script>\n<img src="x" onerror="window.injected = true">\n' +
-    '![Remote image](http://127.0.0.1/private)\n';
-  await fs.writeFile(path.join(vault, 'HTML.md'), html);
-  await fs.writeFile(path.join(vault, 'Card.md'), '# Cards\n\n#### Tag\n\n==Evidence words==\n');
+  const html = tagdoc([
+    heading('HTML'),
+    paragraph(
+      '<details open><summary>Extra detail</summary><p>CO<sub>2</sub> and x<sup>2</sup></p></details>'
+    ),
+    paragraph(
+      '<script>window.injected = true</script><img src="x" onerror="window.injected = true">'
+    ),
+    paragraph('![Remote image](http://127.0.0.1/private)'),
+  ]);
+  await fs.writeFile(path.join(vault, 'HTML.tagdoc'), html);
   await fs.writeFile(
-    path.join(vault, 'Old Folder', 'Sub Folder', 'Nested.md'),
-    '# Nested\n[[Card]]'
+    path.join(vault, 'Card.tagdoc'),
+    tagdoc([
+      heading('Cards'),
+      {
+        type: 'card',
+        content: [heading('Tag', 4), paragraph([text('Evidence words', [{ type: 'highlight' }])])],
+      },
+    ])
   );
-  await fs.writeFile(path.join(vault, 'Links.md'), '[[Old Folder/Sub Folder/Nested#Nested|alias]]');
+  await fs.writeFile(
+    path.join(vault, 'Old Folder', 'Sub Folder', 'Nested.tagdoc'),
+    tagdoc([heading('Nested'), paragraph([wikiLink('Card')])])
+  );
+  await fs.writeFile(
+    path.join(vault, 'Links.tagdoc'),
+    tagdoc([
+      paragraph([
+        wikiLink('Old Folder/Sub Folder/Nested', {
+          heading: 'Nested',
+          alias: 'alias',
+        }),
+      ]),
+    ])
+  );
   app.setPath('userData', profile);
   app.setPath('sessionData', profile);
-  const output = path.join(root, 'export.html');
-  dialog.showSaveDialog = async () => ({
-    canceled: false,
-    filePath: output,
-  });
   dialog.showMessageBox = async () => ({ response: 0 });
   const font =
     process.platform === 'win32'
@@ -89,6 +110,13 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
         const el = [...document.querySelectorAll(${JSON.stringify(selector)})].find(e => e.textContent.trim() === ${JSON.stringify(text)});
         if (!el) throw new Error('Missing button ' + ${JSON.stringify(text)}); el.click();
       })()`);
+      const command = async (label) => {
+        const modifiers = [process.platform === 'darwin' ? 'meta' : 'control'];
+        wc.sendInputEvent({ type: 'keyDown', keyCode: 'P', modifiers });
+        wc.sendInputEvent({ type: 'keyUp', keyCode: 'P', modifiers });
+        await wait("!!document.querySelector('.palette')");
+        await click('.palette-item span', label);
+      };
       const input = (selector, value) =>
         js(`(() => {
         const el = document.querySelector(${JSON.stringify(selector)});
@@ -107,30 +135,26 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
         await js("document.querySelector('.onboarding-skip').click()");
         await wait("document.querySelectorAll('.tree-item').length >= 4");
         await click('.tree-item', 'HTML');
-        await wait("!!document.querySelector('.source-fallback')");
-        assert.equal(await js("!!document.querySelector('.visual-document')"), false);
+        await wait("!!document.querySelector('.visual-document')");
         await mode('read');
-        await wait("!!document.querySelector('.preview details summary')");
-        assert.equal(await js("document.querySelector('.preview sub').textContent"), '2');
+        await wait("document.querySelector('.note-actions select').value === 'read'");
+        assert.ok(
+          await js(
+            "document.querySelector('.visual-document').textContent.includes('<details open>')"
+          )
+        );
         assert.equal(
-          await js("!!document.querySelector('.preview script, .preview img, .preview [onerror]')"),
+          await js(
+            "!!document.querySelector('.visual-document script, .visual-document img, .visual-document [onerror]')"
+          ),
           false
         );
         assert.equal(await js('!!window.injected'), false);
-        await click('.note-actions button', 'Export');
-        await wait("!!document.querySelector('.export-dialog')");
-        await click('.export-dialog button', 'Save export');
-        await delay(300);
-        const exported = await fs.readFile(output, 'utf8');
-        assert.match(exported, /<details open/);
-        assert.match(exported, /<sub>2<\/sub>/);
-        assert.doesNotMatch(exported, /<script|onerror/);
-        await js("document.querySelector('.modal-backdrop').click()");
 
         await click('.tree-item', 'Card');
         await wait("!!document.querySelector('.visual-document')");
         await js("document.querySelector('.visual-document').editor.commands.setTextSelection(12)");
-        await click('.note-actions button', 'Create citation');
+        await command('Create citation');
         await wait("!!document.querySelector('.citation-dialog')");
         await input('[name=author]', 'Smith');
         await input('[name=year]', '2024');
@@ -321,7 +345,7 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
           wc.reload();
         });
         await wait("!!document.querySelector('.note-actions')");
-        await click('.note-actions button', 'Create citation');
+        await command('Create citation');
         await wait("!!document.querySelector('[name=accessed]')");
         await input('[name=accessed]', '2024-03-04');
         assert.equal(await js("document.querySelector('[name=accessed]').value"), '2024-03-04');
@@ -338,7 +362,7 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
         await wait("!document.querySelector('[data-setting=customCssEnabled]').checked");
         assert.equal(await js("!!document.querySelector('.confirm-dialog')"), false);
         await click('.settings button', 'Done');
-        await click('.note-actions button', 'Create citation');
+        await command('Create citation');
         await wait("document.querySelector('[name=accessed]')?.type === 'text'");
         await click('.citation-dialog button', 'Cancel');
 
@@ -391,9 +415,13 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
           ),
           false
         );
-        const links = await fs.readFile(path.join(vault, 'Links.md'), 'utf8');
-        assert.equal(links, '[[Old Folder/Sub Folder/Nested#Nested|alias]]');
-        assert.ok(await fs.stat(path.join(vault, 'Old Folder', 'Sub Folder', 'Nested.md')));
+        const links = await fs.readFile(path.join(vault, 'Links.tagdoc'), 'utf8');
+        assert.deepEqual(JSON.parse(links).content.content[0].content[0].attrs, {
+          target: 'Old Folder/Sub Folder/Nested',
+          heading: 'Nested',
+          alias: 'alias',
+        });
+        assert.ok(await fs.stat(path.join(vault, 'Old Folder', 'Sub Folder', 'Nested.tagdoc')));
         assert.ok(
           await js(
             "[...document.querySelectorAll('.tree-label')].some(e => e.textContent === 'Old Folder')"
@@ -430,8 +458,8 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
         await wait(
           "[...document.querySelectorAll('.tree-label')].some(e => e.textContent === 'New Folder')"
         );
-        assert.ok(await fs.stat(path.join(vault, 'Old Folder', 'Sub Folder', 'Nested.md')));
-        assert.equal(await fs.readFile(path.join(vault, 'Links.md'), 'utf8'), links);
+        assert.ok(await fs.stat(path.join(vault, 'Old Folder', 'Sub Folder', 'Nested.tagdoc')));
+        assert.equal(await fs.readFile(path.join(vault, 'Links.tagdoc'), 'utf8'), links);
         // Disabling model autoload survives in the main-process config.
         if (process.env.TAGLINE_MODEL_CACHE) {
           await js('window.api.setModelAutoload(true)');

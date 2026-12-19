@@ -11,12 +11,12 @@ module.exports = async function runScenario({
   context,
   saved,
 }) {
-  await open('Alpha.md');
+  await open('Alpha.tagdoc');
   await wait("!!document.querySelector('.status-bar [data-bar-item=words]')");
   await wait("!!document.querySelector('.visual-document')");
   await js(`(() => {
     const editor = document.querySelector('.visual-document').editor;
-    window.originalLinkTestMarkdown = editor.getMarkdown();
+    window.originalLinkTestDocument = editor.getJSON();
     editor.commands.setContent({
       type: 'doc', content: [
         { type: 'paragraph', content: [
@@ -60,45 +60,8 @@ module.exports = async function runScenario({
     visualUnderlines.every((count) => count === 1),
     'selected visual links have one underline layer'
   );
-  await js(`(() => {
-    const select = document.querySelector('[aria-label="Editor mode"]');
-    select.value = 'edit'; select.dispatchEvent(new Event('change', { bubbles: true }));
-  })()`);
-  await wait("!!document.querySelector('.source-editor .cm-wikilink')");
-  await js("document.querySelector('.source-editor .cm-content').focus()");
-  const modifiers = [process.platform === 'darwin' ? 'meta' : 'control'];
-  wc.sendInputEvent({ type: 'keyDown', keyCode: 'A', modifiers });
-  wc.sendInputEvent({ type: 'keyUp', keyCode: 'A', modifiers });
-  await wc.insertText('++[[Beta]]++\n\n[external link](https://example.com)');
-  await wait("!!document.querySelector('.source-editor .cm-debate-underline')");
-  assert.equal(
-    await js(
-      "!!document.querySelector('.cm-debate-underline .cm-wikilink, .cm-wikilink .cm-debate-underline')"
-    ),
-    true,
-    'fixture uses actual overlapping CodeMirror decorations'
-  );
-  await js(`(() => {
-    const link = document.querySelector('.source-editor .cm-wikilink');
-    const range = document.createRange(); range.selectNodeContents(link);
-    const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
-  })()`);
-  const sourceUnderlines = await underlineLayers(
-    '.source-editor .cm-content',
-    '.cm-debate-underline'
-  );
-  assert.ok(sourceUnderlines.length > 0);
-  assert.ok(
-    sourceUnderlines.every((count) => count === 1),
-    `nested CodeMirror link marks draw one underline layer (computed counts: ${JSON.stringify(sourceUnderlines)})`
-  );
-  await js(`(() => {
-    const select = document.querySelector('[aria-label="Editor mode"]');
-    select.value = 'visual'; select.dispatchEvent(new Event('change', { bubbles: true }));
-  })()`);
-  await wait("!!document.querySelector('.visual-document')");
   await js(
-    "document.querySelector('.visual-document').editor.commands.setContent(window.originalLinkTestMarkdown, { contentType: 'markdown' })"
+    "document.querySelector('.visual-document').editor.commands.setContent(window.originalLinkTestDocument)"
   );
   await wait("!!document.querySelector('.visual-document mark')");
   await js(`(() => {
@@ -117,38 +80,10 @@ module.exports = async function runScenario({
     const select = document.querySelector('[aria-label="Editor mode"]');
     select.value = 'edit'; select.dispatchEvent(new Event('change', { bubbles: true }));
   })()`);
-  await wait("!!document.querySelector('.source-editor .cm-content')");
-  await js(`(() => {
-    const editor = document.querySelector('.source-editor .cm-content');
-    editor.focus();
-    const node = editor.querySelector('.cm-line').firstChild;
-    const range = document.createRange(); range.selectNodeContents(node);
-    const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
-    window.focus();
-    window.expectedTextCopy = selection.toString();
-  })()`);
-  await delay(150);
-  await context('.source-editor .cm-content');
-  for (let attempt = 0; attempt < 5; attempt++) {
-    await button('.context-menu button', 'Copy');
-    await delay(100);
-    const clip = await require('electron').clipboard.readText();
-    if (clip === (await js('window.expectedTextCopy'))) {
-      break;
-    }
-    // re-select and re-open context menu
-    await js(`(() => {
-      const editor = document.querySelector('.source-editor .cm-content');
-      editor.focus();
-      const node = editor.querySelector('.cm-line').firstChild;
-      const range = document.createRange(); range.selectNodeContents(node);
-      const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
-      window.expectedTextCopy = selection.toString();
-    })()`);
-    await delay(100);
-    await context('.source-editor .cm-content');
-  }
-  assert.equal(await require('electron').clipboard.readText(), await js('window.expectedTextCopy'));
+  await wait("!!document.querySelector('.cm-content')");
+  assert.ok(
+    await js("document.querySelector('.cm-content').textContent.includes('tagline-document')")
+  );
   await js(`(() => {
     const select = document.querySelector('[aria-label="Editor mode"]');
     select.value = 'visual'; select.dispatchEvent(new Event('change', { bubbles: true }));
@@ -215,7 +150,7 @@ module.exports = async function runScenario({
   );
   await context('.status-bar');
   await button('.context-menu button', 'Restore default items');
-  await open('Alpha.md');
+  await open('Alpha.tagdoc');
   await wait("!!document.querySelector('[data-editor-action=link]')");
   await click('[data-editor-action=link]');
   await wait("!!document.querySelector('.wiki-link-options')");

@@ -379,17 +379,19 @@ test('manifest write failure cannot commit partially upgraded documents', async 
 });
 
 test('failed automatic rollback retains backup and journal for recovery on next open', async (t) => {
-  const { root, parent } = await fixture(t);
+  const { root } = await fixture(t);
   await seed(root);
   const originalRename = fs.rename;
-  const rename = t.mock.method(fs, 'rename', async (source, destination) => {
-    if (destination === root) {
+  let failRollback = true;
+  t.mock.method(fs, 'rename', async (source, destination) => {
+    if (destination === root && failRollback) {
       throw new Error('directory locked');
     }
     return originalRename(source, destination);
   });
   await assert.rejects(migrateVault(root), /Automatic recovery failed.*Original vault is at/);
   await assert.rejects(fs.stat(root), { code: 'ENOENT' });
+  failRollback = false;
   await recoverMigration(root);
 });
 
@@ -504,6 +506,7 @@ test('JSON wizard preserves originals, reports skipped content, and rewrites doc
   const invalidFlow = '{"version":99,"sheets":[["[[Note.md]]"]]}';
   await fs.writeFile(path.join(root, 'Unsupported.flow'), invalidFlow);
   const prompts = [];
+  await convertFixture(root, prompts);
   assert.equal(prompts.length, 2);
   const { REPORT } = await import('../extensions/migrator/vaultMigration.js');
   const report = JSON.parse(await fs.readFile(path.join(root, REPORT), 'utf8'));

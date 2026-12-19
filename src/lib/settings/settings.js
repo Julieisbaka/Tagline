@@ -117,6 +117,7 @@ export function useSettings() {
     for (const [name, enabled] of [
       ['reduce-motion', settings.reduceMotion || settings.disableAnimations],
       ['strong-focus', settings.strongFocusIndicators],
+      ['editor-focus-outline', settings.editorFocusOutline],
       ['large-interface-text', settings.largerInterfaceText],
       ['large-click-targets', settings.largerClickTargets],
     ]) {
@@ -128,6 +129,7 @@ export function useSettings() {
     settings.reduceMotion,
     settings.disableAnimations,
     settings.strongFocusIndicators,
+    settings.editorFocusOutline,
     settings.largerInterfaceText,
     settings.largerClickTargets,
     settings.readableWidthPixels,

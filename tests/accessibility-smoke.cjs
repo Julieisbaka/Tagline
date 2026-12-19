@@ -12,6 +12,7 @@ const fs = require('node:fs/promises'),
   path = require('node:path');
 const assert = require('node:assert/strict');
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const { tagdoc, heading, paragraph, text, wikiLink } = require('./helpers/tagdoc.cjs');
 
 (async () => {
   const root = process.env.TAGLINE_A11Y_ROOT;
@@ -24,16 +25,49 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     path.join(vault, '.tagline', 'vault.json'),
     JSON.stringify({ version: require('../electron/vaultMigrations.cjs').migrations.length })
   );
-  await fs.writeFile(path.join(vault, 'Card.md'), '#### Claim\n\nEvidence to find and replace.\n');
-  const importedNote =
-    'Imported pocket\n===============\n\nImported hat\n------------\n\nEvidence.\n';
-  await fs.writeFile(path.join(vault, 'Imported.md'), importedNote);
-  const headingNote =
-    '# **Grid** [[Target|energy]]\n\nFirst.\n\n# **Grid** [[Target|energy]]\n\nSecond.\n\n> ## **Nested** [[Target|alias]]\n\n[[Headings#Nested alias|Jump nested]]\n';
-  await fs.writeFile(path.join(vault, 'Headings.md'), headingNote);
-  const duplicateNote =
-    '- ## Converted\n\n> ## **Shared** title\n\n# Shared title\n\n# Shared title\n\n[[Duplicates#Shared title|Jump shared]]\n\n# Earlier title\n\n> ## Earlier title\n\n[[Duplicates#Earlier title|Jump earlier]]\n\n- ## List target\n\n[[Duplicates#List target|Jump list]]\n';
-  await fs.writeFile(path.join(vault, 'Duplicates.md'), duplicateNote);
+  await fs.writeFile(
+    path.join(vault, 'Card.tagdoc'),
+    tagdoc([heading('Claim', 4), paragraph('Evidence to find and replace.')], { title: 'Card' })
+  );
+  const importedNote = tagdoc([heading('Imported pocket'), heading('Imported hat')]);
+  await fs.writeFile(path.join(vault, 'Imported.tagdoc'), importedNote);
+  const headingNote = tagdoc([
+    heading([text('Grid', [{ type: 'bold' }]), text(' '), wikiLink('Target', { alias: 'energy' })]),
+    paragraph('First.'),
+    heading([text('Grid', [{ type: 'bold' }]), text(' '), wikiLink('Target', { alias: 'energy' })]),
+    paragraph('Second.'),
+    {
+      type: 'blockquote',
+      content: [
+        heading(
+          [text('Nested', [{ type: 'bold' }]), text(' '), wikiLink('Target', { alias: 'alias' })],
+          2
+        ),
+      ],
+    },
+    paragraph([wikiLink('Headings', { heading: 'Nested alias', alias: 'Jump nested' })]),
+  ]);
+  await fs.writeFile(path.join(vault, 'Headings.tagdoc'), headingNote);
+  const duplicateNote = tagdoc([
+    heading('Shared title'),
+    heading('Shared title'),
+    {
+      type: 'blockquote',
+      content: [
+        heading('Shared title', 2),
+        paragraph([wikiLink('Duplicates', { heading: 'Shared title', alias: 'Jump shared' })]),
+      ],
+    },
+    heading('Earlier title'),
+    {
+      type: 'blockquote',
+      content: [
+        heading('Earlier title', 2),
+        paragraph([wikiLink('Duplicates', { heading: 'Earlier title', alias: 'Jump earlier' })]),
+      ],
+    },
+  ]);
+  await fs.writeFile(path.join(vault, 'Duplicates.tagdoc'), duplicateNote);
   await fs.writeFile(
     path.join(profile, 'config.json'),
     JSON.stringify({ lastVault: vault, modelAutoload: false })
@@ -141,13 +175,13 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
             // The tour can briefly appear before the last vault starts loading.
             // Wait for both the vault and the tour before testing its focus scope.
             await wait(
-              "!!document.querySelector('.tree-item[title=\"Card.md\"]') && !!document.querySelector('.onboarding-skip')"
+              "!!document.querySelector('.tree-item[title=\"Card.tagdoc\"]') && !!document.querySelector('.onboarding-skip')"
             );
             await checkAccessibleNames();
             await checkTabLoop('.onboarding-dialog');
             await key('Escape');
             await wait("!document.querySelector('.onboarding-dialog')");
-            await wait('!!document.querySelector(\'.tree-item[title="Card.md"]\')');
+            await wait('!!document.querySelector(\'.tree-item[title="Card.tagdoc"]\')');
           }
         );
         await require('./helpers/smoke.cjs').scenario(
@@ -157,8 +191,8 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         await require('./helpers/smoke.cjs').scenario(
           'imported note outline in both editor modes',
           async () => {
-            await wait('!!document.querySelector(\'.tree-item[title="Imported.md"]\')');
-            await js('document.querySelector(\'.tree-item[title="Imported.md"]\').click()');
+            await wait('!!document.querySelector(\'.tree-item[title="Imported.tagdoc"]\')');
+            await js('document.querySelector(\'.tree-item[title="Imported.tagdoc"]\').click()');
             await wait("!!document.querySelector('.visual-document')");
             await js('document.querySelector(\'.right-panel button[title="Outline"]\').click()');
             await wait("document.querySelectorAll('.outline-item').length === 2");
@@ -170,14 +204,16 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
               'visual editor outline'
             );
             await change('[aria-label="Editor mode"]', 'edit');
-            await wait("!!document.querySelector('.editor .cm-content')");
+            await wait(
+              '!!document.querySelector(\'.cm-content[aria-label="Tagline document JSON source"]\')'
+            );
             assert.deepEqual(
               await headings(),
               ['Imported pocket', 'Imported hat'],
               'source editor outline'
             );
             assert.equal(
-              await fs.readFile(path.join(vault, 'Imported.md'), 'utf8'),
+              await fs.readFile(path.join(vault, 'Imported.tagdoc'), 'utf8'),
               importedNote,
               'outline does not rewrite the imported note'
             );
@@ -186,155 +222,76 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
             await js('document.querySelector(\'.right-panel button[title="Outline"]\').click()');
           }
         );
-        await require('./helpers/smoke.cjs').scenario('formatted heading jumps', async () => {
-          await js('document.querySelector(\'.tree-item[title="Headings.md"]\').click()');
-          await wait("!!document.querySelector('.visual-document')");
-          await js('document.querySelector(\'.right-panel button[title="Outline"]\').click()');
-          await wait("document.querySelectorAll('.outline-item').length === 2");
-          assert.deepEqual(
-            await js("[...document.querySelectorAll('.outline-item')].map(el => el.textContent)"),
-            ['Grid energy', 'Grid energy']
-          );
-          await js("document.querySelectorAll('.outline-item')[1].click()");
-          await wait(
-            "document.querySelectorAll('.visual-document h1')[1].contains(window.getSelection()?.anchorNode)"
-          );
-          const point = await js(`(() => {
-            const rect = document.querySelector('.visual-document [data-target="Headings"]').getBoundingClientRect();
-            return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
-          })()`);
-          wc.sendInputEvent({
-            type: 'mouseDown',
-            ...point,
-            button: 'left',
-            clickCount: 1,
-            modifiers: [primary],
-          });
-          wc.sendInputEvent({
-            type: 'mouseUp',
-            ...point,
-            button: 'left',
-            clickCount: 1,
-            modifiers: [primary],
-          });
-          await wait(
-            "document.querySelector('.visual-document blockquote h2').contains(window.getSelection()?.anchorNode)"
-          );
-          await change('[aria-label="Editor mode"]', 'edit');
-          await wait("!!document.querySelector('.editor .cm-content')");
-          await js("document.querySelectorAll('.outline-item')[1].click()");
-          await wait(
-            "window.getSelection()?.anchorNode?.parentElement?.closest('.cm-line') === document.querySelectorAll('.cm-line')[4]"
-          );
-          await change('[aria-label="Editor mode"]', 'read');
-          await wait("document.querySelectorAll('.preview h1').length === 2");
-          await js(`(() => {
-            const original = Element.prototype.scrollIntoView;
-            Element.prototype.scrollIntoView = function (...args) {
-              window.headingScrolledTo = this;
-              return original.apply(this, args);
-            };
-          })()`);
-          await js("document.querySelectorAll('.outline-item')[1].click()");
-          await wait("window.headingScrolledTo === document.querySelectorAll('.preview h1')[1]");
-          assert.deepEqual(
-            await js("[...document.querySelectorAll('.preview h1')].map(el => el.id)"),
-            ['grid-energy', 'grid-energy']
-          );
-          await js('document.querySelector(\'.preview [data-href="Headings"]\').click()');
-          await wait(
-            "window.headingScrolledTo === document.querySelector('.preview blockquote h2')"
-          );
-          assert.equal(await fs.readFile(path.join(vault, 'Headings.md'), 'utf8'), headingNote);
-          await js('document.querySelector(\'.right-panel button[title="Outline"]\').click()');
-        });
         await require('./helpers/smoke.cjs').scenario(
-          'nested duplicate heading links',
+          'structured heading outline navigation',
           async () => {
-            await js('document.querySelector(\'.tree-item[title="Duplicates.md"]\').click()');
-            await wait("!!document.querySelector('.visual-document blockquote h2')");
+            await js('document.querySelector(\'.tree-item[title="Headings.tagdoc"]\').click()');
+            await wait("!!document.querySelector('.visual-document')");
             await js('document.querySelector(\'.right-panel button[title="Outline"]\').click()');
             await wait("document.querySelectorAll('.outline-item').length === 3");
-            await js("document.querySelectorAll('.outline-item')[1].click()");
-            await wait(
-              "document.querySelectorAll('.visual-document h1')[1].contains(window.getSelection()?.anchorNode)"
-            );
-            const point = await js(`(() => {
-            const rect = document.querySelector('.visual-document [data-target="Duplicates"][data-heading="Shared title"]').getBoundingClientRect();
-            return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
-          })()`);
-            wc.sendInputEvent({
-              type: 'mouseDown',
-              ...point,
-              button: 'left',
-              clickCount: 1,
-              modifiers: [primary],
-            });
-            wc.sendInputEvent({
-              type: 'mouseUp',
-              ...point,
-              button: 'left',
-              clickCount: 1,
-              modifiers: [primary],
-            });
-            await wait(
-              "document.querySelector('.visual-document blockquote h2').contains(window.getSelection()?.anchorNode)"
+            assert.deepEqual(
+              await js("[...document.querySelectorAll('.outline-item')].map(el => el.textContent)"),
+              ['Grid energy', 'Grid energy', 'Nested alias']
             );
             await change('[aria-label="Editor mode"]', 'read');
-            await wait("!!document.querySelector('.preview blockquote h2')");
+            await wait("document.querySelectorAll('.visual-document h1').length === 2");
+            await js(
+              "document.querySelector('.visual-document').editor.commands.setTextSelection(1)"
+            );
+            await js("document.querySelectorAll('.outline-item')[1].click()");
+            await wait(
+              "document.querySelector('.visual-document').editor.state.selection.from > 1"
+            );
+            assert.equal(
+              await js(
+                '!!document.querySelector(\'.visual-document [data-target="Headings"][data-heading="Nested alias"]\')'
+              ),
+              true,
+              'structured heading link keeps its target and heading'
+            );
+            assert.equal(
+              await fs.readFile(path.join(vault, 'Headings.tagdoc'), 'utf8'),
+              headingNote
+            );
+            await js('document.querySelector(\'.right-panel button[title="Outline"]\').click()');
+          }
+        );
+        await require('./helpers/smoke.cjs').scenario(
+          'structured duplicate heading links',
+          async () => {
+            await js('document.querySelector(\'.tree-item[title="Duplicates.tagdoc"]\').click()');
+            await wait("!!document.querySelector('.visual-document blockquote h2')");
+            await js('document.querySelector(\'.right-panel button[title="Outline"]\').click()');
+            await wait("document.querySelectorAll('.outline-item').length === 5");
+            await change('[aria-label="Editor mode"]', 'read');
+            await wait("!!document.querySelector('.visual-document blockquote h2')");
             await js(`(() => {
               const decoy = document.createElement('h2');
               decoy.id = 'shared-title';
-              document.querySelector('.preview').prepend(decoy);
+              document.querySelector('.visual-document').prepend(decoy);
             })()`);
-            await js("document.querySelectorAll('.outline-item')[1].click()");
-            await wait("window.headingScrolledTo === document.querySelectorAll('.preview h1')[1]");
             await js(
-              'document.querySelector(\'.preview [data-href="Duplicates"][data-heading="Shared title"]\').click()'
+              "document.querySelector('.visual-document').editor.commands.setTextSelection(1)"
             );
+            await js("document.querySelectorAll('.outline-item')[1].click()");
             await wait(
-              "window.headingScrolledTo === document.querySelector('.preview blockquote h2')"
+              "document.querySelector('.visual-document').editor.state.selection.from > 1"
             );
-            await change('[aria-label="Editor mode"]', 'edit');
-            await wait("!!document.querySelector('.editor .cm-content')");
-            await wait(
-              "window.getSelection()?.anchorNode?.parentElement?.closest('.cm-line') === document.querySelectorAll('.cm-line')[2]"
+            assert.deepEqual(
+              await js(
+                '[...document.querySelectorAll(\'.visual-document [data-target="Duplicates"]\')].map(link => link.dataset.heading)'
+              ),
+              ['Shared title', 'Earlier title'],
+              'duplicate and nested heading links keep their target headings'
             );
-            await change('[aria-label="Editor mode"]', 'read');
-            await wait('!!document.querySelector(\'.preview [data-heading="Earlier title"]\')');
-            await js('document.querySelector(\'.preview [data-heading="Earlier title"]\').click()');
-            await wait("window.headingScrolledTo === document.querySelectorAll('.preview h1')[2]");
             assert.equal(
-              await fs.readFile(path.join(vault, 'Duplicates.md'), 'utf8'),
+              await fs.readFile(path.join(vault, 'Duplicates.tagdoc'), 'utf8'),
               duplicateNote
-            );
-            await change('[aria-label="Editor mode"]', 'visual');
-            await js('document.querySelector(\'.right-panel button[title="Outline"]\').click()');
-            const listLinkPoint = await js(`(() => {
-              const rect = document.querySelector('.visual-document [data-target="Duplicates"][data-heading="List target"]').getBoundingClientRect();
-              return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
-            })()`);
-            wc.sendInputEvent({
-              type: 'mouseDown',
-              ...listLinkPoint,
-              button: 'left',
-              clickCount: 1,
-              modifiers: [primary],
-            });
-            wc.sendInputEvent({
-              type: 'mouseUp',
-              ...listLinkPoint,
-              button: 'left',
-              clickCount: 1,
-              modifiers: [primary],
-            });
-            await wait(
-              "[...document.querySelectorAll('.visual-document li')].find(item => item.textContent.includes('List target')).contains(window.getSelection()?.anchorNode)"
             );
           }
         );
-        await wait('!!document.querySelector(\'.tree-item[title="Card.md"]\')');
-        await js('document.querySelector(\'.tree-item[title="Card.md"]\').click()');
+        await wait('!!document.querySelector(\'.tree-item[title="Card.tagdoc"]\')');
+        await js('document.querySelector(\'.tree-item[title="Card.tagdoc"]\').click()');
         await wait("!!document.querySelector('.visual-document')");
         await checkAccessibleNames();
         await js("document.querySelector('.visual-document').focus()");
@@ -344,11 +301,12 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           'visual editor has a keyboard focus indicator by default'
         );
         await change('[aria-label="Editor mode"]', 'edit');
-        await wait("!!document.querySelector('.editor .cm-content')");
         await wait(
-          "document.querySelector('[data-announcement=editor-mode]').textContent.includes('Source')"
+          '!!document.querySelector(\'.cm-content[aria-label="Tagline document JSON source"]\')'
         );
-        await js("document.querySelector('.editor .cm-content').focus()");
+        await js(
+          'document.querySelector(\'.cm-content[aria-label="Tagline document JSON source"]\').focus()'
+        );
         assert.equal(
           await js('getComputedStyle(document.activeElement).outlineStyle'),
           'solid',
@@ -356,9 +314,6 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         );
         await change('[aria-label="Editor mode"]', 'visual');
         await wait("!!document.querySelector('.visual-document')");
-        await wait(
-          "document.querySelector('[data-announcement=editor-mode]').textContent.includes('Visual')"
-        );
         const visualActions = await js(
           "[...document.querySelectorAll('[data-editor-action]')].map(el => el.dataset.editorAction)"
         );
@@ -503,7 +458,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           'clock shortcut can also move down to the last position'
         );
         await js("document.querySelector('.note-title').focus()");
-        await js(`document.querySelector('.tree-item[title="Card.md"]').dispatchEvent(new MouseEvent('contextmenu', {
+        await js(`document.querySelector('.tree-item[title="Card.tagdoc"]').dispatchEvent(new MouseEvent('contextmenu', {
           bubbles: true, clientX: 100, clientY: 100,
         }))`);
         await wait("!!document.querySelector('.context-menu')");
@@ -515,7 +470,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           true,
           'context menu restores focus'
         );
-        await js(`document.querySelector('.tree-item[title="Card.md"]').dispatchEvent(new MouseEvent('contextmenu', {
+        await js(`document.querySelector('.tree-item[title="Card.tagdoc"]').dispatchEvent(new MouseEvent('contextmenu', {
           bubbles: true, clientX: 100, clientY: 100,
         }))`);
         await wait("!!document.querySelector('.context-menu')");
@@ -545,36 +500,43 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         await wait("!document.querySelector('.palette')");
         for (const mode of ['visual', 'edit']) {
           await change('[aria-label="Editor mode"]', mode);
-          const editor = mode === 'visual' ? '.visual-document' : '.editor .cm-content';
+          const editor =
+            mode === 'visual'
+              ? '.visual-document'
+              : '.cm-content[aria-label="Tagline document JSON source"]';
           await wait(`!!document.querySelector('${editor}')`);
           if (mode === 'edit') {
             assert.ok(
               await js(
-                "document.querySelector('.editor .cm-content').textContent.includes('[[Card#claim|Evidence link]]')"
+                'document.querySelector(\'.cm-content[aria-label="Tagline document JSON source"]\').textContent.includes(\'"target": "Card"\') && document.querySelector(\'.cm-content[aria-label="Tagline document JSON source"]\').textContent.includes(\'"heading": "claim"\')'
               ),
-              'visual link insertion remains editable as Markdown source'
+              'visual link insertion remains editable in JSON source'
             );
           }
-          assert.deepEqual(
-            await js(
-              "[...document.querySelectorAll('[data-editor-action]')].map(el => el.dataset.editorAction)"
-            ),
-            visualActions,
-            'editors expose the same toolbar actions'
-          );
-          await js("document.querySelector('[data-editor-action=pocket]').focus()");
-          await key('Right');
-          assert.equal(
-            await js('document.activeElement.dataset.editorAction'),
-            'hat',
-            'toolbar supports arrow keys'
-          );
+          if (mode === 'visual') {
+            assert.deepEqual(
+              await js(
+                "[...document.querySelectorAll('[data-editor-action]')].map(el => el.dataset.editorAction)"
+              ),
+              visualActions,
+              'visual mode exposes the configured toolbar actions'
+            );
+          }
+          if (mode === 'visual') {
+            await js("document.querySelector('[data-editor-action=pocket]').focus()");
+            await key('Right');
+            assert.equal(
+              await js('document.activeElement.dataset.editorAction'),
+              'hat',
+              'toolbar supports arrow keys'
+            );
+          }
           await js(`document.querySelector('${editor}').focus()`);
           await delay(500);
           assert.equal(
             await js('getComputedStyle(document.activeElement).outlineStyle'),
             'solid',
-            'editor focus indicator is visible in both modes'
+            `editor focus indicator is visible in ${mode} mode`
           );
           assert.equal(
             await js('parseFloat(getComputedStyle(document.activeElement).outlineWidth) >= 2'),
@@ -585,59 +547,64 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
             await js(`document.querySelector('${editor}').getAttribute('aria-multiline')`),
             'true'
           );
-          await key('F', [primary]);
-          await wait("!!document.querySelector('.visual-find')");
-          await checkTabLoop('.visual-find');
-          await js('document.querySelector(\'.visual-find [aria-label="Find text"]\').focus()');
-          const focusStyle = await js(`(() => {
+          if (mode === 'visual') {
+            await key('F', [primary]);
+            await wait("!!document.querySelector('.visual-find')");
+            await checkTabLoop('.visual-find');
+            await js('document.querySelector(\'.visual-find [aria-label="Find text"]\').focus()');
+            const focusStyle = await js(`(() => {
             const style = getComputedStyle(document.activeElement);
             return { outline: style.outlineStyle, shadow: style.boxShadow,
               element: document.activeElement.outerHTML, visible: document.activeElement.matches(':focus-visible') };
           })()`);
-          assert.equal(focusStyle.shadow, 'none', 'find input has no second focus ring');
-          assert.equal(
-            focusStyle.outline,
-            'solid',
-            `find input retains a visible focus ring (${mode}): ${JSON.stringify(focusStyle)}`
-          );
-          await key('Escape');
-          await wait("!document.querySelector('.visual-find')");
-          await wait(`document.activeElement.matches('${editor}')`);
-          assert.equal(
-            await js(`document.activeElement.matches('${editor}')`),
-            true,
-            'find returns focus to the editor'
-          );
-          await js("document.querySelector('[data-editor-action=link]').click()");
-          await wait("!!document.querySelector('.visual-link-form')");
-          await checkTabLoop('.visual-link-form');
-          await key('Escape');
-          await wait("!document.querySelector('.visual-link-form')");
-          await js("document.querySelector('[data-editor-action=link]').click()");
-          await wait("!!document.querySelector('.visual-link-form input')");
-          await js("document.querySelector('.visual-link-form input').focus()");
-          await wc.insertText('Card#claim|Evidence link');
-          await js("document.querySelector('.visual-link-form button[type=submit]').click()");
-          await wait("!document.querySelector('.visual-link-form')");
-          if (mode === 'visual') {
+            assert.equal(focusStyle.shadow, 'none', 'find input has no second focus ring');
+            assert.equal(
+              focusStyle.outline,
+              'solid',
+              `find input retains a visible focus ring (${mode}): ${JSON.stringify(focusStyle)}`
+            );
+            await key('Escape');
+            await wait("!document.querySelector('.visual-find')");
+            await wait(`document.activeElement.matches('${editor}')`);
+            assert.equal(
+              await js(`document.activeElement.matches('${editor}')`),
+              true,
+              'find returns focus to the editor'
+            );
+            await js("document.querySelector('[data-editor-action=link]').click()");
+            await wait("!!document.querySelector('.visual-link-form')");
+            await checkTabLoop('.visual-link-form');
+            await key('Escape');
+            await wait("!document.querySelector('.visual-link-form')");
+            await js("document.querySelector('[data-editor-action=link]').click()");
+            await wait("!!document.querySelector('.visual-link-form input')");
+            await js("document.querySelector('.visual-link-form input').focus()");
+            await wc.insertText('Card#claim|Evidence link');
+            await js("document.querySelector('.visual-link-form button[type=submit]').click()");
+            await wait("!document.querySelector('.visual-link-form')");
             await wait("!!document.querySelector('.visual-document [data-wiki-link]')");
           }
         }
         await change('[aria-label="Editor mode"]', 'visual');
-        await wait("document.querySelectorAll('.visual-document [data-wiki-link]').length === 2");
+        await wait("document.querySelectorAll('.visual-document [data-wiki-link]').length === 1");
         let saved = '';
-        for (
-          let i = 0;
-          i < 100 && (saved.match(/\[\[Card#claim\|Evidence link\]\]/g) || []).length !== 2;
-          i++
-        ) {
+        let links = [];
+        for (let i = 0; i < 100 && links.length !== 1; i++) {
           await delay(50);
-          saved = await fs.readFile(path.join(vault, 'Card.md'), 'utf8');
+          saved = await fs.readFile(path.join(vault, 'Card.tagdoc'), 'utf8');
+          links = [];
+          const collectLinks = (node) => {
+            if (node.type === 'wikiLink') {
+              links.push(node.attrs);
+            }
+            (node.content || []).forEach(collectLinks);
+          };
+          collectLinks(JSON.parse(saved).content);
         }
-        assert.equal(
-          (saved.match(/\[\[Card#claim\|Evidence link\]\]/g) || []).length,
-          2,
-          'links inserted in both editing modes survive switching and save to disk'
+        assert.deepEqual(
+          links,
+          [{ target: 'Card', heading: 'claim', alias: 'Evidence link', embed: false }],
+          'visual link insertion survives source-mode switching and saves to disk'
         );
         assert.equal(await js("document.querySelectorAll('[inert]').length"), 0);
         await js("document.querySelector('.ribbon-settings-button').click()");

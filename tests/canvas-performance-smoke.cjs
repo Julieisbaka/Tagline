@@ -113,9 +113,9 @@ app.on('browser-window-created', (_event, win) => {
       // Nodes that scroll into the virtualized viewport must render once; anything beyond that is a re-parse.
       assert.ok(
         result.panParses <= result.panMounted,
-        `panning must not re-parse Markdown previews (${result.panParses} parses for ${result.panMounted} newly mounted nodes)`
+        `panning must not re-parse note previews (${result.panParses} parses for ${result.panMounted} newly mounted nodes)`
       );
-      assert.equal(result.dragParses, 0, 'dragging must not parse unchanged Markdown previews');
+      assert.equal(result.dragParses, 0, 'dragging must not parse unchanged note previews');
       await wait(
         "window.api.read('Large.canvas').then(text => JSON.parse(text).nodes[0].x === 48)"
       );

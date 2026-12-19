@@ -328,8 +328,7 @@
     "action": "summarizeCurrent",
     "scope": "app",
     "key": "",
-    "note": true,
-    "markdown": true
+    "note": true
   },
   {
     "id": "previous-tab",

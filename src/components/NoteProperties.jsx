@@ -387,9 +387,7 @@ export default function NoteProperties({
                       onSave={(next) => {
                         if (
                           Object.hasOwn(
-                            tagDocument
-                              ? parseTagDocument(getContent?.() ?? contentRef.current).metadata
-                              : readFrontmatter(getContent?.() ?? contentRef.current).data,
+                            parseTagDocument(getContent?.() ?? contentRef.current).metadata,
                             key
                           )
                         ) {

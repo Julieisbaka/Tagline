@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useI18n } from '../../lib/i18n/i18n.js';
-import { displayName, isCanvas, isFlow, isMarkdown } from '../../lib/vault/vault.js';
+import { displayName, isCanvas, isFlow, isMarkdown, isTagDocument } from '../../lib/vault/vault.js';
 import { NOTE_LINK_TYPE } from '../../lib/vault/noteDrag.js';
 import ContextMenu from '../dialogs/ContextMenu.jsx';
 import Icon from '../Icon.jsx';
@@ -37,7 +37,7 @@ export default function TabBar({
             draggedId.current = t.id;
             event.dataTransfer.effectAllowed = 'copyMove';
             event.dataTransfer.setData('text/plain', t.id);
-            if (t.kind === 'file' && isMarkdown(t.path)) {
+            if (t.kind === 'file' && (isMarkdown(t.path) || isTagDocument(t.path))) {
               event.dataTransfer.setData(NOTE_LINK_TYPE, t.path);
             }
             event.currentTarget.classList.add('dragging');

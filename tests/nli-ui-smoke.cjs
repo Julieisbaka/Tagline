@@ -15,6 +15,7 @@ const { app } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+const { tagdoc, heading, paragraph, text } = require('./helpers/tagdoc.cjs');
 
 (async () => {
   const root = process.env.TAGLINE_NLI_ROOT;
@@ -32,10 +33,22 @@ const assert = require('node:assert/strict');
     JSON.stringify({ version: require('../electron/vaultMigrations.cjs').migrations.length })
   );
   await fs.writeFile(
-    path.join(vault, 'Wage.md'),
-    '# Minimum wage aff\n\n**Smith 24**\n\n' +
-      '==The senator argued that raising the minimum wage would lift millions of families out of poverty.== ' +
-      'She dismissed claims that it would cost jobs.\n'
+    path.join(vault, 'Wage.tagdoc'),
+    tagdoc([
+      heading('Minimum wage aff'),
+      {
+        type: 'card',
+        content: [
+          heading('Minimum wage', 4),
+          paragraph([
+            text(
+              'The senator argued that raising the minimum wage would lift millions of families out of poverty. She dismissed claims that it would cost jobs.',
+              [{ type: 'highlight' }]
+            ),
+          ]),
+        ],
+      },
+    ])
   );
   await fs.writeFile(
     path.join(profile, 'config.json'),
@@ -49,7 +62,15 @@ const assert = require('node:assert/strict');
 
   app.on('browser-window-created', (_event, win) => {
     win.webContents.once('did-finish-load', async () => {
-      const js = (code) => win.webContents.executeJavaScript(code);
+      win.webContents.on('console-message', (event) => {
+        if (event.level === 'error') {
+          console.error('Renderer:', event.message);
+        }
+      });
+      const js = (code) =>
+        win.webContents.executeJavaScript(code).catch((error) => {
+          throw new Error(`${error.message}\nScript: ${code}`, { cause: error });
+        });
       const wait = (code, tries = 100) =>
         require('./helpers/wait.cjs').rendererWait(js, {
           timeout: tries * 100,
@@ -62,16 +83,31 @@ const assert = require('node:assert/strict');
         if (!item) throw new Error('Missing button: ' + ${JSON.stringify(text)});
         item.click();
       })()`);
+      const command = async (label) => {
+        const modifiers = [process.platform === 'darwin' ? 'meta' : 'control'];
+        win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'P', modifiers });
+        win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'P', modifiers });
+        await wait("!!document.querySelector('.palette')");
+        await js(`(() => {
+          const input = document.querySelector('.palette-input');
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '');
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        })()`);
+        await button('.palette-item span', label);
+      };
       try {
         await wait("!!document.querySelector('.onboarding-skip')");
         await js("document.querySelector('.onboarding-skip').click()");
+        await js(
+          "window.addEventListener('error', event => console.error(event.error?.stack || event.message))"
+        );
         await wait("document.querySelectorAll('.tree-item').length === 1");
-        await js(`document.querySelector('.tree-item[title="Wage.md"]').click()`);
+        await js(`document.querySelector('.tree-item[title="Wage.tagdoc"]').click()`);
         await wait("!!document.querySelector('.note-actions')");
         const before = await js('window.api.nliStatus()');
         assert.equal(before.ready, false, 'Model is not loaded automatically');
         assert.equal(before.busy, false);
-        await button('.note-actions button', 'Hypothesis');
+        await command('Test a hypothesis against this note (Political DEBATE)');
         await wait("!!document.querySelector('.hypothesis-dialog')");
         await wait("document.querySelector('.hypothesis-model')?.textContent.includes('not')");
         assert.equal(
@@ -120,7 +156,7 @@ const assert = require('node:assert/strict');
           assert.equal((await js('window.api.nliStatus()')).ready, false);
         }
         await button('.hypothesis-dialog button', 'Close');
-        await button('.note-actions button', 'Summarize');
+        await command('Summarize current note');
         await wait("!!document.querySelector('.summary-dialog')");
         await wait(
           "[...document.querySelectorAll('.summary-dialog button')].some(el => el.textContent.startsWith('Download and load') && !el.disabled)"
@@ -134,7 +170,7 @@ const assert = require('node:assert/strict');
         );
         app.exit(0);
       } catch (e) {
-        console.error('FAIL:', e);
+        console.error('FAIL:', e.stack || e);
         app.exit(1);
       }
     });

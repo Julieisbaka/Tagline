@@ -12,7 +12,22 @@ const http = require('node:http');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+const { tagdoc, heading, paragraph, text, wikiLink } = require('./helpers/tagdoc.cjs');
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const wikiLinks = (source) => {
+  const links = [];
+  const visit = (node) => {
+    if (!node || typeof node !== 'object') {
+      return;
+    }
+    if (node.type === 'wikiLink') {
+      links.push(node.attrs);
+    }
+    node.content?.forEach(visit);
+  };
+  visit(JSON.parse(source).content);
+  return links;
+};
 
 app.getAppPath = () => path.resolve(__dirname, '..');
 
@@ -38,10 +53,28 @@ app.getAppPath = () => path.resolve(__dirname, '..');
     JSON.stringify({ version: require('../electron/vaultMigrations.cjs').migrations.length })
   );
   await fs.mkdir(otherVault);
-  await fs.writeFile(path.join(otherVault, 'Other.md'), '# Other\n');
-  await fs.writeFile(path.join(vault, 'Alpha.md'), '# Alpha\n\n[[Beta]]\n');
-  await fs.writeFile(path.join(vault, 'Beta.md'), '# Beta\n\n==Evidence==\n');
-  await fs.writeFile(path.join(vault, 'Links.md'), '[[Beta#Beta|alias]]');
+  await fs.mkdir(path.join(otherVault, '.tagline'), { recursive: true });
+  await fs.writeFile(
+    path.join(otherVault, '.tagline', 'vault.json'),
+    JSON.stringify({ version: require('../electron/vaultMigrations.cjs').migrations.length })
+  );
+  await fs.writeFile(
+    path.join(otherVault, 'Other.tagdoc'),
+    tagdoc([heading('Other')], { title: 'Other' })
+  );
+  const alphaDocument = tagdoc([heading('Alpha'), paragraph([wikiLink('Beta')])], {
+    title: 'Alpha',
+  });
+  const betaDocument = tagdoc(
+    [heading('Beta'), paragraph([text('Evidence', [{ type: 'highlight' }])])],
+    { title: 'Beta' }
+  );
+  const linksDocument = tagdoc([
+    paragraph([wikiLink('Beta', { heading: 'Beta', alias: 'alias' })]),
+  ]);
+  await fs.writeFile(path.join(vault, 'Alpha.tagdoc'), alphaDocument);
+  await fs.writeFile(path.join(vault, 'Beta.tagdoc'), betaDocument);
+  await fs.writeFile(path.join(vault, 'Links.tagdoc'), linksDocument);
   await fs.writeFile(
     path.join(profile, 'config.json'),
     JSON.stringify({ lastVault: vault, modelAutoload: false })
@@ -157,7 +190,9 @@ app.getAppPath = () => path.resolve(__dirname, '..');
           `document.querySelector('.dialog input')?.getAttribute('value') === ${JSON.stringify(to)}`
         );
         await button('.dialog button', 'OK');
-        await wait(`!!document.querySelector('.tree-item[title=${JSON.stringify(to + '.md')}]')`);
+        await wait(
+          `!!document.querySelector('.tree-item[title=${JSON.stringify(to + '.tagdoc')}]')`
+        );
       };
       const renameToExisting = async (from, name) => {
         await js(
@@ -534,7 +569,7 @@ app.getAppPath = () => path.resolve(__dirname, '..');
         assert.equal(await js("document.querySelector('.timer select').value"), customPreset.id);
         assert.equal(await js("document.querySelector('.prep-time').textContent"), '2:15');
         await chooseTimerPreset('college');
-        await open('Alpha.md');
+        await open('Alpha.tagdoc');
         await wait('!!document.querySelector(\'[aria-label="Dismiss visual editor notice"]\')');
         await click('[aria-label="Dismiss visual editor notice"]');
         await wait("!document.querySelector('.editor-notice')");
@@ -700,7 +735,7 @@ app.getAppPath = () => path.resolve(__dirname, '..');
           'Reloading the application cleans up its native website view'
         );
         await wait(
-          "document.querySelector('.tab.active')?.getAttribute('title') === 'Alpha.md' && !!document.querySelector('.ProseMirror')"
+          "document.querySelector('.tab.active')?.getAttribute('title') === 'Alpha.tagdoc' && !!document.querySelector('.ProseMirror')"
         );
         await js(`window.open(${JSON.stringify(website)})`);
         await wait(
@@ -715,7 +750,7 @@ app.getAppPath = () => path.resolve(__dirname, '..');
         );
         await done();
         await wait("!!document.querySelector('.website-view')");
-        await open('Alpha.md');
+        await open('Alpha.tagdoc');
         await wait("!document.querySelector('.website-view')");
         await settings('integrations');
         await toggle('embedWebsites', false);
@@ -727,7 +762,7 @@ app.getAppPath = () => path.resolve(__dirname, '..');
         await settings('integrations');
         await toggle('embedWebsites', true);
         await done();
-        await open('Beta.md');
+        await open('Beta.tagdoc');
         await settings('files');
         assert.equal(
           await js('!!document.querySelector(\'[data-setting="showMarkdownExtension"]\')'),
@@ -736,59 +771,60 @@ app.getAppPath = () => path.resolve(__dirname, '..');
         await done();
         assert.equal(
           await js(
-            'document.querySelector(\'.tree-item[title="Alpha.md"] .tree-label\').textContent'
+            'document.querySelector(\'.tree-item[title="Alpha.tagdoc"] .tree-label\').textContent'
           ),
           'Alpha'
         );
         assert.equal(
-          await js('document.querySelector(\'.tab[title="Beta.md"] .tab-label\').textContent'),
+          await js('document.querySelector(\'.tab[title="Beta.tagdoc"] .tab-label\').textContent'),
           'Beta'
         );
         await settings('files');
         await toggle('autoRelink', false);
         await done();
-        await renameToExisting('Beta.md', 'Alpha');
-        assert.equal(
-          await fs.readFile(path.join(vault, 'Beta.md'), 'utf8'),
-          '# Beta\n\n==Evidence==\n'
+        await renameToExisting('Beta.tagdoc', 'Alpha');
+        assert.equal(await fs.readFile(path.join(vault, 'Beta.tagdoc'), 'utf8'), betaDocument);
+        assert.equal(await fs.readFile(path.join(vault, 'Alpha.tagdoc'), 'utf8'), alphaDocument);
+        await rename('Beta.tagdoc', 'Gamma');
+        assert.deepEqual(
+          wikiLinks(await fs.readFile(path.join(vault, 'Alpha.tagdoc'), 'utf8')).map(
+            ({ target }) => target
+          ),
+          ['Beta']
         );
-        assert.equal(
-          await fs.readFile(path.join(vault, 'Alpha.md'), 'utf8'),
-          '# Alpha\n\n[[Beta]]\n'
-        );
-        await rename('Beta.md', 'Gamma');
-        assert.equal(
-          await fs.readFile(path.join(vault, 'Alpha.md'), 'utf8'),
-          '# Alpha\n\n[[Beta]]\n'
-        );
-        assert.equal(
-          await fs.readFile(path.join(vault, 'Links.md'), 'utf8'),
-          '[[Beta#Beta|alias]]'
-        );
+        assert.deepEqual(wikiLinks(await fs.readFile(path.join(vault, 'Links.tagdoc'), 'utf8')), [
+          { target: 'Beta', heading: 'Beta', alias: 'alias', embed: false },
+        ]);
         await settings('files');
         await toggle('autoRelink', true);
         await done();
-        await rename('Gamma.md', 'Beta');
-        await rename('Beta.md', 'Gamma');
-        assert.match(await fs.readFile(path.join(vault, 'Alpha.md'), 'utf8'), /\[\[Gamma\]\]/);
-        assert.match(
-          await fs.readFile(path.join(vault, 'Links.md'), 'utf8'),
-          /\[\[Gamma#Beta\|alias\]\]/
+        await rename('Gamma.tagdoc', 'Beta');
+        await rename('Beta.tagdoc', 'Gamma');
+        assert.deepEqual(
+          wikiLinks(await fs.readFile(path.join(vault, 'Alpha.tagdoc'), 'utf8')).map(
+            ({ target }) => target
+          ),
+          ['Gamma']
         );
-        await wait("document.querySelector('.tab.active')?.getAttribute('title') === 'Gamma.md'");
+        assert.deepEqual(wikiLinks(await fs.readFile(path.join(vault, 'Links.tagdoc'), 'utf8')), [
+          { target: 'Gamma', heading: 'Beta', alias: 'alias', embed: false },
+        ]);
+        await wait(
+          "document.querySelector('.tab.active')?.getAttribute('title') === 'Gamma.tagdoc'"
+        );
 
         // Opt out of automatic tab cleanup, then remove and restore the active file externally.
         await settings('workspace');
         await toggle('closeMissingTabs', false);
         await done();
-        const gamma = await fs.readFile(path.join(vault, 'Gamma.md'), 'utf8');
-        await fs.unlink(path.join(vault, 'Gamma.md'));
+        const gamma = await fs.readFile(path.join(vault, 'Gamma.tagdoc'), 'utf8');
+        await fs.unlink(path.join(vault, 'Gamma.tagdoc'));
         await click('.sidebar-header button[title="Refresh"]');
         await wait(
           "document.querySelector('.empty-workspace')?.textContent.includes('no longer in the vault')"
         );
-        assert.equal(await js('!!document.querySelector(\'.tab[title="Gamma.md"]\')'), true);
-        await fs.writeFile(path.join(vault, 'Gamma.md'), gamma);
+        assert.equal(await js('!!document.querySelector(\'.tab[title="Gamma.tagdoc"]\')'), true);
+        await fs.writeFile(path.join(vault, 'Gamma.tagdoc'), gamma);
         await button('.empty-workspace button', 'Reload vault');
         await wait("document.querySelector('.note-title')?.value === 'Gamma'");
 
@@ -799,7 +835,7 @@ app.getAppPath = () => path.resolve(__dirname, '..');
         const savedWorkspace = await js(
           "Object.entries(localStorage).find(([key]) => key.startsWith('tabs:'))[1]"
         );
-        await click('.tab[title="Alpha.md"] .tab-close');
+        await click('.tab[title="Alpha.tagdoc"] .tab-close');
         await delay(150);
         assert.equal(
           await js("Object.entries(localStorage).find(([key]) => key.startsWith('tabs:'))[1]"),
@@ -815,8 +851,8 @@ app.getAppPath = () => path.resolve(__dirname, '..');
           `document.querySelector('.sidebar-footer')?.title === ${JSON.stringify(otherVault)}`
         );
         await wait("document.querySelectorAll('.tab').length === 0");
-        await wait('!!document.querySelector(\'.tree-item[title="Other.md"]\')');
-        await open('Other.md');
+        await wait('!!document.querySelector(\'.tree-item[title="Other.tagdoc"]\')');
+        await open('Other.tagdoc');
         assert.equal(
           await js(`localStorage.getItem(${JSON.stringify('tabs:' + otherVault)})`),
           null
@@ -824,7 +860,9 @@ app.getAppPath = () => path.resolve(__dirname, '..');
         await settings('workspace');
         await toggle('persistWorkspaceTabs', true);
         await done();
-        await wait("document.querySelector('.tab.active')?.getAttribute('title') === 'Other.md'");
+        await wait(
+          "document.querySelector('.tab.active')?.getAttribute('title') === 'Other.tagdoc'"
+        );
         await wait(`!!localStorage.getItem(${JSON.stringify('tabs:' + otherVault)})`);
         await settings('workspace');
         await toggle('persistWorkspaceTabs', false);
@@ -899,7 +937,7 @@ app.getAppPath = () => path.resolve(__dirname, '..');
         await wait("document.querySelectorAll('.tab').length === 2");
         assert.equal(
           await js("document.querySelector('.tab.active').getAttribute('title')"),
-          'Gamma.md'
+          'Gamma.tagdoc'
         );
         await settings('advanced');
         await js(`(() => {
@@ -927,21 +965,21 @@ app.getAppPath = () => path.resolve(__dirname, '..');
         await settings('workspace');
         await toggle('closeMissingTabs', true);
         await done();
-        await fs.unlink(path.join(vault, 'Gamma.md'));
+        await fs.unlink(path.join(vault, 'Gamma.tagdoc'));
         await click('.sidebar-header button[title="Refresh"]');
-        await wait('!document.querySelector(\'.tab[title="Gamma.md"]\')');
+        await wait('!document.querySelector(\'.tab[title="Gamma.tagdoc"]\')');
         await wait("document.querySelector('.note-title')?.value === 'Alpha'");
         // In-app deletion still closes tabs when automatic external cleanup is disabled.
         await settings('workspace');
         await toggle('closeMissingTabs', false);
         await done();
         await js(
-          "document.querySelector('.tree-item[title=\"Alpha.md\"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }))"
+          "document.querySelector('.tree-item[title=\"Alpha.tagdoc\"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }))"
         );
         await button('.context-menu button', 'Delete');
         await wait("!!document.querySelector('.confirm-dialog')");
         await button('.confirm-dialog button', 'Confirm');
-        await wait('!document.querySelector(\'.tab[title="Alpha.md"]\')');
+        await wait('!document.querySelector(\'.tab[title="Alpha.tagdoc"]\')');
         await settings('history');
         assert.equal(
           await js("!!document.querySelector('[data-setting=experimentalHistoryDeltas]')"),
@@ -950,10 +988,12 @@ app.getAppPath = () => path.resolve(__dirname, '..');
         );
         await done();
         await reload();
-        await js(`window.api.create('History.md', ${JSON.stringify('Evidence '.repeat(1000))})`);
+        await js(
+          `window.api.create('History.tagdoc', ${JSON.stringify(tagdoc([paragraph('Evidence '.repeat(1000))]))})`
+        );
         await click('.sidebar-header button[title="Refresh"]');
-        await wait('!!document.querySelector(\'.tree-item[title="History.md"]\')');
-        await open('History.md');
+        await wait('!!document.querySelector(\'.tree-item[title="History.tagdoc"]\')');
+        await open('History.tagdoc');
         const appendHistory = async (text) => {
           await wait("!!document.querySelector('.ProseMirror')");
           await js(`(() => {
@@ -968,20 +1008,22 @@ app.getAppPath = () => path.resolve(__dirname, '..');
           })()`);
           await wc.insertText(text);
           await wait(
-            `window.api.read('History.md').then(content => content.includes(${JSON.stringify(text)}))`
+            `window.api.read('History.tagdoc').then(content => content.includes(${JSON.stringify(text)}))`
           );
         };
         await appendHistory(' first-revision');
-        const previousHistoryContent = await js("window.api.read('History.md')");
+        const previousHistoryContent = await js("window.api.read('History.tagdoc')");
         await appendHistory(' second-revision');
-        const revisions = await js("window.api.listHistory('History.md')");
+        const revisions = await js("window.api.listHistory('History.tagdoc')");
         assert.ok(revisions[0].id.endsWith('.snapshot'), 'editor saves full snapshots');
         assert.equal(
-          await js(`window.api.readHistory('History.md', ${JSON.stringify(revisions[0].id)})`),
+          await js(`window.api.readHistory('History.tagdoc', ${JSON.stringify(revisions[0].id)})`),
           previousHistoryContent
         );
         await appendHistory(' third-revision');
-        assert.ok((await js("window.api.listHistory('History.md')"))[0].id.endsWith('.snapshot'));
+        assert.ok(
+          (await js("window.api.listHistory('History.tagdoc')"))[0].id.endsWith('.snapshot')
+        );
         await settings('editors');
         assert.deepEqual(
           await js(`Array.from(document.querySelectorAll('.editor-settings > details > summary'),
@@ -1202,7 +1244,7 @@ app.getAppPath = () => path.resolve(__dirname, '..');
         await js("document.querySelector('#accessibility-test-link').remove()");
         await reload();
         await wait("document.documentElement.classList.contains('large-click-targets')");
-        await open('History.md');
+        await open('History.tagdoc');
         await wait("document.querySelector('.ProseMirror')?.spellcheck === false");
         await settings('editors');
         assert.equal(await js("document.querySelector('[data-setting=sourceTabSize]').value"), '4');

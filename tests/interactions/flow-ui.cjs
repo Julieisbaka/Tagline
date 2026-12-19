@@ -21,8 +21,8 @@ module.exports = async function runScenario({
   await delay(200);
   assert.ok(Math.abs((await height()) - initialHeight) < 3, 'blank lines must not expand the row');
   assert.equal(
-    await js(`document.querySelector(${JSON.stringify(blankCell)}).value`),
-    '\n'.repeat(40)
+    await js(`JSON.stringify(document.querySelector(${JSON.stringify(blankCell)}).value)`),
+    JSON.stringify('\n'.repeat(40))
   );
   assert.equal(
     await js(`getComputedStyle(document.querySelector(${JSON.stringify(blankCell)})).outlineStyle`),

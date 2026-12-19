@@ -1,6 +1,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+const { tagdoc, heading } = require('./helpers/tagdoc.cjs');
+const keepDocument = tagdoc([heading('Test')]);
 
 if (!process.versions.electron) {
   const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'tagline-tabroom-smoke-'));
@@ -36,7 +38,7 @@ fs.writeFileSync(
   path.join(vault, '.tagline', 'vault.json'),
   JSON.stringify({ version: require('../electron/vaultMigrations.cjs').migrations.length })
 );
-fs.writeFileSync(path.join(vault, 'Keep.md'), '# Test');
+fs.writeFileSync(path.join(vault, 'Keep.tagdoc'), keepDocument);
 fs.writeFileSync(
   path.join(profile, 'config.json'),
   JSON.stringify({ lastVault: vault, modelAutoload: false })

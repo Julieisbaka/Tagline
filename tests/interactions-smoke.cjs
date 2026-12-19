@@ -11,6 +11,7 @@ const { app } = require('electron');
 const fs = require('node:fs/promises'),
   path = require('node:path');
 const assert = require('node:assert/strict');
+const { tagdoc, heading, paragraph, text, wikiLink } = require('./helpers/tagdoc.cjs');
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 (async () => {
@@ -63,7 +64,15 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           file: '',
           subpath: '#Alpha',
         },
-        { id: 'link', type: 'link', x: 600, y: 0, width: 250, height: 200, url: 'missing.md' },
+        {
+          id: 'link',
+          type: 'link',
+          x: 600,
+          y: 0,
+          width: 250,
+          height: 200,
+          url: 'https://example.invalid/missing',
+        },
       ],
       edges: [],
     })
@@ -73,14 +82,21 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     JSON.stringify({ version: 2, sheets: [{ name: 'Case', columns: ['1AC'], rows: [['']] }] })
   );
   await fs.writeFile(
-    path.join(vault, 'Drafts.md'),
-    '---\ntitle: Before\ncount: 2\n---\n\n# Body\n'
+    path.join(vault, 'Drafts.tagdoc'),
+    tagdoc([heading('Body')], { title: 'Before', count: 2 })
   );
   await fs.writeFile(
-    path.join(vault, 'Alpha.md'),
-    '# Alpha\n\n#### Claim\n\n==Evidence text.== [[Beta]]'
+    path.join(vault, 'Alpha.tagdoc'),
+    tagdoc([
+      heading('Alpha'),
+      heading('Claim', 4),
+      paragraph([text('Evidence text.', [{ type: 'highlight' }]), text(' '), wikiLink('Beta')]),
+    ])
   );
-  await fs.writeFile(path.join(vault, 'Beta.md'), '# Beta\n\n[[Alpha]]');
+  await fs.writeFile(
+    path.join(vault, 'Beta.tagdoc'),
+    tagdoc([heading('Beta'), paragraph([wikiLink('Alpha')])])
+  );
   await fs.writeFile(
     path.join(profile, 'config.json'),
     JSON.stringify({ lastVault: vault, modelAutoload: false })

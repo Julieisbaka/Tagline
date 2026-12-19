@@ -1,6 +1,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+const { tagdoc, heading } = require('./helpers/tagdoc.cjs');
+const keepDocument = tagdoc([heading('Local evidence')]);
 
 if (!process.versions.electron) {
   const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'tagline-opencaselist-'));
@@ -38,7 +40,7 @@ fs.writeFileSync(
   path.join(vault, '.tagline', 'vault.json'),
   JSON.stringify({ version: require('../electron/vaultMigrations.cjs').migrations.length })
 );
-fs.writeFileSync(path.join(vault, 'Keep.md'), '# Local evidence');
+fs.writeFileSync(path.join(vault, 'Keep.tagdoc'), keepDocument);
 if (first) {
   fs.writeFileSync(
     path.join(profile, 'config.json'),
@@ -427,7 +429,7 @@ app.on('browser-window-created', (_event, win) => {
         "!!document.querySelector('.opencaselist-dialog [role=status]') && document.querySelector('.opencaselist-dialog').textContent.includes('Saved disclosure:')"
       );
       assert.deepEqual(fs.readFileSync(path.join(vault, 'Disclosure.docx')), binary);
-      assert.equal(fs.readFileSync(path.join(vault, 'Keep.md'), 'utf8'), '# Local evidence');
+      assert.equal(fs.readFileSync(path.join(vault, 'Keep.tagdoc'), 'utf8'), keepDocument);
       const writes = () => apiRequests.filter((request) => request.method !== 'GET');
       await click('Delete round');
       await wait("!!document.querySelector('.opencaselist-write-unlock')");

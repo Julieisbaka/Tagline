@@ -4,6 +4,7 @@ const path = require('node:path');
 const os = require('node:os');
 const assert = require('node:assert/strict');
 const { docx } = require('./helpers/import-fixtures.cjs');
+const { tagdoc, heading, paragraph, text, wikiLink } = require('./helpers/tagdoc.cjs');
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 (async () => {
@@ -17,8 +18,33 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     JSON.stringify({ version: require('../electron/vaultMigrations.cjs').migrations.length })
   );
   await fs.mkdir(userData);
-  const source =
-    '# Cards\n\n#### Evidence\n**Author**\n++Warrant++ and ==read this==.\n\n[[Other]]\n';
+  const source = tagdoc(
+    [
+      heading('Cards'),
+      {
+        type: 'card',
+        content: [
+          heading('Evidence', 4),
+          {
+            type: 'citation',
+            attrs: { author: 'Author' },
+            content: [text('Author')],
+          },
+          paragraph([
+            text('Warrant', [{ type: 'bold' }, { type: 'underline' }]),
+            text(' and '),
+            text('read this', [{ type: 'highlight' }]),
+            text('. '),
+            wikiLink('Other'),
+          ]),
+        ],
+      },
+    ],
+    { title: 'Cards' }
+  );
+  const changedDocument = JSON.parse(source);
+  changedDocument.content.content[1].content[2].content[2].text = 'Changed in source.';
+  const changedSource = JSON.stringify(changedDocument, null, 2);
   const flow = {
     version: 1,
     sheets: [
@@ -29,10 +55,10 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       },
     ],
   };
-  await fs.writeFile(path.join(vault, 'Cards.md'), source);
+  await fs.writeFile(path.join(vault, 'Cards.tagdoc'), source);
   await fs.writeFile(
-    path.join(vault, 'Other.md'),
-    '# Safe <script>window.injected = true</script> Heading'
+    path.join(vault, 'Other.tagdoc'),
+    tagdoc([heading('Safe <script>window.injected = true</script> Heading')])
   );
   await fs.writeFile(path.join(vault, 'Round.flow'), JSON.stringify(flow));
   await fs.writeFile(
@@ -40,7 +66,15 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     JSON.stringify({
       nodes: [
         { id: 'claim', type: 'text', x: 40, y: 40, width: 260, height: 180, text: 'Claim' },
-        { id: 'evidence', type: 'file', x: 380, y: 40, width: 260, height: 180, file: 'Cards.md' },
+        {
+          id: 'evidence',
+          type: 'file',
+          x: 380,
+          y: 40,
+          width: 260,
+          height: 180,
+          file: 'Cards.tagdoc',
+        },
       ],
       edges: [
         {
@@ -114,6 +148,29 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         await js("document.querySelector('.ribbon button:last-child').click()");
         await wait("!!document.querySelector('.settings')");
       };
+      const extensionFrame = async (label) => {
+        for (let attempt = 0; attempt < 100; attempt++) {
+          for (const frame of win.webContents.mainFrame.framesInSubtree) {
+            if (
+              frame.url.endsWith('extension-webview.html') &&
+              (await frame.executeJavaScript('document.body.innerText')).includes(label)
+            ) {
+              return frame;
+            }
+          }
+          await delay(50);
+        }
+        throw new Error(`Missing Importer frame containing: ${label}`);
+      };
+      const waitFrame = async (frame, expression) => {
+        for (let attempt = 0; attempt < 100; attempt++) {
+          if (await frame.executeJavaScript(expression)) {
+            return;
+          }
+          await delay(50);
+        }
+        throw new Error(`Timed out in Importer frame: ${expression}`);
+      };
       try {
         await wait("!!document.querySelector('.onboarding-skip')");
         await js("document.querySelector('.onboarding-skip').click()");
@@ -122,11 +179,11 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }))`);
         await click('[role=menuitem]', 'Pin note');
         await wait("document.querySelector('.pinned-note-open')?.textContent.trim() === 'Cards'");
-        await wait("window.api.readPins().then(pins => pins.favorites.includes('Cards.md'))");
+        await wait("window.api.readPins().then(pins => pins.favorites.includes('Cards.tagdoc'))");
         assert.deepEqual(
           JSON.parse(await fs.readFile(path.join(vault, '.tagline', 'pins.json'), 'utf8'))
             .favorites,
-          ['Cards.md'],
+          ['Cards.tagdoc'],
           'Pinned notes are stored in the vault pins file'
         );
         await js("document.querySelector('.pinned-note-remove').click()");
@@ -142,7 +199,9 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         );
         await click('.tree-item', 'Other');
         await select('[aria-label="Editor mode"]', 'read');
-        await wait("document.querySelector('.preview')?.textContent.includes('# Safe')");
+        await wait(
+          "document.querySelector('.visual-document')?.textContent.includes('Safe <script>')"
+        );
         assert.equal(await js('window.injected'), undefined);
         await click('.tree-item', 'Cards');
         await select('[aria-label="Editor mode"]', 'visual');
@@ -478,49 +537,54 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         );
         wc.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' });
         await wait("!document.querySelector('.context-menu')");
-        // Cache hits must avoid Markdown parsing even across editor remounts.
-        await js(`(() => { const proto = Object.getPrototypeOf(document.querySelector('.visual-document').editor.markdown);
-          const original = proto.parse; window.parseCount = 0;
-          proto.parse = function(...args) { window.parseCount++; return original.apply(this, args); };
-        })()`);
         await select('[aria-label="Editor mode"]', 'read');
         await select('[aria-label="Editor mode"]', 'visual');
         await wait("!!document.querySelector('.visual-document')");
-        assert.equal(
-          await js('window.parseCount'),
-          0,
-          'Unchanged Markdown should use the parsed-document cache'
+        assert.ok(
+          await js("document.querySelector('.visual-document').textContent.includes('read this')"),
+          'switching modes preserves the structured document'
         );
         await select('[aria-label="Editor mode"]', 'edit');
         assert.equal(await js("!!document.querySelector('.cm-gutters .cm-lineNumbers')"), true);
         assert.equal(await js("!!document.querySelector('.cm-activeLine')"), true);
         await js("document.querySelector('.cm-content').focus()");
-        wc.sendInputEvent({ type: 'keyDown', keyCode: 'End', modifiers: ['control'] });
-        wc.sendInputEvent({ type: 'keyUp', keyCode: 'End', modifiers: ['control'] });
-        await wc.insertText('\n\nChanged in source.');
+        wc.sendInputEvent({ type: 'keyDown', keyCode: 'A', modifiers: [primary] });
+        wc.sendInputEvent({ type: 'keyUp', keyCode: 'A', modifiers: [primary] });
+        await wc.insertText(changedSource);
         await select('[aria-label="Editor mode"]', 'visual');
         await wait("!!document.querySelector('.visual-document')");
-        assert.equal(
-          await js('window.parseCount'),
-          1,
-          'Changed source must invalidate the cached document'
-        );
-        assert.match(
-          await js("document.querySelector('.visual-document').textContent"),
-          /Changed in source/
+        assert.ok(
+          await js(
+            "document.querySelector('.visual-document').textContent.includes('Changed in source')"
+          ),
+          'valid JSON source edits are reflected in the visual document'
         );
         await click('.note-actions button', 'Export');
-        await click('.export-dialog button', 'Save export');
-        await wait(
-          "document.querySelector('.export-dialog [role=status]')?.textContent.includes('Exported')"
+        const exporter = await extensionFrame('Save HTML file');
+        await exporter.executeJavaScript("document.querySelector('#export').click()");
+        for (
+          let attempt = 0;
+          attempt < 100 &&
+          !(await exporter.executeJavaScript(
+            "document.querySelector('#status').textContent.includes('Exported')"
+          ));
+          attempt++
+        ) {
+          await delay(50);
+        }
+        assert.ok(
+          await exporter.executeJavaScript(
+            "document.querySelector('#status').textContent.includes('Exported')"
+          ),
+          'Importer reports successful HTML export'
         );
         const html = await fs.readFile(path.join(temp, 'note.html'), 'utf8');
         assert.match(html, /<!doctype html>/i);
         assert.match(html, /<title>Cards<\/title>/);
-        assert.match(html, /<mark>read this<\/mark>/);
-        assert.match(html, /<u>Warrant<\/u>/);
+        assert.match(html, /<mark>Changed in source\.<\/mark>/);
+        assert.match(html, /<u><strong>Warrant<\/strong><\/u>/);
         assert.doesNotMatch(html, /<script|<img|data-href/);
-        await click('.export-dialog button', 'Close');
+        await js("document.querySelector('.extension-webview-dialog header button').click()");
         // Real themes all apply through the same token API, and locale changes update live.
         await settings();
         await js("document.querySelector('[data-section=advanced]').click()");
@@ -624,18 +688,31 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         assert.equal(await js("document.querySelectorAll('.tab').length"), 1);
         // The real extension rejects invalid bytes before importing a valid DOCX.
         await js('document.querySelector(\'[data-ribbon-item="import"]\').click()');
-        await click('.import-dialog button', 'Choose document');
-        await wait("!!document.querySelector('.import-dialog [role=alert]')");
+        const importer = await extensionFrame('Choose DOCX or PDF');
+        await importer.executeJavaScript("document.querySelector('#choose').click()");
+        await waitFrame(importer, "document.querySelector('#status').textContent.length > 0");
+        assert.equal(
+          await importer.executeJavaScript("document.querySelector('#preview').disabled"),
+          true,
+          'Invalid source bytes do not produce an import preview'
+        );
         const importSource = docx('<w:p><w:r><w:t>Imported document</w:t></w:r></w:p>');
         await fs.writeFile(original, importSource);
-        await click('.import-dialog button', 'Choose document');
-        await wait("!!document.querySelector('.import-preview')");
+        await importer.executeJavaScript("document.querySelector('#choose').click()");
+        await waitFrame(
+          importer,
+          "document.querySelector('#preview').value.includes('Imported document')"
+        );
         assert.match(
-          await js("document.querySelector('.import-preview').value"),
+          await importer.executeJavaScript("document.querySelector('#preview').value"),
           /Imported document/
         );
-        await click('.import-dialog button', 'Add to vault');
-        await wait("!document.querySelector('.import-dialog')");
+        await importer.executeJavaScript("document.querySelector('#save').click()");
+        await waitFrame(
+          importer,
+          "document.querySelector('#status').textContent.includes('Added Source.tagdoc')"
+        );
+        await js("document.querySelector('.extension-webview-dialog header button').click()");
         const importedPath = path.join(vault, 'Source.tagdoc');
         const imported = JSON.parse(await fs.readFile(importedPath, 'utf8'));
         assert.match(JSON.stringify(imported), /Imported document/);

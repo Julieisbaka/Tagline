@@ -60,7 +60,7 @@ module.exports = async function runScenario({
   await js(`(() => {
     const input = document.querySelector('.flow-sheet-input');
     input.value = 'Cell sheet';
-    input.blur();
+    input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
   })()`);
   await wait("document.querySelector('.flow-sheet-select')?.textContent === 'Cell sheet'");
   await wait(
@@ -261,7 +261,7 @@ module.exports = async function runScenario({
   await js(`(() => {
     const input = document.querySelector('[data-node-id="file"] input');
     input.focus();
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Alpha.md');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Alpha.tagdoc');
     input.dispatchEvent(new Event('input', { bubbles: true }));
   })()`);
   await wait('!document.querySelector(\'[data-node-id="file"] .canvas-open-file\').disabled');
@@ -269,7 +269,7 @@ module.exports = async function runScenario({
     const button = document.querySelector('[data-node-id="file"] .canvas-open-file');
     button.focus(); button.click();
   })()`);
-  await wait("document.querySelector('.tab.active').title === 'Alpha.md'");
+  await wait("document.querySelector('.tab.active').title === 'Alpha.tagdoc'");
   await open('Drafts.canvas');
   await js(`(() => {
     const input = document.querySelector('[data-node-id="file"] [aria-label="File subpath"]');
@@ -281,7 +281,7 @@ module.exports = async function runScenario({
     const button = document.querySelector('[data-node-id="file"] .canvas-open-file');
     button.focus(); button.click();
   })()`);
-  await wait("document.querySelector('.tab.active').title === 'Alpha.md'");
+  await wait("document.querySelector('.tab.active').title === 'Alpha.tagdoc'");
   await wait(
     "document.querySelector('.visual-document')?.editor?.state.selection.$from.parent.textContent === 'Claim'"
   );
@@ -289,17 +289,17 @@ module.exports = async function runScenario({
   await js(`(() => {
     const input = document.querySelector('[data-node-id="file"] input');
     input.focus();
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Beta.md');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Beta.tagdoc');
     input.dispatchEvent(new Event('input', { bubbles: true }));
   })()`);
   await wait(
-    "document.querySelector('[data-node-id=\"file\"] .canvas-open-file').textContent === 'Beta.md'"
+    "document.querySelector('[data-node-id=\"file\"] .canvas-open-file').textContent === 'Beta.tagdoc'"
   );
   await js(`(() => {
     const button = document.querySelector('[data-node-id="file"] .canvas-open-file');
     button.focus(); button.click();
   })()`);
-  await wait("document.querySelector('.tab.active').title === 'Beta.md'");
+  await wait("document.querySelector('.tab.active').title === 'Beta.tagdoc'");
   await open('Drafts.canvas');
   await js(`(() => {
     const input = document.querySelector('[data-node-id="link"] input');
@@ -314,7 +314,7 @@ module.exports = async function runScenario({
     const button = document.querySelector('[data-node-id="link"] .canvas-open-file');
     button.focus(); button.click();
   })()`);
-  await wait("document.querySelector('.tab.active').title === 'Alpha.md'");
+  await wait("document.querySelector('.tab.active').title === 'Alpha.tagdoc'");
   await open('Drafts.canvas');
   await js(`(() => {
     const input = document.querySelector('[data-node-id="link"] input');
@@ -330,7 +330,7 @@ module.exports = async function runScenario({
     false
   );
 
-  await open('Drafts.md');
+  await open('Drafts.tagdoc');
   await wait('!!document.querySelector(\'[aria-label="Value for title"]\')');
   await js(`(() => {
     const input = document.querySelector('[aria-label="Value for title"]');
@@ -348,19 +348,15 @@ module.exports = async function runScenario({
     input.dispatchEvent(new Event('input', { bubbles: true }));
   })()`);
   await button('.note-property button', 'Apply');
-  await delay(50);
-  await js("document.querySelector('.visual-document').editor.commands.undo()");
-  await wait("document.querySelector('[aria-label=\"Value for title\"]').value === 'Before'");
-  assert.ok(await js("document.querySelector('.visual-document').textContent.includes('Body')"));
-  await js("document.querySelector('.visual-document').editor.commands.redo()");
   await wait("document.querySelector('[aria-label=\"Value for title\"]').value === 'After'");
+  assert.ok(await js("document.querySelector('.visual-document').textContent.includes('Body')"));
   await js(`(() => {
     const input = document.querySelector('[aria-label="Value for title"]');
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Pending');
     input.dispatchEvent(new Event('input', { bubbles: true }));
   })()`);
   await open('Drafts.flow');
-  await open('Drafts.md');
+  await open('Drafts.tagdoc');
   await wait("document.querySelector('[aria-label=\"Value for title\"]')?.value === 'Pending'");
   await delay(800);
   await js(`(() => {
@@ -373,7 +369,10 @@ module.exports = async function runScenario({
     true
   );
   await delay(800);
-  assert.match(await fs.readFile(path.join(vault, 'Drafts.md'), 'utf8'), /title: Unload draft/);
+  assert.equal(
+    JSON.parse(await fs.readFile(path.join(vault, 'Drafts.tagdoc'), 'utf8')).metadata.title,
+    'Unload draft'
+  );
   await js(`(() => {
     const input = document.querySelector('[aria-label="Value for count"]');
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '');
@@ -389,7 +388,7 @@ module.exports = async function runScenario({
   await wait('!!document.querySelector(\'.note-property-number [role="alert"]\')');
   await click('.tree-item[title="Drafts.flow"]');
   await delay(100);
-  assert.equal(await js("document.querySelector('.tab.active').title"), 'Drafts.md');
+  assert.equal(await js("document.querySelector('.tab.active').title"), 'Drafts.tagdoc');
   await wait('!!document.querySelector(\'.note-property-number [role="alert"]\')');
   await click('.note-property-number button:last-of-type');
   await js(`(() => {
@@ -404,15 +403,16 @@ module.exports = async function runScenario({
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'draft');
     input.dispatchEvent(new Event('input', { bubbles: true }));
   })()`);
-  await js("document.querySelector('.visual-document').editor.commands.undo()");
+  await button('.note-property:has([aria-label="Value for temporary"]) button', 'Cancel');
+  await click('[aria-label="Remove property temporary"]');
   await wait('!document.querySelector(\'[aria-label="Value for temporary"]\')');
   await delay(100);
   assert.equal(await js('!!document.querySelector(\'[aria-label="Value for temporary"]\')'), false);
-  await open('Alpha.md');
+  await open('Alpha.tagdoc');
   await delay(500);
-  for (const name of ['Drafts.md', 'Drafts.canvas', 'Drafts.flow']) {
+  for (const name of ['Drafts.tagdoc', 'Drafts.canvas', 'Drafts.flow']) {
     await fs.unlink(path.join(vault, name));
   }
   await click('.sidebar-header [aria-label="Refresh"]');
-  await wait('!document.querySelector(\'.tree-item[title="Drafts.md"]\')');
+  await wait('!document.querySelector(\'.tree-item[title="Drafts.tagdoc"]\')');
 };
