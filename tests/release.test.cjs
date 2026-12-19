@@ -286,10 +286,13 @@ test('full test runner builds the renderer once and standalone smoke scripts pre
     assert.ok(['node', 'electron'].includes(suite.runtime), `${name} runtime`);
     assert.ok(fs.existsSync(path.join(__dirname, '..', suite.file)), `${name} file exists`);
   }
-  assert.equal(
-    Object.values(suites).filter((suite) => suite.build !== false).length,
-    21,
-    'all renderer-dependent smoke suites should prepare the build'
+  assert.deepEqual(
+    Object.entries(suites)
+      .filter(([, suite]) => suite.build === false)
+      .map(([name]) => name)
+      .sort(),
+    ['installation', 'mcp', 'nli', 'platform-build', 'semantic'],
+    'only suites that do not need the renderer build should opt out'
   );
 });
 

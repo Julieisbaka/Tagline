@@ -315,32 +315,59 @@ test('checkup never scans or annotates structured vault files', async () => {
   assert.equal(result['grid.flow'], files['grid.flow']);
 });
 
-test('checkup comments survive visual editing and can be refreshed afterward', async () => {
-  const { Editor } = await import('@tiptap/core');
+test('structured checkup comments survive document edits and can be refreshed afterward', async () => {
+  const { getSchema } = await import('@tiptap/core');
+  const { EditorState } = await import('@tiptap/pm/state');
+  const { Card, Citation } = await import('../src/lib/editor/debateNodes.js');
+  const { createTagDocument, parseTagDocument, serializeTagDocument } =
+    await import('../src/lib/editor/tagDocument.js');
   const { visualExtensions } = await import('../src/lib/editor/visualExtensions.js');
   const { scanCards, annotateEvidence } = await import('../src/lib/evidence/evidenceCheckup.js');
-  const editor = new Editor({
-    element: null,
-    extensions: visualExtensions(),
-    contentType: 'markdown',
-    content:
-      '#### Card\n<!-- Evidence checkup (citation): No citation. -->\n<!-- Evidence checkup (source): Mismatch. -->\n<!-- Evidence checkup (recut): Review fragment. -->\nText',
+  const document = createTagDocument({
+    type: 'doc',
+    content: [
+      {
+        type: 'card',
+        content: [
+          { type: 'heading', attrs: { level: 4 }, content: [{ type: 'text', text: 'Card' }] },
+          {
+            type: 'evidenceCheckupComment',
+            attrs: { category: 'citation', text: 'No citation.' },
+          },
+          { type: 'evidenceCheckupComment', attrs: { category: 'source', text: 'Mismatch.' } },
+          {
+            type: 'evidenceCheckupComment',
+            attrs: { category: 'recut', text: 'Review fragment.' },
+          },
+          { type: 'paragraph', content: [{ type: 'text', text: 'Text' }] },
+        ],
+      },
+    ],
   });
-  try {
-    const markdown = editor.getMarkdown();
-    assert.match(markdown, /<!-- Evidence checkup \(citation\): No citation\. -->/);
-    assert.match(markdown, /<!-- Evidence checkup \(source\): Mismatch\. -->/);
-    assert.match(markdown, /<!-- Evidence checkup \(recut\): Review fragment\. -->/);
-    const files = { 'a.md': markdown };
-    const cards = scanCards(files);
-    const result = annotateEvidence(files, cards, [], ['citation'], () => '');
-    assert.doesNotMatch(result['a.md'], /Evidence checkup \(citation\)/);
-    assert.match(result['a.md'], /Evidence checkup \(source\)/);
-    assert.match(result['a.md'], /Evidence checkup \(recut\)/);
-    assert.match(result['a.md'], /Text/);
-  } finally {
-    editor.destroy();
-  }
+  const schema = getSchema([...visualExtensions(), Card, Citation]);
+  const state = EditorState.create({ schema, doc: schema.nodeFromJSON(document.content) });
+  let textPosition;
+  state.doc.descendants((node, position) => {
+    if (node.isText && node.text === 'Text') {
+      textPosition = position + node.nodeSize;
+    }
+  });
+  assert.notEqual(textPosition, undefined);
+  const edited = state.apply(state.tr.insertText(' updated', textPosition));
+  const files = {
+    'a.tagdoc': serializeTagDocument({ ...document, content: edited.doc.toJSON() }),
+  };
+  const cards = scanCards(files);
+  const result = annotateEvidence(files, cards, [], ['citation'], () => '');
+  const updated = parseTagDocument(result['a.tagdoc']);
+  const contents = updated.content.content[0].content;
+  assert.deepEqual(
+    contents
+      .filter((node) => node.type === 'evidenceCheckupComment')
+      .map((node) => node.attrs.category),
+    ['source', 'recut']
+  );
+  assert.equal(contents.at(-1).content[0].text, 'Text updated');
 });
 
 test('normalizeCheckup clamps numeric settings and drops unknown fields', async () => {
