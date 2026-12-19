@@ -390,7 +390,9 @@ const dialogHtml = `<script>
         await wait(
           '(document.querySelector(".visual-document").textContent.match(/Before /g) || []).length === 3'
         );
-        await js('document.execCommand("insertText", false, "VISUAL ")');
+        await js(
+          `document.querySelector('.visual-document').editor.commands.insertContent('VISUAL ')`
+        );
         await wait(
           'document.querySelector(".visual-document").textContent.includes("Before VISUAL caret")'
         );
