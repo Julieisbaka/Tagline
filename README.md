@@ -2,12 +2,10 @@
 
 ![Tagline icon](build/icon.png)
 
-A local-first workspace for debate research, structured `.tagdoc` evidence, and `.flow`
-speech grids. Includes visual/source editing, citations, search, revision
-history, speech tools, and more.
+A local-first workspace for policy debate.
 
 Vaults are ordinary folders. The bundled **Importer** extension imports DOCX and text-based
-PDF files and exports HTML. Google Docs transfer is available as an integration.
+PDF files and exports HTML with more formats planned for the future. Google Docs transfer is available as an integration.
 
 ## Get Tagline
 
