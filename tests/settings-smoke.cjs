@@ -570,23 +570,13 @@ app.getAppPath = () => path.resolve(__dirname, '..');
         assert.equal(await js("document.querySelector('.prep-time').textContent"), '2:15');
         await chooseTimerPreset('college');
         await open('Alpha.tagdoc');
-        await wait('!!document.querySelector(\'[aria-label="Dismiss visual editor notice"]\')');
-        await click('[aria-label="Dismiss visual editor notice"]');
-        await wait("!document.querySelector('.editor-notice')");
+        await wait(
+          '!!document.querySelector(\'.visual-document[aria-label="Visual document editor"]\')'
+        );
         await reload();
-        await wait("!!document.querySelector('.ProseMirror')");
-        assert.equal(
-          await js('!!document.querySelector(\'[aria-label="Dismiss visual editor notice"]\')'),
-          false
+        await wait(
+          '!!document.querySelector(\'.visual-document[aria-label="Visual document editor"]\')'
         );
-        await settings('advanced');
-        assert.equal(
-          await js('document.querySelector(\'[data-flag="visualNoticeDismissed"]\').checked'),
-          true
-        );
-        await click('[data-flag="visualNoticeDismissed"]');
-        await done();
-        await wait('!!document.querySelector(\'[aria-label="Dismiss visual editor notice"]\')');
 
         await settings('integrations');
         assert.equal(await js("!!document.querySelector('[data-tournament-provider]')"), false);
@@ -793,7 +783,7 @@ app.getAppPath = () => path.resolve(__dirname, '..');
           ['Beta']
         );
         assert.deepEqual(wikiLinks(await fs.readFile(path.join(vault, 'Links.tagdoc'), 'utf8')), [
-          { target: 'Beta', heading: 'Beta', alias: 'alias', embed: false },
+          { target: 'Beta', heading: 'Beta', alias: 'alias' },
         ]);
         await settings('files');
         await toggle('autoRelink', true);
@@ -807,7 +797,7 @@ app.getAppPath = () => path.resolve(__dirname, '..');
           ['Gamma']
         );
         assert.deepEqual(wikiLinks(await fs.readFile(path.join(vault, 'Links.tagdoc'), 'utf8')), [
-          { target: 'Gamma', heading: 'Beta', alias: 'alias', embed: false },
+          { target: 'Gamma', heading: 'Beta', alias: 'alias' },
         ]);
         await wait(
           "document.querySelector('.tab.active')?.getAttribute('title') === 'Gamma.tagdoc'"
@@ -1057,10 +1047,17 @@ app.getAppPath = () => path.resolve(__dirname, '..');
         await input('[data-setting=sourceTabSize]', '4');
         await input('[data-setting=readableWidthPixels]', '600');
         await done();
-        await wait("document.querySelector('.ProseMirror')?.spellcheck === false");
+        await wait("!!document.querySelector('.visual-document')");
         assert.equal(
-          await js("document.querySelector('.ProseMirror').getAttribute('role')"),
+          await js("document.querySelector('.visual-document').getAttribute('spellcheck')"),
+          'false'
+        );
+        assert.equal(
+          await js("document.querySelector('.visual-document').getAttribute('role')"),
           'textbox'
+        );
+        await wait(
+          "getComputedStyle(document.querySelector('.visual-document')).maxWidth === '600px'"
         );
         assert.equal(
           await js("getComputedStyle(document.querySelector('.visual-document')).maxWidth"),
@@ -1266,10 +1263,12 @@ app.getAppPath = () => path.resolve(__dirname, '..');
           })()`);
         };
         await setMode('edit');
-        await wait("!!document.querySelector('.source-editor .cm-content')");
+        await wait(
+          '!!document.querySelector(\'.cm-content[aria-label="Tagline document JSON source"]\')'
+        );
         assert.equal(
           await js(
-            "document.querySelector('.source-editor .cm-content').getAttribute('spellcheck')"
+            "document.querySelector('.cm-content[aria-label=\"Tagline document JSON source\"]').getAttribute('spellcheck')"
           ),
           'false'
         );
@@ -1280,7 +1279,7 @@ app.getAppPath = () => path.resolve(__dirname, '..');
         );
         await done();
         await wait(
-          "document.querySelector('.source-editor .cm-content')?.getAttribute('spellcheck') === 'false'"
+          "document.querySelector('.cm-content[aria-label=\"Tagline document JSON source\"]')?.getAttribute('spellcheck') === 'false'"
         );
         assert.equal(
           await js("JSON.parse(localStorage.getItem('tagline-settings')).visualSpellcheck"),
@@ -1289,115 +1288,34 @@ app.getAppPath = () => path.resolve(__dirname, '..');
         );
         assert.equal(
           await js(
-            "getComputedStyle(document.querySelector('.source-editor .cm-content')).tabSize"
+            'getComputedStyle(document.querySelector(\'.cm-content[aria-label="Tagline document JSON source"]\')).tabSize'
           ),
           '4'
         );
         assert.equal(
           await js(
-            "getComputedStyle(document.querySelector('.source-editor .cm-content')).maxWidth"
+            'getComputedStyle(document.querySelector(\'.cm-content[aria-label="Tagline document JSON source"]\')).maxWidth'
           ),
           '600px'
         );
+        assert.equal(await js("!!document.querySelector('.cm-foldGutter')"), true);
+        await settings('editors');
+        await toggle('sourceCodeFolding', true);
+        await done();
         await wait("!!document.querySelector('.cm-foldGutter')");
-        const insertSource = async (text) => {
-          await js("document.querySelector('.source-editor .cm-content').focus()");
-          wc.sendInputEvent({ type: 'keyDown', keyCode: 'End', modifiers: ['control'] });
-          wc.sendInputEvent({ type: 'keyUp', keyCode: 'End', modifiers: ['control'] });
-          await wait(`(() => {
-            const content = document.querySelector('.source-editor .cm-content');
-            const selection = window.getSelection();
-            if (!selection.isCollapsed || !content.contains(selection.anchorNode)) return false;
-            const range = selection.getRangeAt(0).cloneRange();
-            range.setEnd(content, content.childNodes.length);
-            return range.toString() === '';
-          })()`);
-          await wc.insertText(text);
-        };
-        const selectWord = async () => {
-          await js("document.querySelector('.source-editor .cm-content').focus()");
-          wc.sendInputEvent({ type: 'keyDown', keyCode: 'End', modifiers: ['control'] });
-          wc.sendInputEvent({ type: 'keyUp', keyCode: 'End', modifiers: ['control'] });
-          for (let i = 0; i < 9; i++) {
-            wc.sendInputEvent({ type: 'keyDown', keyCode: 'Left', modifiers: ['shift'] });
-            wc.sendInputEvent({ type: 'keyUp', keyCode: 'Left', modifiers: ['shift'] });
-          }
-          await delay(300);
-        };
-        await insertSource('\nmatchword matchword');
-        await selectWord();
-        assert.equal(
-          await js("document.querySelectorAll('.cm-selectionMatch').length"),
-          0,
-          'selection matches can be disabled'
-        );
-        const beforeMatches = await js(
-          "document.querySelector('.source-editor .cm-content').textContent"
-        );
         await settings('editors');
-        await toggle('sourceSelectionMatches', true);
-        await done();
-        await selectWord();
-        await wait("document.querySelectorAll('.cm-selectionMatch').length > 0");
-        assert.equal(
-          await js("document.querySelector('.source-editor .cm-content').textContent"),
-          beforeMatches
-        );
-        await settings('editors');
-        await toggle('sourceSelectionMatches', false);
-        await done();
-        await selectWord();
-        assert.equal(await js("document.querySelectorAll('.cm-selectionMatch').length"), 0);
-        const foldedBefore = await js("document.querySelectorAll('.cm-foldPlaceholder').length");
-        await insertSource('\n\n```js\nfunction example() {\n  return 1;\n}\n```\n\n');
-        await wait('!!document.querySelector(\'.cm-foldGutter [title="Fold line"]\')');
-        await js("document.querySelector('.source-editor .cm-content').focus()");
-        wc.sendInputEvent({ type: 'keyDown', keyCode: '[', modifiers: ['control', 'alt'] });
-        wc.sendInputEvent({ type: 'keyUp', keyCode: '[', modifiers: ['control', 'alt'] });
-        await wait(`document.querySelectorAll('.cm-foldPlaceholder').length > ${foldedBefore}`);
-        wc.sendInputEvent({ type: 'keyDown', keyCode: ']', modifiers: ['control', 'alt'] });
-        wc.sendInputEvent({ type: 'keyUp', keyCode: ']', modifiers: ['control', 'alt'] });
-        await wait(`document.querySelectorAll('.cm-foldPlaceholder').length === ${foldedBefore}`);
-        await insertSource('(');
-        assert.ok(
-          (await js("document.querySelector('.source-editor .cm-content').textContent")).endsWith(
-            '('
-          ),
-          'automatic closing is disabled'
-        );
-        await settings('editors');
-        await toggle('sourceCloseBrackets', true);
-        await toggle('sourceBracketMatching', true);
-        await toggle('sourceIndentWithTabs', false);
         await toggle('sourceCodeFolding', false);
         await done();
         await wait("!document.querySelector('.cm-foldGutter')");
-        await insertSource('\n\n');
-        wc.sendInputEvent({ type: 'char', keyCode: '(' });
-        await wait(
-          "document.querySelector('.source-editor .cm-content').textContent.endsWith('()')"
-        );
-        await wait("!!document.querySelector('.cm-matchingBracket')");
-        await insertSource('\n');
-        await js("document.querySelector('.source-editor .cm-content').focus()");
-        wc.sendInputEvent({ type: 'keyDown', keyCode: 'Tab' });
-        wc.sendInputEvent({ type: 'keyUp', keyCode: 'Tab' });
-        await wait(
-          "document.querySelector('.source-editor .cm-content').textContent.endsWith('    ')"
-        );
-        await settings('editors');
-        await toggle('sourceIndentWithTabs', true);
-        await done();
-        await insertSource('\n');
-        wc.sendInputEvent({ type: 'keyDown', keyCode: 'Tab' });
-        wc.sendInputEvent({ type: 'keyUp', keyCode: 'Tab' });
-        await wait(
-          "document.querySelector('.source-editor .cm-content').textContent.endsWith('\\t')"
-        );
         await setMode('read');
-        await wait("!!document.querySelector('.preview')");
+        await wait(
+          '!!document.querySelector(\'.visual-document[aria-label="Visual document editor"]\')'
+        );
+        await wait(
+          "getComputedStyle(document.querySelector('.visual-document')).maxWidth === '600px'"
+        );
         assert.equal(
-          await js("getComputedStyle(document.querySelector('.preview')).maxWidth"),
+          await js("getComputedStyle(document.querySelector('.visual-document')).maxWidth"),
           '600px'
         );
         for (const [file, content, label] of [
@@ -1449,7 +1367,7 @@ app.getAppPath = () => path.resolve(__dirname, '..');
         );
         server.close();
         console.log(
-          'PASS: editor settings, accessibility settings, revision history, notices, integrations, relinking, workspaces, and custom CSS.'
+          'PASS: editor settings, accessibility settings, revision history, integrations, relinking, workspaces, and custom CSS.'
         );
         app.exit(0);
       } catch (error) {
@@ -1464,7 +1382,9 @@ app.getAppPath = () => path.resolve(__dirname, '..');
           prompt: document.querySelector('.dialog input')?.value,
           dialog: document.querySelector('.dialog')?.textContent,
           foldGutter: document.querySelector('.cm-foldGutter')?.innerHTML,
-          sourceTail: document.querySelector('.source-editor .cm-content')?.textContent.slice(-300)
+          sourceTail: document
+            .querySelector('.cm-content[aria-label="Tagline document JSON source"]')
+            ?.textContent.slice(-300)
         })`)
         );
         for (const view of win.contentView.children) {

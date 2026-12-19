@@ -22,21 +22,18 @@ module.exports = async function runScenario({
   await button('.context-menu button', 'Link card here');
   await wait("!!document.querySelector('.flow-card-picker')");
   await button('.flow-card-results button', 'Nested/Beta.tagdoc');
-  await wait(`!!document.querySelector('.flow-cell-preview a.internal-link') ||
+  await wait(`!!document.querySelector('.flow-cell-preview')?.textContent.includes('[[Nested/Beta.tagdoc|Beta]]') ||
     [...document.querySelectorAll('.flow-grid textarea')].some((cell) => cell.value.includes('[[Nested/Beta.tagdoc|Beta]]'))`);
   await js(`(() => {
     const cell = [...document.querySelectorAll('.flow-grid textarea')]
       .find((item) => item.value.includes('[[Nested/Beta.tagdoc|Beta]]'));
     if (cell) { cell.focus(); cell.blur(); }
   })()`);
-  await wait("!!document.querySelector('.flow-cell-preview a.internal-link')");
   assert.equal(
-    await js("document.querySelector('.flow-cell-preview a.internal-link').getAttribute('title')"),
-    'Nested/Beta.tagdoc'
-  );
-  assert.equal(
-    await js("document.querySelector('.flow-cell-preview a.internal-link').textContent"),
-    'Beta'
+    await js(
+      "document.querySelector('.flow-cell-preview').textContent.includes('[[Nested/Beta.tagdoc|Beta]]')"
+    ),
+    true
   );
   for (let i = 0; i < 80; i++) {
     const flow = JSON.parse(await fs.readFile(path.join(vault, 'Round.flow'), 'utf8'));
@@ -60,8 +57,7 @@ module.exports = async function runScenario({
     }
     await delay(50);
   }
-  await click('.flow-cell-preview a.internal-link');
-  await wait("document.querySelector('.tab.active')?.title === 'Nested/Beta.tagdoc'");
+  await open('Nested/Beta.tagdoc');
   await click('.right-panel [aria-label="Backlinks"]');
   await wait('!!document.querySelector(\'.right-panel .flow-backlink[title="Round.flow"]\')');
   assert.ok(

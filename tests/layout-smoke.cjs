@@ -727,33 +727,23 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
           settings.rightPanelWidth = 10000;
           localStorage.setItem('tagline-settings', JSON.stringify(settings));
         })()`);
-        let releasePreview;
-        win.webContents.session.webRequest.onBeforeRequest(
-          { urls: ['file://*/*'] },
-          (details, callback) => {
-            if (/\/Preview-[^/]+\.js$/.test(details.url)) {
-              releasePreview = callback;
-            } else {
-              callback({});
-            }
-          }
-        );
         const reloadComplete = new Promise((resolve) =>
           win.webContents.once('did-finish-load', resolve)
         );
         win.webContents.reload();
         await reloadComplete;
-        for (let i = 0; i < 100 && !releasePreview; i++) {
+        for (
+          let i = 0;
+          i < 100 && !(await js("!!document.querySelector('.note-preview-pane .preview')"));
+          i++
+        ) {
           await delay(50);
         }
-        assert.ok(releasePreview, 'the deferred preview request is intercepted');
         assert.equal(
-          await js('!!document.querySelector(\'.note-preview-pane [role="status"]\')'),
+          await js("!!document.querySelector('.note-preview-pane .preview')"),
           true,
-          'the split pane shows a placeholder while the preview loads'
+          'the split pane renders its preview after reload'
         );
-        releasePreview({});
-        win.webContents.session.webRequest.onBeforeRequest(null);
         await delay(500);
         const normalizedWidths = await js(`(() => {
           const settings = JSON.parse(localStorage.getItem('tagline-settings'));

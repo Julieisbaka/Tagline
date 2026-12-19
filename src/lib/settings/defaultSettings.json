@@ -81,8 +81,7 @@
   "fileManagerItems": ["newNote", "newFlow", "newCanvas", "newFolder", "refresh"],
   "statusBarItems": ["section", "cards", "words", "highlighted", "estimate", "readability", "mode"],
   "internalFlags": {
-    "hasSeenOnboarding": false,
-    "visualNoticeDismissed": false
+    "hasSeenOnboarding": false
   },
   "safeMode": false,
   "disabledExtensions": false,

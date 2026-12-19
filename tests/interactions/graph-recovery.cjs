@@ -227,12 +227,6 @@ module.exports = async function runScenario({
     ),
     true
   );
-  assert.equal(
-    await js(
-      "JSON.parse(localStorage.getItem('tagline-settings')).internalFlags.visualNoticeDismissed"
-    ),
-    false
-  );
   await button('.settings-footer button', 'Done');
   await delay(1200);
   await new Promise((resolve) => {

@@ -23,7 +23,12 @@ function load(onSavedLanguage) {
       ...DEFAULTS,
       ...parsed,
       language: initialLanguage(parsed?.language, window.api.systemLanguages),
-      internalFlags: { ...DEFAULTS.internalFlags, ...parsed?.internalFlags },
+      internalFlags: Object.fromEntries(
+        Object.keys(DEFAULTS.internalFlags).map((flag) => [
+          flag,
+          parsed?.internalFlags?.[flag] ?? DEFAULTS.internalFlags[flag],
+        ])
+      ),
     };
   } catch {
     onSavedLanguage?.(undefined);

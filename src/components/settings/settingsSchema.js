@@ -174,7 +174,6 @@ export const SETTING_META = Object.freeze(
 );
 
 export const INTERNAL_FLAG_LABELS = Object.freeze({
-  visualNoticeDismissed: 'Visual editor notice dismissed',
   hasSeenOnboarding: 'Has seen onboarding',
 });
 

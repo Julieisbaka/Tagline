@@ -288,28 +288,24 @@ export default function SettingsPanels({
         <SettingsGroup title={t('Internal flags')}>
           <section className='internal-flags'>
             <p>{t('These flags record workspace state and dismissed notices.')}</p>
-            {Object.keys({ ...DEFAULTS.internalFlags, ...(settings.internalFlags || {}) }).map(
-              (flag) => {
-                return (
-                  <label className='setting-row' key={flag}>
-                    <span>{t(INTERNAL_FLAG_LABELS[flag] || flag)}</span>
-                    <input
-                      type='checkbox'
-                      data-flag={flag}
-                      checked={!!settings.internalFlags?.[flag]}
-                      onChange={(e) =>
-                        update({
-                          internalFlags: {
-                            ...settings.internalFlags,
-                            [flag]: e.target.checked,
-                          },
-                        })
-                      }
-                    />
-                  </label>
-                );
-              }
-            )}
+            {Object.keys(DEFAULTS.internalFlags).map((flag) => (
+              <label className='setting-row' key={flag}>
+                <span>{t(INTERNAL_FLAG_LABELS[flag] || flag)}</span>
+                <input
+                  type='checkbox'
+                  data-flag={flag}
+                  checked={!!settings.internalFlags?.[flag]}
+                  onChange={(e) =>
+                    update({
+                      internalFlags: {
+                        ...settings.internalFlags,
+                        [flag]: e.target.checked,
+                      },
+                    })
+                  }
+                />
+              </label>
+            ))}
             <button
               onClick={() => {
                 update({

@@ -238,6 +238,20 @@ export default function TagDocumentView({
   );
   const editorRef = useRef(null);
   editorRef.current = editor;
+  useEffect(() => {
+    if (!editor) {
+      return;
+    }
+    editor.setOptions({
+      editorProps: {
+        ...editor.options.editorProps,
+        attributes: {
+          ...editor.options.editorProps.attributes,
+          spellcheck: String(settings.visualSpellcheck),
+        },
+      },
+    });
+  }, [editor, settings.visualSpellcheck]);
   const documentValid = !!parsed.document;
   useEffect(() => {
     if (!editor || mode !== 'visual' || !documentValid) {
@@ -615,7 +629,7 @@ export default function TagDocumentView({
         )}
       </div>
       <div
-        className={`note-body${split ? ' split-view' : ''}`}
+        className={`note-body${settings.readableWidth ? ' readable' : ''}${split ? ' split-view' : ''}`}
         style={split ? { '--note-split': `${splitPosition}%` } : undefined}
       >
         <div className='note-edit-pane'>
