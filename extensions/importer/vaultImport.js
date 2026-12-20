@@ -1,5 +1,5 @@
 import { parsePins, serializePins } from '../../electron/pinsFile.cjs';
-import { migrateMarkdown } from './documentMigration.js';
+import { importMarkdown } from './documentImport.js';
 import { parseTagDocument, serializeTagDocument } from '../../src/lib/editor/tagDocument.js';
 import { dirName, resolveLink, rewriteLinks } from '../../src/lib/vault/vault.js';
 import { parseCanvas } from '../../electron/canvas.mjs';
@@ -42,7 +42,7 @@ function relativeTo(directory, file) {
   return [...from.map(() => '..'), ...to].join('/');
 }
 
-export async function convertMarkdownVault(snapshot) {
+export async function importMarkdownVault(snapshot) {
   const inputs = new Map(snapshot.files.map((file) => [file.path, file.base64]));
   const outputs = new Map(inputs);
   const write = (file, value) => outputs.set(file, encode(encoder.encode(value)));
@@ -85,7 +85,7 @@ export async function convertMarkdownVault(snapshot) {
       if (encode(encoder.encode(sourceText)) !== inputs.get(source)) {
         throw new Error('Source encoding cannot be preserved.');
       }
-      result = migrateMarkdown(sourceText);
+      result = importMarkdown(sourceText);
     } catch (error) {
       Object.assign(entry, { status: 'skipped', reason: error.message });
       continue;

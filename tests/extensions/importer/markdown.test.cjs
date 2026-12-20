@@ -1,14 +1,14 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
-test('Markdown conversion preserves formatting and properties without guessing citations', async () => {
-  const { migrateMarkdown } = await import('../extensions/importer/documentMigration.js');
+test('Markdown import preserves formatting and properties without guessing citations', async () => {
+  const { importMarkdown } = await import('../../../extensions/importer/documentImport.js');
   const { serializeTagDocument, parseTagDocument } =
-    await import('../src/lib/editor/tagDocument.js');
+    await import('../../../src/lib/editor/tagDocument.js');
   const source =
     '---\ntags: [policy, neg]\nauthor: Smith\nscore: 0.1\n---\n' +
     '<!-- card:start -->\n\n#### Claim\n\n**Smith 2024**\n\nEvidence\n\n<!-- card:end -->\n';
-  const { document, warnings } = migrateMarkdown(source);
+  const { document, warnings } = importMarkdown(source);
   assert.deepEqual(document.metadata, { tags: ['policy', 'neg'], author: 'Smith', score: 0.1 });
   const [card] = document.content.content;
   assert.equal(card.type, 'card');
@@ -20,11 +20,11 @@ test('Markdown conversion preserves formatting and properties without guessing c
 });
 
 test('unmarked and malformed card boundaries remain unchanged with warnings', async () => {
-  const { migrateMarkdown } = await import('../extensions/importer/documentMigration.js');
-  const unmarked = migrateMarkdown('#### Possible claim\n\nText');
+  const { importMarkdown } = await import('../../../extensions/importer/documentImport.js');
+  const unmarked = importMarkdown('#### Possible claim\n\nText');
   assert.equal(unmarked.document.content.content[0].type, 'heading');
   assert.match(unmarked.warnings[0], /may be a card/);
-  const nested = migrateMarkdown(
+  const nested = importMarkdown(
     '<!-- card:start -->\n\n<!-- card:start -->\n\nText\n\n<!-- card:end -->\n\n<!-- card:end -->'
   );
   assert.deepEqual(
@@ -32,13 +32,13 @@ test('unmarked and malformed card boundaries remain unchanged with warnings', as
     ['cardMarker', 'cardMarker', 'paragraph', 'cardMarker', 'cardMarker']
   );
   assert.match(nested.warnings[0], /Ambiguous/);
-  const empty = migrateMarkdown('<!-- card:start -->\n\n<!-- card:end -->');
+  const empty = importMarkdown('<!-- card:start -->\n\n<!-- card:end -->');
   assert.equal(empty.document.content.content[0].type, 'cardMarker');
   assert.match(empty.warnings[0], /empty/);
 });
 
 test('conversion rejects Markdown and YAML that cannot be preserved safely', async () => {
-  const { migrateMarkdown } = await import('../extensions/importer/documentMigration.js');
+  const { importMarkdown } = await import('../../../extensions/importer/documentImport.js');
   for (const source of [
     '![Diagram](image.png)',
     '[Label][source]\n\n[source]: https://example.com',
@@ -50,28 +50,28 @@ test('conversion rejects Markdown and YAML that cannot be preserved safely', asy
     '---\nscore: 1e-9999\n---\nText',
     '---\ntitle: [unterminated\n---\nText',
   ]) {
-    assert.throws(() => migrateMarkdown(source), /manual migration|required|frontmatter/i, source);
+    assert.throws(() => importMarkdown(source), /manual review|required|frontmatter/i, source);
   }
 });
 
 test('empty Markdown becomes a valid empty Tiptap document', async () => {
-  const { migrateMarkdown } = await import('../extensions/importer/documentMigration.js');
-  assert.deepEqual(migrateMarkdown('').document.content, {
+  const { importMarkdown } = await import('../../../extensions/importer/documentImport.js');
+  assert.deepEqual(importMarkdown('').document.content, {
     type: 'doc',
     content: [{ type: 'paragraph' }],
   });
 });
 
 test('Importer preserves custom links, underline, and evidence-review annotations', async () => {
-  const { migrateMarkdown } = await import('../extensions/importer/documentMigration.js');
-  const [link] = migrateMarkdown('[[Note#Heading|Alias]]').document.content.content;
+  const { importMarkdown } = await import('../../../extensions/importer/documentImport.js');
+  const [link] = importMarkdown('[[Note#Heading|Alias]]').document.content.content;
   assert.deepEqual(link.content[0], {
     type: 'wikiLink',
     attrs: { target: 'Note', heading: 'Heading', alias: 'Alias', embed: false },
   });
-  const [paragraph] = migrateMarkdown('++underline++').document.content.content;
+  const [paragraph] = importMarkdown('++underline++').document.content.content;
   assert.deepEqual(paragraph.content[0].marks, [{ type: 'underline' }]);
-  const [comment] = migrateMarkdown('<!-- Evidence checkup (link): review -->').document.content
+  const [comment] = importMarkdown('<!-- Evidence checkup (link): review -->').document.content
     .content;
   assert.deepEqual(comment, {
     type: 'evidenceCheckupComment',

@@ -1,13 +1,13 @@
 ---
-title: "TagDoc format"
-description: "The Tagline document envelope, Tiptap schema, and interoperability requirements."
+title: 'TagDoc format'
+description: 'The TagDoc document envelope, schema, and interoperability requirements.'
 ---
 
 TagDoc (`.tagdoc`) is a JSON document format for notes and evidence. Its content is a
 [Tiptap document](https://tiptap.dev/docs/editor/core-concepts/introduction), based on
-ProseMirror's tree of nodes and marks. Tagline uses a specific
-[Tiptap schema](https://tiptap.dev/docs/editor/core-concepts/schema); arbitrary Tiptap
-extensions, HTML elements, or attributes are not automatically valid TagDoc.
+ProseMirror's tree of nodes and marks. TagDoc defines the supported node and mark
+types; arbitrary Tiptap extensions, HTML elements, or attributes are not automatically
+valid TagDoc.
 
 ## Envelope and example {#envelope}
 
@@ -22,18 +22,39 @@ extensions, HTML elements, or attributes are not automatically valid TagDoc.
       {
         "type": "card",
         "content": [
-          { "type": "heading", "attrs": { "level": 4 }, "content": [{ "type": "text", "text": "Grid resilience" }] },
+          {
+            "type": "heading",
+            "attrs": { "level": 4 },
+            "content": [{ "type": "text", "text": "Grid resilience" }]
+          },
           {
             "type": "citation",
-            "attrs": { "author": "Smith", "year": "2024", "title": "Energy study", "url": "https://example.com/study" },
+            "attrs": {
+              "author": "Smith",
+              "year": "2024",
+              "title": "Energy study",
+              "url": "https://example.com/study"
+            },
             "content": [{ "type": "text", "text": "Smith 2024, Energy study" }]
           },
           {
             "type": "paragraph",
             "content": [
-              { "type": "text", "text": "Distributed generation improves reliability.", "marks": [{ "type": "highlight" }] },
+              {
+                "type": "text",
+                "text": "Distributed generation improves reliability.",
+                "marks": [{ "type": "highlight" }]
+              },
               { "type": "hardBreak" },
-              { "type": "wikiLink", "attrs": { "target": "Research/Grid.tagdoc", "heading": "Sources", "alias": "Sources", "embed": false } }
+              {
+                "type": "wikiLink",
+                "attrs": {
+                  "target": "Research/Grid.tagdoc",
+                  "heading": "Sources",
+                  "alias": "Sources",
+                  "embed": false
+                }
+              }
             ]
           }
         ]
@@ -45,31 +66,31 @@ extensions, HTML elements, or attributes are not automatically valid TagDoc.
 
 The envelope has exactly four fields: `type` is `"tagline-document"`, `version` is
 the number `1`, `metadata` is an object, and `content` is a Tiptap `doc` node.
-Metadata may contain nested JSON values. Tagline indexes `metadata.tags` when it is
-a string or an array of strings; other metadata is retained as document data.
-Consumers that edit a file **must preserve metadata they do not understand**.
+Metadata may contain nested JSON values. Consumers may interpret metadata fields
+they recognize, but consumers that edit a file **must preserve metadata they do not
+understand**.
 
 ## Schema and validation {#schema}
 
 Use the [draft-07 TagDoc JSON Schema](https://github.com/Julieisbaka/Tagline/blob/main/schemas/tagdoc.schema.json)
-for the envelope, supported Tiptap types, attributes, and nesting. The application
-also checks ProseMirror constraints such as mark compatibility and ordering; schema
-validation alone does not replace that check. Attributes may be omitted and receive
-their Tiptap defaults. Refer to [Tiptap's schema documentation](https://tiptap.dev/docs/editor/core-concepts/schema)
-for its standard nodes and marks.
+for the envelope, supported node and mark types, attributes, and nesting. Editors
+may also enforce structural constraints such as mark compatibility and ordering;
+JSON Schema validation alone does not replace those checks. Attributes may be
+omitted and receive their defined defaults. See [Tiptap's schema documentation](https://tiptap.dev/docs/editor/core-concepts/schema)
+for background on the underlying document model.
 
-## Tagline-specific content {#tagline-nodes}
+## TagDoc node types {#tagdoc-nodes}
 
-| Type | Meaning and attributes |
-| --- | --- |
-| `card` | An explicit evidence-card block. Its children are ordinary blocks; a heading by itself is not a card. |
-| `citation` | A block with optional string attributes `author`, `year`, `title`, `publication`, `url`, and `accessed`, plus inline display content. Missing fields default to empty strings. |
-| `wikiLink` | An inline atom with `target`, `heading`, and `alias` strings and an `embed` boolean. Defaults are empty strings and `false`. Its label is the alias when present, otherwise the target and optional heading. |
-| `evidenceCheckupComment` | A block atom with `category` and `text` attributes, defaulting to `"citation"` and `""`. It represents an evidence-review annotation, not quoted source text. |
-| `cardMarker` | A block atom with a `kind` attribute, defaulting to `start`. An unmatched or ambiguous imported `start` or `end` marker may be retained for review; a marker is not itself a card. |
-| `highlight` | A mark on text. Tagline uses highlighted text as evidence in highlighted-only speech and reading workflows. |
+| Type                     | Meaning and attributes                                                                                                                                                                                       |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `card`                   | An explicit card block. Its children are ordinary blocks; a heading by itself is not a card.                                                                                                                 |
+| `citation`               | A block with optional string attributes `author`, `year`, `title`, `publication`, `url`, and `accessed`, plus inline display content. Missing fields default to empty strings.                               |
+| `wikiLink`               | An inline atom with `target`, `heading`, and `alias` strings and an `embed` boolean. Defaults are empty strings and `false`. Its label is the alias when present, otherwise the target and optional heading. |
+| `evidenceCheckupComment` | A block atom with `category` and `text` attributes, defaulting to `"citation"` and `""`. It represents an evidence-review annotation, not quoted source text.                                                |
+| `cardMarker`             | A block atom with a `kind` attribute, defaulting to `start`. An unmatched or ambiguous imported `start` or `end` marker may be retained for review; a marker is not itself a card.                           |
+| `highlight`              | A mark on text that preserves highlighting as structured formatting.                                                                                                                                         |
 
-## Renderer behavior {#interoperability}
+## Interoperability guidance {#interoperability}
 
 - Render `card` as a distinct block containing its children; a heading alone is not a card.
 - Render citation content as written. If empty, a renderer may construct a label from
@@ -79,11 +100,9 @@ for its standard nodes and marks.
   `embed` requests an embedded view when supported.
 - Distinguish `evidenceCheckupComment` and `cardMarker` from source text. They may be
   omitted from a lossy presentation, but an editor must preserve them.
-- Preserve `highlight` on displayed text. Tagline uses it for highlighted-only reading
-  and speech. Tagline excludes review comments and markers from speech.
+- Preserve `highlight` on displayed text.
 - A lossless editor must preserve supported nodes, attributes, marks, and metadata.
   HTML renderers must escape text and attribute values and validate link destinations.
 
-Tagline's HTML exporter is intentionally lossy: it emits readable HTML, renders wiki
-links as labels, and omits review comments and card markers. Keep the `.tagdoc` file
-when structured data or editability must be preserved.
+HTML renderers may be lossy. Keep the `.tagdoc` file when structured data or
+editability must be preserved.

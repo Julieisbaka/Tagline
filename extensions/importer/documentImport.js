@@ -27,17 +27,19 @@ function convertMetadata(metadata) {
   }
   const yaml = parseDocument(metadata.raw);
   if (yaml.errors.length || yaml.warnings.length || (yaml.contents && !isMap(yaml.contents))) {
-    throw new Error('Cannot migrate invalid YAML frontmatter.');
+    throw new Error('Cannot import invalid YAML frontmatter.');
   }
   if (yaml.comment || yaml.commentBefore || yaml.directives?.yaml?.explicit) {
-    throw new Error('YAML comments or directives require manual migration.');
+    throw new Error('YAML comments or directives require manual review before import.');
   }
   visit(yaml, (_key, node) => {
     if (!node || typeof node !== 'object') {
       return;
     }
     if (node.comment || node.commentBefore || node.anchor || node.tag || isAlias(node)) {
-      throw new Error('YAML comments, anchors, aliases, and tags require manual migration.');
+      throw new Error(
+        'YAML comments, anchors, aliases, and tags require manual review before import.'
+      );
     }
     if (isPair(node) && (!isScalar(node.key) || typeof node.key.value !== 'string')) {
       throw new Error('YAML mapping keys must be strings.');
@@ -49,7 +51,9 @@ function convertMetadata(metadata) {
         (Number.isInteger(node.value) && !Number.isSafeInteger(node.value)) ||
         (sourceDecimal !== null && sourceDecimal !== canonicalDecimal(String(node.value)))
       ) {
-        throw new Error('YAML numeric values that may lose precision require manual migration.');
+        throw new Error(
+          'YAML numeric values that may lose precision require manual review before import.'
+        );
       }
     }
   });
@@ -96,13 +100,13 @@ function structureExplicitCards(content, warnings) {
   return output;
 }
 
-export function migrateMarkdown(source) {
+export function importMarkdown(source) {
   if (typeof source !== 'string') {
     throw new Error('Markdown source must be a string.');
   }
   const metadata = readFrontmatter(source);
   if (metadata.error) {
-    throw new Error(`Cannot migrate YAML frontmatter: ${metadata.error}`);
+    throw new Error(`Cannot import YAML frontmatter: ${metadata.error}`);
   }
   const properties = convertMetadata(metadata);
   const markdown = new MarkdownManager({
@@ -113,7 +117,7 @@ export function migrateMarkdown(source) {
   const parsed = markdown.parse(body);
   const normalized = (text) => text.replace(/\n$/, '');
   if (normalized(markdown.serialize(parsed)) !== normalized(body)) {
-    throw new Error('Markdown cannot be converted without changes; manual migration is required.');
+    throw new Error('Markdown cannot be imported without changes; manual review is required.');
   }
   const warnings = [];
   const content = structureExplicitCards(parsed.content || [], warnings);

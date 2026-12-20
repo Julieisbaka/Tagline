@@ -1,24 +1,24 @@
 ---
-title: "JSON formats and schemas"
-description: "Learn which JSON formats Tagline uses and how to validate them with the project's schemas."
+title: 'JSON formats and schemas'
+description: 'Learn about the JSON formats supported by Tagline and how to validate them with the published schemas.'
 ---
 
 ## Supported formats {#formats}
 
 Tagline includes draft-07 JSON Schemas for its user-authored and exchanged formats. The schemas are maintained with the application source and can be downloaded for offline use.
 
-| Format | Schema | Where it is used |
-| --- | --- | --- |
-| TagDoc (`.tagdoc`) | [tagdoc.schema.json](https://github.com/Julieisbaka/Tagline/blob/main/schemas/tagdoc.schema.json) | Structured notes and evidence. |
-| Speech flow (`.flow`) | [flow.schema.json](https://github.com/Julieisbaka/Tagline/blob/main/schemas/flow.schema.json) | Multi-sheet debate speech grids. |
-| Extension manifest | [extension-manifest.schema.json](https://github.com/Julieisbaka/Tagline/blob/main/schemas/extension-manifest.schema.json) | Extension identity, entry points, contributions, and permissions. |
-| Theme | [theme.schema.json](https://github.com/Julieisbaka/Tagline/blob/main/schemas/theme.schema.json) | Imported/exported themes and themes contributed by extensions. |
-| Exported extension settings | [extension-settings.schema.json](https://github.com/Julieisbaka/Tagline/blob/main/schemas/extension-settings.schema.json) | Settings exported for an extension. |
-| Extension registry | [extension-registry.schema.json](https://github.com/Julieisbaka/Tagline/blob/main/schemas/extension-registry.schema.json) | The community list in `extensions/registry.json`; see [Browse and publish extensions](/extension-api#registry). |
+| Format                      | Schema                                                                                                                    | Where it is used                                                                                                |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| TagDoc (`.tagdoc`)          | [tagdoc.schema.json](https://github.com/Julieisbaka/Tagline/blob/main/schemas/tagdoc.schema.json)                         | TagDoc documents.                                                                                               |
+| Speech flow (`.flow`)       | [flow.schema.json](https://github.com/Julieisbaka/Tagline/blob/main/schemas/flow.schema.json)                             | Multi-sheet debate speech grids.                                                                                |
+| Extension manifest          | [extension-manifest.schema.json](https://github.com/Julieisbaka/Tagline/blob/main/schemas/extension-manifest.schema.json) | Extension identity, entry points, contributions, and permissions.                                               |
+| Theme                       | [theme.schema.json](https://github.com/Julieisbaka/Tagline/blob/main/schemas/theme.schema.json)                           | Imported/exported themes and themes contributed by extensions.                                                  |
+| Exported extension settings | [extension-settings.schema.json](https://github.com/Julieisbaka/Tagline/blob/main/schemas/extension-settings.schema.json) | Settings exported for an extension.                                                                             |
+| Extension registry          | [extension-registry.schema.json](https://github.com/Julieisbaka/Tagline/blob/main/schemas/extension-registry.schema.json) | The community list in `extensions/registry.json`; see [Browse and publish extensions](/extension-api#registry). |
 
 Canvas files use the separate [JSON Canvas 1.0 specification](https://jsoncanvas.org/spec/1.0/). Tagline stores them as `.canvas` files inside the vault.
 
-Tagline notes use `.tagdoc` files: a version-1 JSON envelope containing a Tiptap document. See the [TagDoc format reference](/tagdoc-format) for syntax and rendering guidance.
+TagDoc uses the `.tagdoc` extension for version-1 JSON documents containing a Tiptap document. Tagline supports this format for notes; see the [TagDoc format reference](/tagdoc-format) for its schema and interoperability guidance.
 
 ## Flow version 2 {#flow-v2}
 
@@ -27,11 +27,13 @@ New `.flow` files use `"version": 2`. A flow contains sheets with names, column 
 ```json
 {
   "version": 2,
-  "sheets": [{
-    "name": "Case",
-    "columns": ["1AC", "1NC"],
-    "rows": [["Claim\n[[Evidence/Card.tagdoc|Card]]", "Answer"]]
-  }]
+  "sheets": [
+    {
+      "name": "Case",
+      "columns": ["1AC", "1NC"],
+      "rows": [["Claim\n[[Evidence/Card.tagdoc|Card]]", "Answer"]]
+    }
+  ]
 }
 ```
 
@@ -78,5 +80,7 @@ References are relative to each schema's location rather than an absolute remote
 TagDoc does not permit a `$schema` field in its envelope; use an editor association instead.
 
 <Note>
-  **Related:** See [themes](/customization#themes), the [extension overview](/customization#extensions), and the [Extension API reference](/extension-api) for application setup and development.
+  **Related:** See [themes](/customization#themes), the [extension
+  overview](/customization#extensions), and the [Extension API reference](/extension-api) for
+  application setup and development.
 </Note>

@@ -1,5 +1,5 @@
 if (!process.versions.electron) {
-  process.exitCode = require('./helpers/smoke.cjs').runSmoke({
+  process.exitCode = require('../../helpers/smoke.cjs').runSmoke({
     script: __filename,
     prefix: 'tagline-importer-',
     rootEnv: 'TAGLINE_IMPORTER_ROOT',
@@ -11,8 +11,8 @@ const { app, dialog } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const { docx, pdf } = require('./helpers/import-fixtures.cjs');
-const { rendererWait } = require('./helpers/wait.cjs');
+const { docx, pdf } = require('../../helpers/import-fixtures.cjs');
+const { rendererWait } = require('../../helpers/wait.cjs');
 
 (async () => {
   const root = process.env.TAGLINE_IMPORTER_ROOT;
@@ -22,7 +22,7 @@ const { rendererWait } = require('./helpers/wait.cjs');
   await fs.mkdir(profile);
   await fs.writeFile(
     path.join(vault, '.tagline', 'vault.json'),
-    JSON.stringify({ version: require('../electron/vaultMigrations.cjs').migrations.length })
+    JSON.stringify({ version: require('../../../electron/vaultMigrations.cjs').migrations.length })
   );
   await fs.writeFile(path.join(profile, 'config.json'), JSON.stringify({ lastVault: vault }));
   const word = docx(
@@ -47,7 +47,7 @@ const { rendererWait } = require('./helpers/wait.cjs');
   });
   app.setPath('userData', profile);
   app.setPath('sessionData', profile);
-  app.getAppPath = () => path.resolve(__dirname, '..');
+  app.getAppPath = () => path.resolve(__dirname, '..', '..', '..');
   app.on('browser-window-created', (_event, win) => {
     win.webContents.setBackgroundThrottling(false);
     win.webContents.on('console-message', (_event, _level, message) => {
@@ -73,8 +73,8 @@ const { rendererWait } = require('./helpers/wait.cjs');
         await wait('!!document.querySelector(\'iframe[data-extension="importer"]\')');
         await new Promise((resolve) => setTimeout(resolve, 1500));
         await openImport();
-        const importedWord = await import('../extensions/importer/docx.js').then(({ importDocx }) =>
-          importDocx(word)
+        const importedWord = await import('../../../extensions/importer/docx.js').then(
+          ({ importDocx }) => importDocx(word)
         );
         await fs.writeFile(
           path.join(vault, 'Word.tagdoc'),
@@ -88,8 +88,8 @@ const { rendererWait } = require('./helpers/wait.cjs');
           ['bold', 'highlight']
         );
         assert.deepEqual(await fs.readFile(files[0]), Buffer.from(word));
-        const importedPdf = await import('../extensions/importer/pdf.js').then(({ importPdf }) =>
-          importPdf(portable)
+        const importedPdf = await import('../../../extensions/importer/pdf.js').then(
+          ({ importPdf }) => importPdf(portable)
         );
         await fs.writeFile(
           path.join(vault, 'Portable.tagdoc'),
@@ -99,7 +99,7 @@ const { rendererWait } = require('./helpers/wait.cjs');
         assert.equal(JSON.parse(pdfSource).type, 'tagline-document');
         assert.match(pdfSource, /PDF evidence/);
         assert.deepEqual(await fs.readFile(files[1]), Buffer.from(portable));
-        const { exportHtml } = await import('../extensions/importer/html.js');
+        const { exportHtml } = await import('../../../extensions/importer/html.js');
         await fs.writeFile(
           path.join(root, 'export.html'),
           exportHtml('Portable', JSON.stringify(importedPdf.document))
@@ -121,7 +121,7 @@ const { rendererWait } = require('./helpers/wait.cjs');
       }
     });
   });
-  require('../electron/main.cjs');
+  require('../../../electron/main.cjs');
 })().catch((error) => {
   console.error(error);
   app.exit(1);

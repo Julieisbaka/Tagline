@@ -1,9 +1,9 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { docx, pdf } = require('./helpers/import-fixtures.cjs');
+const { docx, pdf } = require('../../helpers/import-fixtures.cjs');
 
 test('HTML export preserves structured content and escapes untrusted text and links', async () => {
-  const { exportHtml } = await import('../extensions/importer/html.js');
+  const { exportHtml } = await import('../../../extensions/importer/html.js');
   const source = JSON.stringify({
     type: 'tagline-document',
     version: 1,
@@ -64,8 +64,8 @@ test('HTML export preserves structured content and escapes untrusted text and li
 });
 
 test('DOCX imports styled text, links, lists, tables and accepted changes directly to JSON', async () => {
-  const { importDocx } = await import('../extensions/importer/docx.js');
-  const { parseTagDocument } = await import('../src/lib/editor/tagDocument.js');
+  const { importDocx } = await import('../../../extensions/importer/docx.js');
+  const { parseTagDocument } = await import('../../../src/lib/editor/tagDocument.js');
   const source = docx(
     `
     <w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>Imported document</w:t></w:r></w:p>
@@ -101,7 +101,7 @@ test('DOCX imports styled text, links, lists, tables and accepted changes direct
 });
 
 test('DOCX rejects invalid archives and unsafe embedded content and preserves labels for unsafe links', async () => {
-  const { importDocx } = await import('../extensions/importer/docx.js');
+  const { importDocx } = await import('../../../extensions/importer/docx.js');
   assert.throws(() => importDocx(new Uint8Array([1, 2, 3])));
   assert.throws(() => importDocx(docx('<w:altChunk/>')), /embedded document chunks/);
   assert.throws(
@@ -125,8 +125,8 @@ test('DOCX rejects invalid archives and unsafe embedded content and preserves la
 });
 
 test('PDF extracts text directly to valid JSON and explicitly rejects image-only or invalid files', async () => {
-  const { importPdf } = await import('../extensions/importer/pdf.js');
-  const { parseTagDocument } = await import('../src/lib/editor/tagDocument.js');
+  const { importPdf } = await import('../../../extensions/importer/pdf.js');
+  const { parseTagDocument } = await import('../../../src/lib/editor/tagDocument.js');
   const { document, warnings } = await importPdf(pdf('PDF evidence', { blankPage: true }));
   parseTagDocument(JSON.stringify(document));
   assert.match(JSON.stringify(document), /PDF evidence/);

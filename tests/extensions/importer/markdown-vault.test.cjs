@@ -4,11 +4,11 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const vm = require('node:vm');
 
-test('bundled Importer converts a vault in a worker-like realm without Node or app globals', async () => {
-  const { buildExtensions } = require('../scripts/build-extensions.cjs');
+test('bundled Importer imports a vault in a worker-like realm without Node or app globals', async () => {
+  const { buildExtensions } = require('../../../scripts/build-extensions.cjs');
   await buildExtensions();
   const source = await fs.readFile(
-    path.join(__dirname, '..', 'extensions', 'importer', 'bundle.js'),
+    path.join(__dirname, '..', '..', '..', 'extensions', 'importer', 'bundle.js'),
     'utf8'
   );
   const commands = new Map();

@@ -1,8 +1,8 @@
 import { importDocx } from './docx.js';
 import { exportHtml } from './html.js';
 import { importPdf } from './pdf.js';
-import { migrateMarkdown } from './documentMigration.js';
-import { convertMarkdownVault, REPORT } from './vaultMigration.js';
+import { importMarkdown } from './documentImport.js';
+import { importMarkdownVault, REPORT } from './vaultImport.js';
 
 const DIALOG = 'transfer-dialog';
 let pendingImport = null;
@@ -103,7 +103,7 @@ await tagline.dialogs.onMessage(DIALOG, async (message) => {
           : extension === 'pdf'
             ? await importPdf(selected.bytes)
             : extension === 'md'
-              ? migrateMarkdown(new TextDecoder('utf-8', { fatal: true }).decode(selected.bytes))
+              ? importMarkdown(new TextDecoder('utf-8', { fatal: true }).decode(selected.bytes))
               : null;
       if (!imported) {
         throw new Error('Choose a DOCX, PDF or Markdown document.');
@@ -168,7 +168,7 @@ await tagline.commands.register('import-document', () => show('import'));
 await tagline.commands.register('export-html', () => show('export'));
 await tagline.commands.register('import-markdown-vault', async () => {
   const snapshot = await tagline.vault.stagedSnapshot();
-  const result = await convertMarkdownVault(snapshot);
+  const result = await importMarkdownVault(snapshot);
   const committed = await tagline.vault.applyStagedChanges({
     token: snapshot.token,
     title: 'Import Markdown vault documents',

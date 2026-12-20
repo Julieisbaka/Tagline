@@ -1,6 +1,6 @@
 import { visualExtensions } from '../../src/lib/editor/visualExtensions.js';
 
-const migrationExtensions = {
+const importExtensions = {
   wikiLink: {
     markdownTokenizer: {
       name: 'wikiLink',
@@ -102,7 +102,7 @@ const migrationExtensions = {
 
 export function markdownExtensions() {
   return visualExtensions().map((extension) => {
-    const config = migrationExtensions[extension.name];
+    const config = importExtensions[extension.name];
     return config ? extension.extend(config) : extension;
   });
 }
