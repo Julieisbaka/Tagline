@@ -470,6 +470,51 @@ test('platform: reading imports support multiple plain documents', async (t) => 
   await assert.rejects(handlers['documents:readingSamples'](), /5 MB per document/);
 });
 
+test('platform: reading imports read the file whose handle was size-checked', async (t) => {
+  const { registerDocuments } = require('../electron/documents.cjs');
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-reading-race-'));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const file = path.join(root, 'sample.md');
+  const movedFile = path.join(root, 'opened.md');
+  const replacement = path.join(root, 'replacement.md');
+  await fs.writeFile(file, 'Opened document.');
+  await fs.writeFile(replacement, Buffer.alloc(5 * 1024 * 1024 + 1, 'x'));
+  const handlers = {};
+  registerDocuments({
+    ipcMain: { handle: (key, handler) => (handlers[key] = handler) },
+    getWindow: () => null,
+    dialog: { showOpenDialog: async () => ({ canceled: false, filePaths: [file] }) },
+  });
+
+  const originalOpen = fs.open;
+  const originalStat = fs.stat;
+  let replaced = false;
+  const replacePath = async () => {
+    if (!replaced) {
+      replaced = true;
+      await fs.rename(file, movedFile);
+      await fs.rename(replacement, file);
+    }
+  };
+  fs.open = async (...args) => {
+    const handle = await originalOpen(...args);
+    await replacePath();
+    return handle;
+  };
+  fs.stat = async (...args) => {
+    const stat = await originalStat(...args);
+    await replacePath();
+    return stat;
+  };
+  try {
+    const result = await handlers['documents:readingSamples']();
+    assert.equal(result.documents[0].text, 'Opened document.');
+  } finally {
+    fs.open = originalOpen;
+    fs.stat = originalStat;
+  }
+});
+
 test('timer deadlines preserve sub-tick time and account for elapsed clock time', async () => {
   const { remainingAt } = await import('../src/lib/speech/countdown.js');
   const start = 1_000_000;
