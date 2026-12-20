@@ -171,10 +171,16 @@ test('snapshot content cache invalidates on mtime or size changes', async (t) =>
   assert.equal((await readVaultSnapshot(dir)).contents['Note.tagdoc'], changed);
   assert.equal(reads, 1);
 
-  const mtime = (await fs.stat(file)).mtime;
   const resized = tagdoc('different size, same mtime');
-  await fs.writeFile(file, resized);
-  await fs.utimes(file, mtime, mtime);
+  const handle = await fs.open(file, 'r+');
+  try {
+    const mtime = (await handle.stat()).mtime;
+    await handle.truncate(0);
+    await handle.writeFile(resized);
+    await handle.utimes(mtime, mtime);
+  } finally {
+    await handle.close();
+  }
   assert.equal((await readVaultSnapshot(dir)).contents['Note.tagdoc'], resized);
   assert.equal(reads, 2);
 });
