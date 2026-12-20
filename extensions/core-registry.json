@@ -4,22 +4,22 @@
     {
       "id": "importer",
       "folder": "importer",
-      "reviewToken": "7795e7efe1bcdf234e5cf359130e528f2b8c531832350385626ff174f7e0f534"
+      "reviewToken": "2adfec4e70e77b76f90a318309e5b922d70743194138a662b20d479090065d68"
     },
     {
       "id": "scholarly-search",
       "folder": "scholarly-search",
-      "reviewToken": "b1b9346323e97493ebfbb5e41da3c5a7ea22ac905636b9d7860b3327711414e3"
+      "reviewToken": "b612fc2551cab01de2de6ce2ecc362e5b51d812aa18d342ba868023c324020e3"
     },
     {
       "id": "tagline-spanish",
       "folder": "tagline-spanish",
-      "reviewToken": "870dae4c929f6db25d8afea31278c3c18cd488c69486fdf7fe45eb755f8e4e29"
+      "reviewToken": "6e22de59a4f67b0d1a46171442ded2ed9c3cce89a7fc6d597e975784c1985615"
     },
     {
       "id": "migrator",
       "folder": "migrator",
-      "reviewToken": "690b3f346445337b0055bfc6c171fa6eb753b7c72bcafe06b80744eaa5d4f212"
+      "reviewToken": "d1800b9f6cfb8a208566a538607a826ef6165415b4dbdb6fbe5d8e2d76bcf90b"
     }
   ]
 }

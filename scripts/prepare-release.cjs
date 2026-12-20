@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const { replaceRootVersions } = require('./lockfile-version.cjs');
 
 const DEV_SUFFIX = '-dev';
 const STATUS = 'In development';
@@ -83,13 +84,10 @@ function prepareRelease(rootDir, { check = false } = {}) {
   if (matchCount(packageText, versionFieldPattern) !== 1) {
     throw new Error(`Expected exactly one "version": "${devVersion}" field in package.json.`);
   }
-  if (matchCount(lockText, versionFieldPattern) !== 2) {
-    throw new Error(`Expected exactly two "version": "${devVersion}" fields in package-lock.json.`);
-  }
 
   const replaceVersion = (text) => text.replace(versionFieldPattern, `$1${version}$2`);
   const updatedPackageText = replaceVersion(packageText);
-  const updatedLockText = replaceVersion(lockText);
+  const updatedLockText = replaceRootVersions(lockText, devVersion, version);
   const updatedSection = section
     .replace(kickerPattern, '$1Released$2')
     .replace(/\s*<span class="feature-status">In development<\/span>/g, '');

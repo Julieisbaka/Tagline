@@ -94,6 +94,21 @@ test('prepareRelease strips -dev from both package files and marks the changelog
   assert.ok(!files.changelog.endsWith('\n'), 'changelog should keep its missing trailing newline');
 });
 
+test('prepareRelease ignores dependency versions that match the development version', (t) => {
+  const { root, version } = makeRoot(t);
+  const lockPath = path.join(root, 'package-lock.json');
+  const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+  lock.packages['node_modules/example-dep'] = { version: '0.2.1-dev' };
+  fs.writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`);
+
+  prepareRelease(root);
+
+  const updated = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+  assert.equal(updated.version, version);
+  assert.equal(updated.packages[''].version, version);
+  assert.equal(updated.packages['node_modules/example-dep'].version, '0.2.1-dev');
+});
+
 test('check mode validates a release without changing files', (t) => {
   const { root } = makeRoot(t);
   const before = readFiles(root);

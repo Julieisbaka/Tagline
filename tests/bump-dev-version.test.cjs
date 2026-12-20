@@ -159,6 +159,24 @@ test('bumpDevVersion starts the next development version and refreshes review to
   );
 });
 
+test('bumpDevVersion ignores dependency versions that match the project version', (t) => {
+  const { root, devVersion } = makeRoot(t);
+  const lockPath = path.join(root, 'package-lock.json');
+  const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+  lock.packages['node_modules/example-dep'] = {
+    version: '0.2.1',
+    resolved: 'https://registry.npmjs.org/example-dep/-/example-dep-0.2.1.tgz',
+  };
+  fs.writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`);
+
+  bumpDevVersion(root);
+
+  const updated = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+  assert.equal(updated.version, devVersion);
+  assert.equal(updated.packages[''].version, devVersion);
+  assert.equal(updated.packages['node_modules/example-dep'].version, '0.2.1');
+});
+
 test('check mode validates a development bump without changing files', (t) => {
   const { root, devVersion } = makeRoot(t);
   const before = readFiles(root);

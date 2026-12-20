@@ -6,6 +6,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { reviewTokenFor } = require('./update-core-registry.cjs');
+const { replaceRootVersions } = require('./lockfile-version.cjs');
 
 const DEV_SUFFIX = '-dev';
 const STATUS = 'In development';
@@ -64,9 +65,6 @@ function bumpDevVersion(rootDir, { check = false } = {}) {
   if (matchCount(packageText, versionFieldPattern) !== 1) {
     throw new Error(`Expected exactly one "version": "${version}" field in package.json.`);
   }
-  if (matchCount(lockText, versionFieldPattern) !== 2) {
-    throw new Error(`Expected exactly two "version": "${version}" fields in package-lock.json.`);
-  }
   for (const folder of EXTENSIONS) {
     if (JSON.parse(manifestTexts[folder]).version !== version) {
       throw new Error(`extensions/${folder}/manifest.json must use version ${version}.`);
@@ -124,7 +122,7 @@ function bumpDevVersion(rootDir, { check = false } = {}) {
 
   const replaceVersion = (text) => text.replace(versionFieldPattern, `$1${devVersion}$2`);
   const updatedPackageText = replaceVersion(packageText);
-  const updatedLockText = replaceVersion(lockText);
+  const updatedLockText = replaceRootVersions(lockText, version, devVersion);
   const updatedManifestTexts = Object.fromEntries(
     EXTENSIONS.map((folder) => [folder, replaceVersion(manifestTexts[folder])])
   );
