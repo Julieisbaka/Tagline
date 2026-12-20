@@ -112,13 +112,7 @@ const assert = require('node:assert/strict');
   assert.equal(
     JSON.parse(
       await fs.readFile(
-        path.join(
-          root,
-          'extensions',
-          'high-contrast-themes',
-          'themes',
-          'high-contrast-dark.json'
-        ),
+        path.join(root, 'extensions', 'high-contrast-themes', 'themes', 'high-contrast-dark.json'),
         'utf8'
       )
     ).metadata.accessibility.contrast,

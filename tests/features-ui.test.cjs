@@ -46,9 +46,11 @@ const contrast = (a, b) => {
 
 test('all themes share tokens; high contrast text meets 7:1 on major surfaces', () => {
   const themes = [
-    ...fs.readdirSync(path.join(__dirname, '../src/themes')).map((file) =>
-      JSON.parse(fs.readFileSync(path.join(__dirname, '../src/themes', file), 'utf8'))
-    ),
+    ...fs
+      .readdirSync(path.join(__dirname, '../src/themes'))
+      .map((file) =>
+        JSON.parse(fs.readFileSync(path.join(__dirname, '../src/themes', file), 'utf8'))
+      ),
     ...fs
       .readdirSync(path.join(__dirname, '../extensions/high-contrast-themes/themes'))
       .map((file) =>
