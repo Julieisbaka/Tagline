@@ -335,17 +335,26 @@ app.on('browser-window-created', (_event, win) => {
         assert.ok(displayed.includes(platformCopy.updates));
         assert.ok(displayed.includes(platformCopy.installInstructions));
         assert.equal(releaseCalls, 0, 'opening settings never contacts GitHub automatically');
+        await wait(
+          "!![...document.querySelectorAll('.installation-settings button')].find(el => el.textContent === 'Check for updates' && !el.disabled)"
+        );
         await js(
           "[...document.querySelectorAll('.installation-settings button')].find(el => el.textContent === 'Check for updates').click()"
         );
         await wait(
           "document.querySelector('.installation-settings [role=status]')?.textContent.includes('v9.0.0')"
         );
+        await wait(
+          "!![...document.querySelectorAll('.installation-settings button')].find(el => el.textContent === 'Check for updates' && !el.disabled)"
+        );
         await js(
           "[...document.querySelectorAll('.installation-settings button')].find(el => el.textContent === 'Check for updates').click()"
         );
         await wait(
           "document.querySelector('.installation-settings [role=alert]')?.textContent.includes('Simulated GitHub rate limit')"
+        );
+        await wait(
+          "!![...document.querySelectorAll('.installation-settings button')].find(el => el.textContent === 'Check for updates' && !el.disabled)"
         );
         await js(
           "[...document.querySelectorAll('.installation-settings button')].find(el => el.textContent === 'Check for updates').click()"
