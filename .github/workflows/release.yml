@@ -17,7 +17,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
       - name: Validate version and release
@@ -53,12 +53,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci
+      - run: npm ci --foreground-scripts
         env:
           ONNXRUNTIME_NODE_INSTALL: 'skip'
       - name: Test shared logic
@@ -91,12 +91,12 @@ jobs:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       TAGLINE_TARGET_PLATFORM: ${{ matrix.renderer_platform }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci
+      - run: npm ci --foreground-scripts
         env:
           ONNXRUNTIME_NODE_INSTALL: 'skip'
       - name: Test platform-dependent behavior
@@ -135,7 +135,7 @@ jobs:
       contents: write
       pull-requests: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
       - uses: actions/download-artifact@v4

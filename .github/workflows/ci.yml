@@ -14,10 +14,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
@@ -31,7 +31,7 @@ jobs:
 
       - name: Install dependencies
         if: steps.dependencies.outputs.cache-hit != 'true'
-        run: npm ci
+        run: npm ci --foreground-scripts
         env:
           ONNXRUNTIME_NODE_INSTALL: skip
 
@@ -51,8 +51,8 @@ jobs:
     needs: prepare
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
@@ -63,7 +63,7 @@ jobs:
           key: node-modules-${{ runner.os }}-${{ runner.arch }}-node24-onnx-skip-${{ hashFiles('package.json', 'package-lock.json') }}
       - name: Install dependencies on cache miss
         if: steps.dependencies.outputs.cache-hit != 'true'
-        run: npm ci
+        run: npm ci --foreground-scripts
         env:
           ONNXRUNTIME_NODE_INSTALL: skip
 
@@ -81,8 +81,8 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
@@ -93,7 +93,7 @@ jobs:
           key: node-modules-${{ runner.os }}-${{ runner.arch }}-node24-onnx-skip-${{ hashFiles('package.json', 'package-lock.json') }}
       - name: Install dependencies on cache miss
         if: steps.dependencies.outputs.cache-hit != 'true'
-        run: npm ci
+        run: npm ci --foreground-scripts
         env:
           ONNXRUNTIME_NODE_INSTALL: skip
       - name: Restore renderer build
