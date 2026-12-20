@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "importer",
   "name": "Importer",
-  "version": "0.4.0-dev",
+  "version": "0.4.0",
   "description": "Import DOCX, PDF, and Markdown documents and export standalone HTML.",
   "authors": ["Tagline contributors"],
   "main": "bundle.js",
