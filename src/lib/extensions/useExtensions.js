@@ -14,6 +14,7 @@ import {
   translateExtension,
 } from '../i18n/i18n.js';
 import { createExtensionQuickFixRegistry } from './extensionQuickFixes.js';
+import { extensionTimerPresets } from '../speech/timerPresets.js';
 
 const readSurfaceVisibility = (key) => {
   try {
@@ -678,6 +679,7 @@ export function useExtensions({ bridgeRef, notify }) {
   return {
     loading,
     extensions,
+    timerPresets: extensionTimerPresets(extensions),
     commands,
     ribbonItems,
     statusBarItems: statusBarItems.filter(

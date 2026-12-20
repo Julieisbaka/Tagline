@@ -275,7 +275,7 @@ export default function RightPanel(props) {
           <Timer
             format={props.settings.format}
             onFormatChange={(format) => props.updateSettings({ format })}
-            presets={props.settings.timerPresets}
+            presets={[...(props.settings.timerPresets || []), ...props.extensions.timerPresets]}
             onAddPreset={(preset) => {
               const presets = Array.isArray(props.settings.timerPresets)
                 ? props.settings.timerPresets

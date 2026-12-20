@@ -311,6 +311,51 @@ function validateManifest(value, root, limits = DEFAULT_LIMITS, options = {}) {
     relativeFile(root, template.file, extension);
     return { id: template.id, title: template.title.trim(), file: template.file };
   });
+  const rawTimerPresets = contributes.timerPresets ?? [];
+  if (!Array.isArray(rawTimerPresets) || rawTimerPresets.length > 20) {
+    fail('contributes.timerPresets must be a list of at most 20.');
+  }
+  const timerPresetIds = new Set();
+  const timerPresets = rawTimerPresets.map((preset) => {
+    if (
+      !preset ||
+      typeof preset.id !== 'string' ||
+      !ID.test(preset.id) ||
+      timerPresetIds.has(preset.id) ||
+      typeof preset.label !== 'string' ||
+      !preset.label.trim() ||
+      preset.label.length > 80 ||
+      !Number.isFinite(preset.prep) ||
+      preset.prep < 0 ||
+      preset.prep > 999 ||
+      !Array.isArray(preset.speeches) ||
+      preset.speeches.length < 1 ||
+      preset.speeches.length > 32
+    ) {
+      fail('each timer preset needs a unique id, label, prep time and 1-32 speeches.');
+    }
+    timerPresetIds.add(preset.id);
+    const speeches = preset.speeches.map((speech) => {
+      if (
+        !speech ||
+        typeof speech.label !== 'string' ||
+        !speech.label.trim() ||
+        speech.label.length > 80 ||
+        !Number.isFinite(speech.minutes) ||
+        speech.minutes <= 0 ||
+        speech.minutes > 999
+      ) {
+        fail(`timer preset ${preset.id} contains an invalid speech.`);
+      }
+      return { label: speech.label.trim(), minutes: speech.minutes };
+    });
+    return {
+      id: preset.id,
+      label: preset.label.trim(),
+      prep: preset.prep,
+      speeches,
+    };
+  });
   const settings = validateSettingDefinitions(contributes.settings, limits);
   const commandIds = new Set(Array.isArray(commands) ? commands.map((command) => command?.id) : []);
   const surfaces = {};
@@ -598,6 +643,7 @@ function validateManifest(value, root, limits = DEFAULT_LIMITS, options = {}) {
       languages,
       fonts,
       templates,
+      timerPresets,
       settings,
       ribbonItems: ribbonItems.map(({ id, title, icon, command }) => ({
         id,

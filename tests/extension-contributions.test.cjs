@@ -27,6 +27,17 @@ const rawManifest = () => ({
       },
     ],
     templates: [{ id: 'case-note', title: 'Case note', file: 'templates/case.tagdoc' }],
+    timerPresets: [
+      {
+        id: 'policy-round',
+        label: 'Policy round',
+        prep: 8,
+        speeches: [
+          { label: '1AC', minutes: 8 },
+          { label: 'Cross-examination', minutes: 3 },
+        ],
+      },
+    ],
     panels: [
       {
         id: 'panel',
@@ -85,6 +96,15 @@ test('manifest validates extension contributions and includes them in explicit r
     title: 'Case note',
     file: 'templates/case.tagdoc',
   });
+  assert.deepEqual(manifest.contributes.timerPresets[0], {
+    id: 'policy-round',
+    label: 'Policy round',
+    prep: 8,
+    speeches: [
+      { label: '1AC', minutes: 8 },
+      { label: 'Cross-examination', minutes: 3 },
+    ],
+  });
   const assetOnly = validateManifest(
     {
       ...raw,
@@ -94,6 +114,7 @@ test('manifest validates extension contributions and includes them in explicit r
         translations: { en: 'locales/en.json' },
         fonts: [{ family: 'Debate Sans', file: 'fonts/debate.woff2', license: 'OFL-1.1' }],
         templates: [{ id: 'case-note', title: 'Case note', file: 'templates/case.tagdoc' }],
+        timerPresets: raw.contributes.timerPresets,
       },
     },
     root
@@ -184,6 +205,20 @@ test('manifest validates extension contributions and includes them in explicit r
         root
       ),
     /both/
+  );
+  assert.throws(
+    () =>
+      validateManifest(
+        {
+          ...raw,
+          contributes: {
+            ...raw.contributes,
+            timerPresets: [...raw.contributes.timerPresets, raw.contributes.timerPresets[0]],
+          },
+        },
+        root
+      ),
+    /unique id/
   );
 });
 

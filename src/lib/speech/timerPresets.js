@@ -1,3 +1,17 @@
+export function extensionTimerPresets(extensions) {
+  return extensions
+    .filter((extension) => extension.enabled && !extension.error)
+    .flatMap((extension) =>
+      (extension.contributes?.timerPresets || []).map((preset) => ({
+        id: `ext:${extension.id}:${preset.id}`,
+        label: `${extension.name}: ${preset.label}`,
+        prep: preset.prep,
+        speeches: preset.speeches.map(({ label, minutes }) => [label, minutes]),
+        extensionId: extension.id,
+      }))
+    );
+}
+
 export function presetToJson(preset) {
   return JSON.stringify({
     name: preset.label,

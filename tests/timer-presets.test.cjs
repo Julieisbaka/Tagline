@@ -19,3 +19,42 @@ test('timer presets copy and paste as JSON', async () => {
     /invalid speech/
   );
 });
+
+test('extension timer presets use namespaced IDs and exclude disabled or failed extensions', async () => {
+  const { extensionTimerPresets } = await import('../src/lib/speech/timerPresets.js');
+  assert.deepEqual(
+    extensionTimerPresets([
+      {
+        id: 'debate-tools',
+        name: 'Debate Tools',
+        enabled: true,
+        contributes: {
+          timerPresets: [
+            {
+              id: 'policy',
+              label: 'Policy round',
+              prep: 8,
+              speeches: [{ label: '1AC', minutes: 8 }],
+            },
+          ],
+        },
+      },
+      { id: 'disabled', enabled: false, contributes: { timerPresets: [{ id: 'hidden' }] } },
+      {
+        id: 'broken',
+        enabled: true,
+        error: 'failed',
+        contributes: { timerPresets: [{ id: 'hidden' }] },
+      },
+    ]),
+    [
+      {
+        id: 'ext:debate-tools:policy',
+        label: 'Debate Tools: Policy round',
+        prep: 8,
+        speeches: [['1AC', 8]],
+        extensionId: 'debate-tools',
+      },
+    ]
+  );
+});
