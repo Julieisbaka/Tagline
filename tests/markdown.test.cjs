@@ -14,6 +14,15 @@ test('legacy Markdown headings are extracted as text without producing rendered 
   assert.equal(slugify('**Safe** heading'), 'safe-heading');
 });
 
+test('heading extraction strips HTML comments and hidden elements', async () => {
+  const { headingText } = await import('../src/lib/markdown/markdown.js');
+  assert.equal(headingText('Visible <!-- hidden --> text'), 'Visible text');
+  assert.equal(headingText('<script>hidden</script>Visible'), 'Visible');
+  assert.equal(headingText('<style>hidden</style>Visible'), 'Visible');
+  assert.equal(headingText('<scrip<script>hidden</script>t>alert(1)</script>Visible'), 'Visible');
+  assert.equal(headingText('<!<<!-- hidden -->!--Visible'), '');
+});
+
 test('heading titles and anchors agree with rendered inline Markdown', async () => {
   const { headingText, slugify } = await import('../src/lib/markdown/markdown.js');
   const { outline } = await import('../src/lib/vault/vault.js');

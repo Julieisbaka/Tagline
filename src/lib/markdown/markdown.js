@@ -43,9 +43,16 @@ function textFromHtml(value) {
 }
 
 function inlineText(source, references) {
-  let text = String(source || '')
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
+  let text = String(source || '');
+  let previous;
+  do {
+    previous = text;
+    text = text
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '');
+  } while (text !== previous);
+
+  text = text
     .replace(
       /!?\[\[([^\]|#]+)(#[^\]|]*)?(?:\|([^\]]*))?\]\]/g,
       (_, target, heading, alias) =>
