@@ -24,6 +24,7 @@ test('HTML export preserves structured content and escapes untrusted text and li
                   text: '<script>danger</script>',
                   marks: [{ type: 'bold' }, { type: 'highlight' }],
                 },
+                { type: 'text', text: ' <SCRIPT>upper danger</SCRIPT>' },
                 {
                   type: 'text',
                   text: ' unsafe',
@@ -59,7 +60,7 @@ test('HTML export preserves structured content and escapes untrusted text and li
   assert.match(html, /<mark><strong>&lt;script&gt;danger&lt;\/script&gt;<\/strong><\/mark>/);
   assert.match(html, /Case label/);
   assert.match(html, /<td colspan="2"><p>Cell<\/p><\/td>/);
-  assert.doesNotMatch(html, /<script>|href="javascript:/);
+  assert.doesNotMatch(html, /<script\b|href="javascript:/i);
   assert.throws(() => exportHtml('Bad', '{'), /Invalid document JSON/);
 });
 
