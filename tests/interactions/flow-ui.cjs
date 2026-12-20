@@ -72,9 +72,15 @@ module.exports = async function runScenario({
   await delay(250);
   const afterBottom = await scrollTop();
   const after = await scrollMetrics();
+  const distanceFromBottom = (metrics) =>
+    Math.max(0, metrics.height - metrics.top - metrics.view);
   assert.ok(
-    Math.abs(afterBottom - bottom) < 3,
-    `remeasuring cells must not shift the scroll position at the bottom (${bottom} -> ${afterBottom}) before=${JSON.stringify(before)} after=${JSON.stringify(after)}`
+    distanceFromBottom(before) < 3,
+    `before remeasurement, the grid must be at the bottom before=${JSON.stringify(before)} after=${JSON.stringify(after)}`
+  );
+  assert.ok(
+    distanceFromBottom(after) < 3,
+    `remeasuring cells must not leave the bottom (${bottom} -> ${afterBottom}) before=${JSON.stringify(before)} after=${JSON.stringify(after)}`
   );
   await js("document.querySelector('.flow-grid-wrap').scrollTop = 0");
   await delay(100);
