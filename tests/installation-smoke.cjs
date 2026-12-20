@@ -272,11 +272,18 @@ app.on('browser-window-created', (_event, win) => {
         await win.loadFile(path.join(root, version, 'dist', 'index.html'));
         await wait("!!document.querySelector('.note-title')");
         await wait("document.documentElement.dataset.theme === 'ext:high-contrast-themes:0'");
+        const sandboxUrl = await js(
+          `document.querySelector('iframe[data-extension="importer"]')?.src`
+        );
         assert.equal(
-          await js(`document.querySelector('iframe[data-extension="importer"]')?.src`),
-          require('node:url').pathToFileURL(
-            path.join(root, version, 'dist', 'extension-sandbox.html')
-          ).href
+          fs.realpathSync.native(
+            path.dirname(require('node:url').fileURLToPath(sandboxUrl))
+          ),
+          fs.realpathSync.native(path.join(root, version, 'dist'))
+        );
+        assert.equal(
+          path.basename(new URL(sandboxUrl).pathname),
+          'extension-sandbox.html'
         );
         const savedSettings = await js("JSON.parse(localStorage.getItem('tagline-settings'))");
         assert.deepEqual(savedSettings, settings);
