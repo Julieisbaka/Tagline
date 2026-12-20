@@ -10,6 +10,7 @@ import {
   matchesBinding,
 } from '../lib/commands/keybindings.js';
 import { slugify } from '../lib/markdown/markdown.js';
+import appUris from '../lib/shared/appUris.json';
 import { baseName, isCanvas, isFlow, isTagDocument, outline } from '../lib/vault/vault.js';
 import { documentTemplateCommands } from './documentTemplates.js';
 
@@ -251,6 +252,23 @@ export function useAppCommandContext({
         let link;
         while (!disposed && (link = await window.api.nextUri())) {
           const { paths: known, contents, open: openNote, notify: say } = uriRef.current;
+          if (link.action === 'settings') {
+            ctxRef.current.openSettings(link.section);
+            continue;
+          }
+          if (link.action === 'ui') {
+            const command = appUris.uiPages[link.page];
+            if (!command) {
+              say(t('Unknown Tagline page: {page}', { page: link.page }));
+              continue;
+            }
+            if (!vaultRef.current && !appUris.vaultlessPages.includes(link.page)) {
+              say(t('Open a vault to use this page.'));
+              continue;
+            }
+            ctxRef.current[command]?.();
+            continue;
+          }
           if (!known.includes(link.path) && /\.md$/i.test(link.path)) {
             const converted = link.path.replace(/\.md$/i, '.tagdoc');
             if (known.includes(converted)) {

@@ -43,6 +43,17 @@ test('packaging retains only English and Spanish Electron locales', () => {
   assert.deepEqual(build.electronLanguages, ['en-US', 'es']);
 });
 
+test('packaging includes the shared URI page definitions', () => {
+  const { FileMatcher } = require('app-builder-lib/out/fileMatcher');
+  const { build } = require('../package.json');
+  const root = path.resolve(__dirname, '..');
+  const accepts = new FileMatcher(root, 'app', (value) => value, build.files).createFilter();
+  assert.equal(
+    accepts(path.join(root, 'src/lib/shared/appUris.json'), { isDirectory: () => false }),
+    true
+  );
+});
+
 test('packaging excludes tests, documentation, and source maps', () => {
   const { FileMatcher } = require('app-builder-lib/out/fileMatcher');
   const { build } = require('../package.json');

@@ -59,6 +59,7 @@
       "schemas/**/*",
       "src/lib/commands/keybindings.json",
       "src/lib/settings/defaultSettings.json",
+      "src/lib/shared/appUris.json",
       "src/lib/evidence/cardDetection.js",
       "src/lib/evidence/citationExtraction.js",
       "src/lib/evidence/citationExtraction/**/*",

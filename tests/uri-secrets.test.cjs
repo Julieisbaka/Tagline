@@ -3,10 +3,16 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
-const { parseTaglineUri, uriArguments, noteUri } = require('../electron/uri.cjs');
+const {
+  parseTaglineUri,
+  uriArguments,
+  noteUri,
+  settingsUri,
+  uiUri,
+} = require('../electron/uri.cjs');
 const { registerExtensions } = require('../electron/extensions.cjs');
 
-test('tagline:// links open vault notes and reject unsafe targets', () => {
+test('tagline:// links open notes and app pages and reject unsafe targets', () => {
   assert.deepEqual(parseTaglineUri('tagline://note/Cases/Round%201.tagdoc#Plan%20A'), {
     action: 'open',
     path: 'Cases/Round 1.tagdoc',
@@ -16,6 +22,17 @@ test('tagline:// links open vault notes and reject unsafe targets', () => {
     noteUri('Cases/Round 1.tagdoc', 'Plan A'),
     'tagline://note/Cases/Round%201.tagdoc#Plan%20A'
   );
+  assert.deepEqual(parseTaglineUri('tagline://settings'), {
+    action: 'settings',
+    section: '',
+  });
+  assert.deepEqual(parseTaglineUri('tagline://settings/extensions'), {
+    action: 'settings',
+    section: 'extensions',
+  });
+  assert.equal(settingsUri('extensions'), 'tagline://settings/extensions');
+  assert.deepEqual(parseTaglineUri('tagline://ui/search'), { action: 'ui', page: 'search' });
+  assert.equal(uiUri('search'), 'tagline://ui/search');
   for (const bad of [
     'tagline://note/a%2F..%2Fb.tagdoc',
     'tagline://note/.hidden/a.tagdoc',
@@ -23,8 +40,15 @@ test('tagline:// links open vault notes and reject unsafe targets', () => {
     'tagline://note/a%5Cb.tagdoc',
     'tagline://note/',
     'tagline://settings/x',
+    'tagline://settings/workspace/extra',
+    'tagline://settings/%00',
+    'tagline://ui/note',
+    'tagline://ui/',
+    'tagline://ui/search/extra',
+    'tagline://ui/%ZZ',
     'https://note/a.tagdoc',
     'tagline://user@note/a.tagdoc',
+    'tagline://ui/search:80',
     'not a url',
   ]) {
     assert.equal(parseTaglineUri(bad), null, bad);

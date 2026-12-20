@@ -1,12 +1,15 @@
 const path = require('node:path');
 
+const { settingsSections, uiPages } = require('../src/lib/shared/appUris.json');
+
 const SCHEME = 'tagline';
 const MAX_URI_LENGTH = 2000;
 
-// TODO: Expand URI handling to include application pages other than notes
 /**
  * Parse a `tagline://` link. Supported forms:
  *   tagline://note/<vault-relative path>[#heading]
+ *   tagline://settings[/<section>]
+ *   tagline://ui/<page>
  * Returns null for anything else, including paths that could leave the vault.
  */
 function parseTaglineUri(value) {
@@ -21,6 +24,31 @@ function parseTaglineUri(value) {
   }
   if (url.protocol !== `${SCHEME}:` || url.username || url.password || url.port) {
     return null;
+  }
+  if (url.hostname === 'settings' || url.hostname === 'ui') {
+    if (url.search || url.hash) {
+      return null;
+    }
+    const segments = url.pathname.split('/').filter(Boolean);
+    if (segments.length > 1) {
+      return null;
+    }
+    let segment;
+    try {
+      segment = segments.length ? decodeURIComponent(segments[0]) : '';
+    } catch {
+      return null;
+    }
+    if (url.hostname === 'settings') {
+      if (segment && !settingsSections.includes(segment)) {
+        return null;
+      }
+      return { action: 'settings', section: segment };
+    }
+    if (!segment || !Object.hasOwn(uiPages, segment)) {
+      return null;
+    }
+    return { action: 'ui', page: segment };
   }
   if (url.hostname !== 'note') {
     return null;
@@ -60,6 +88,14 @@ function uriArguments(argv) {
 function noteUri(relativePath, heading) {
   const encoded = relativePath.split('/').map(encodeURIComponent).join('/');
   return `${SCHEME}://note/${encoded}${heading ? `#${encodeURIComponent(heading)}` : ''}`;
+}
+
+function settingsUri(section = '') {
+  return `${SCHEME}://settings${section ? `/${encodeURIComponent(section)}` : ''}`;
+}
+
+function uiUri(page) {
+  return `${SCHEME}://ui/${encodeURIComponent(page)}`;
 }
 
 function registerUriHandler({ app, ipcMain, getWindow, createWindow, argv = process.argv }) {
@@ -102,4 +138,12 @@ function registerUriHandler({ app, ipcMain, getWindow, createWindow, argv = proc
   return { enqueue };
 }
 
-module.exports = { registerUriHandler, parseTaglineUri, uriArguments, noteUri, SCHEME };
+module.exports = {
+  registerUriHandler,
+  parseTaglineUri,
+  uriArguments,
+  noteUri,
+  settingsUri,
+  uiUri,
+  SCHEME,
+};

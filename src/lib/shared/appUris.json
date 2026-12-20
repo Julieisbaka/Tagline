@@ -1,0 +1,27 @@
+{
+  "settingsSections": [
+    "workspace",
+    "appearance",
+    "editors",
+    "general",
+    "files",
+    "history",
+    "shortcuts",
+    "accessibility",
+    "performance",
+    "integrations",
+    "extensions",
+    "core-plugins",
+    "advanced",
+    "installation"
+  ],
+  "uiPages": {
+    "switcher": "openSwitcher",
+    "search": "openSearch",
+    "graph": "openGraph",
+    "vaults": "switchVault",
+    "citation": "createCitation",
+    "browser": "openBrowser"
+  },
+  "vaultlessPages": ["settings", "vaults", "browser"]
+}

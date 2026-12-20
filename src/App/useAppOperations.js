@@ -206,7 +206,7 @@ export function useAppOperations({
       }
     },
     switchVault: () => setModal({ type: 'vaults' }),
-    settings: () => setModal({ type: 'settings' }),
+    settings: (section) => setModal({ type: 'settings', ...(section ? { section } : {}) }),
     newNote: (dir = activePath ? dirName(activePath) : '') =>
       createAndOpen(joinPath(dir, 'Untitled.tagdoc'), serializeTagDocument(createTagDocument())),
     newFlow: (dir = activePath ? dirName(activePath) : '') =>
