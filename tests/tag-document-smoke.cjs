@@ -667,12 +667,50 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           select.dispatchEvent(new Event('change', { bubbles: true }));
         })()`);
         await wait("document.querySelector('.flow-grid')?.textContent.includes('Claim')");
-        await js('document.querySelector(\'[aria-label="Note title"]\').focus()');
-        wc.sendInputEvent({ type: 'keyDown', keyCode: 'A', modifiers });
-        wc.sendInputEvent({ type: 'keyUp', keyCode: 'A', modifiers });
+        await js(`(() => {
+          const title = document.querySelector('[aria-label="Note title"]');
+          title.focus();
+          title.select();
+        })()`);
+        await wait(`(() => {
+          const title = document.querySelector('[aria-label="Note title"]');
+          return document.activeElement === title && title.value === 'Round' &&
+            title.selectionStart === 0 && title.selectionEnd === title.value.length;
+        })()`);
         await wc.insertText('Round renamed');
-        await js('document.querySelector(\'[aria-label="Note title"]\').blur()');
-        await wait('!!document.querySelector(\'.tree-item[title="Round renamed.flow"]\')');
+        await wait(`(() => {
+          const title = document.querySelector('[aria-label="Note title"]');
+          return document.activeElement === title && title.value === 'Round renamed';
+        })()`);
+        await js('document.querySelector(\'[aria-label="Flow mode"]\').focus()');
+        await require('./helpers/wait.cjs').waitFor(
+          () =>
+            js(
+              '!!document.querySelector(\'.tree-item[title="Round renamed.flow"]\') || !!document.querySelector(".note-header .error-text")'
+            ),
+          {
+            message: 'Timed out waiting for Flow rename',
+            details: async () =>
+              JSON.stringify(
+                await js(`({
+                  title: document.querySelector('[aria-label="Note title"]')?.value,
+                  disabled: document.querySelector('[aria-label="Note title"]')?.disabled,
+                  active: document.activeElement?.outerHTML?.slice(0, 400),
+                  tree: [...document.querySelectorAll('.tree-item')].map((item) => item.title),
+                  error: document.querySelector('.note-header .error-text')?.textContent,
+                  toast: document.querySelector('.toast')?.textContent
+                })`)
+              ),
+          }
+        );
+        assert.equal(
+          await js('document.querySelector(".note-header .error-text")?.textContent || ""'),
+          ''
+        );
+        assert.equal(
+          await js('!!document.querySelector(\'.tree-item[title="Round renamed.flow"]\')'),
+          true
+        );
         assert.equal(
           await js('document.querySelector(\'[aria-label="Note title"]\').disabled'),
           false
