@@ -31,21 +31,27 @@ function registerDocuments({ ipcMain, dialog, getWindow }) {
     const documents = [];
     let total = 0;
     for (const file of result.filePaths) {
-      const size = (await fs.stat(file)).size;
-      total += size;
-      if (size > 5 * 1024 * 1024 || total > 20 * 1024 * 1024) {
-        throw new Error('Reading imports are limited to 5 MB per document and 20 MB per batch.');
+      let handle;
+      try {
+        handle = await fs.open(file, 'r');
+        const size = (await handle.stat()).size;
+        total += size;
+        if (size > 5 * 1024 * 1024 || total > 20 * 1024 * 1024) {
+          throw new Error('Reading imports are limited to 5 MB per document and 20 MB per batch.');
+        }
+        const extension = path.extname(file).toLowerCase();
+        if (!['.md', '.txt', '.tagdoc'].includes(extension)) {
+          throw new Error('Import DOCX or PDF into the vault before recording a reading sample.');
+        }
+        documents.push({
+          name: path.basename(file),
+          text: await fs.readFile(handle, 'utf8'),
+          format: extension.slice(1),
+          warnings: '',
+        });
+      } finally {
+        await handle?.close();
       }
-      const extension = path.extname(file).toLowerCase();
-      if (!['.md', '.txt', '.tagdoc'].includes(extension)) {
-        throw new Error('Import DOCX or PDF into the vault before recording a reading sample.');
-      }
-      documents.push({
-        name: path.basename(file),
-        text: await fs.readFile(file, 'utf8'),
-        format: extension.slice(1),
-        warnings: '',
-      });
     }
     return { canceled: false, documents };
   });
