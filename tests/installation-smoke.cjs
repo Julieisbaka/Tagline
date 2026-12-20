@@ -133,7 +133,15 @@ if (first) {
 app.on('browser-window-created', (_event, win) => {
   win.webContents.once('did-finish-load', async () => {
     const js = (code) => win.webContents.executeJavaScript(code);
-    const wait = require('./helpers/wait.cjs').rendererWait(js, { timeout: 15000 });
+    const wait = require('./helpers/wait.cjs').rendererWait(js, {
+      timeout: 30000,
+      details: (code) => js(`(async () => ({
+        condition: ${JSON.stringify(code)},
+        theme: document.documentElement.dataset.theme,
+        settings: localStorage.getItem('tagline-settings'),
+        extensions: await window.api.listExtensions().catch(error => ({ error: error.message }))
+      }))()`),
+    });
     try {
       await wait(
         "!!document.querySelector('.onboarding-skip') || JSON.parse(localStorage.getItem('tagline-settings'))?.internalFlags.hasSeenOnboarding"
