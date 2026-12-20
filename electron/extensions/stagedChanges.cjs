@@ -66,11 +66,6 @@ async function snapshot(root, id) {
         await visit(full, relative);
         continue;
       }
-      if (!stat.isFile() || ++count > MAX_FILES || stat.size > MAX_FILE) {
-        throw new Error(
-          `Staged snapshot requires at most ${MAX_FILES} regular files of ${MAX_FILE} bytes each.`
-        );
-      }
       let data;
       const handle = await fs.open(
         full,
@@ -83,10 +78,14 @@ async function snapshot(root, id) {
           !opened.isFile() ||
           !current.isFile() ||
           opened.dev !== current.dev ||
-          opened.ino !== current.ino ||
-          opened.size > MAX_FILE
+          opened.ino !== current.ino
         ) {
           throw new Error(`Staged snapshot file changed: ${relative}`);
+        }
+        if (++count > MAX_FILES || opened.size > MAX_FILE) {
+          throw new Error(
+            `Staged snapshot requires at most ${MAX_FILES} regular files of ${MAX_FILE} bytes each.`
+          );
         }
         await contained(full);
         const buffer = Buffer.alloc(opened.size + 1);

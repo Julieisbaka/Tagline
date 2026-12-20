@@ -95,6 +95,20 @@ test('stale snapshots detect external edits, additions and hidden app state chan
   assert.equal(await fs.readFile(path.join(root, 'Note.txt'), 'utf8'), 'original');
 });
 
+test('staged snapshots enforce file size using the opened file', async (t) => {
+  const { root, staged } = await fixture(t);
+  const open = fs.open;
+  let replaced = false;
+  t.mock.method(fs, 'open', async (file, ...args) => {
+    if (file === path.join(root, 'Note.txt') && !replaced) {
+      replaced = true;
+      await fs.writeFile(file, Buffer.alloc(5 * 1024 * 1024 + 1));
+    }
+    return open(file, ...args);
+  });
+  await assert.rejects(staged.snapshot('ordinary'), /regular files/);
+});
+
 test('validation failure and corrupted outputs cannot commit partial changes', async (t) => {
   const { root, parent, staged, request } = await fixture(t);
   await assert.rejects(
