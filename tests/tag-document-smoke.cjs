@@ -418,22 +418,22 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         await js(`([...document.querySelectorAll('.palette-item span')].find(
           el => el.textContent.trim() === 'Export note'
         )).click()`);
-        let exporter = null;
-        for (let attempt = 0; attempt < 100 && !exporter; attempt++) {
-          for (const frame of win.webContents.mainFrame.framesInSubtree) {
-            if (
-              frame.url.endsWith('extension-webview.html') &&
-              (await frame.executeJavaScript('document.body.innerText')).includes('Save HTML file')
-            ) {
-              exporter = frame;
-              break;
+        const exporter = await require('./helpers/wait.cjs').waitFor(
+          async () => {
+            for (const frame of win.webContents.mainFrame.framesInSubtree) {
+              if (
+                frame.url.endsWith('extension-webview.html') &&
+                (await frame.executeJavaScript(
+                  "document.body?.innerText.includes('Save HTML file') && !!document.querySelector('#export')"
+                ))
+              ) {
+                return frame;
+              }
             }
-          }
-          if (!exporter) {
-            await delay(50);
-          }
-        }
-        assert.ok(exporter, 'Importer export dialog opened');
+            return false;
+          },
+          { timeout: 5000, interval: 50, message: 'Importer export dialog did not open' }
+        );
         await exporter.executeJavaScript("document.querySelector('#export').click()");
         for (
           let attempt = 0;
@@ -549,18 +549,21 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
               }
             });
           }
-          document.querySelector('[aria-label="Note title"]').focus();
+          const title = document.querySelector('[aria-label="Note title"]');
+          title.focus();
+          title.select();
         })()`);
-        wc.sendInputEvent({ type: 'keyDown', keyCode: 'A', modifiers });
-        wc.sendInputEvent({ type: 'keyUp', keyCode: 'A', modifiers });
+        await wait(`(() => {
+          const title = document.querySelector('[aria-label="Note title"]');
+          return document.activeElement === title && title.value === 'Untitled' &&
+            title.selectionStart === 0 && title.selectionEnd === title.value.length;
+        })()`);
         await wc.insertText('Renamed JSON');
-        await delay(150);
-        await js(`document.querySelector('[aria-label="Note title"]').dispatchEvent(
-          new FocusEvent('focusout', { bubbles: true })
-        )`);
-        await wait(
-          "document.querySelector('[aria-label=\"Note title\"]')?.value === 'Renamed JSON' && !document.querySelector('[aria-label=\"Note title\"]')?.disabled"
-        );
+        await wait(`(() => {
+          const title = document.querySelector('[aria-label="Note title"]');
+          return document.activeElement === title && title.value === 'Renamed JSON';
+        })()`);
+        await js('document.querySelector(\'[aria-label="Editor mode"]\').focus()');
         await require('./helpers/wait.cjs').waitFor(
           () =>
             js(
@@ -586,6 +589,11 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           await js('document.querySelector(".note-header .error-text")?.textContent || ""'),
           ''
         );
+        assert.equal(
+          await js('!!document.querySelector(\'.tree-item[title="Renamed JSON.tagdoc"]\')'),
+          true
+        );
+        await wait('document.querySelector(\'[aria-label="Note title"]\')?.disabled === false');
         assert.deepEqual(
           JSON.parse(await fs.readFile(path.join(vault, 'Renamed JSON.tagdoc'), 'utf8')),
           newNote
