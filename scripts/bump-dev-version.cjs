@@ -1,7 +1,7 @@
 // Starts the next development version after a release:
 //   X.Y.Z -> X.Y.(Z+1)-dev in package.json, package-lock.json and the bundled
 //   extension manifests; refresh their review tokens; and add an "In development"
-//   changelog section plus sidebar link for the new version.
+//   changelog section plus sidebar link using X.Y.(Z+1) without the -dev suffix.
 // Usage: node scripts/bump-dev-version.cjs [--check]
 const fs = require('node:fs');
 const path = require('node:path');
@@ -58,8 +58,9 @@ function bumpDevVersion(rootDir, { check = false } = {}) {
     );
   }
   const [major, minor, patch] = version.split('.').map(Number);
-  const devVersion = `${major}.${minor}.${patch + 1}${DEV_SUFFIX}`;
-  const anchor = releaseAnchor(devVersion);
+  const nextVersion = `${major}.${minor}.${patch + 1}`;
+  const devVersion = `${nextVersion}${DEV_SUFFIX}`;
+  const anchor = releaseAnchor(nextVersion);
 
   if (lock.version !== version || lock.packages?.['']?.version !== version) {
     throw new Error(
@@ -100,7 +101,7 @@ function bumpDevVersion(rootDir, { check = false } = {}) {
     changelogText.includes(`<section id="${anchor}">`) ||
     changelogText.includes(`<a href="#${anchor}">`)
   ) {
-    throw new Error(`Changelog already has a section or sidebar link for ${devVersion}.`);
+    throw new Error(`Changelog already has a section or sidebar link for ${nextVersion}.`);
   }
 
   const navPattern = /(<nav aria-label="Changelog versions">)(\r?\n)([ \t]*)/;
@@ -115,12 +116,12 @@ function bumpDevVersion(rootDir, { check = false } = {}) {
   }
 
   const eol = changelogText.includes('\r\n') ? '\r\n' : '\n';
-  const sidebarLink = `<a href="#${anchor}">${devVersion} · ${STATUS}</a>`;
+  const sidebarLink = `<a href="#${anchor}">${nextVersion} · ${STATUS}</a>`;
   const section = [
     `<section id="${anchor}">`,
     `  <p class="article-kicker">${STATUS}</p>`,
-    `  <h2>${devVersion} <span class="feature-status">${STATUS}</span></h2>`,
-    `  <p>Work on ${devVersion} is in progress. Release notes will be added here as changes land.</p>`,
+    `  <h2>${nextVersion} <span class="feature-status">${STATUS}</span></h2>`,
+    `  <p>Work on ${nextVersion} is in progress. Release notes will be added here as changes land.</p>`,
     '</section>',
   ]
     .map((line) => `${articleMatch[3]}${line}`)

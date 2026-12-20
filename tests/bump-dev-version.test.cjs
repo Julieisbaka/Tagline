@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { bumpDevVersion } = require('../scripts/bump-dev-version.cjs');
+const { prepareRelease } = require('../scripts/prepare-release.cjs');
 const { reviewTokenFor } = require('../scripts/update-core-registry.cjs');
 
 const EXTENSIONS = [
@@ -30,8 +31,9 @@ function makeRoot(t, options = {}) {
     extraDevSection = false,
   } = options;
   const [major, minor, patch] = version.split('.').map(Number);
-  const devVersion = `${major}.${minor}.${patch + 1}-dev`;
-  const anchor = `v${devVersion.replace(/\./g, '-')}`;
+  const nextVersion = `${major}.${minor}.${patch + 1}`;
+  const devVersion = `${nextVersion}-dev`;
+  const anchor = `v${nextVersion.replace(/\./g, '-')}`;
   const currentAnchor = `v${version.replace(/\./g, '-')}`;
 
   fs.mkdirSync(path.join(root, 'website'), { recursive: true });
@@ -85,17 +87,17 @@ function makeRoot(t, options = {}) {
   );
   const devSection =
     `<section id="${anchor}">\r\n  <p class="article-kicker">In development</p>\r\n` +
-    `  <h2>${devVersion} <span class="feature-status">In development</span></h2>\r\n</section>\r\n`;
+    `  <h2>${nextVersion} <span class="feature-status">In development</span></h2>\r\n</section>\r\n`;
   fs.writeFileSync(
     path.join(root, 'website', 'changelog.html'),
     `<nav aria-label="Changelog versions">\r\n` +
-      `  <a href="#${extraDevSection ? anchor : currentAnchor}">${extraDevSection ? devVersion : version}</a>\r\n` +
+      `  <a href="#${extraDevSection ? anchor : currentAnchor}">${extraDevSection ? nextVersion : version}</a>\r\n` +
       `  <a href="#${currentAnchor}">${version}</a>\r\n</nav>\r\n` +
       `<article class="docs-article">\r\n${extraDevSection ? devSection : ''}` +
       `  <section id="${currentAnchor}">\r\n    <p class="article-kicker">${kicker}</p>\r\n` +
       `    <h2>${version}</h2>\r\n  </section>\r\n</article>`
   );
-  return { root, version, devVersion, anchor, currentAnchor };
+  return { root, version, nextVersion, devVersion, anchor, currentAnchor };
 }
 
 function readFiles(root) {
@@ -114,7 +116,7 @@ function readFiles(root) {
 }
 
 test('bumpDevVersion starts the next development version and refreshes review tokens', (t) => {
-  const { root, devVersion, anchor, currentAnchor } = makeRoot(t);
+  const { root, nextVersion, devVersion, anchor, currentAnchor } = makeRoot(t);
   assert.deepEqual(bumpDevVersion(root), {
     version: '0.2.1',
     devVersion: '0.2.2-dev',
@@ -139,19 +141,20 @@ test('bumpDevVersion starts the next development version and refreshes review to
     );
   }
 
-  assert.ok(files.changelog.includes(`<a href="#${anchor}">${devVersion} · In development</a>`));
+  assert.ok(files.changelog.includes(`<a href="#${anchor}">${nextVersion} · In development</a>`));
   assert.ok(files.changelog.includes(`<section id="${anchor}">`));
   assert.ok(files.changelog.includes('<p class="article-kicker">In development</p>'));
   assert.ok(
     files.changelog.includes(
-      `<h2>${devVersion} <span class="feature-status">In development</span></h2>`
+      `<h2>${nextVersion} <span class="feature-status">In development</span></h2>`
     )
   );
   assert.ok(
     files.changelog.includes(
-      `<p>Work on ${devVersion} is in progress. Release notes will be added here as changes land.</p>`
+      `<p>Work on ${nextVersion} is in progress. Release notes will be added here as changes land.</p>`
     )
   );
+  assert.ok(!files.changelog.includes('-dev'), 'only package versions should use the suffix');
   assert.ok(
     files.changelog.indexOf(`<section id="${anchor}">`) <
       files.changelog.indexOf(`<section id="${currentAnchor}">`),
@@ -162,6 +165,20 @@ test('bumpDevVersion starts the next development version and refreshes review to
     (files.changelog.match(/\r\n/g) || []).length,
     'changelog line endings should stay CRLF'
   );
+});
+
+test('the changelog created by bumpDevVersion can be prepared for release', (t) => {
+  const { root, nextVersion, anchor } = makeRoot(t);
+  bumpDevVersion(root);
+
+  assert.equal(prepareRelease(root).version, nextVersion);
+
+  const files = readFiles(root);
+  assert.equal(JSON.parse(files.package).version, nextVersion);
+  assert.equal(JSON.parse(files.lock).version, nextVersion);
+  assert.ok(files.changelog.includes(`<a href="#${anchor}">${nextVersion}</a>`));
+  assert.ok(files.changelog.includes(`<h2>${nextVersion}</h2>`));
+  assert.ok(!files.changelog.includes('In development'));
 });
 
 test('bumpDevVersion ignores dependency versions that match the project version', (t) => {
@@ -212,8 +229,5 @@ test('bumpDevVersion refuses a changelog section that is not released', (t) => {
 
 test('bumpDevVersion refuses to duplicate an existing in-development section', (t) => {
   const { root } = makeRoot(t, { extraDevSection: true });
-  assert.throws(
-    () => bumpDevVersion(root),
-    /already has a section or sidebar link for 0\.2\.2-dev/
-  );
+  assert.throws(() => bumpDevVersion(root), /already has a section or sidebar link for 0\.2\.2/);
 });
