@@ -170,7 +170,7 @@ export default function McpSettings() {
             {status.error}
           </p>
         )}
-        {status && (
+        {status?.token && (
           <>
             <label className='setting-row'>
               <span>{t('Access token')}</span>

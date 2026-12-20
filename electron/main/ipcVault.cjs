@@ -20,6 +20,7 @@ function registerVaultIpc(
     walk,
     readVaultSnapshot,
     registerMcp,
+    safeStorage,
     readConfig,
     writeConfig,
     updateConfig,
@@ -754,6 +755,7 @@ function registerVaultIpc(
   state.mcp = registerMcp({
     app,
     ipcMain,
+    safeStorage,
     getWindow: () => state.win,
     getVaultRoot: () => state.vaultRoot,
     resolveInVault,

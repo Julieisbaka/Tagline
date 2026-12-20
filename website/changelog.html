@@ -82,6 +82,12 @@
                 cannot be fetched, recognized URLs can still supply publication names and
                 available titles or publication years.
               </li>
+              <li>
+                MCP access tokens are now encrypted with operating-system secure storage. Existing
+                tokens are migrated without changing them; the MCP server will not start if secure
+                storage is unavailable. Client configuration files still contain the token and
+                should be kept private.
+              </li>
             </ul>
             <h3>Fixed</h3>
             <ul>

@@ -262,10 +262,9 @@ test('release tests shared logic once and gates every platform build on it', () 
       !commands.includes('npm test'),
       'the full suite must not repeat inside the release matrix'
     );
-    assert.equal(
-      job.steps.find((step) => step.uses === 'actions/setup-node@v4').with['node-version'],
-      '24'
-    );
+    const setupNode = job.steps.find((step) => step.uses === 'actions/setup-node@v5');
+    assert.ok(setupNode, 'the job must use actions/setup-node@v5');
+    assert.equal(setupNode.with['node-version'], '24');
   }
   assert.ok(!workflow.jobs.test.strategy, 'shared tests do not use a platform matrix');
   assert.ok(workflow.jobs.test.steps.some((step) => step.run === 'npm run test:platform-build'));

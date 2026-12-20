@@ -483,6 +483,42 @@ test('MCP search never returns content from symlinks outside the vault', async (
   );
 });
 
+function fakeMcpStorage() {
+  return {
+    isAsyncEncryptionAvailable: async () => true,
+    encryptStringAsync: async (value) => Buffer.from(`encrypted:${[...value].reverse().join('')}`),
+    decryptStringAsync: async (value) => {
+      const encoded = value.toString();
+      if (!encoded.startsWith('encrypted:')) {
+        throw new Error('Invalid ciphertext');
+      }
+      return { result: [...encoded.slice(10)].reverse().join('') };
+    },
+  };
+}
+
+function mcpHarness(initialConfig = {}, safeStorage = fakeMcpStorage(), write = null) {
+  const handlers = {};
+  const webContents = { mainFrame: {} };
+  const event = { sender: webContents, senderFrame: webContents.mainFrame };
+  let config = structuredClone(initialConfig);
+  const service = registerMcp({
+    app: { getVersion: () => 'test' },
+    ipcMain: { handle: (name, handler) => (handlers[name] = handler) },
+    safeStorage,
+    getWindow: () => ({ webContents, isDestroyed: () => false }),
+    getVaultRoot: () => null,
+    readConfig: () => config,
+    writeConfig: async (patch) => {
+      if (write) {
+        await write(patch);
+      }
+      config = { ...config, ...patch };
+    },
+  });
+  return { handlers, event, service, getConfig: () => config };
+}
+
 test('MCP configuration is normalized', () => {
   assert.equal(normalizeConfig({}).allowWrites, false);
   assert.deepEqual(normalizeConfig({ port: 80, allowWrites: false }), {
@@ -491,8 +527,141 @@ test('MCP configuration is normalized', () => {
     allowWrites: false,
     allowModels: false,
     port: 38419,
-    token: '',
+    encryptedToken: '',
   });
+});
+
+test('MCP migrates a legacy token and decrypts it after restart', async () => {
+  const legacyToken = 'legacy-token-'.repeat(4);
+  const first = mcpHarness({ mcp: { token: legacyToken, allowWrites: true } });
+  let saved;
+  try {
+    const status = await first.handlers['mcp:status'](first.event);
+    assert.equal(status.token, legacyToken);
+    assert.equal(status.allowWrites, true);
+    saved = first.getConfig();
+    assert.equal(saved.mcp.token, undefined);
+    assert.ok(saved.mcp.encryptedToken);
+    assert.ok(!JSON.stringify(saved).includes(legacyToken));
+  } finally {
+    await first.service.close();
+  }
+  const second = mcpHarness(saved);
+  try {
+    assert.equal((await second.handlers['mcp:status'](second.event)).token, legacyToken);
+  } finally {
+    await second.service.close();
+  }
+});
+
+test('MCP generates and rotates an encrypted token used by the running server', async () => {
+  const net = require('node:net');
+  const probe = net.createServer();
+  await new Promise((resolve) => probe.listen(0, '127.0.0.1', resolve));
+  const port = probe.address().port;
+  await new Promise((resolve, reject) => probe.close((err) => (err ? reject(err) : resolve())));
+  const instance = mcpHarness({ mcp: { port } });
+  try {
+    const original = (await instance.handlers['mcp:status'](instance.event)).token;
+    assert.equal(original.length, 64);
+    const running = await instance.handlers['mcp:configure'](instance.event, { enabled: true });
+    assert.equal(running.running, true);
+    const request = (token) =>
+      fetch(running.url, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+          Connection: 'close',
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+      });
+    assert.equal((await request(original)).status, 200);
+    const rotated = (await instance.handlers['mcp:regenerateToken'](instance.event)).token;
+    assert.notEqual(rotated, original);
+    assert.equal((await request(original)).status, 401);
+    assert.equal((await request(rotated)).status, 200);
+    assert.ok(!JSON.stringify(instance.getConfig()).includes(rotated));
+    assert.equal(instance.getConfig().mcp.token, undefined);
+    await instance.service.close();
+    const restarted = mcpHarness(instance.getConfig());
+    try {
+      const restored = await restarted.handlers['mcp:status'](restarted.event);
+      assert.equal(restored.running, true);
+      assert.equal(restored.token, rotated);
+      assert.equal((await request(rotated)).status, 200);
+      assert.equal((await request(original)).status, 401);
+    } finally {
+      await restarted.service.close();
+    }
+  } finally {
+    await instance.service.close();
+  }
+});
+
+test('MCP fails closed when encryption, decryption or persistence fails', async () => {
+  const legacyToken = 'x'.repeat(64);
+  const unavailable = mcpHarness(
+    { mcp: { enabled: true, token: legacyToken } },
+    { ...fakeMcpStorage(), isAsyncEncryptionAvailable: async () => false }
+  );
+  try {
+    const status = await unavailable.handlers['mcp:status'](unavailable.event);
+    assert.equal(status.running, false);
+    assert.equal(status.token, '');
+    assert.match(status.error, /encryption/);
+    assert.equal(unavailable.getConfig().mcp.token, legacyToken);
+    await assert.rejects(
+      unavailable.handlers['mcp:regenerateToken'](unavailable.event),
+      /encryption/
+    );
+  } finally {
+    await unavailable.service.close();
+  }
+  let available = false;
+  const recovering = mcpHarness(
+    { mcp: { token: legacyToken } },
+    { ...fakeMcpStorage(), isAsyncEncryptionAvailable: async () => available }
+  );
+  try {
+    assert.match((await recovering.handlers['mcp:status'](recovering.event)).error, /encryption/);
+    available = true;
+    const recovered = await recovering.handlers['mcp:status'](recovering.event);
+    assert.equal(recovered.token, legacyToken);
+    assert.equal(recovered.error, '');
+    assert.equal(recovering.getConfig().mcp.token, undefined);
+  } finally {
+    await recovering.service.close();
+  }
+  const corrupt = mcpHarness({ mcp: { enabled: true, encryptedToken: 'invalid' } });
+  try {
+    const status = await corrupt.handlers['mcp:status'](corrupt.event);
+    assert.equal(status.running, false);
+    assert.equal(status.token, '');
+    assert.match(status.error, /could not be decrypted/);
+    assert.equal(corrupt.getConfig().mcp.encryptedToken, 'invalid');
+  } finally {
+    await corrupt.service.close();
+  }
+  const malformed = mcpHarness({ mcp: { encryptedToken: 42 } });
+  try {
+    const status = await malformed.handlers['mcp:status'](malformed.event);
+    assert.match(status.error, /could not be decrypted/);
+    assert.equal(malformed.getConfig().mcp.encryptedToken, 42);
+  } finally {
+    await malformed.service.close();
+  }
+  const failedWrite = mcpHarness({ mcp: { token: legacyToken } }, fakeMcpStorage(), async () => {
+    throw new Error('Write failed');
+  });
+  try {
+    const status = await failedWrite.handlers['mcp:status'](failedWrite.event);
+    assert.equal(status.token, '');
+    assert.match(status.error, /Write failed/);
+    assert.equal(failedWrite.getConfig().mcp.token, legacyToken);
+  } finally {
+    await failedWrite.service.close();
+  }
 });
 
 test('MCP model tools require independent permission and return local results', async () => {
@@ -563,6 +732,7 @@ test('MCP model permission is opt-in, validated, persisted and restricted to the
   const service = registerMcp({
     app: { getVersion: () => 'test' },
     ipcMain: { handle: (name, handler) => (handlers[name] = handler) },
+    safeStorage: fakeMcpStorage(),
     getWindow: () => ({ webContents, isDestroyed: () => false }),
     getVaultRoot: () => null,
     getLocalModels: () => null,

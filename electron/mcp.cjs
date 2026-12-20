@@ -18,13 +18,14 @@ function normalizeConfig(value) {
       Number.isInteger(config.port) && config.port >= 1024 && config.port <= 65535
         ? config.port
         : DEFAULT_PORT,
-    token: typeof config.token === 'string' && config.token.length >= 32 ? config.token : '',
+    encryptedToken: typeof config.encryptedToken === 'string' ? config.encryptedToken : '',
   };
 }
 
 function registerMcp({
   app,
   ipcMain,
+  safeStorage,
   getWindow,
   getVaultRoot,
   readConfig,
@@ -32,17 +33,52 @@ function registerMcp({
   ...operations
 }) {
   const config = () => normalizeConfig(readConfig().mcp);
+  let token = '';
+  let loadedCiphertext = '';
   let saveQueue = Promise.resolve();
-  const save = (patch) => {
+  const save = (patch, regenerate = false) => {
     const task = saveQueue
       .catch(() => {})
       .then(async () => {
-        const current = config();
+        const raw = readConfig().mcp || {};
+        const current = normalizeConfig(raw);
         const next = { ...current, ...patch };
-        if (!next.token) {
-          next.token = crypto.randomBytes(32).toString('hex');
+        let nextToken = token;
+        if (!(await safeStorage?.isAsyncEncryptionAvailable())) {
+          throw new Error('MCP requires operating system encryption to store its bearer token.');
+        }
+        if (
+          !regenerate &&
+          Object.hasOwn(raw, 'encryptedToken') &&
+          (typeof raw.encryptedToken !== 'string' || !raw.encryptedToken)
+        ) {
+          throw new Error('MCP bearer token could not be decrypted.');
+        }
+        if (!regenerate && current.encryptedToken) {
+          if (current.encryptedToken !== loadedCiphertext || !nextToken) {
+            try {
+              nextToken = (
+                await safeStorage.decryptStringAsync(Buffer.from(current.encryptedToken, 'base64'))
+              ).result;
+              if (typeof nextToken !== 'string' || nextToken.length < 32) {
+                throw new Error('Invalid token');
+              }
+            } catch {
+              throw new Error('MCP bearer token could not be decrypted.');
+            }
+          }
+        } else {
+          nextToken =
+            !regenerate && typeof raw.token === 'string' && raw.token.length >= 32
+              ? raw.token
+              : crypto.randomBytes(32).toString('hex');
+          next.encryptedToken = (await safeStorage.encryptStringAsync(nextToken)).toString(
+            'base64'
+          );
         }
         await writeConfig({ mcp: next });
+        token = nextToken;
+        loadedCiphertext = next.encryptedToken;
         return next;
       });
     saveQueue = task;
@@ -72,22 +108,27 @@ function registerMcp({
     },
     ...operations,
   });
-  const server = createMcpHttpServer({ service, getToken: () => config().token });
+  const server = createMcpHttpServer({ service, getToken: () => token });
   let error = '';
+  let storageError = false;
 
   async function apply() {
     await server.close();
     error = '';
-    if (!config().enabled) {
+    storageError = false;
+    const raw = readConfig().mcp || {};
+    if (!config().enabled && !raw.token) {
       return;
     }
-    let current = config();
-    if (!current.token) {
+    let current;
+    try {
       current = await save({});
-      current = config();
+    } catch (err) {
+      error = err.message;
+      storageError = true;
+      return;
     }
-    if (!current.token) {
-      error = 'MCP bearer token could not be generated.';
+    if (!current.enabled) {
       return;
     }
     try {
@@ -95,7 +136,7 @@ function registerMcp({
     } catch (listenError) {
       error =
         listenError.code === 'EADDRINUSE'
-          ? `Port ${current.port} is already in use. Choose another port.`
+          ? `Port ${config().port} is already in use. Choose another port.`
           : listenError.message;
     }
   }
@@ -107,7 +148,7 @@ function registerMcp({
       running: server.port > 0,
       port: current.port,
       url: `http://127.0.0.1:${current.port}/mcp`,
-      token: current.token,
+      token,
       allowWrites: current.allowWrites,
       allowModels: current.allowModels,
       vaultRoot: getVaultRoot(),
@@ -121,13 +162,28 @@ function registerMcp({
     }
   };
 
+  const startup = apply();
   ipcMain.handle('mcp:status', async (event) => {
     authorize(event);
-    await save({});
+    await startup;
+    try {
+      await save({});
+      if (storageError) {
+        storageError = false;
+        error = '';
+        if (config().enabled && !server.port) {
+          await apply();
+        }
+      }
+    } catch (err) {
+      error = err.message;
+      storageError = true;
+    }
     return status();
   });
   ipcMain.handle('mcp:configure', async (event, options) => {
     authorize(event);
+    await startup;
     const patch = {};
     if (options?.enabled !== undefined) {
       if (typeof options.enabled !== 'boolean') {
@@ -162,6 +218,7 @@ function registerMcp({
     const previous = config();
     await save(patch);
     if (
+      storageError ||
       (patch.enabled !== undefined && patch.enabled !== previous.enabled) ||
       (patch.port !== undefined && patch.port !== previous.port)
     ) {
@@ -186,13 +243,22 @@ function registerMcp({
   });
   ipcMain.handle('mcp:regenerateToken', async (event) => {
     authorize(event);
-    await save({ token: crypto.randomBytes(32).toString('hex') });
+    await startup;
+    await save({}, true);
+    if (config().enabled && !server.port) {
+      await apply();
+    } else if (storageError) {
+      error = '';
+      storageError = false;
+    }
     return status();
   });
 
-  apply();
   return {
-    close: () => server.close(),
+    close: async () => {
+      await startup;
+      await server.close();
+    },
     shouldKeepRunning: () =>
       config().enabled && config().keepRunning && server.port > 0 && !!getVaultRoot(),
   };

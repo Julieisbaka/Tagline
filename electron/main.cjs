@@ -169,6 +169,7 @@ function registerIpc() {
       walk,
       readVaultSnapshot,
       registerMcp,
+      safeStorage,
       ...vault,
       assertMainFrameSender,
       process,
