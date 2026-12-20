@@ -157,6 +157,45 @@ const assert = require('node:assert/strict');
         await wait("document.querySelector('.timer-controls .primary').textContent === 'Pause'");
         await js("document.querySelector('.timer-controls .primary').click()");
         await wait("document.querySelector('.timer-controls .primary').textContent === 'Start'");
+        await js(`(() => {
+          window.timerWallClock = Date.now;
+          window.timerClockOffset = 0;
+          Date.now = () => window.timerWallClock() + window.timerClockOffset;
+        })()`);
+        try {
+          for (let attempt = 0; attempt < 2; attempt++) {
+            const before = await js(
+              "window.timerBefore = document.querySelector('.timer-display').textContent"
+            );
+            await js("document.querySelector('.timer-controls .primary').click()");
+            await wait(
+              "document.querySelector('.timer-controls .primary').textContent === 'Pause'"
+            );
+            await js(
+              'window.timerClockOffset = window.timerClockOffset === 0 ? 3_600_000 : -3_600_000'
+            );
+            await wait(
+              "document.querySelector('.timer-display').textContent !== window.timerBefore"
+            );
+            await js("document.querySelector('.timer-controls .primary').click()");
+            await wait(
+              "document.querySelector('.timer-controls .primary').textContent === 'Start'"
+            );
+            const after = await js("document.querySelector('.timer-display').textContent");
+            const seconds = (value) => {
+              const [minutes, seconds] = value.split(':').map(Number);
+              return minutes * 60 + seconds;
+            };
+            assert.ok(
+              seconds(after) <= seconds(before) && seconds(after) >= seconds(before) - 5,
+              `System-clock jump must not change the countdown: ${before} -> ${after}`
+            );
+          }
+        } finally {
+          await js(
+            'Date.now = window.timerWallClock; delete window.timerWallClock; delete window.timerClockOffset; delete window.timerBefore'
+          );
+        }
         console.log(
           'PASS: structured speech-card transfer and timer work; Markdown remains read-only.'
         );

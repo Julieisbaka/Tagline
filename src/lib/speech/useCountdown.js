@@ -30,7 +30,7 @@ export function useCountdown(initial, onComplete) {
   return {
     remaining,
     running,
-    start: (at = Date.now()) => {
+    start: (at = performance.now()) => {
       if (deadline.current === null && remaining > 0) {
         deadline.current = at + remaining * 1000;
         setRunning(true);
@@ -42,7 +42,7 @@ export function useCountdown(initial, onComplete) {
         deadline.current = null;
         setRunning(false);
       } else if (remaining > 0) {
-        deadline.current = Date.now() + remaining * 1000;
+        deadline.current = performance.now() + remaining * 1000;
         setRunning(true);
       }
     },

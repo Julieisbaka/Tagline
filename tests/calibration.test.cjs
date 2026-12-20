@@ -470,11 +470,31 @@ test('platform: reading imports support multiple plain documents', async (t) => 
   await assert.rejects(handlers['documents:readingSamples'](), /5 MB per document/);
 });
 
-test('absolute timer deadlines preserve sub-tick time and account for suspended clocks', async () => {
+test('timer deadlines preserve sub-tick time and account for elapsed clock time', async () => {
   const { remainingAt } = await import('../src/lib/speech/countdown.js');
   const start = 1_000_000;
   const deadline = start + 60_000;
   assert.equal(remainingAt(deadline, start + 150), 59.85);
   assert.equal(remainingAt(deadline, start + 55_000), 5);
   assert.equal(remainingAt(deadline, start + 3_600_000), 0);
+});
+
+test('timer deadlines default to a monotonic clock despite system-clock changes', async (t) => {
+  const { remainingAt } = await import('../src/lib/speech/countdown.js');
+  let now = 1000;
+  let wallClock = 1_000_000;
+  t.mock.method(performance, 'now', () => now);
+  t.mock.method(Date, 'now', () => wallClock);
+  const deadline = performance.now() + 60_000;
+
+  now += 150;
+  wallClock += 3_600_000;
+  assert.equal(remainingAt(deadline), 59.85);
+
+  now += 850;
+  wallClock -= 7_200_000;
+  assert.equal(remainingAt(deadline), 59);
+
+  now += 60_000;
+  assert.equal(remainingAt(deadline), 0);
 });

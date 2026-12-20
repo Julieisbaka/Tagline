@@ -340,7 +340,7 @@ export default function Timer({
       disarm();
       latest.current.aff.stop();
       latest.current.neg.stop();
-      latest.current.main.start(Date.now() - offsetMs);
+      latest.current.main.start(performance.now() - offsetMs);
     };
 
     try {
