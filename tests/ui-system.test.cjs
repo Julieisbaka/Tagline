@@ -1,5 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const defaultSettings = require('../src/lib/settings/defaultSettings.json');
 
 const example = {
   version: 1,
@@ -149,6 +150,7 @@ test('refresh animation rounds to complete turns with a one-turn minimum', async
 test('workspace bars preserve hidden items, validate saved order, and reject foreign drag IDs', async () => {
   const { FILE_ACTIONS, STATUS_ITEMS, normalizeWorkspaceItems, moveWorkspaceItem } =
     await import('../src/lib/settings/workspaceItems.js');
+  assert.equal(Object.hasOwn(defaultSettings, 'statusBarItems'), false);
   for (const catalog of [FILE_ACTIONS, STATUS_ITEMS]) {
     const defaults = catalog.map((item) => item.id);
     assert.deepEqual(normalizeWorkspaceItems(undefined, catalog), defaults);
