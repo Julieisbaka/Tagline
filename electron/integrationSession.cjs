@@ -14,11 +14,13 @@ function createSignInWindow({
   title,
   origin,
   preventUnload = false,
+  width = 900,
+  height = 760,
 }) {
   const win = new BrowserWindow({
     title,
-    width: 900,
-    height: 760,
+    width: width,
+    height: height,
     parent: getWindow(),
     modal: true,
     autoHideMenuBar: true,
