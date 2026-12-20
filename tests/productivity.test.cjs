@@ -164,6 +164,71 @@ test('citation URL rules extract fields for common sites without fetching', () =
       'https://www.foreignaffairs.com/articles/china/2022-08-01/taiwan-strategy',
       { year: '2022', title: 'Taiwan strategy', publication: 'Foreign Affairs' },
     ],
+    [
+      'https://www.cnbc.com/2024/02/13/inflation-report.html',
+      { year: '2024', title: 'Inflation report', publication: 'CNBC' },
+    ],
+    [
+      'https://www.aljazeera.com/news/2024/2/13/ceasefire-talks-continue',
+      { year: '2024', title: 'Ceasefire talks continue', publication: 'Al Jazeera' },
+    ],
+    [
+      'https://www.bloomberg.com/news/articles/2024-02-13/global-energy-outlook',
+      { year: '2024', title: 'Global energy outlook', publication: 'Bloomberg' },
+    ],
+    [
+      'https://www.economist.com/finance-and-economics/2024/02/13/global-trade-outlook',
+      { year: '2024', title: 'Global trade outlook', publication: 'The Economist' },
+    ],
+    [
+      'https://foreignpolicy.com/2024/02/13/nuclear-deterrence-policy/',
+      { year: '2024', title: 'Nuclear deterrence policy', publication: 'Foreign Policy' },
+    ],
+    [
+      'https://carnegieendowment.org/research/2024/02/nuclear-policy-outlook',
+      {
+        year: '2024',
+        title: 'Nuclear policy outlook',
+        publication: 'Carnegie Endowment for International Peace',
+      },
+    ],
+    [
+      'https://apnews.com/article/climate-policy-outlook-0123456789abcdef0123456789abcdef',
+      { year: '', title: 'Climate policy outlook', publication: 'Associated Press' },
+    ],
+    [
+      'https://www.nbcnews.com/politics/congress/senate-passes-bill-rcna123456',
+      { year: '', title: 'Senate passes bill', publication: 'NBC News' },
+    ],
+    [
+      'https://www.cbsnews.com/news/senate-passes-bill/',
+      { year: '', title: 'Senate passes bill', publication: 'CBS News' },
+    ],
+    [
+      'https://www.pbs.org/newshour/politics/senate-passes-bill',
+      { year: '', title: 'Senate passes bill', publication: 'PBS' },
+    ],
+    [
+      'https://www.propublica.org/article/climate-policy-investigation',
+      { year: '', title: 'Climate policy investigation', publication: 'ProPublica' },
+    ],
+    [
+      'https://www.csis.org/analysis/nuclear-policy-outlook',
+      {
+        year: '',
+        title: 'Nuclear policy outlook',
+        publication: 'Center for Strategic and International Studies',
+      },
+    ],
+    [
+      'https://www.heritage.org/defense/report/nuclear-policy-outlook',
+      { year: '', title: 'Nuclear policy outlook', publication: 'The Heritage Foundation' },
+    ],
+    ['https://www.bbc.com/news/articles/c1234567890', { year: '', title: '', publication: 'BBC' }],
+    [
+      'https://www.bbc.co.uk/news/articles/c1234567890',
+      { year: '', title: '', publication: 'BBC' },
+    ],
   ];
   for (const [url, expected] of cases) {
     const { year, title, publication } = parseUrl(url);
@@ -186,6 +251,28 @@ test('citation URL rules extract fields for common sites without fetching', () =
   assert.equal(verified.title, 'Real headline');
   assert.equal(verified.year, '');
   assert.equal(verified.publication, '');
+});
+
+test('citation URL rules leave uncertain dates and unrelated hosts unrecognized', () => {
+  const { parseUrl } = require('../electron/citationMetadata.cjs');
+  assert.equal(
+    parseUrl('https://www.csis.org/analysis/defense-budget-2024-outlook').year,
+    '',
+    'a year mentioned in a headline is not a publication date'
+  );
+  assert.equal(
+    parseUrl('https://www.cnbc.com/2024/energy-policy').year,
+    '',
+    'dated article rules require a complete date'
+  );
+  const { year, title, publication } = parseUrl(
+    'https://cnbc.com.example.com/2024/02/13/inflation-report.html'
+  );
+  assert.deepEqual(
+    { year, title, publication },
+    { year: '', title: '', publication: '' },
+    'a recognized domain appearing inside another hostname must not match'
+  );
 });
 
 test('citation transport pins public DNS results and handles redirects, errors and size limits', async () => {

@@ -5,7 +5,6 @@ const SITES = require('./sites.json');
 const MONTHS = 'jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec';
 const DATED_PATH = /\/((?:19|20)\d{2})\/(?:\d{1,2}|[a-z]{3})\/\d{1,2}\//i;
 
-// TODO: Expand this list
 // URL-only rules for well-known sites; these still work when the page itself cannot be fetched.
 const URL_RULES = [
   { host: /(^|\.)nytimes\.com$/, path: DATED_PATH },
@@ -19,6 +18,21 @@ const URL_RULES = [
   { host: /(^|\.)npr\.org$/, path: DATED_PATH, publication: 'NPR' },
   { host: /(^|\.)foxnews\.com$/, publication: 'Fox News' },
   { host: /(^|\.)politico\.com$/, path: DATED_PATH, publication: 'Politico' },
+  { host: /(^|\.)apnews\.com$/, publication: 'Associated Press' },
+  { host: /(^|\.)(?:bbc\.com|bbc\.co\.uk)$/, publication: 'BBC' },
+  { host: /(^|\.)cnbc\.com$/, path: DATED_PATH, publication: 'CNBC' },
+  { host: /(^|\.)nbcnews\.com$/, publication: 'NBC News' },
+  { host: /(^|\.)cbsnews\.com$/, publication: 'CBS News' },
+  { host: /(^|\.)pbs\.org$/, publication: 'PBS' },
+  { host: /(^|\.)aljazeera\.com$/, path: DATED_PATH, publication: 'Al Jazeera' },
+  {
+    host: /(^|\.)bloomberg\.com$/,
+    path: /\/((?:19|20)\d{2})-\d{2}-\d{2}\//,
+    publication: 'Bloomberg',
+  },
+  { host: /(^|\.)economist\.com$/, path: DATED_PATH, publication: 'The Economist' },
+  { host: /(^|\.)foreignpolicy\.com$/, path: DATED_PATH, publication: 'Foreign Policy' },
+  { host: /(^|\.)propublica\.org$/, publication: 'ProPublica' },
   {
     host: /(^|\.)theatlantic\.com$/,
     path: /\/((?:19|20)\d{2})\/\d{2}\//,
@@ -30,6 +44,13 @@ const URL_RULES = [
     publication: 'Foreign Affairs',
   },
   { host: /(^|\.)cfr\.org$/, publication: 'Council on Foreign Relations' },
+  { host: /(^|\.)csis\.org$/, publication: 'Center for Strategic and International Studies' },
+  {
+    host: /(^|\.)carnegieendowment\.org$/,
+    path: /\/research\/((?:19|20)\d{2})\/\d{2}\//,
+    publication: 'Carnegie Endowment for International Peace',
+  },
+  { host: /(^|\.)heritage\.org$/, publication: 'The Heritage Foundation' },
   {
     host: /(^|\.)rand\.org$/,
     path: /\/((?:19|20)\d{2})\/\d{2}\//,
