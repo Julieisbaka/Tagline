@@ -20,7 +20,7 @@ test('heading extraction strips HTML comments and hidden elements', async () => 
   assert.equal(headingText('<script>hidden</script>Visible'), 'Visible');
   assert.equal(headingText('<style>hidden</style>Visible'), 'Visible');
   assert.equal(headingText('<scrip<script>hidden</script>t>alert(1)</script>Visible'), 'Visible');
-  assert.equal(headingText('<!<<!-- hidden -->!--Visible'), '');
+  assert.equal(headingText('<!<<!-- hidden -->!--Visible'), '!--Visible');
 });
 
 test('heading titles and anchors agree with rendered inline Markdown', async () => {

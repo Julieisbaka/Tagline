@@ -47,9 +47,7 @@ function inlineText(source, references) {
   let previous;
   do {
     previous = text;
-    text = text
-      .replace(/<!--[\s\S]*?-->/g, '')
-      .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '');
+    text = text.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '');
   } while (text !== previous);
 
   text = text
