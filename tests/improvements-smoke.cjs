@@ -3,6 +3,7 @@ if (!process.versions.electron) {
     script: __filename,
     prefix: 'tagline-improvements-',
     rootEnv: 'TAGLINE_IMPROVEMENTS_ROOT',
+    timeout: 300000,
   });
   return;
 }

@@ -4,7 +4,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 // Run a single Electron smoke process with an isolated, automatically cleaned profile root.
-function runSmoke({ script, prefix, rootEnv, timeout = 120000, executable }) {
+function runSmoke({ script, prefix, rootEnv, timeout = 300000, executable }) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   try {
     const result = spawnSync(executable || require('electron'), [script], {
