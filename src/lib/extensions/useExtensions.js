@@ -375,6 +375,10 @@ export function useExtensions({ bridgeRef, notify }) {
               })
             )
           );
+          // Register themes before starting extension hosts. Host startup can be
+          // slower than the theme load (and may wait on an install handler), but
+          // core themes must remain available independently of host readiness.
+          registerExtensionThemes(themes);
           if (source) {
             const host = new ExtensionHost(
               item,
