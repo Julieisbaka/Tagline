@@ -50,7 +50,7 @@ async function load({ source, storage, token, online }, report) {
     const model = await AutoModelForSequenceClassification.from_pretrained(id, {
       ...options,
       dtype: 'q8',
-      device: 'cpu', // TODO: Make the device configurable
+      device: 'cpu',
     });
     const labels = Object.entries(model.config.id2label || {});
     const entailment = labels.find(([, label]) => String(label).toLowerCase() === 'entailment');

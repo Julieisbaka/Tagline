@@ -4,6 +4,7 @@ const SITES = require('./sites.json');
 
 const MONTHS = 'jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec';
 const DATED_PATH = /\/((?:19|20)\d{2})\/(?:\d{1,2}|[a-z]{3})\/\d{1,2}\//i;
+
 // TODO: Expand this list
 // URL-only rules for well-known sites; these still work when the page itself cannot be fetched.
 const URL_RULES = [
