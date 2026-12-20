@@ -1,0 +1,48 @@
+[
+  {
+    "id": "fileExplorer",
+    "icon": "sidebar",
+    "title": "Toggle file explorer"
+  },
+  {
+    "id": "switcher",
+    "icon": "file",
+    "title": "Quick switcher",
+    "keybinding": "switcher"
+  },
+  {
+    "id": "search",
+    "icon": "search",
+    "title": "Search",
+    "keybinding": "search"
+  },
+  {
+    "id": "graph",
+    "icon": "graph",
+    "title": "Graph view",
+    "keybinding": "graph"
+  },
+  {
+    "id": "commands",
+    "icon": "command",
+    "title": "Command palette",
+    "keybinding": "commands"
+  },
+  {
+    "id": "import",
+    "icon": "folder",
+    "title": "Import document"
+  },
+  {
+    "id": "rightPanel",
+    "icon": "timer",
+    "title": "Toggle right sidebar (timer, backlinks, outline)"
+  },
+  {
+    "id": "evidenceCheckup",
+    "icon": "checklist",
+    "title": "Evidence checkup",
+    "keybinding": "evidence-checkup",
+    "defaultVisible": false
+  }
+]

@@ -1,0 +1,26 @@
+[
+  {
+    "id": "newNote",
+    "title": "New note",
+    "icon": "file-plus"
+  },
+  {
+    "id": "newFlow",
+    "title": "New flow",
+    "icon": "flow"
+  },
+  {
+    "id": "newCanvas",
+    "title": "New canvas",
+    "icon": "canvas"
+  },
+  {
+    "id": "newFolder",
+    "title": "New folder",
+    "icon": "folder-plus"
+  },
+  {
+    "id": "refresh",
+    "title": "Refresh"
+  }
+]

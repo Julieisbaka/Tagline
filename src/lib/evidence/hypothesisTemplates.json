@@ -1,0 +1,14 @@
+[
+  {
+    "id": "stance",
+    "label": "The author of this text believes {}."
+  },
+  {
+    "id": "topic",
+    "label": "This text is about {}."
+  },
+  {
+    "id": "custom",
+    "label": "Custom hypothesis"
+  }
+]

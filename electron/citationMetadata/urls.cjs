@@ -1,18 +1,6 @@
 const { validateUrl } = require('./network.cjs');
 
-const SITES = {
-  'reuters.com': 'Reuters',
-  'apnews.com': 'Associated Press',
-  'bbc.com': 'BBC',
-  'bbc.co.uk': 'BBC',
-  'nytimes.com': 'The New York Times',
-  'washingtonpost.com': 'The Washington Post',
-  'theguardian.com': 'The Guardian',
-  'nature.com': 'Nature',
-  'science.org': 'Science',
-  'brookings.edu': 'Brookings Institution',
-  'pewresearch.org': 'Pew Research Center',
-};
+const SITES = require('./sites.json');
 
 const MONTHS = 'jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec';
 const DATED_PATH = /\/((?:19|20)\d{2})\/(?:\d{1,2}|[a-z]{3})\/\d{1,2}\//i;

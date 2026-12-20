@@ -1,0 +1,30 @@
+[
+  {
+    "id": "section",
+    "title": "Current card"
+  },
+  {
+    "id": "cards",
+    "title": "Card count"
+  },
+  {
+    "id": "words",
+    "title": "Word count"
+  },
+  {
+    "id": "highlighted",
+    "title": "Highlighted words and reading time"
+  },
+  {
+    "id": "estimate",
+    "title": "Speech estimate type"
+  },
+  {
+    "id": "readability",
+    "title": "Readability"
+  },
+  {
+    "id": "mode",
+    "title": "Editing mode"
+  }
+]

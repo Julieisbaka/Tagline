@@ -1,8 +1,6 @@
-export const HYPOTHESIS_TEMPLATES = [
-  { id: 'stance', label: 'The author of this text believes {}.' },
-  { id: 'topic', label: 'This text is about {}.' },
-  { id: 'custom', label: 'Custom hypothesis' },
-];
+import templates from './hypothesisTemplates.json' with { type: 'json' };
+
+export const HYPOTHESIS_TEMPLATES = templates;
 
 /**
  * Build one hypothesis per nonblank line using a built-in template.

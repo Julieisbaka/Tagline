@@ -22,34 +22,7 @@ function archiveUrl(value) {
   return `https://web.archive.org/web/${webUrl(value)}`;
 }
 
-const AD_HOSTS = [
-  '2mdn.net',
-  'adnxs.com',
-  'adsrvr.org',
-  'advertising.com',
-  'amazon-adsystem.com',
-  'bidswitch.net',
-  'casalemedia.com',
-  'contextweb.com',
-  'criteo.com',
-  'criteo.net',
-  'doubleclick.net',
-  'googleadservices.com',
-  'googlesyndication.com',
-  'googletagmanager.com',
-  'googletagservices.com',
-  'media.net',
-  'moatads.com',
-  'openx.net',
-  'outbrain.com',
-  'pagead2.googlesyndication.com',
-  'pubmatic.com',
-  'quantserve.com',
-  'rubiconproject.com',
-  'scorecardresearch.com',
-  'serving-sys.com',
-  'taboola.com',
-];
+const AD_HOSTS = require('./adHosts.json');
 
 function isBlockedAdUrl(value) {
   try {

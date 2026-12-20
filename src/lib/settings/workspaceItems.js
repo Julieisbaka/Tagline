@@ -1,20 +1,8 @@
-export const FILE_ACTIONS = [
-  { id: 'newNote', title: 'New note', icon: 'file-plus' },
-  { id: 'newFlow', title: 'New flow', icon: 'flow' },
-  { id: 'newCanvas', title: 'New canvas', icon: 'canvas' },
-  { id: 'newFolder', title: 'New folder', icon: 'folder-plus' },
-  { id: 'refresh', title: 'Refresh' },
-];
+import fileActions from './fileActions.json' with { type: 'json' };
+import statusItems from './statusItems.json' with { type: 'json' };
 
-export const STATUS_ITEMS = [
-  { id: 'section', title: 'Current card' },
-  { id: 'cards', title: 'Card count' },
-  { id: 'words', title: 'Word count' },
-  { id: 'highlighted', title: 'Highlighted words and reading time' },
-  { id: 'estimate', title: 'Speech estimate type' },
-  { id: 'readability', title: 'Readability' },
-  { id: 'mode', title: 'Editing mode' },
-];
+export const FILE_ACTIONS = fileActions;
+export const STATUS_ITEMS = statusItems;
 
 /**
  * Normalize the visible workspace item order against the supplied catalog.
