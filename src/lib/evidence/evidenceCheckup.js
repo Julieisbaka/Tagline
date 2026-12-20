@@ -105,7 +105,7 @@ export function scanCards(files, { maxCards = Infinity } = {}) {
           const hasFields = Object.values(fields).some((value) => value.trim());
           const extraction =
             !hasFields && citationText
-              ? extractCardCitation(`**${citationText.replace(/\*/g, '\\*')}**`)
+              ? extractCardCitation(`**${citationText.replace(/[\\*]/g, '\\$&')}**`)
               : null;
           const reading = (part, highlightedOnly) => {
             if (
