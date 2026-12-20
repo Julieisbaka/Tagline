@@ -66,6 +66,38 @@ test('structured cards support citation checks, recuts, extraction, and safe com
   assert.throws(() => scanCards(files, { maxCards: 1 }), /Too many cards/);
 });
 
+test('structured citation extraction escapes backslashes before Markdown parsing', async () => {
+  const { createTagDocument, serializeTagDocument } =
+    await import('../src/lib/editor/tagDocument.js');
+  const { scanCards } = await import('../src/lib/evidence/evidenceCheckup.js');
+  const source = serializeTagDocument(
+    createTagDocument({
+      type: 'doc',
+      content: [
+        {
+          type: 'card',
+          content: [
+            {
+              type: 'citation',
+              attrs: {},
+              content: [{ type: 'text', text: '\\Smith 2020' }],
+            },
+          ],
+        },
+      ],
+    })
+  );
+
+  assert.deepEqual(scanCards({ 'x.tagdoc': source })[0].citation, {
+    author: '\\Smith',
+    year: '2020',
+    title: '',
+    publication: '',
+    url: '',
+    accessed: '',
+  });
+});
+
 test('scanCards resolves Ibid within each document and reports original document spans', async () => {
   const { scanCards, citedUrls } = await import('../src/lib/evidence/evidenceCheckup.js');
   const text =
