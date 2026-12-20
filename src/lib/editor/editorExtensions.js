@@ -1,4 +1,3 @@
-// CodeMirror diagnostics, highlighting, and theme.
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { StateEffect, StateField } from '@codemirror/state';
 import { Decoration, EditorView } from '@codemirror/view';

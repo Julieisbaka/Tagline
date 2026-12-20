@@ -2,7 +2,7 @@
  * Build the jump target produced when a search result is opened.
  *
  * JSON document matches carry editor positions; flow matches carry synthetic
- * lines and a cell map. Legacy Markdown callers can still pass a bare line.
+ * lines and a cell map.
  *
  * @param {string} path - Vault path being opened.
  * @param {number|{line?: number, position?: number, cellMap?: Array}} line - Line number or payload.
