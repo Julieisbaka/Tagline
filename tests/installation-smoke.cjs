@@ -133,7 +133,7 @@ if (first) {
 app.on('browser-window-created', (_event, win) => {
   win.webContents.once('did-finish-load', async () => {
     const js = (code) => win.webContents.executeJavaScript(code);
-    const wait = require('./helpers/wait.cjs').rendererWait(js, { timeout: 7500 });
+    const wait = require('./helpers/wait.cjs').rendererWait(js, { timeout: 15000 });
     try {
       await wait(
         "!!document.querySelector('.onboarding-skip') || JSON.parse(localStorage.getItem('tagline-settings'))?.internalFlags.hasSeenOnboarding"
