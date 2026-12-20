@@ -3,6 +3,7 @@ import { binding, displayBinding, matchesBinding } from '../../lib/commands/keyb
 import { cellBounds } from '../../lib/flow/flowCells.js';
 import { canRemoveRow } from '../../lib/flow/flowRows.js';
 import { pasteClipboardCells } from '../../lib/flow/pasteClipboardCells.js';
+import { hasNoteDrag } from '../../lib/vault/noteDrag.js';
 import { useDraft } from '../../lib/vault/useDraft.js';
 import Icon from '../Icon.jsx';
 
@@ -54,6 +55,7 @@ export default function FlowGrid({
   );
   // Single tab stop for the grid. Follows focus/editing so Tab enters the grid once.
   const [tabStop, setTabStop] = useState(editing);
+  const [dropCell, setDropCell] = useState(null);
   useEffect(() => {
     if (!sheet.rows.length || !sheet.columns.length) {
       setEditing(null);
@@ -113,11 +115,31 @@ export default function FlowGrid({
     copy,
     copyCells,
     paste,
+    insertFileLink,
     clipboardError,
     selectAll,
     linkCardHere,
   } = actions;
 
+  const onCellDragOver = (event, r, c) => {
+    if (!hasNoteDrag(event.dataTransfer)) {
+      return;
+    }
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+    setDropCell((current) =>
+      current?.row === r && current?.column === c ? current : { row: r, column: c }
+    );
+  };
+  const onCellDrop = (event, r, c) => {
+    if (!hasNoteDrag(event.dataTransfer)) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    setDropCell(null);
+    insertFileLink(r, c, event.dataTransfer);
+  };
   const goToCell = (row, column, edit = true) => {
     setTabStop({ row, column });
     if (edit) {
@@ -131,6 +153,7 @@ export default function FlowGrid({
   };
 
   const sizeRowsRef = useRef(() => {});
+  const rowSizeSignatureRef = useRef(null);
   const onCellKeyDown = (e, r, c, isEditing) => {
     // Enter/F2 opens a cell for editing, but must not swallow the row
     // shortcuts (Mod+Enter / Mod+Shift+Enter), including on preview cells.
@@ -247,6 +270,24 @@ export default function FlowGrid({
       const rows = [...table.querySelectorAll('tbody tr')].map((row) => [
         ...row.querySelectorAll('textarea, .flow-cell-preview'),
       ]);
+      // Skip the reflow when neither the content nor the width changed. This
+      // effect runs after every render, and remeasuring unchanged rows used to
+      // clamp the scroll position at the top/bottom of long flows.
+      const signature = JSON.stringify([
+        table.getBoundingClientRect().width,
+        ...rows.map((cells) =>
+          cells.map((cell) =>
+            cell instanceof HTMLTextAreaElement ? cell.value : (cell.textContent ?? '')
+          )
+        ),
+      ]);
+      if (signature === rowSizeSignatureRef.current) {
+        return;
+      }
+      rowSizeSignatureRef.current = signature;
+      const scroller = gridRef.current;
+      const scrollTop = scroller?.scrollTop ?? 0;
+      const scrollLeft = scroller?.scrollLeft ?? 0;
       // Reset every cell before measuring so formerly tall rows can shrink.
       rows.flat().forEach((cell) => {
         cell.style.height = '0px';
@@ -275,6 +316,14 @@ export default function FlowGrid({
           cell.style.height = `${heights[index]}px`;
         });
       });
+      // Collapsing the rows briefly shrinks the scrollable area. Flush the
+      // restored layout before assigning the offset, otherwise the browser
+      // clamps it against the still-collapsed content height.
+      if (scroller) {
+        void scroller.scrollHeight;
+        scroller.scrollTop = scrollTop;
+        scroller.scrollLeft = scrollLeft;
+      }
     };
     sizeRowsRef.current = sizeRows;
     sizeRows();
@@ -359,7 +408,18 @@ export default function FlowGrid({
               {row.map((cell, c) => (
                 <td
                   key={c}
-                  className={`side-${sideOf(sheet.columns[c] || '')}${inside(r, c) ? ' cell-selected' : ''}`}
+                  className={`side-${sideOf(sheet.columns[c] || '')}${
+                    inside(r, c) ? ' cell-selected' : ''
+                  }${dropCell?.row === r && dropCell?.column === c ? ' cell-drop-target' : ''}`}
+                  onDragOver={(event) => onCellDragOver(event, r, c)}
+                  onDragLeave={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget)) {
+                      setDropCell((current) =>
+                        current?.row === r && current?.column === c ? null : current
+                      );
+                    }
+                  }}
+                  onDrop={(event) => onCellDrop(event, r, c)}
                   onContextMenu={(e) => {
                     if (
                       !multi &&

@@ -45,6 +45,47 @@ module.exports = async function runScenario({
   assert.ok(metrics.scrollHeight > metrics.height, 'long text must remain scrollable');
   assert.equal(metrics.value, 'long\n'.repeat(80));
 
+  const scrollMetrics = () =>
+    js(`(() => {
+      const wrap = document.querySelector('.flow-grid-wrap');
+      const cell = document.querySelector(${JSON.stringify(longCell)});
+      const rows = [...document.querySelectorAll('.flow-grid tbody tr')].slice(0, 3).map((row) =>
+        [...row.querySelectorAll('textarea, .flow-cell-preview')].map((el) => ({
+          h: Math.round(el.getBoundingClientRect().height),
+          inline: el.style.height,
+          len: (el.value ?? el.textContent ?? '').length,
+        }))
+      );
+      return { top: wrap.scrollTop, height: wrap.scrollHeight, view: wrap.clientHeight, cell: cell.getBoundingClientRect().height, inline: cell.style.height, rows };
+    })()`);
+  const scrollTop = () => js("document.querySelector('.flow-grid-wrap').scrollTop");
+  await js("document.querySelector('.flow-grid-wrap').scrollTop = 99999");
+  await delay(100);
+  const bottom = await scrollTop();
+  const before = await scrollMetrics();
+  assert.ok(bottom > 0, 'the long flow should be scrollable');
+  await js(`(() => {
+    const el = document.querySelector(${JSON.stringify(longCell)});
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, el.value + 'x');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await delay(250);
+  const afterBottom = await scrollTop();
+  const after = await scrollMetrics();
+  assert.ok(
+    Math.abs(afterBottom - bottom) < 3,
+    `remeasuring cells must not shift the scroll position at the bottom (${bottom} -> ${afterBottom}) before=${JSON.stringify(before)} after=${JSON.stringify(after)}`
+  );
+  await js("document.querySelector('.flow-grid-wrap').scrollTop = 0");
+  await delay(100);
+  await js(`(() => {
+    const el = document.querySelector(${JSON.stringify(longCell)});
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, el.value + 'y');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await delay(250);
+  assert.equal(await scrollTop(), 0, 'remeasuring cells must not shift the scroll at the top');
+
   await context(longCell);
   assert.ok(
     await js(

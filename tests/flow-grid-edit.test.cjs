@@ -50,6 +50,36 @@ test('Ctrl+Enter adds a row on preview cells and focuses the new cell for editin
   assert.match(editor, /<FlowGrid\s+key=\{idx\}/);
 });
 
+test('cell measurement preserves the scroll position of long flows', async () => {
+  const grid = await fs.readFile(
+    path.join(root, 'src', 'components', 'flow-editor', 'FlowGrid.jsx'),
+    'utf8'
+  );
+  const css = await fs.readFile(path.join(root, 'src', 'styles', 'widgets', 'flow.css'), 'utf8');
+  assert.match(grid, /scrollTop = scroller\?.scrollTop \?\? 0/);
+  assert.match(grid, /scroller\.scrollTop = scrollTop;/);
+  assert.match(grid, /rowSizeSignatureRef\.current/);
+  assert.match(css, /\.flow-grid-wrap\s*\{[^}]*overflow-anchor: none;/s);
+});
+
+test('dropping a file tree note into a flow cell inserts a card link', async () => {
+  const grid = await fs.readFile(
+    path.join(root, 'src', 'components', 'flow-editor', 'FlowGrid.jsx'),
+    'utf8'
+  );
+  const editor = await fs.readFile(
+    path.join(root, 'src', 'components', 'flow-editor', 'FlowEditor.jsx'),
+    'utf8'
+  );
+  assert.match(grid, /import \{ hasNoteDrag \} from '\.\.\/\.\.\/lib\/vault\/noteDrag\.js'/);
+  assert.match(grid, /onDragOver=\{\(event\) => onCellDragOver\(event, r, c\)\}/);
+  assert.match(grid, /onDrop=\{\(event\) => onCellDrop\(event, r, c\)\}/);
+  assert.match(grid, /cell-drop-target/);
+  assert.match(editor, /draggedNotePath\(dataTransfer, notePaths \|\| \[\]\)/);
+  assert.match(editor, /linkCardInCell\(target\.rows\[row\]\[column\], path\)/);
+  assert.match(editor, /insertFileLink,/);
+});
+
 test('undo and redo commit pending cell drafts first', async () => {
   const source = await fs.readFile(
     path.join(root, 'src', 'components', 'flow-editor', 'FlowEditor.jsx'),

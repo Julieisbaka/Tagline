@@ -43,6 +43,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           rows: [
             ['Short', '\n'.repeat(40)],
             ['long\n'.repeat(80), ''],
+            ...Array.from({ length: 40 }, (_, i) => [`Row ${i}`, '']),
           ],
         },
       ],
@@ -212,6 +213,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           ['note drag and drop', require('./interactions/note-drag.cjs')],
           ['flow cell sizing and actions', require('./interactions/flow-ui.cjs')],
           ['flow card links', require('./interactions/flow-card-links.cjs')],
+          ['flow note drag and drop', require('./interactions/flow-note-drop.cjs')],
         ]) {
           await scenario(description, () => run(scenarioContext));
         }

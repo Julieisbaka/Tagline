@@ -12,6 +12,7 @@ import { canRemoveRow } from '../../lib/flow/flowRows.js';
 import { canLinkCard, linkCardInCell } from '../../lib/flow/flowCardLinks.js';
 import { useI18n } from '../../lib/i18n/i18n.js';
 import { binding, displayBinding, matchesBinding } from '../../lib/commands/keybindings.js';
+import { draggedNotePath } from '../../lib/vault/noteDrag.js';
 import { flushPendingEdits } from '../../lib/vault/pendingEdits.js';
 import { useConfirm } from '../dialogs/ConfirmProvider.jsx';
 import ContextMenu from '../dialogs/ContextMenu.jsx';
@@ -565,6 +566,27 @@ export default function FlowEditor({
       },
     });
   };
+  const insertFileLink = (row, column, dataTransfer) => {
+    const path = draggedNotePath(dataTransfer, notePaths || []);
+    if (!path || !canLinkCard(path)) {
+      clipboardError(new Error(t('The dragged file cannot be linked in a flow cell.')));
+      return;
+    }
+    if (!flushSync(() => flushPendingEdits())) {
+      return;
+    }
+    const target = parseFlow(currentContent.current).sheets[idx];
+    if (!target?.rows[row] || column >= target.columns.length) {
+      return;
+    }
+    setCell(row, column, linkCardInCell(target.rows[row][column], path));
+    setSelection({
+      sheet: idx,
+      anchor: { row, column },
+      head: { row, column },
+    });
+    focusTarget.current = { row, column };
+  };
   liveActions.current = {
     'flow-row': () => addRow(selected?.head.row, selected?.head.column ?? 0),
     'flow-row-above': () => insertRowAbove(selected?.head.row ?? 0, selected?.head.column ?? 0),
@@ -651,6 +673,7 @@ export default function FlowEditor({
           copy,
           copyCells,
           paste,
+          insertFileLink,
           clipboardError,
           selectAll: liveActions.current['flow-select-all'],
           resolve,

@@ -549,10 +549,10 @@ export default function Timer({
       return;
     }
     disarm();
+    // Stop the prep countdowns so only the active phase runs, but keep their
+    // remaining time. Resetting them here threw away prep time already used.
     aff.stop();
     neg.stop();
-    aff.reset(Math.round(fmt.prep * 60));
-    neg.reset(Math.round(fmt.prep * 60));
     setSpeech(i);
     main.reset(Math.round(fmt.speeches[i][1] * 60));
   };

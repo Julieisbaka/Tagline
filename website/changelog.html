@@ -71,11 +71,33 @@
         <section id="v0-4-1-dev">
           <p class="article-kicker">In development</p>
           <h2>0.4.1-dev <span class="feature-status">In development</span></h2>
+          <h3>Added</h3>
+          <ul>
+            <li>
+              Dragging a note from the file explorer onto a flow cell now appends a link to that
+              note, like the "Link card here" command.
+            </li>
+          </ul>
           <h3>Improved</h3>
           <ul>
             <li>
               Settings &gt; Extensions &gt; Browse extensions now lists the bundled core
               extensions alongside community extensions.
+            </li>
+          </ul>
+          <h3>Fixed</h3>
+          <ul>
+            <li>
+              Scrolling to the top or bottom of a long flow no longer jumps back as cells are
+              remeasured.
+            </li>
+            <li>
+              Moving to the next speech no longer resets prep time; the prep countdowns stop but
+              keep their remaining time.
+            </li>
+            <li>
+              Ctrl+Enter now focuses the new flow cell for editing, including when the current cell
+              is still a read-only preview.
             </li>
           </ul>
         </section>

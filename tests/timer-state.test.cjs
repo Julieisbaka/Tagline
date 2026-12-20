@@ -1,5 +1,21 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+test('changing speech stops prep timers without clearing their remaining time', async () => {
+  const source = await fs.promises.readFile(
+    path.join(__dirname, '..', 'src', 'components', 'Timer.jsx'),
+    'utf8'
+  );
+  const body = source.match(/const selectSpeech = \(i\) => \{([\s\S]*?)\n  \};/)?.[1];
+  assert.ok(body, 'selectSpeech should exist');
+  assert.match(body, /aff\.stop\(\)/);
+  assert.match(body, /neg\.stop\(\)/);
+  assert.doesNotMatch(body, /aff\.reset\(/);
+  assert.doesNotMatch(body, /neg\.reset\(/);
+  assert.match(body, /main\.reset\(/);
+});
 
 test('timer state restores only valid values for the active format', async () => {
   const { normalizeTimerState } = await import('../src/lib/speech/timerState.js');
