@@ -20,7 +20,13 @@ function makeRoot(t, options = {}) {
   const anchor = `v${version.replace(/\./g, '-')}`;
 
   fs.mkdirSync(path.join(root, 'website'), { recursive: true });
-  for (const extension of ['migrator', 'tagline-spanish', 'scholarly-search', 'importer']) {
+  for (const extension of [
+    'migrator',
+    'tagline-spanish',
+    'scholarly-search',
+    'importer',
+    'high-contrast-themes',
+  ]) {
     const folder = path.join(root, 'extensions', extension);
     fs.mkdirSync(folder, { recursive: true });
     fs.writeFileSync(path.join(folder, 'manifest.json'), JSON.stringify({ version: devVersion }));
@@ -77,6 +83,15 @@ test('prepareRelease strips -dev from both package files and marks the changelog
   assert.equal(
     JSON.parse(fs.readFileSync(path.join(root, 'extensions', 'importer', 'manifest.json'), 'utf8'))
       .version,
+    version
+  );
+  assert.equal(
+    JSON.parse(
+      fs.readFileSync(
+        path.join(root, 'extensions', 'high-contrast-themes', 'manifest.json'),
+        'utf8'
+      )
+    ).version,
     version
   );
   assert.ok(files.package.includes('"version": "0.2.1"\n'));

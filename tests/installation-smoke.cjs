@@ -94,6 +94,7 @@ fs.mkdirSync(path.join(root, 'downloads'), { recursive: true });
 app.setPath('temp', path.join(root, 'downloads'));
 // Exercise packaged version reporting without requiring an installer inside the test harness.
 Object.defineProperty(app, 'isPackaged', { value: true });
+app.getAppPath = () => path.resolve(__dirname, '..');
 app.getVersion = () => version;
 const loadFile = BrowserWindow.prototype.loadFile;
 BrowserWindow.prototype.loadFile = function (file, ...args) {
@@ -197,7 +198,7 @@ app.on('browser-window-created', (_event, win) => {
           ...defaults,
           internalFlags: { ...defaults.internalFlags, hasSeenOnboarding: true },
           syllablesPerMinute: 500,
-          theme: 'high-contrast-dark',
+          theme: 'ext:high-contrast-themes:0',
           modelAutoload: false,
           timerState: {
             format: 'highschool',
@@ -259,7 +260,7 @@ app.on('browser-window-created', (_event, win) => {
           )});`);
         await win.loadFile(path.join(root, version, 'dist', 'index.html'));
         await wait("!!document.querySelector('.note-title')");
-        await wait("document.documentElement.dataset.theme === 'high-contrast-dark'");
+        await wait("document.documentElement.dataset.theme === 'ext:high-contrast-themes:0'");
         const savedSettings = await js("JSON.parse(localStorage.getItem('tagline-settings'))");
         assert.deepEqual(savedSettings, settings);
         assert.equal(await js("document.querySelector('.note-title').value"), 'Card');
@@ -276,7 +277,10 @@ app.on('browser-window-created', (_event, win) => {
           { saved: 'extension data' }
         );
         assert.equal(await js("document.querySelector('.note-title').value"), 'Card');
-        assert.equal(await js('document.documentElement.dataset.theme'), 'high-contrast-dark');
+        assert.equal(
+          await js('document.documentElement.dataset.theme'),
+          'ext:high-contrast-themes:0'
+        );
         for (const [file, text] of Object.entries(expected.retained)) {
           assert.equal(fs.readFileSync(path.join(profile, file), 'utf8'), text);
         }

@@ -10,7 +10,13 @@ const { replaceRootVersions } = require('./lockfile-version.cjs');
 
 const DEV_SUFFIX = '-dev';
 const STATUS = 'In development';
-const EXTENSIONS = ['migrator', 'scholarly-search', 'tagline-spanish', 'importer'];
+const EXTENSIONS = [
+  'migrator',
+  'scholarly-search',
+  'tagline-spanish',
+  'importer',
+  'high-contrast-themes',
+];
 
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

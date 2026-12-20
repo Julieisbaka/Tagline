@@ -101,8 +101,29 @@ const assert = require('node:assert/strict');
   }
   assert.ok(config.build.files.includes('src/lib/evidence/citationExtraction/**/*'));
   assert.ok(config.build.files.includes('extensions/importer/**/*'));
+  assert.ok(config.build.files.includes('extensions/high-contrast-themes/**/*'));
   await require('../scripts/build-extensions.cjs').buildExtensions();
   await fs.mkdir(path.join(stage, 'extensions'), { recursive: true });
+  await fs.cp(
+    path.join(root, 'extensions', 'high-contrast-themes'),
+    path.join(stage, 'extensions', 'high-contrast-themes'),
+    { recursive: true }
+  );
+  assert.equal(
+    JSON.parse(
+      await fs.readFile(
+        path.join(
+          root,
+          'extensions',
+          'high-contrast-themes',
+          'themes',
+          'high-contrast-dark.json'
+        ),
+        'utf8'
+      )
+    ).metadata.accessibility.contrast,
+    'high'
+  );
   await fs.cp(
     path.join(root, 'extensions', 'importer'),
     path.join(stage, 'extensions', 'importer'),

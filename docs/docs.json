@@ -35,6 +35,7 @@
         "group": "Core extensions",
         "pages": [
           "importing-and-exporting",
+          "high-contrast-themes",
           "migrator",
           "scholarly-search",
           "tagline-spanish"
@@ -126,6 +127,10 @@
     {
       "source": "/customization.html",
       "destination": "/customization"
+    },
+    {
+      "source": "/high-contrast-themes.html",
+      "destination": "/high-contrast-themes"
     },
     {
       "source": "/theme-api.html",

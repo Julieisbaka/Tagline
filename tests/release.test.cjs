@@ -82,6 +82,9 @@ test('packaging includes the bundled core plugin and its registry', () => {
   const fileStat = { isDirectory: () => false };
   for (const relative of [
     'extensions/core-registry.json',
+    'extensions/high-contrast-themes/manifest.json',
+    'extensions/high-contrast-themes/themes/high-contrast-dark.json',
+    'extensions/high-contrast-themes/themes/high-contrast-light.json',
     'extensions/scholarly-search/manifest.json',
     'extensions/scholarly-search/main.js',
     'extensions/scholarly-search/view.html',

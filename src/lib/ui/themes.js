@@ -4,15 +4,13 @@ import {
   validateSettingValue,
 } from '../../../electron/extensionSettings.mjs';
 import dark from '../../themes/dark.json' with { type: 'json' };
-import contrastDark from '../../themes/high-contrast-dark.json' with { type: 'json' };
-import contrastLight from '../../themes/high-contrast-light.json' with { type: 'json' };
 import light from '../../themes/light.json' with { type: 'json' };
 
 /**
- * The built-in dark, light, and high-contrast theme definitions.
+ * The built-in dark and light theme definitions.
  * @type {object[]}
  */
-export const BUILTIN_THEMES = [dark, light, contrastDark, contrastLight];
+export const BUILTIN_THEMES = [dark, light];
 /**
  * CSS color tokens that custom themes may override.
  * @type {string[]}

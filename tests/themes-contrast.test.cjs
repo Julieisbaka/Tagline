@@ -6,8 +6,12 @@ const Ajv = require('ajv');
 
 const root = path.join(__dirname, '..');
 const importThemes = () => import('../src/lib/ui/themes.js');
-const readTheme = (name) =>
-  fs.readFile(path.join(root, 'src', 'themes', `${name}.json`), 'utf8').then(JSON.parse);
+const readTheme = (name) => {
+  const directory = name.startsWith('high-contrast-')
+    ? path.join(root, 'extensions', 'high-contrast-themes', 'themes')
+    : path.join(root, 'src', 'themes');
+  return fs.readFile(path.join(directory, `${name}.json`), 'utf8').then(JSON.parse);
+};
 
 test('built-in themes validate against the schema including pairings', async () => {
   const schema = JSON.parse(

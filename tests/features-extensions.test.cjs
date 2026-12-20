@@ -990,7 +990,12 @@ test('platform: bundled language catalogs load with bounded translation keys', a
     const appPath = path.join(root, 'app');
     const extensions = path.join(appPath, 'extensions');
     await fs.mkdir(extensions, { recursive: true });
-    for (const folder of ['scholarly-search', 'tagline-spanish', 'migrator']) {
+    for (const folder of [
+      'scholarly-search',
+      'tagline-spanish',
+      'migrator',
+      'high-contrast-themes',
+    ]) {
       await fs.cp(path.resolve(__dirname, '../extensions', folder), path.join(extensions, folder), {
         recursive: true,
       });

@@ -594,7 +594,12 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         assert.notEqual(cssEditorColors.text, 'rgb(0, 0, 0)');
         assert.notEqual(cssEditorColors.caret, 'rgb(0, 0, 0)');
         await js("document.querySelector('[data-section=appearance]').click()");
-        for (const id of ['light', 'high-contrast-dark', 'high-contrast-light', 'dark']) {
+        for (const id of [
+          'light',
+          'ext:high-contrast-themes:0',
+          'ext:high-contrast-themes:1',
+          'dark',
+        ]) {
           await select('[data-setting="theme"]', id);
           assert.equal(await js('document.documentElement.dataset.theme'), id);
         }
@@ -628,7 +633,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         );
         await js("document.querySelector('[data-section=appearance]').click()");
         if (process.env.TAGLINE_FEATURE_SCREENSHOT) {
-          await select('[data-setting="theme"]', 'high-contrast-light');
+          await select('[data-setting="theme"]', 'ext:high-contrast-themes:1');
           win.show({ focus: false });
           await js(
             'new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))'

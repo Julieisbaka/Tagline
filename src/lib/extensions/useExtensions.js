@@ -360,7 +360,7 @@ export function useExtensions({ bridgeRef, notify }) {
             themes.push({
               ...validateTheme(theme, limits),
               id: `ext:${item.id}:${index}`,
-              extension: item.name,
+              extension: item.core ? '' : item.name,
             })
           );
           themeGroups.forEach((group) =>

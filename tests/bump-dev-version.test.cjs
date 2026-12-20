@@ -11,6 +11,11 @@ const EXTENSIONS = [
   { folder: 'scholarly-search', id: 'scholarly-search', placeholder: 'b'.repeat(64) },
   { folder: 'tagline-spanish', id: 'tagline-spanish', placeholder: 'c'.repeat(64) },
   { folder: 'importer', id: 'importer', placeholder: 'd'.repeat(64) },
+  {
+    folder: 'high-contrast-themes',
+    id: 'high-contrast-themes',
+    placeholder: 'e'.repeat(64),
+  },
 ];
 
 function makeRoot(t, options = {}) {

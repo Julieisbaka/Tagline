@@ -195,6 +195,7 @@ test('bundled extension guides have their own navigation section', () => {
   assert.ok(group);
   assert.deepEqual(group.pages, [
     'importing-and-exporting',
+    'high-contrast-themes',
     'migrator',
     'scholarly-search',
     'tagline-spanish',

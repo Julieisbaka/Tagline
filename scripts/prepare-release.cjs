@@ -25,6 +25,12 @@ function prepareRelease(rootDir, { check = false } = {}) {
   const spanishpath = path.join(rootDir, 'extensions', 'tagline-spanish', 'manifest.json');
   const searchpath = path.join(rootDir, 'extensions', 'scholarly-search', 'manifest.json');
   const importerPath = path.join(rootDir, 'extensions', 'importer', 'manifest.json');
+  const highContrastPath = path.join(
+    rootDir,
+    'extensions',
+    'high-contrast-themes',
+    'manifest.json'
+  );
 
   const packageText = fs.readFileSync(packagePath, 'utf8');
   const lockText = fs.readFileSync(lockPath, 'utf8');
@@ -33,6 +39,7 @@ function prepareRelease(rootDir, { check = false } = {}) {
   const spanishText = fs.readFileSync(spanishpath, 'utf8');
   const searchText = fs.readFileSync(searchpath, 'utf8');
   const importerText = fs.readFileSync(importerPath, 'utf8');
+  const highContrastText = fs.readFileSync(highContrastPath, 'utf8');
 
   const pkg = JSON.parse(packageText);
   const lock = JSON.parse(lockText);
@@ -98,6 +105,7 @@ function prepareRelease(rootDir, { check = false } = {}) {
   const updatedSpanishText = spanishText.replace(versionFieldPattern, `$1${version}$2`);
   const updatedSearchText = searchText.replace(versionFieldPattern, `$1${version}$2`);
   const updatedImporterText = replaceVersion(importerText);
+  const updatedHighContrastText = replaceVersion(highContrastText);
 
   const updatedPkg = JSON.parse(updatedPackageText);
   const updatedLock = JSON.parse(updatedLockText);
@@ -117,6 +125,7 @@ function prepareRelease(rootDir, { check = false } = {}) {
     fs.writeFileSync(spanishpath, updatedSpanishText, 'utf8');
     fs.writeFileSync(searchpath, updatedSearchText, 'utf8');
     fs.writeFileSync(importerPath, updatedImporterText, 'utf8');
+    fs.writeFileSync(highContrastPath, updatedHighContrastText, 'utf8');
     fs.writeFileSync(packagePath, updatedPackageText, 'utf8');
     fs.writeFileSync(lockPath, updatedLockText, 'utf8');
     fs.writeFileSync(changelogPath, updatedChangelogText, 'utf8');

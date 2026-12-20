@@ -217,7 +217,9 @@ export default function ThemeSettings({ settings, update }) {
             </option>
           ))}
           {contributed.map((theme) => (
-            <option key={theme.id} value={theme.id}>{`${theme.name} (${theme.extension})`}</option>
+            <option key={theme.id} value={theme.id}>
+              {theme.extension ? `${t(theme.name)} (${theme.extension})` : t(theme.name)}
+            </option>
           ))}
           {[
             ...new Map(contributed.filter((t) => t.group).map((t) => [t.group.id, t])).values(),

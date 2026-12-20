@@ -2,6 +2,11 @@
   "version": 1,
   "plugins": [
     {
+      "id": "high-contrast-themes",
+      "folder": "high-contrast-themes",
+      "reviewToken": "ea09ca736ec731e09bc7799754672e1cba483e088626e1df5fdd12ba29574238"
+    },
+    {
       "id": "importer",
       "folder": "importer",
       "reviewToken": "2adfec4e70e77b76f90a318309e5b922d70743194138a662b20d479090065d68"

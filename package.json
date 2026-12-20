@@ -51,6 +51,7 @@
       "dist/**/*",
       "electron/**/*",
       "extensions/core-registry.json",
+      "extensions/high-contrast-themes/**/*",
       "extensions/scholarly-search/**/*",
       "extensions/tagline-spanish/**/*",
       "extensions/migrator/**/*",

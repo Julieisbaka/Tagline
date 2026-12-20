@@ -345,7 +345,12 @@ const { tagdoc, heading, paragraph, text } = require('./helpers/tagdoc.cjs');
         );
         await select('.note-actions select', 'source');
         await wait("!!document.querySelector('.canvas-json-editor .cm-content')");
-        for (const theme of ['dark', 'light', 'high-contrast-dark', 'high-contrast-light']) {
+        for (const theme of [
+          'dark',
+          'light',
+          'ext:high-contrast-themes:0',
+          'ext:high-contrast-themes:1',
+        ]) {
           await settings();
           await select('[data-setting="theme"]', theme);
           await click('.settings button', 'Done');

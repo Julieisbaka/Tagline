@@ -45,11 +45,21 @@ const contrast = (a, b) => {
 };
 
 test('all themes share tokens; high contrast text meets 7:1 on major surfaces', () => {
-  const themes = fs
-    .readdirSync(path.join(__dirname, '../src/themes'))
-    .map((file) =>
+  const themes = [
+    ...fs.readdirSync(path.join(__dirname, '../src/themes')).map((file) =>
       JSON.parse(fs.readFileSync(path.join(__dirname, '../src/themes', file), 'utf8'))
-    );
+    ),
+    ...fs
+      .readdirSync(path.join(__dirname, '../extensions/high-contrast-themes/themes'))
+      .map((file) =>
+        JSON.parse(
+          fs.readFileSync(
+            path.join(__dirname, '../extensions/high-contrast-themes/themes', file),
+            'utf8'
+          )
+        )
+      ),
+  ];
   for (const theme of themes) {
     assert.equal(theme.version, 1);
     assert.deepEqual(Object.keys(theme.colors).sort(), Object.keys(themes[0].colors).sort());
@@ -57,7 +67,7 @@ test('all themes share tokens; high contrast text meets 7:1 on major surfaces', 
       contrast(theme.colors['text-strong'], theme.colors['bg-hover']) >= 4.5,
       `${theme.id}: selected widget text/background`
     );
-    if (!theme.id.startsWith('high-contrast')) {
+    if (theme.metadata?.accessibility?.contrast !== 'high') {
       continue;
     }
     for (const color of [

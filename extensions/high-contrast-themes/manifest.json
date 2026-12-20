@@ -1,0 +1,14 @@
+{
+  "manifestVersion": 1,
+  "id": "high-contrast-themes",
+  "name": "High contrast themes",
+  "version": "0.4.1-dev",
+  "description": "Light and dark high-contrast color palettes.",
+  "authors": ["Tagline contributors"],
+  "contributes": {
+    "themes": [
+      "themes/high-contrast-dark.json",
+      "themes/high-contrast-light.json"
+    ]
+  }
+}
