@@ -79,6 +79,12 @@ const { tagdoc, heading, paragraph, text, wikiLink } = require('./helpers/tagdoc
   app.setPath('userData', profile);
   app.setPath('sessionData', profile);
   dialog.showMessageBox = async () => ({ response: 0 });
+  // showErrorBox is synchronous and modal. A startup failure would otherwise
+  // block until the outer spawnSync timeout, with no FAIL line.
+  dialog.showErrorBox = (title, content) => {
+    console.error(`FAIL: ${title}\n${content}`);
+    app.exit(1);
+  };
   const font =
     process.platform === 'win32'
       ? path.join(process.env.WINDIR, 'Fonts', 'arial.ttf')
@@ -86,9 +92,23 @@ const { tagdoc, heading, paragraph, text, wikiLink } = require('./helpers/tagdoc
         ? '/System/Library/Fonts/Supplemental/Arial.ttf'
         : '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf';
   dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [font] });
+  const hangWatchdog = setTimeout(() => {
+    console.error('FAIL: improvements smoke did not finish before the hang watchdog');
+    app.exit(1);
+  }, 180000);
   app.on('browser-window-created', (_event, win) => {
-    win.webContents.once('did-finish-load', async () => {
-      const wc = win.webContents;
+    const contents = win.webContents;
+    // A dirty document calls preventDefault in beforeunload. The main window
+    // does not dismiss that, so Chromium shows a native dialog CI cannot click
+    // and reload never reaches did-finish-load.
+    contents.on('will-prevent-unload', (event) => event.preventDefault());
+    const loadTimer = setTimeout(() => {
+      console.error('FAIL: timed out waiting for the window to load');
+      app.exit(1);
+    }, 30000);
+    contents.once('did-finish-load', () => clearTimeout(loadTimer));
+    contents.once('did-finish-load', async () => {
+      const wc = contents;
       const js = (code) =>
         wc.executeJavaScript(code).catch((e) => {
           throw new Error(`${e.message}\nScript: ${code}`);
@@ -130,6 +150,24 @@ const { tagdoc, heading, paragraph, text, wikiLink } = require('./helpers/tagdoc
       const settings = async () => {
         await js("document.querySelector('.ribbon button:last-child').click()");
         await wait("!!document.querySelector('.advanced-settings')");
+      };
+      const reload = async () => {
+        await wait(
+          "!document.querySelector('.tab-save-status.saving, .tab-save-status.unsaved')",
+          'document saved before reload'
+        );
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(() => {
+            wc.removeListener('did-finish-load', onLoad);
+            reject(new Error('Timed out waiting for reload'));
+          }, 20000);
+          const onLoad = () => {
+            clearTimeout(timer);
+            resolve();
+          };
+          wc.once('did-finish-load', onLoad);
+          wc.reload();
+        });
       };
       try {
         await wait("!!document.querySelector('.onboarding-skip')");
@@ -345,10 +383,7 @@ const { tagdoc, heading, paragraph, text, wikiLink } = require('./helpers/tagdoc
         await theme('light');
         await theme('dark');
         await click('.settings button', 'Done');
-        await new Promise((resolve) => {
-          wc.once('did-finish-load', resolve);
-          wc.reload();
-        });
+        await reload();
         await wait("!!document.querySelector('.note-actions')");
         await command('Create citation');
         await wait("!!document.querySelector('[name=accessed]')");
@@ -394,10 +429,7 @@ const { tagdoc, heading, paragraph, text, wikiLink } = require('./helpers/tagdoc
           await js("getComputedStyle(document.querySelector('.visual-document')).fontFamily"),
           '"Tagline Custom"'
         );
-        await new Promise((resolve) => {
-          wc.once('did-finish-load', resolve);
-          wc.reload();
-        });
+        await reload();
         await wait(
           "[...document.fonts].some(f => f.family.replaceAll('\"', '') === 'Tagline Custom' && f.status === 'loaded')"
         );
@@ -483,9 +515,11 @@ const { tagdoc, heading, paragraph, text, wikiLink } = require('./helpers/tagdoc
         console.log(
           'PASS: safe embedded HTML/export, visual citation insertion/read time, settings limits, fonts, unchanged existing folders, menu IPC.'
         );
+        clearTimeout(hangWatchdog);
         app.exit(0);
       } catch (e) {
         console.error('FAIL:', e.stack || e);
+        clearTimeout(hangWatchdog);
         app.exit(1);
       }
     });

@@ -41,3 +41,10 @@ test('rendererWait reports the requested label', async () => {
   const wait = rendererWait(() => false, { timeout: 100 });
   await assert.rejects(wait('expression', 'element'), /Timed out: element/);
 });
+
+test('waitFor times out when the condition never settles', async () => {
+  await assert.rejects(
+    waitFor(() => new Promise(() => {}), { timeout: 40, message: 'stuck' }),
+    (error) => error.message === 'stuck' && /did not settle/.test(error.cause?.message)
+  );
+});
