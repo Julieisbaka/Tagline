@@ -688,7 +688,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         assert.equal(await js("document.querySelectorAll('.tab').length"), 1);
         // The real extension rejects invalid bytes before importing a valid DOCX.
         await js('document.querySelector(\'[data-ribbon-item="import"]\').click()');
-        const importer = await extensionFrame('Choose DOCX or PDF');
+        const importer = await extensionFrame('Choose DOCX, PDF or Markdown');
         await importer.executeJavaScript("document.querySelector('#choose').click()");
         await waitFrame(importer, "document.querySelector('#status').textContent.length > 0");
         assert.equal(
