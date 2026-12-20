@@ -72,8 +72,7 @@ module.exports = async function runScenario({
   await delay(250);
   const afterBottom = await scrollTop();
   const after = await scrollMetrics();
-  const distanceFromBottom = (metrics) =>
-    Math.max(0, metrics.height - metrics.top - metrics.view);
+  const distanceFromBottom = (metrics) => Math.max(0, metrics.height - metrics.top - metrics.view);
   assert.ok(
     distanceFromBottom(before) < 3,
     `before remeasurement, the grid must be at the bottom before=${JSON.stringify(before)} after=${JSON.stringify(after)}`

@@ -135,7 +135,8 @@ app.on('browser-window-created', (_event, win) => {
     const js = (code) => win.webContents.executeJavaScript(code);
     const wait = require('./helpers/wait.cjs').rendererWait(js, {
       timeout: 30000,
-      details: (code) => js(`(async () => ({
+      details: (code) =>
+        js(`(async () => ({
         condition: ${JSON.stringify(code)},
         theme: document.documentElement.dataset.theme,
         settings: localStorage.getItem('tagline-settings'),
@@ -276,15 +277,10 @@ app.on('browser-window-created', (_event, win) => {
           `document.querySelector('iframe[data-extension="importer"]')?.src`
         );
         assert.equal(
-          fs.realpathSync.native(
-            path.dirname(require('node:url').fileURLToPath(sandboxUrl))
-          ),
+          fs.realpathSync.native(path.dirname(require('node:url').fileURLToPath(sandboxUrl))),
           fs.realpathSync.native(path.join(root, version, 'dist'))
         );
-        assert.equal(
-          path.basename(new URL(sandboxUrl).pathname),
-          'extension-sandbox.html'
-        );
+        assert.equal(path.basename(new URL(sandboxUrl).pathname), 'extension-sandbox.html');
         const savedSettings = await js("JSON.parse(localStorage.getItem('tagline-settings'))");
         assert.deepEqual(savedSettings, settings);
         assert.equal(await js("document.querySelector('.note-title').value"), 'Card');
