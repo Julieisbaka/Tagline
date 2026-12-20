@@ -10,6 +10,13 @@ if (!process.versions.electron) {
     for (const version of ['1.0.0', '1.1.0']) {
       const installed = path.join(root, version, 'dist');
       fs.cpSync(path.join(__dirname, '..', 'dist'), installed, { recursive: true });
+      const sourceApp = process.env.TAGLINE_INSTALLATION_APP || path.join(__dirname, '..');
+      const electronDir = path.join(root, version, 'electron');
+      fs.mkdirSync(electronDir, { recursive: true });
+      fs.copyFileSync(
+        path.join(sourceApp, 'electron', 'preload.cjs'),
+        path.join(electronDir, 'preload.cjs')
+      );
       const result = spawnSync(require('electron'), [__filename], {
         env: {
           ...process.env,
@@ -36,7 +43,7 @@ if (!process.versions.electron) {
   return;
 }
 
-const { app, BrowserWindow, safeStorage, session, shell } = require('electron');
+const { app, safeStorage, session, shell } = require('electron');
 const root = process.env.TAGLINE_INSTALLATION_ROOT;
 assert.ok(root, 'Run through npm run test:smoke -- installation after building.');
 const version = process.env.TAGLINE_INSTALLATION_VERSION;
@@ -94,18 +101,14 @@ fs.mkdirSync(path.join(root, 'downloads'), { recursive: true });
 app.setPath('temp', path.join(root, 'downloads'));
 // Exercise packaged version reporting without requiring an installer inside the test harness.
 Object.defineProperty(app, 'isPackaged', { value: true });
-app.getAppPath = () => path.resolve(__dirname, '..');
+const sourceApp = process.env.TAGLINE_INSTALLATION_APP || path.resolve(__dirname, '..');
+app.getAppPath = () => sourceApp;
 app.getVersion = () => version;
-const loadFile = BrowserWindow.prototype.loadFile;
-BrowserWindow.prototype.loadFile = function (file, ...args) {
-  return loadFile.call(
-    this,
-    file === path.join(__dirname, '..', 'dist', 'index.html')
-      ? path.join(root, version, 'dist', 'index.html')
-      : file,
-    ...args
-  );
-};
+const windowModule = require(path.join(sourceApp, 'electron', 'main', 'window.cjs'));
+const createWindowManager = windowModule.createWindowManager;
+// Keep the window's preload, renderer, and sandbox allowlist in the simulated installation.
+windowModule.createWindowManager = (dependencies, state) =>
+  createWindowManager({ ...dependencies, mainDir: path.join(root, version, 'electron') }, state);
 if (first) {
   fs.mkdirSync(path.join(vault, '.tagline'), { recursive: true });
   fs.writeFileSync(
@@ -261,6 +264,12 @@ app.on('browser-window-created', (_event, win) => {
         await win.loadFile(path.join(root, version, 'dist', 'index.html'));
         await wait("!!document.querySelector('.note-title')");
         await wait("document.documentElement.dataset.theme === 'ext:high-contrast-themes:0'");
+        assert.equal(
+          await js(`document.querySelector('iframe[data-extension="importer"]')?.src`),
+          require('node:url').pathToFileURL(
+            path.join(root, version, 'dist', 'extension-sandbox.html')
+          ).href
+        );
         const savedSettings = await js("JSON.parse(localStorage.getItem('tagline-settings'))");
         assert.deepEqual(savedSettings, settings);
         assert.equal(await js("document.querySelector('.note-title').value"), 'Card');
@@ -268,6 +277,7 @@ app.on('browser-window-created', (_event, win) => {
       } else {
         const expected = JSON.parse(fs.readFileSync(path.join(root, 'expected.json'), 'utf8'));
         await wait("!!document.querySelector('.note-title')");
+        await wait("document.documentElement.dataset.theme === 'ext:high-contrast-themes:0'");
         const settings = await js("JSON.parse(localStorage.getItem('tagline-settings'))");
         for (const [key, value] of Object.entries(expected.settings)) {
           assert.deepEqual(settings[key], value, key);
@@ -277,10 +287,6 @@ app.on('browser-window-created', (_event, win) => {
           { saved: 'extension data' }
         );
         assert.equal(await js("document.querySelector('.note-title').value"), 'Card');
-        assert.equal(
-          await js('document.documentElement.dataset.theme'),
-          'ext:high-contrast-themes:0'
-        );
         for (const [file, text] of Object.entries(expected.retained)) {
           assert.equal(fs.readFileSync(path.join(profile, file), 'utf8'), text);
         }
@@ -435,8 +441,4 @@ app.on('browser-window-created', (_event, win) => {
     }
   });
 });
-require(
-  process.env.TAGLINE_INSTALLATION_APP
-    ? path.join(process.env.TAGLINE_INSTALLATION_APP, 'electron', 'main.cjs')
-    : '../electron/main.cjs'
-);
+require(path.join(sourceApp, 'electron', 'main.cjs'));
