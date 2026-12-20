@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const { promisify } = require('node:util');
 const defaults = require('../src/lib/settings/defaultSettings.json');
 const { resolveCaselistTeam } = require('./tabroomCaselist.cjs');
+const { createIsolatedSession, createSignInWindow } = require('./integrationSession.cjs');
 
 const pbkdf2 = promisify(crypto.pbkdf2);
 const PASSWORD_ITERATIONS = 600000;
@@ -239,35 +240,15 @@ function createOpenCaselist({
       if (generation !== attempt) {
         throw new Error('OpenCaselist session changed. Try again.');
       }
-      const win = new BrowserWindow({
+      const win = createSignInWindow({
+        BrowserWindow,
+        session,
+        getWindow,
         title: 'Sign in to OpenCaselist',
-        width: 900,
-        height: 760,
-        parent: getWindow(),
-        modal: true,
-        autoHideMenuBar: true,
-        webPreferences: {
-          session,
-          nodeIntegration: false,
-          contextIsolation: true,
-          sandbox: true,
-          webSecurity: true,
-        },
+        origin: ORIGIN,
       });
       loginWindow = win;
       let closed = false;
-      const allowed = (url) => {
-        const parsed = new URL(url);
-        return parsed.origin === ORIGIN && !parsed.username && !parsed.password;
-      };
-      const guard = (event, url) => {
-        if (!allowed(url)) {
-          event.preventDefault();
-        }
-      };
-      win.webContents.on('will-navigate', guard);
-      win.webContents.on('will-redirect', guard);
-      win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
       const done = new Promise((resolve, reject) => {
         const onCookie = (_event, cookie, _cause, removed) => {
           if (
@@ -614,11 +595,7 @@ function registerOpenCaselist({
   let service;
   const getService = () => {
     if (!service) {
-      const isolated = session.fromPartition(PARTITION);
-      isolated.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
-      isolated.setPermissionCheckHandler(() => false);
-      isolated.setDevicePermissionHandler(() => false);
-      isolated.on('will-download', (event) => event.preventDefault());
+      const isolated = createIsolatedSession(session, PARTITION);
       service = createOpenCaselist({
         session: isolated,
         BrowserWindow,

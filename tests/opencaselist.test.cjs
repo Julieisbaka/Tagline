@@ -784,17 +784,18 @@ test('login uses an isolated sandbox with no preload and blocks off-site navigat
   assert.equal(win.options.webPreferences.sandbox, true);
   assert.equal(win.options.webPreferences.nodeIntegration, false);
   assert.equal(win.options.webPreferences.preload, undefined);
-  let prevented = false;
-  win.webContents.emit(
-    'will-navigate',
-    {
-      preventDefault: () => {
-        prevented = true;
-      },
-    },
-    'https://evil.test'
-  );
-  assert.equal(prevented, true);
+  for (const type of ['will-navigate', 'will-redirect']) {
+    for (const target of ['https://evil.test', 'https://user@opencaselist.com/', 'invalid']) {
+      let prevented = false;
+      win.webContents.emit(type, { preventDefault: () => (prevented = true) }, target);
+      assert.equal(prevented, true);
+    }
+    win.webContents.emit(
+      type,
+      { preventDefault: () => assert.fail('Official navigation blocked') },
+      'https://opencaselist.com/login'
+    );
+  }
   assert.deepEqual(win.popup({ url: 'https://evil.test' }), { action: 'deny' });
   await assert.rejects(mock.service.login(), /already open/);
   assert.equal(
@@ -893,4 +894,46 @@ test('OpenCaselist IPC is lazy and rejects extensions, subframes and other windo
     );
   }
   assert.equal(created, false);
+});
+
+test('OpenCaselist IPC initializes its persistent isolated session only once', async () => {
+  const handlers = {};
+  const win = { webContents: { mainFrame: {} } };
+  const isolated = setup().session;
+  const configured = [];
+  isolated.setPermissionRequestHandler = (handler) => {
+    configured.push('request');
+    handler(null, null, (allowed) => assert.equal(allowed, false));
+  };
+  isolated.setPermissionCheckHandler = (handler) => {
+    configured.push('check');
+    assert.equal(handler(), false);
+  };
+  isolated.setDevicePermissionHandler = (handler) => {
+    configured.push('device');
+    assert.equal(handler(), false);
+  };
+  isolated.on = (name, handler) => {
+    configured.push(name);
+    let prevented = false;
+    handler({ preventDefault: () => (prevented = true) });
+    assert.equal(prevented, true);
+  };
+  const partitions = [];
+  registerOpenCaselist({
+    ipcMain: { handle: (name, handler) => (handlers[name] = handler) },
+    session: {
+      fromPartition: (partition) => {
+        partitions.push(partition);
+        return isolated;
+      },
+    },
+    getWindow: () => win,
+  });
+  const event = { sender: win.webContents, senderFrame: win.webContents.mainFrame };
+  assert.deepEqual(partitions, []);
+  assert.equal((await handlers['opencaselist:status'](event)).signedIn, true);
+  assert.equal((await handlers['opencaselist:status'](event)).signedIn, true);
+  assert.deepEqual(partitions, ['persist:opencaselist']);
+  assert.deepEqual(configured, ['request', 'check', 'device', 'will-download']);
 });
