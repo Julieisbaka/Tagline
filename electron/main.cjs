@@ -81,6 +81,16 @@ if (process.platform === 'win32') {
   app.setAppUserModelId('app.tagline');
 }
 
+// Apps launched from Finder/Dock get a minimal PATH; add Homebrew and MacTeX so bundled
+// extensions and MCP servers can resolve command-line tools.
+if (process.platform === 'darwin') {
+  const current = (process.env.PATH || '').split(':').filter(Boolean);
+  const extra = ['/opt/homebrew/bin', '/usr/local/bin', '/Library/TeX/texbin'].filter(
+    (p) => !current.includes(p)
+  );
+  process.env.PATH = [...current, ...extra].join(':');
+}
+
 const { createVault } = require(path.join(__dirname, 'main', 'vault.cjs'));
 const { createWindowManager } = require(path.join(__dirname, 'main', 'window.cjs'));
 const { registerAppIpc } = require(path.join(__dirname, 'main', 'ipcApp.cjs'));
