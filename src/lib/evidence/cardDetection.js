@@ -1,5 +1,5 @@
-import { legacyMarkdown } from '../legacyMarkdown/legacyParser.js';
-import { splitFrontmatter } from '../legacyMarkdown/frontmatter.js';
+import { legacyMarkdown } from '../markdown/legacyParser.js';
+import { splitFrontmatter } from '../markdown/frontmatter.js';
 
 const markdown = legacyMarkdown;
 const TRAILING_HASHES = /\s+#{1,6}\s*$/;

@@ -5,6 +5,7 @@
   "version": "0.4.1-dev",
   "description": "Tools for migrating data from older Tagline versions.",
   "authors": ["Tagline contributors"],
+  "sourceUrl": "https://github.com/Julieisbaka/Tagline/tree/main/extensions/migrator",
   "main": "bundle.js",
   "permissions": ["ui", "api", "vault:read", "vault:write"],
   "contributes": {

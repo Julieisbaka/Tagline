@@ -3,7 +3,7 @@ import { panelsForPlacement, surfaceKey } from '../../lib/extensions/surfaces.js
 import { useI18n } from '../../lib/i18n/i18n.js';
 import { flowsUsingCard } from '../../lib/flow/flowCardLinks.js';
 import { tagDocumentOutline, tagDocumentText } from '../../lib/editor/tagDocument.js';
-import { headingText } from '../../lib/legacyMarkdown/markdown.js';
+import { headingText } from '../../lib/markdown/markdown.js';
 import {
   backlinkSnippets,
   baseName,

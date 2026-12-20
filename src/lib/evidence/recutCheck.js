@@ -1,5 +1,5 @@
 import nlp from 'compromise';
-import { legacyMarkdown } from '../legacyMarkdown/legacyParser.js';
+import { legacyMarkdown } from '../markdown/legacyParser.js';
 import { spokenText } from '../speech/readTime.js';
 
 const markdown = legacyMarkdown;

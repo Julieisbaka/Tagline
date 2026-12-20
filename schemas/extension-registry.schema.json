@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Tagline extension registry",
-  "description": "Community extension list shown in Settings > Extensions > Browse extensions. Add an extension by opening a pull request that appends its GitHub URL.",
+  "description": "Extension list shown in Settings > Extensions > Browse extensions. Add an extension by opening a pull request that appends its GitHub URL.",
   "type": "object",
   "required": ["version", "extensions"],
   "additionalProperties": false,

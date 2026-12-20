@@ -9,7 +9,7 @@ import {
 } from '../vault/vault.js';
 import { flowDocument } from '../flow/flowText.js';
 import { parseCanvas } from '../canvas/canvas.js';
-import { headingText } from '../legacyMarkdown/markdown.js';
+import { headingText } from '../markdown/markdown.js';
 import { tagDocumentSearchData, tagDocumentSearchPositions } from '../editor/tagDocument.js';
 
 /**

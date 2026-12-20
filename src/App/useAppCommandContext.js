@@ -9,7 +9,7 @@ import {
   KEYBINDINGS,
   matchesBinding,
 } from '../lib/commands/keybindings.js';
-import { slugify } from '../lib/legacyMarkdown/markdown.js';
+import { slugify } from '../lib/markdown/markdown.js';
 import { baseName, isCanvas, isFlow, isTagDocument, outline } from '../lib/vault/vault.js';
 import { documentTemplateCommands } from './documentTemplates.js';
 

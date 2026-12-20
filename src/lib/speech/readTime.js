@@ -1,5 +1,5 @@
 import { syllable } from 'syllable';
-import { splitFrontmatter } from '../legacyMarkdown/frontmatter.js';
+import { splitFrontmatter } from '../markdown/frontmatter.js';
 import { PAUSE_UNITS } from './readTime/calibration.js';
 
 export { calibrateReading, validateReadingSample } from './readTime/calibration.js';

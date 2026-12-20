@@ -27,14 +27,22 @@ test('committed registry is valid for the schema and the app', async () => {
   const validate = new Ajv({ allErrors: true, strict: true }).compile(schema);
   assert.equal(validate(registry), true, JSON.stringify(validate.errors));
   assert.ok(validateRegistry(registry).length > 0);
-  const manifest = JSON.parse(
-    await fs.readFile(path.join(root, 'extensions', 'scholarly-search', 'manifest.json'), 'utf8')
+  const coreRegistry = JSON.parse(
+    await fs.readFile(path.join(root, 'extensions', 'core-registry.json'), 'utf8')
   );
-  assert.ok(registry.extensions.some(({ url }) => url === manifest.sourceUrl));
-  assert.equal(
-    validateManifest(manifest, path.join(root, 'extensions', 'scholarly-search')).id,
-    'scholarly-search'
-  );
+  for (const plugin of coreRegistry.plugins) {
+    const manifest = JSON.parse(
+      await fs.readFile(path.join(root, 'extensions', plugin.folder, 'manifest.json'), 'utf8')
+    );
+    assert.ok(
+      registry.extensions.some(({ url }) => url === manifest.sourceUrl),
+      `${plugin.id} is missing from the browse registry`
+    );
+    assert.equal(
+      validateManifest(manifest, path.join(root, 'extensions', plugin.folder)).id,
+      plugin.id
+    );
+  }
 });
 
 test('registry URLs are limited to GitHub repository folders', () => {

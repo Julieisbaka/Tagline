@@ -1305,7 +1305,7 @@
   "Extension templates are bundled and disappear when disabled.": "Las plantillas de extensión están incluidas y desaparecen cuando se deshabilita su extensión.",
   "Extract cites": "Extraer citas",
   "Fail": "Fallo",
-  "Find community extensions in the Tagline registry. Tagline contacts GitHub only when you browse or install.": "Encuentra extensiones de la comunidad en el registro de extensiones de Tagline. Tagline contacta con GitHub solo cuando exploras o instalas.",
+  "Find extensions in the Tagline registry. Tagline contacts GitHub only when you browse or install.": "Encuentra extensiones en el registro de Tagline. Tagline contacta con GitHub solo cuando exploras o instalas.",
   "First and last sentence": "Primera y última oración",
   "Floating timer": "Temporizador flotante",
   "Folder not found": "Carpeta no encontrada",

@@ -26,7 +26,7 @@ Thanks for your interest in contributing to Tagline, a knowledge vault and works
 - `scripts/` — build and utility scripts.
 - `docs/` — Mintlify user guides and technical references.
 - `website/` — static GitHub Pages marketing site, changelog, and legal pages.
-- `extensions/registry.json` — community extension registry shown in the in-app extension browser.
+- `extensions/registry.json` — extension list shown in the in-app extension browser; it includes bundled core extensions and community extensions.
 - `build/` — app icons and branding.
 
 ## Documentation

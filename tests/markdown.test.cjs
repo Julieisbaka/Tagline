@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 test('legacy Markdown headings are extracted as text without producing rendered HTML', async () => {
-  const { headingText, slugify } = await import('../src/lib/legacyMarkdown/markdown.js');
+  const { headingText, slugify } = await import('../src/lib/markdown/markdown.js');
   assert.equal(
     headingText('**bold** *italic* ~~strike~~ ==highlight== ++underline++ `code`'),
     'bold italic strike highlight underline code'
@@ -15,7 +15,7 @@ test('legacy Markdown headings are extracted as text without producing rendered 
 });
 
 test('heading titles and anchors agree with rendered inline Markdown', async () => {
-  const { headingText, slugify } = await import('../src/lib/legacyMarkdown/markdown.js');
+  const { headingText, slugify } = await import('../src/lib/markdown/markdown.js');
   const { outline } = await import('../src/lib/vault/vault.js');
   const cases = [
     ['**Bold** [[Note#Section|Alias]] &amp; <em>More</em>', 'Bold Alias & More'],
@@ -38,7 +38,7 @@ test('heading titles and anchors agree with rendered inline Markdown', async () 
 });
 
 test('heading normalization resolves document reference links', async () => {
-  const { headingText, slugify } = await import('../src/lib/legacyMarkdown/markdown.js');
+  const { headingText, slugify } = await import('../src/lib/markdown/markdown.js');
   const { outline } = await import('../src/lib/vault/vault.js');
   const content = '# [Clean][ref] **energy**\n\n[ref]: https://example.com\n';
   const raw = outline(content)[0].text;
@@ -48,7 +48,7 @@ test('heading normalization resolves document reference links', async () => {
 });
 
 test('nested heading links resolve in source order with document references', async () => {
-  const { headingText, slugify } = await import('../src/lib/legacyMarkdown/markdown.js');
+  const { headingText, slugify } = await import('../src/lib/markdown/markdown.js');
   const { outline } = await import('../src/lib/vault/vault.js');
   const content =
     '---\ntitle: Note\n---\n\n> ## [Clean][ref] energy\n\n# Clean energy\n\n- item\n\n  > ## More\n\n- ## Last\n\n[ref]: https://example.com\n';
@@ -95,7 +95,7 @@ test('nested heading links resolve in source order with document references', as
 });
 
 test('heading link lookups resolve source, display, and slug fragments with document references', async () => {
-  const { slugify } = await import('../src/lib/legacyMarkdown/markdown.js');
+  const { slugify } = await import('../src/lib/markdown/markdown.js');
   const { outline } = await import('../src/lib/vault/vault.js');
   const content =
     '# Other\n\n# [Clean][ref] **energy**\n\nSection body\n\n# Next\n\n[ref]: https://example.com\n';

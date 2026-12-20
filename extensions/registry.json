@@ -3,6 +3,15 @@
   "version": 1,
   "extensions": [
     {
+      "url": "https://github.com/Julieisbaka/Tagline/tree/main/extensions/high-contrast-themes"
+    },
+    {
+      "url": "https://github.com/Julieisbaka/Tagline/tree/main/extensions/importer"
+    },
+    {
+      "url": "https://github.com/Julieisbaka/Tagline/tree/main/extensions/migrator"
+    },
+    {
       "url": "https://github.com/Julieisbaka/Tagline/tree/main/extensions/scholarly-search"
     },
     {

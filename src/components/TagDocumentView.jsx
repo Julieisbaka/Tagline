@@ -10,7 +10,7 @@ import {
 } from '../lib/editor/tagDocument.js';
 import { visualExtensions } from '../lib/editor/visualExtensions.js';
 import { renderTagDocumentHtml } from '../lib/editor/renderTagDocument.js';
-import { slugify } from '../lib/legacyMarkdown/markdown.js';
+import { slugify } from '../lib/markdown/markdown.js';
 import { calibrateReading, readingAssessment } from '../lib/speech/readTime.js';
 import { tagDocumentStats } from '../lib/speech/tagDocumentSpeech.js';
 import { baseName, isTagDocument } from '../lib/vault/vault.js';

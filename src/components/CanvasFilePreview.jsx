@@ -3,7 +3,7 @@ import { parseFlow } from '../../electron/flow.mjs';
 import { parseCanvas } from '../lib/canvas/canvas.js';
 import { renderTagDocumentHtml } from '../lib/editor/renderTagDocument.js';
 import { useI18n } from '../lib/i18n/i18n.js';
-import { slugify } from '../lib/legacyMarkdown/markdown.js';
+import { slugify } from '../lib/markdown/markdown.js';
 import {
   isCanvas,
   isFlow,

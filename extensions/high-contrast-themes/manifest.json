@@ -5,6 +5,7 @@
   "version": "0.4.1-dev",
   "description": "Light and dark high-contrast color palettes.",
   "authors": ["Tagline contributors"],
+  "sourceUrl": "https://github.com/Julieisbaka/Tagline/tree/main/extensions/high-contrast-themes",
   "contributes": {
     "themes": [
       "themes/high-contrast-dark.json",

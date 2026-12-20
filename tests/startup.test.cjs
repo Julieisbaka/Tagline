@@ -306,7 +306,7 @@ test('first-run language matches supported OS locales and respects saved choices
 
 test('YAML frontmatter supports mappings, preserves exact prefixes and reports invalid metadata', async () => {
   const { readFrontmatter, splitFrontmatter } =
-    await import('../src/lib/legacyMarkdown/frontmatter.js');
+    await import('../src/lib/markdown/frontmatter.js');
   const prefix =
     '\uFEFF---\r\n# Keep this comment\r\ntitle: Example\r\nnested:\r\n  choices: [one, two]\r\n---\r\n';
   const body = '\r\n#### Card\r\n==Evidence==\r\n';
