@@ -125,7 +125,7 @@ export default function Ribbon({
         className='icon-btn ribbon-settings-button'
         title={title('Settings', 'settings')}
         aria-label={title('Settings', 'settings')}
-        onClick={ctx.openSettings}
+        onClick={() => ctx.openSettings()}
       >
         <Icon name='settings' size={18} />
       </button>
