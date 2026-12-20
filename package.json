@@ -9,11 +9,12 @@
     "name": "JulieISBaka"
   },
   "scripts": {
-    "predev": "node scripts/build-extensions.cjs",
-    "prebuild": "node scripts/build-extensions.cjs",
-    "pretest": "node scripts/build-extensions.cjs",
+    "predev": "npm run build:extensions",
+    "prebuild": "npm run build:extensions",
+    "pretest": "npm run build:extensions",
     "dev": "concurrently -k \"vite\" \"wait-on tcp:5173 && electron . --dev\"",
     "build": "vite build",
+    "build:extensions": "node scripts/build-extensions.cjs",
     "build:website": "node scripts/build-website.cjs",
     "sync:docs": "node scripts/sync-doc-values.cjs",
     "release:start": "node scripts/bump-dev-version.cjs",
