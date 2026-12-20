@@ -52,6 +52,7 @@ export default function FlowEditor({
   const draggedSheet = useRef(null);
   const [sheetDropIndex, setSheetDropIndex] = useState(null);
   const gridRef = useRef(null);
+  const focusCellRef = useRef(null);
   const sheetTabsRef = useRef(null);
   const pendingSheetFocus = useRef(null);
   const focusTarget = useRef(null);
@@ -107,6 +108,9 @@ export default function FlowEditor({
       return;
     }
     const { row, column } = focusTarget.current;
+    // Let the grid move its editing state to the target first, so the cell we
+    // focus is an editable textarea rather than a read-only preview.
+    focusCellRef.current?.(row, column);
     gridRef.current?.querySelector(`[data-row="${row}"][data-column="${column}"]`)?.focus();
     focusTarget.current = null;
   }, [sheet, focusVersion]);
@@ -630,6 +634,7 @@ export default function FlowEditor({
       <FlowGrid
         key={idx}
         gridRef={gridRef}
+        focusCellRef={focusCellRef}
         sheet={sheet}
         settings={settings}
         keybindings={keybindings}

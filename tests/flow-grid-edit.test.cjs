@@ -34,6 +34,22 @@ test('switching sheets remounts the grid so the cursor resets', async () => {
   assert.match(source, /<FlowGrid\s+key=\{idx\}/);
 });
 
+test('Ctrl+Enter adds a row on preview cells and focuses the new cell for editing', async () => {
+  const editor = await fs.readFile(
+    path.join(root, 'src', 'components', 'flow-editor', 'FlowEditor.jsx'),
+    'utf8'
+  );
+  const grid = await fs.readFile(
+    path.join(root, 'src', 'components', 'flow-editor', 'FlowGrid.jsx'),
+    'utf8'
+  );
+  assert.doesNotMatch(grid, /if \(!isEditing && \(e\.key === 'Enter' \|\| e\.key === 'F2'\)\)/);
+  assert.match(grid, /!isEditing && !rowShortcut && \(e\.key === 'Enter' \|\| e\.key === 'F2'\)/);
+  assert.match(grid, /matchesBinding\(e, binding\('flow-row', keybindings\)\)/);
+  assert.match(editor, /focusCellRef\.current\?\.\(row, column\);/);
+  assert.match(editor, /<FlowGrid\s+key=\{idx\}/);
+});
+
 test('undo and redo commit pending cell drafts first', async () => {
   const source = await fs.readFile(
     path.join(root, 'src', 'components', 'flow-editor', 'FlowEditor.jsx'),

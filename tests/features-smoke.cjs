@@ -290,15 +290,16 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         };
         await addKey(0, 1);
         await wait(
-          "document.activeElement?.dataset?.row === '0' && document.activeElement?.dataset?.column === '1'"
+          "document.activeElement?.matches('.flow-grid textarea') && document.activeElement?.dataset?.row === '1' && document.activeElement?.dataset?.column === '1'"
         );
         assert.deepEqual(
           await js(
-            '({ row: document.activeElement.dataset.row, column: document.activeElement.dataset.column })'
+            '({ row: document.activeElement.dataset.row, column: document.activeElement.dataset.column, editing: document.activeElement.matches(".flow-grid textarea") })'
           ),
-          { row: '0', column: '1' }
+          { row: '1', column: '1', editing: true },
+          'Ctrl+Enter adds a row and focuses its new cell as an editable textarea'
         );
-        assert.equal(await js("document.querySelectorAll('.flow-grid tbody tr').length"), 1);
+        assert.equal(await js("document.querySelectorAll('.flow-grid tbody tr').length"), 2);
         await key('Tab');
         await wait("document.activeElement?.dataset?.column === '2'");
         await settings();
@@ -338,7 +339,12 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         await js('document.querySelector(\'[data-row="0"][data-column="0"]\').focus()');
         await key('Enter', [primary]);
         await key('Enter', [primary]);
-        assert.equal(await js("document.querySelectorAll('.flow-grid tbody tr').length"), 2);
+        await wait("document.querySelectorAll('.flow-grid tbody tr').length === 6");
+        assert.equal(
+          await js("document.querySelectorAll('.flow-grid tbody tr').length"),
+          6,
+          'Ctrl+Enter keeps adding rows even when focusNewFlowRow is disabled'
+        );
         await settings();
         await click('.settings-sidebar button', 'Keyboard shortcuts');
         await js(

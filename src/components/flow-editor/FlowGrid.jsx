@@ -38,6 +38,7 @@ function FlowCellEditor({ value, onCommit, onChange, onBlur, as: Element = 'text
 
 export default function FlowGrid({
   gridRef,
+  focusCellRef,
   sheet,
   settings,
   keybindings,
@@ -84,6 +85,21 @@ export default function FlowGrid({
       target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
   }, [editing, gridRef]);
+  // Expose a way for the editor to move editing focus to a newly added row.
+  // Child layout effects run before the parent's, so this is registered by the
+  // time the editor applies a pending focus target.
+  useLayoutEffect(() => {
+    if (!focusCellRef) {
+      return;
+    }
+    focusCellRef.current = (row, column) => {
+      setTabStop({ row, column });
+      setEditing({ row, column });
+    };
+    return () => {
+      focusCellRef.current = null;
+    };
+  }, [focusCellRef]);
   const { selected, bounds, multi, inside, choose, keepSelection, setSelection } = selection;
   const {
     addColumn,
@@ -116,7 +132,12 @@ export default function FlowGrid({
 
   const sizeRowsRef = useRef(() => {});
   const onCellKeyDown = (e, r, c, isEditing) => {
-    if (!isEditing && (e.key === 'Enter' || e.key === 'F2')) {
+    // Enter/F2 opens a cell for editing, but must not swallow the row
+    // shortcuts (Mod+Enter / Mod+Shift+Enter), including on preview cells.
+    const rowShortcut =
+      matchesBinding(e, binding('flow-row', keybindings)) ||
+      matchesBinding(e, binding('flow-row-above', keybindings));
+    if (!isEditing && !rowShortcut && (e.key === 'Enter' || e.key === 'F2')) {
       e.preventDefault();
       goToCell(r, c);
       return;
