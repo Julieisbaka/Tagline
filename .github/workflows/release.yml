@@ -59,6 +59,8 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+        env:
+          ONNXRUNTIME_NODE_INSTALL: 'skip'
       - name: Test shared logic
         run: npm run test:shared
       - name: Verify platform renderer content
@@ -95,6 +97,8 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+        env:
+          ONNXRUNTIME_NODE_INSTALL: 'skip'
       - name: Test platform-dependent behavior
         run: npm run test:platform
       - name: Build platform renderer

@@ -259,6 +259,11 @@ test('citation transport pins public DNS results and handles redirects, errors a
     if (modules.has(filename)) {
       return modules.get(filename).exports;
     }
+    if (filename.endsWith('.json')) {
+      const value = JSON.parse(fs.readFileSync(filename, 'utf8'));
+      modules.set(filename, { exports: value });
+      return value;
+    }
     const loaded = { exports: {} };
     modules.set(filename, loaded);
     const evaluate = vm.runInContext(

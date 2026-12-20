@@ -84,7 +84,8 @@
       "!node_modules/**/examples/**/*",
       "!node_modules/**/test/**/*",
       "!node_modules/**/tests/**/*",
-      "!node_modules/onnxruntime-node/bin/napi-v*/*/!(${arch})/**/*"
+      "!node_modules/onnxruntime-node/bin/napi-v*/*/!(${arch})/**/*",
+      "!node_modules/onnxruntime-node/bin/napi-v*/**/*onnxruntime_providers_*"
     ],
     "asarUnpack": [
       "node_modules/onnxruntime-node/**/*"
@@ -136,6 +137,9 @@
       "files": [
         "!node_modules/onnxruntime-node/bin/napi-v*/!(linux)/**/*"
       ]
+    },
+    "appImage": {
+      "compression": "xz"
     }
   },
   "dependencies": {
