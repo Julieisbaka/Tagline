@@ -135,8 +135,8 @@ function bumpDevVersion(rootDir, { check = false } = {}) {
   );
 
   const updatedChangelogText = changelogText
-    .replace(navPattern, `$1$2${navMatch[3]}${sidebarLink}$2`)
-    .replace(articlePattern, `$1$2${section}$2`);
+    .replace(navPattern, `$1$2$3${sidebarLink}$2$3`)
+    .replace(articlePattern, `$1$2${section}$2$3`);
 
   if (!Array.isArray(registry.plugins)) {
     throw new Error('extensions/core-registry.json must contain a plugins array.');

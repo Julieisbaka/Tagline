@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "importer",
   "name": "Importer",
-  "version": "0.4.1",
+  "version": "0.4.2-dev",
   "description": "Import DOCX, PDF, and Markdown documents and export standalone HTML.",
   "authors": ["Tagline contributors"],
   "sourceUrl": "https://github.com/Julieisbaka/Tagline/tree/main/extensions/importer",

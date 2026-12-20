@@ -181,6 +181,37 @@ test('the changelog created by bumpDevVersion can be prepared for release', (t) 
   assert.ok(!files.changelog.includes('In development'));
 });
 
+for (const { indent, eol, label } of [
+  { indent: '            ', eol: '\r\n', label: 'spaces and CRLF' },
+  { indent: '\t\t', eol: '\n', label: 'tabs and LF' },
+]) {
+  test(`bumpDevVersion preserves changelog indentation with ${label}`, (t) => {
+    const { root, nextVersion, anchor, currentAnchor } = makeRoot(t);
+    const changelogPath = path.join(root, 'website', 'changelog.html');
+    const original = readFiles(root)
+      .changelog.replace(/^  (?=<(?:a|section)\b)/gm, indent)
+      .replace(/\r\n/g, eol);
+    fs.writeFileSync(changelogPath, original);
+
+    bumpDevVersion(root);
+
+    const updated = readFiles(root).changelog;
+    const originalNav = original.match(/<nav\b[\s\S]*?<\/nav>/)[0];
+    assert.equal(
+      updated.match(/<nav\b[\s\S]*?<\/nav>/)[0],
+      originalNav.replace(
+        `<nav aria-label="Changelog versions">${eol}`,
+        `<nav aria-label="Changelog versions">${eol}${indent}<a href="#${anchor}">${nextVersion} · In development</a>${eol}`
+      )
+    );
+    assert.ok(updated.includes(`${eol}${indent}<section id="${anchor}">`));
+    assert.ok(
+      updated.includes(`${indent}</section>${eol}${indent}<section id="${currentAnchor}">`),
+      'the existing article section should keep its indentation'
+    );
+  });
+}
+
 test('bumpDevVersion ignores dependency versions that match the project version', (t) => {
   const { root, devVersion } = makeRoot(t);
   const lockPath = path.join(root, 'package-lock.json');
