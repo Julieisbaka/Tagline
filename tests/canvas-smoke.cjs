@@ -228,7 +228,21 @@ const { tagdoc, heading, paragraph, text } = require('./helpers/tagdoc.cjs');
           reloadDelay = duration;
           const calls = refreshCalls;
           await js(`(() => { const button = document.querySelector('.sidebar-header [aria-label="Refresh"]');
-            button.click(); button.click(); })()`);
+            window.refreshAnimation = null;
+            const icon = button.querySelector('svg');
+            const animate = icon.animate.bind(icon);
+            icon.animate = (...args) => {
+              const animation = animate(...args);
+              const updateTiming = animation.effect.updateTiming.bind(animation.effect);
+              animation.effect.updateTiming = timing => {
+                const elapsed = Number(animation.currentTime);
+                updateTiming(timing);
+                window.refreshAnimation = { elapsed, iterations: animation.effect.getTiming().iterations };
+              };
+              return animation;
+            };
+            button.click(); button.click();
+            icon.animate = animate; })()`);
           await wait(
             "document.querySelector('.sidebar-header [aria-label=\"Refresh\"]').getAttribute('aria-busy') === 'true'"
           );
@@ -239,13 +253,11 @@ const { tagdoc, heading, paragraph, text } = require('./helpers/tagdoc.cjs');
           })()`);
           assert.equal(timing.duration, 600);
           assert.equal(timing.disabled, true);
-          await delay(duration + 50);
-          const iterations = await js(
-            `document.querySelector('.sidebar-header [aria-label="Refresh"] svg').getAnimations()[0]?.effect.getTiming().iterations`
-          );
+          await wait('window.refreshAnimation !== null');
+          const { elapsed, iterations } = await js('window.refreshAnimation');
           assert.equal(
             iterations,
-            Math.max(1, Math.ceil(duration / 600)),
+            Math.max(1, Math.ceil(elapsed / 600)),
             'animation finishes at the next complete revolution'
           );
           await wait(

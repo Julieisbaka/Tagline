@@ -98,6 +98,11 @@ app.getAppPath = () => path.resolve(__dirname, '..');
     win.webContents.setBackgroundThrottling(false);
     win.webContents.once('did-finish-load', async () => {
       const wc = win.webContents;
+      wc.on('console-message', (event) => {
+        if (event.level === 'error') {
+          console.error('Renderer:', event.message);
+        }
+      });
       const js = (code) =>
         wc.executeJavaScript(code).catch((error) => {
           throw new Error(`${error.message}\nScript: ${code}`);
@@ -391,6 +396,7 @@ app.getAppPath = () => path.resolve(__dirname, '..');
           'Search settings'
         );
         await click('[data-section=appearance]');
+        await wait("!!document.querySelector('[data-setting=language] option[value=es]')");
         await js(`(() => { const select = document.querySelector('[data-setting=language]');
           select.value = 'es'; select.dispatchEvent(new Event('change', {bubbles: true})); })()`);
         await wait(
