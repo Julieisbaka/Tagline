@@ -7,7 +7,7 @@ description: "Set up Tagline's optional Tabroom, OpenCaselist, local-model, Goog
 
 Tagline can share notes with compatible AI clients through its local Model Context Protocol (MCP) server. Open **Settings &gt; Integrations &gt; Agent access (MCP)** and enable it. Copy the configuration snippet for your client: VS Code (`.vscode/mcp.json`), Copilot CLI (`~/.copilot/mcp-config.json`), or Claude Code (use `claude mcp add`). Claude Desktop requires `npx mcp-remote`.
 
-The local endpoint is `http://127.0.0.1:38419/mcp`. Requests use an `Authorization:` `Bearer` `<token>` header; keep the token private. Tagline encrypts its stored token using Electron safeStorage and requires operating-system encryption to be available. Existing plaintext tokens are migrated without changing the token. Client configuration snippets contain the token, so protect those files separately.
+The default local endpoint is `http://127.0.0.1:38419/mcp`; you can change the port under **Settings &gt; Integrations &gt; Agent access (MCP)**, and copied snippets use the configured port. Requests use an `Authorization:` `Bearer` `<token>` header; keep the token private. Tagline encrypts its stored token using Electron safeStorage and requires operating-system encryption to be available. Existing plaintext tokens are migrated without changing the token. Client configuration snippets contain the token, so protect those files separately.
 
 In **Settings &gt; Integrations &gt; Agent access (MCP)**, you can separately allow note changes and local-model use. Inference tools require the relevant models to be loaded in Tagline; agent requests do not download models.
 
@@ -59,7 +59,7 @@ For app pages, only the listed hosts, sections, and page names are accepted. Unk
 
 ### Opening behavior
 
-Note links open only in the vault that is already open. They never switch vaults, create files, or run commands. If the note is not in the open vault, Tagline shows “Link target not found in this vault”. App-page links open only the matching Tagline surface; they do not run arbitrary commands.
+Note links open only in the vault that is already open. They never switch vaults, create files, or run commands. If the note is not in the open vault, Tagline shows “Link target not found in this vault”. App-page links open only the matching Tagline surface; they do not run arbitrary commands. The exception is `tagline://ui/browser`, which opens Google in your default browser when **Open websites inside Tagline** is off (the default); when that setting is on, it opens Google inside Tagline.
 
 At most 20 links can be queued at once. Links arrive through the operating system: macOS `open-url` events, or the command line on Windows and Linux.
 
