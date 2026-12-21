@@ -302,8 +302,6 @@ export function useVault(autoRelink = true, historyRetention = 50, canvasHistory
         return;
       }
       event.preventDefault();
-      // TODO: This declaration is deprecated, look into replacing it.
-      event.returnValue = false;
       // A completed flush is not an error: the next close or reload attempt proceeds.
       if (valid) {
         flush().catch(report);
