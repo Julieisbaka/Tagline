@@ -1,8 +1,10 @@
 ---
 title: "Migrator"
-description: "Bundled extension; no optional migrations are available in this version."
+description: "Upgrade older Tagline data using the bundled Migrator extension."
 ---
 
 Migrator is a bundled extension. Manage it under **Settings &gt; Extensions &gt; Core Plugins**.
 
-There are no optional migrations available in this version. See [vault backups and recovery](/vaults-and-backups#migration) for automatic upgrades, or [Importer](/importing-and-exporting) to bring in documents from other formats.
+Open Migrator from the ribbon and select **Upgrade flows to version 2** to upgrade all version 1 flows in the current vault. Version 2 flows are left untouched. If a flow cannot be read or validated, no changes are applied.
+
+Review the confirmation before applying the changes. Migrator uses a staged copy and retains the original vault as a sibling backup; close other editors and pause cloud sync first. See [vault backups and recovery](/vaults-and-backups#migration) for automatic upgrades, or [Importer](/importing-and-exporting) to bring in documents from other formats.

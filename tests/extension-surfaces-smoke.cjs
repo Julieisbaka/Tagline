@@ -340,6 +340,14 @@ const dialogHtml = `<script>
           await js('!!document.querySelector(\'.panel-tabs [aria-label="Migrator: Migrator"]\')'),
           false
         );
+        const migrator = await frame('Upgrade flows to version 2');
+        await migrator.executeJavaScript('document.querySelector("#migrate").click()');
+        await waitFor(
+          async () =>
+            (await migrator.executeJavaScript('document.querySelector("#status").textContent')) ===
+            'No version 1 flows found.',
+          { message: 'Migrator did not report that there are no version 1 flows' }
+        );
         await js('document.querySelector(".extension-webview-dialog header button").click()');
         const choose = async (label) => {
           const expression = `[...document.querySelectorAll('.palette-item')].find(el => el.textContent.includes(${JSON.stringify(label)}))`;

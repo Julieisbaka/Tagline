@@ -3,7 +3,7 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { createGoogleOAuth } = require('./googleOAuth.cjs');
 
-const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_BYTES = 5 * 1024 * 1024; // 5 MiB
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const {
   ERROR_MESSAGES,
