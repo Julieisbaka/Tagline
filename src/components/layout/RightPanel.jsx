@@ -38,16 +38,11 @@ function Backlinks({ activePath, index, contents, onOpen, settings }) {
     [activePath, index.backlinks]
   );
   const usedInRounds = useMemo(
-    () =>
-      activePath && isTagDocument(activePath)
-        ? flowsUsingCard(index, activePath)
-        : [],
+    () => (activePath && isTagDocument(activePath) ? flowsUsingCard(index, activePath) : []),
     [activePath, index]
   );
   const otherLinked =
-    activePath && isTagDocument(activePath)
-      ? linked.filter((p) => !isFlow(p))
-      : linked;
+    activePath && isTagDocument(activePath) ? linked.filter((p) => !isFlow(p)) : linked;
   const unlinked = useMemo(() => {
     if (!name || name.length < 3) {
       return [];

@@ -417,13 +417,9 @@ export function useVault(autoRelink = true, historyRetention = 50, canvasHistory
         }
         to = result.path;
         const moved = paths.filter((p) => p === from || p.startsWith(from + '/'));
-        for (const p of autoRelink
-          ? paths.filter((p) => isFlow(p) || isTagDocument(p))
-          : []) {
+        for (const p of autoRelink ? paths.filter((p) => isFlow(p) || isTagDocument(p)) : []) {
           let updated = all[p];
-          for (const oldPath of moved.filter(
-            (m) => isFlow(m) || isTagDocument(m)
-          )) {
+          for (const oldPath of moved.filter((m) => isFlow(m) || isTagDocument(m))) {
             const newPath = to + oldPath.slice(from.length);
             // Links to a flow keep their extension so they still resolve once renamed.
             updated = isFlow(p)

@@ -12,13 +12,7 @@ import { useSettings } from './lib/settings/settings.js';
 import { useFavorites } from './lib/vault/useFavorites.js';
 import { useTabs } from './lib/vault/useTabs.js';
 import { useVault } from './lib/vault/useVault.js';
-import {
-  baseName,
-  flattenTree,
-  isCanvas,
-  isDocument,
-  resolveLink,
-} from './lib/vault/vault.js';
+import { baseName, flattenTree, isCanvas, isDocument, resolveLink } from './lib/vault/vault.js';
 
 export default function App() {
   const { t } = useI18n();

@@ -1,11 +1,7 @@
 import { baseName, isFlow, isTagDocument } from '../vault/vault.js';
 
 export function canLinkCard(path) {
-  return (
-    typeof path === 'string' &&
-    isTagDocument(path) &&
-    !/[\[\]#|\r\n]/.test(path)
-  );
+  return typeof path === 'string' && isTagDocument(path) && !/[\[\]#|\r\n]/.test(path);
 }
 
 /** Create a wikilink to the exact vault path, preserving an existing cell's text. */
