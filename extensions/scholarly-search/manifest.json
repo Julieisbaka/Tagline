@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "scholarly-search",
   "name": "Scholarly Search",
-  "version": "0.4.2-dev",
+  "version": "0.4.2",
   "description": "Search Crossref and create evidence cards from reviewed source metadata.",
   "authors": ["Tagline contributors"],
   "sourceUrl": "https://github.com/Julieisbaka/Tagline/tree/main/extensions/scholarly-search",

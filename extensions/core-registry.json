@@ -4,27 +4,27 @@
     {
       "id": "high-contrast-themes",
       "folder": "high-contrast-themes",
-      "reviewToken": "2a726d398b5f42ed8e1b72c24b8d414d2be14db77e2513ec49922467dc4702a9"
+      "reviewToken": "72758eb5bdf3d5f15ad4ed9af9d573bd400c60d8e57dfd08db7e0a057c3cc8e0"
     },
     {
       "id": "importer",
       "folder": "importer",
-      "reviewToken": "cd0f7e98f8c2f4eb205d30403d2896097a2841dc2cd4f376e8df4b733139eba1"
+      "reviewToken": "8ec7b7fdb3d44d87ec1c167c21aa1798a0e8511a89b075ea9539d6947304bf1e"
     },
     {
       "id": "scholarly-search",
       "folder": "scholarly-search",
-      "reviewToken": "55e3094a9d7047de210dfe9f7abeba6b96507a634d51aea709ffc88a129d071f"
+      "reviewToken": "f17539c1064bea1bbca620381b4e9bd4d3606033f4f67458b19bff78ee4b9c20"
     },
     {
       "id": "tagline-spanish",
       "folder": "tagline-spanish",
-      "reviewToken": "139ed5373919eb1d8e9645f2572f54f02fafd155a4fcaf9c60d1583ee6ed1c3c"
+      "reviewToken": "6dfb870cc8c629a1335fd21aa75a179b78ed0816ad255616e82ab3ca15ecd9d6"
     },
     {
       "id": "migrator",
       "folder": "migrator",
-      "reviewToken": "244906f760d8a01a6e3cefc63cf3a3530e1994fcb00ce8fb9e5e026430a6f439"
+      "reviewToken": "a989e44b83317b1828b2a353a1163c9485cda3436e93739abab9f1779cd8c4c2"
     }
   ]
 }
