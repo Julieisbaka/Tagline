@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "high-contrast-themes",
   "name": "High contrast themes",
-  "version": "0.4.2",
+  "version": "0.4.3-dev",
   "description": "Light and dark high-contrast color palettes.",
   "authors": ["Tagline contributors"],
   "sourceUrl": "https://github.com/Julieisbaka/Tagline/tree/main/extensions/high-contrast-themes",
