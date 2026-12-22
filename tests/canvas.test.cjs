@@ -294,7 +294,7 @@ test('extension ribbon declarations require UI permission, valid commands and pe
 test('flow and Canvas extension document APIs validate structures and enforce vault permissions', async () => {
   const { ExtensionHost } = await import('../src/lib/extensions/extensions.js');
   const { createCanvasNode } = await import('../src/lib/canvas/canvas.js');
-  const { EMPTY_FLOW } = await import('../electron/flow.mjs');
+  const { EMPTY_FLOW, FLOW_VERSION } = await import('../electron/flow.mjs');
   const files = new Map([
     ['Round.flow', EMPTY_FLOW],
     ['Map.canvas', '{"nodes":[],"edges":[]}'],
@@ -327,7 +327,15 @@ test('flow and Canvas extension document APIs validate structures and enforce va
   assert.equal((await host.handle('canvas.read', ['Map.canvas'])).nodes[0].id, 'claim');
   await assert.rejects(host.handle('canvas.write', ['Card.md', canvas]), /\.canvas/);
   await assert.rejects(host.handle('canvas.write', ['Map.canvas', { nodes: [{}] }]), /Node/);
-  await assert.rejects(host.handle('flow.write', ['Round.flow', { sheets: [] }]), /flow structure/);
+  await assert.rejects(
+    host.handle('flow.write', ['Round.flow', { version: FLOW_VERSION, sheets: [] }]),
+    /flow structure/
+  );
+  await assert.rejects(
+    host.handle('flow.write', ['Round.flow', { ...updated, version: FLOW_VERSION + 1 }]),
+    /Unsupported flow version/
+  );
+  assert.equal((await host.handle('flow.read', ['Round.flow'])).sheets[0].rows[0][0], 'Evidence');
   await assert.rejects(host.handle('helpers.flow.setCell', [flow, 1, 0, 0, 'bad']), /valid sheet/);
   assert.equal((await host.handle('helpers.flow.create', [])).version, 2);
   assert.equal((await host.handle('helpers.canvas.createNode', ['group', 0])).type, 'group');
