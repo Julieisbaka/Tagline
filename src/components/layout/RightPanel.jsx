@@ -3,15 +3,12 @@ import { panelsForPlacement, surfaceKey } from '../../lib/extensions/surfaces.js
 import { useI18n } from '../../lib/i18n/i18n.js';
 import { flowsUsingCard } from '../../lib/flow/flowCardLinks.js';
 import { tagDocumentOutline, tagDocumentText } from '../../lib/editor/tagDocument.js';
-import { headingText } from '../../lib/markdown/markdown.js';
 import {
   backlinkSnippets,
   baseName,
   displayName,
   isFlow,
-  isMarkdown,
   isTagDocument,
-  outline,
 } from '../../lib/vault/vault.js';
 import Icon from '../Icon.jsx';
 import Timer from '../Timer.jsx';
@@ -42,13 +39,13 @@ function Backlinks({ activePath, index, contents, onOpen, settings }) {
   );
   const usedInRounds = useMemo(
     () =>
-      activePath && (isMarkdown(activePath) || isTagDocument(activePath))
+      activePath && isTagDocument(activePath)
         ? flowsUsingCard(index, activePath)
         : [],
     [activePath, index]
   );
   const otherLinked =
-    activePath && (isMarkdown(activePath) || isTagDocument(activePath))
+    activePath && isTagDocument(activePath)
       ? linked.filter((p) => !isFlow(p))
       : linked;
   const unlinked = useMemo(() => {
@@ -57,7 +54,7 @@ function Backlinks({ activePath, index, contents, onOpen, settings }) {
     }
     const lower = name.toLowerCase();
     return Object.keys(contents).flatMap((p) => {
-      if (p === activePath || linked.includes(p) || (!isMarkdown(p) && !isTagDocument(p))) {
+      if (p === activePath || linked.includes(p) || !isTagDocument(p)) {
         return [];
       }
       let text = contents[p];
@@ -78,7 +75,7 @@ function Backlinks({ activePath, index, contents, onOpen, settings }) {
   }
   return (
     <div>
-      {(isMarkdown(activePath) || isTagDocument(activePath)) && (
+      {isTagDocument(activePath) && (
         <>
           <div className='panel-section-title'>
             {t('Used in flows ({count})', { count: usedInRounds.length })}
@@ -134,7 +131,7 @@ function Outline({ activePath, content, onJump }) {
   const { t } = useI18n();
   const items = useMemo(() => {
     if (!activePath || !isTagDocument(activePath)) {
-      return outline(content || '');
+      return [];
     }
     try {
       return tagDocumentOutline(content);
@@ -161,7 +158,7 @@ function Outline({ activePath, content, onJump }) {
           onClick={() => onJump(h)}
           title={t(labels[h.level])}
         >
-          {isTagDocument(activePath) ? h.text : headingText(h.text, content)}
+          {h.text}
         </div>
       ))}
     </div>

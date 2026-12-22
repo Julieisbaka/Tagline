@@ -141,10 +141,10 @@ test('platform: working-save recovery skips malformed and structurally invalid r
       'restoration retains the broken source'
     );
   }
-  await assert.rejects(history.latestWorking('Image.png'), /Revision history supports Markdown/);
+  await assert.rejects(history.latestWorking('Image.png'), /supports flow, Canvas, and Tagline/);
 });
 
-test('platform: legacy Markdown recovery accepts unfinished content and falls back to history for missing files', async (t) => {
+test('platform: Markdown files are not eligible for vault revision recovery', async (t) => {
   const { createRevisionHistory } = require('../electron/revisionHistory.cjs');
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-markdown-recovery-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
@@ -152,20 +152,7 @@ test('platform: legacy Markdown recovery accepts unfinished content and falls ba
     getVaultRoot: () => root,
     resolveInVault: (rel) => path.join(root, rel),
   });
-  const file = 'Note.MD';
-  const documentPath = path.join(root, file);
-  assert.equal(await history.latestWorking(file), null);
-  for (const content of ['', '# Note\n\n**unfinished', '---\nbroken: [\n---\nBody']) {
-    await fs.writeFile(documentPath, content);
-    assert.deepEqual(await history.latestWorking(file), { content });
-  }
-  const previous = await fs.readFile(documentPath, 'utf8');
-  await history.snapshot(file, '# Newer');
-  await fs.writeFile(documentPath, '# Newer');
-  assert.deepEqual(await history.latestWorking(file), { content: '# Newer' });
-  await fs.unlink(documentPath);
-  const [revision] = await history.list(file);
-  assert.deepEqual(await history.latestWorking(file), { ...revision, content: previous });
+  await assert.rejects(history.latestWorking('Note.MD'), /supports flow, Canvas, and Tagline/);
 });
 
 test('platform: Canvas Complete history preserves JSON; Data history shares latest layout and skips movement', async (t) => {

@@ -122,7 +122,7 @@ async function search({ query, documents, vault, maxResults = 200 }, report) {
     nextCache[file] = { hash, vectors };
     const fileTitle = path
       .basename(file)
-      .replace(/\.(md|tagdoc|flow|canvas|json)$/i, '')
+      .replace(/\.(tagdoc|flow|canvas|json)$/i, '')
       .replace(/_/g, ' ');
     let best = null;
     chunks.forEach((chunk, i) => {

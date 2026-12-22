@@ -216,7 +216,7 @@ export function sanitizeName(name) {
 
 export function renameTarget(node, newName) {
   const ext =
-    node.type === 'file' ? node.path.match(/\.(md|tagdoc|flow|canvas|json)$/i)?.[0] || '' : '';
+    node.type === 'file' ? node.path.match(/\.(tagdoc|flow|canvas|json)$/i)?.[0] || '' : '';
   const clean = sanitizeName(newName).replace(new RegExp(`${ext.replace('.', '\\.')}$`, 'i'), '');
   return joinPath(dirName(node.path), clean + ext);
 }

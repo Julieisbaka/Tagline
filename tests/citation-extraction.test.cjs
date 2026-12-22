@@ -43,27 +43,13 @@ test('extracts an unbolded author-year citation with a quoted title and bare URL
 test('expands two-digit years to 20xx unless that year is still in the future', async () => {
   const { extractCardCitation, expandTwoDigitYear } =
     await import('../src/lib/evidence/citationExtraction.js');
-  const { scanCards, auditCards, citedUrls } =
-    await import('../src/lib/evidence/evidenceCheckup.js');
+  const { scanCards } = await import('../src/lib/evidence/evidenceCheckup.js');
   const files = {
     'notes.md':
       '#### Card\n**Smith 24** — Journal, [site](https://example.com), Accessed 2023-02-29\n',
   };
-  const cards = scanCards(files);
-  assert.equal(cards[0].citation.author, 'Smith');
-  assert.equal(cards[0].citation.year, String(expandTwoDigitYear(24)));
-  assert.equal(cards[0].citation.publication, '');
-  assert.equal(cards[0].citation.accessed, '');
-  assert.deepEqual(cards[0].citationUncertainFields, ['accessed', 'publication']);
-  const issues = auditCards(cards, { checks: { stale: true } }, new Date('2026-01-01'));
-  assert.deepEqual(
-    issues.map(({ kind, fields }) => ({ kind, fields })),
-    [
-      { kind: 'missing_fields', fields: ['title'] },
-      { kind: 'uncertain_fields', fields: ['publication', 'accessed'] },
-    ]
-  );
-  assert.deepEqual(citedUrls(cards), ['https://example.com']);
+  assert.deepEqual(scanCards(files), []);
+  assert.equal(expandTwoDigitYear(24), 2024);
   assert.equal(extractCardCitation('**Jones**').uncertainFields.includes('author'), true);
 });
 
@@ -94,7 +80,7 @@ test('marks ambiguous quotes and unresolved reference links for review', async (
   assert.ok(result.uncertainFields.includes('url'));
 });
 
-test('extracts multiline citations, note-wide reference links and written dates', async () => {
+test('Markdown citations are not scanned as vault cards', async () => {
   const { scanCards } = await import('../src/lib/evidence/evidenceCheckup.js');
   const text = [
     '#### First',
@@ -114,19 +100,7 @@ test('extracts multiline citations, note-wide reference links and written dates'
     '',
     '[Archive]: https://example.com/archive_(2022)',
   ].join('\n');
-  const cards = scanCards({ 'notes.md': text });
-  assert.deepEqual(cards[0].citation, {
-    author: 'Smith',
-    year: '2022',
-    title: 'A study',
-    publication: 'Policy Journal',
-    url: 'https://example.com/report',
-    accessed: '2024-03-05',
-  });
-  assert.equal(cards[1].citation.author, 'Jones');
-  assert.equal(cards[1].citation.year, '2023');
-  assert.equal(cards[1].citation.url, 'https://doi.org/10.5555/example.2023');
-  assert.equal(cards[2].citation.url, 'https://example.com/archive_(2022)');
+  assert.deepEqual(scanCards({ 'notes.md': text }), []);
 });
 
 test('builds arXiv and ISBN links and keeps BCE and range years', async () => {

@@ -10,7 +10,6 @@ import {
   isCanvas,
   isFlow,
   isJson,
-  isMarkdown,
   isTagDocument,
 } from '../../lib/vault/vault.js';
 import { useLinkRotMonitor } from '../../lib/evidence/useLinkRotMonitor.js';
@@ -413,28 +412,6 @@ function AppLayoutContent({ app }) {
           }
           settings={settings}
         />
-      );
-    }
-    if (isMarkdown(activePath)) {
-      return (
-        <section className='note-view'>
-          <div className='note-header'>
-            <span>
-              {t('Legacy Markdown is shown as plain text. Migrate to a JSON document to edit it.')}
-            </span>
-            <button onClick={() => openHistory(tab.path)}>{t('Revision history')}</button>
-          </div>
-          <div className={`note-body${settings.readableWidth ? ' readable' : ''}`}>
-            <Preview
-              content={activeContent}
-              resolve={resolve}
-              onOpenLink={openLink}
-              onTagClick={(tag) => setModal({ type: 'search', query: `tag:${tag} ` })}
-              highlightOnly={highlightOnly}
-              scrollTo={jump?.path === tab.path ? jump : null}
-            />
-          </div>
-        </section>
       );
     }
     if (isFlow(activePath)) {

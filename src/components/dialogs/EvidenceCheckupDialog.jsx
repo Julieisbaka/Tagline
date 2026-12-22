@@ -22,7 +22,6 @@ import {
 } from '../../lib/evidence/linkRotState.js';
 import { runRecordedLinkRotCheck } from '../../lib/evidence/linkRotCheck.js';
 import { readStoredJson } from '../../lib/shared/storedJson.js';
-import { createTagDocument, serializeTagDocument } from '../../lib/editor/tagDocument.js';
 
 import ModalBackdrop from './ModalBackdrop.jsx';
 
@@ -112,26 +111,8 @@ export default function EvidenceCheckupDialog({
     }
   };
 
-  const saveDoc = (name, text) =>
+  const saveContent = (name, document) =>
     run('save', async () => {
-      const content = text
-        .trimEnd()
-        .split(/\r?\n/)
-        .map((line) => {
-          const heading = line.match(/^(#{1,6})\s+(.*)$/);
-          if (heading) {
-            return {
-              type: 'heading',
-              attrs: { level: heading[1].length },
-              content: [{ type: 'text', text: heading[2] }],
-            };
-          }
-          return {
-            type: 'paragraph',
-            ...(line ? { content: [{ type: 'text', text: line }] } : {}),
-          };
-        });
-      const document = serializeTagDocument(createTagDocument({ type: 'doc', content }));
       const path = await createFile(
         `${name} ${new Date().toISOString().slice(0, 10)}.tagdoc`,
         document
@@ -573,7 +554,9 @@ export default function EvidenceCheckupDialog({
               </button>
               <button
                 disabled={!!busy || !scan || !links}
-                onClick={() => saveDoc('Vault health report', vaultHealthReport(scan.cards, links))}
+                onClick={() =>
+                  saveContent('Vault health report', vaultHealthReport(scan.cards, links))
+                }
               >
                 {t('Save health report')}
               </button>
@@ -601,7 +584,7 @@ export default function EvidenceCheckupDialog({
             <button
               disabled={!!busy || !scan}
               onClick={() =>
-                saveDoc('Cites extract', citesExtract(scan.files, scan.cards, extract))
+                saveContent('Cites extract', citesExtract(scan.cards, extract))
               }
             >
               {t('Extract cites')}

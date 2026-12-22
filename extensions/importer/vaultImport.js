@@ -1,7 +1,7 @@
 import { parsePins, serializePins } from '../../electron/pinsFile.cjs';
 import { importMarkdown } from './documentImport.js';
 import { parseTagDocument, serializeTagDocument } from '../../src/lib/editor/tagDocument.js';
-import { dirName, resolveLink, rewriteLinks } from '../../src/lib/vault/vault.js';
+import { dirName } from '../../src/lib/vault/vault.js';
 import { parseCanvas } from '../../electron/canvas.mjs';
 import { parseFlow } from '../../electron/flow.mjs';
 import { sha256 } from '@noble/hashes/sha256';
@@ -40,6 +40,33 @@ function relativeTo(directory, file) {
     to.shift();
   }
   return [...from.map(() => '..'), ...to].join('/');
+}
+
+function resolveImportSource(target, paths) {
+  const normalized = normalize(target.trim().replace(/\\/g, '/')).toLowerCase();
+  const exact = paths.find((path) => path.toLowerCase() === normalized);
+  if (exact) {
+    return exact;
+  }
+  const stem = normalized.replace(/\.md$/i, '');
+  return (
+    paths.find((path) => {
+      const candidate = path.toLowerCase().replace(/\.md$/i, '');
+      return candidate === stem || candidate.endsWith(`/${stem}`);
+    }) || null
+  );
+}
+
+function rewriteImportLinks(value, oldPath, newPath, paths) {
+  return value.replace(
+    /(!?)\[\[([^\]|#]+)(#[^\]|]*)?(\|[^\]]*)?\]\]/g,
+    (full, bang, target, heading = '', alias = '') => {
+      if (resolveImportSource(target, paths) !== oldPath) {
+        return full;
+      }
+      return `${bang}[[${newPath}${heading}${alias}]]`;
+    }
+  );
 }
 
 export async function importMarkdownVault(snapshot) {
@@ -113,7 +140,10 @@ export async function importMarkdownVault(snapshot) {
     }
     const relative = normalize(`${dirName(relativeTo)}/${decoded}`);
     const explicitRelative = /^\.\.?\//.test(decoded);
-    const source = resolveLink(explicitRelative || markdownLink ? relative : decoded, files);
+    const source = resolveImportSource(
+      explicitRelative || markdownLink ? relative : decoded,
+      [...mapping.keys()]
+    );
     const destination = mapping.get(source);
     if (!destination) {
       return value;
@@ -138,8 +168,9 @@ export async function importMarkdownVault(snapshot) {
     }
   };
   const rewriteText = (text) => {
+    const sources = [...mapping.keys()];
     for (const [source, destination] of mapping) {
-      text = rewriteLinks(text, source, destination, files, true);
+      text = rewriteImportLinks(text, source, destination, sources);
     }
     return text;
   };

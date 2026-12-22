@@ -3,14 +3,15 @@ import {
   baseName,
   isCanvas,
   isFlow,
-  isMarkdown,
   normalizeMetadataTags,
-  outline,
 } from '../vault/vault.js';
 import { flowDocument } from '../flow/flowText.js';
 import { parseCanvas } from '../canvas/canvas.js';
-import { headingText } from '../markdown/markdown.js';
-import { tagDocumentSearchData, tagDocumentSearchPositions } from '../editor/tagDocument.js';
+import {
+  tagDocumentOutline,
+  tagDocumentSearchData,
+  tagDocumentSearchPositions,
+} from '../editor/tagDocument.js';
 
 /**
  * Fold accents and case for locale-independent search matching.
@@ -125,7 +126,7 @@ function canvasText(content) {
 
 const isTagDocument = (path) => path.toLowerCase().endsWith('.tagdoc');
 const isSearchable = (path) =>
-  isMarkdown(path) || isFlow(path) || isCanvas(path) || isTagDocument(path);
+  isFlow(path) || isCanvas(path) || isTagDocument(path);
 const searchText = (path, content) => {
   if (isFlow(path)) {
     return flowDocument(content).text;
@@ -160,12 +161,19 @@ function searchDocuments(contents) {
     }
   });
 }
-const headingLabels = (path, content) =>
-  isMarkdown(path)
-    ? new Map(
-        outline(content, { includeNested: true }).map((h) => [h.line, headingText(h.text, content)])
-      )
-    : new Map();
+
+const headingLabels = (path, source, positions) => {
+  if (!isTagDocument(path)) {
+    return new Map();
+  }
+  const lineByPosition = new Map([...positions].map(([line, position]) => [position, line]));
+  return new Map(
+    tagDocumentOutline(source).flatMap(({ position, text }) => {
+      const line = lineByPosition.get(position + 1);
+      return line === undefined ? [] : [[line, text]];
+    })
+  );
+};
 
 /** Return searchable document text matching the query's tag and phrase constraints. */
 export function filterSearchDocuments(contents, index, query) {
@@ -175,7 +183,7 @@ export function filterSearchDocuments(contents, index, query) {
       matchesConstraints(
         path,
         fold(searchTitle(path)),
-        fold(`${content}\n${[...headingLabels(path, content).values()].join('\n')}`),
+        fold(content),
         index,
         parsed,
         tags
@@ -208,7 +216,7 @@ function matchesConstraints(
 export function createSearchEngine(contents, index) {
   const prepared = new Map(
     searchDocuments(contents).map(([path, content, tags, positions]) => {
-      const labels = headingLabels(path, content);
+      const labels = headingLabels(path, contents[path], positions);
       const searchable = `${content}\n${[...labels.values()].join('\n')}`;
       const tokens = words(searchable);
       const counts = new Map();

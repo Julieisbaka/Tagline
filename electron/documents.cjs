@@ -20,7 +20,7 @@ function registerDocuments({ ipcMain, dialog, getWindow }) {
     const result = await dialog.showOpenDialog(getWindow(), {
       title: 'Import timed reading documents',
       properties: ['openFile', 'multiSelections'],
-      filters: [{ name: 'Documents', extensions: ['md', 'txt', 'tagdoc'] }],
+      filters: [{ name: 'Documents', extensions: ['txt', 'tagdoc'] }],
     });
     if (result.canceled) {
       return { canceled: true };
@@ -40,7 +40,7 @@ function registerDocuments({ ipcMain, dialog, getWindow }) {
           throw new Error('Reading imports are limited to 5 MB per document and 20 MB per batch.');
         }
         const extension = path.extname(file).toLowerCase();
-        if (!['.md', '.txt', '.tagdoc'].includes(extension)) {
+        if (!['.txt', '.tagdoc'].includes(extension)) {
           throw new Error('Import DOCX or PDF into the vault before recording a reading sample.');
         }
         documents.push({

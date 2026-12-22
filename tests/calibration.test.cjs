@@ -445,7 +445,7 @@ test('platform: reading imports support multiple plain documents', async (t) => 
   const { registerDocuments } = require('../electron/documents.cjs');
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-reading-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
-  const files = [path.join(root, 'one.md'), path.join(root, 'two.txt')];
+  const files = [path.join(root, 'one.txt'), path.join(root, 'two.txt')];
   await Promise.all(files.map((file) => fs.writeFile(file, 'Full document.')));
   const handlers = {};
   registerDocuments({
@@ -474,9 +474,9 @@ test('platform: reading imports read the file whose handle was size-checked', as
   const { registerDocuments } = require('../electron/documents.cjs');
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-reading-race-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
-  const file = path.join(root, 'sample.md');
-  const movedFile = path.join(root, 'opened.md');
-  const replacement = path.join(root, 'replacement.md');
+  const file = path.join(root, 'sample.txt');
+  const movedFile = path.join(root, 'opened.txt');
+  const replacement = path.join(root, 'replacement.txt');
   await fs.writeFile(file, 'Opened document.');
   await fs.writeFile(replacement, Buffer.alloc(5 * 1024 * 1024 + 1, 'x'));
   const handlers = {};

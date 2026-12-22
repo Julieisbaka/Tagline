@@ -427,7 +427,7 @@ function validateManifest(value, root, limits = DEFAULT_LIMITS, options = {}) {
           !Array.isArray(extensions) ||
           extensions.length > 8 ||
           extensions.some(
-            (ext) => typeof ext !== 'string' || !/^\.(md|tagdoc|flow|canvas|json)$/.test(ext)
+            (ext) => typeof ext !== 'string' || !/^\.(tagdoc|flow|canvas|json)$/.test(ext)
           ) ||
           new Set(extensions).size !== extensions.length ||
           (mode !== undefined && !['read', 'edit', 'visual'].includes(mode)) ||
@@ -565,7 +565,7 @@ function validateManifest(value, root, limits = DEFAULT_LIMITS, options = {}) {
     fail('contributes.fileHandlers must be a list of at most 20.');
   }
   const handlerIds = new Set();
-  const supportedHandlerExtensions = ['.md', '.tagdoc', '.flow', '.canvas'];
+  const supportedHandlerExtensions = ['.tagdoc', '.flow', '.canvas'];
   for (const item of fileHandlers) {
     if (
       !item ||

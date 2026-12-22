@@ -46,7 +46,7 @@ test('detects real card headings and preserves original line positions and bound
   assert.ok(cards[0].endOffset > cards[0].startOffset);
 });
 
-test('fences, embedded comments, and ordinary bold evidence do not supply citations', async () => {
+test('Markdown files are ignored by evidence checkup', async () => {
   const { scanCards } = await import('../src/lib/evidence/evidenceCheckup.js');
   const text = [
     '#### First',
@@ -64,14 +64,10 @@ test('fences, embedded comments, and ordinary bold evidence do not supply citati
     'No citation',
     '    **Indented 2024**',
   ].join('\n');
-  const cards = scanCards({ 'notes.md': text });
-  assert.deepEqual(
-    cards.map((card) => card.citation?.author || null),
-    ['Smith', null, null]
-  );
+  assert.deepEqual(scanCards({ 'notes.md': text }), []);
 });
 
-test('checkup and card statistics share detection while comments target exact headings', async () => {
+test('legacy card statistics do not make Markdown files vault cards', async () => {
   const { scanCards, auditCards, annotateEvidence } =
     await import('../src/lib/evidence/evidenceCheckup.js');
   const { cardStats } = await import('../src/lib/evidence/card.js');
@@ -80,17 +76,12 @@ test('checkup and card statistics share detection while comments target exact he
   const files = { 'notes.md': text };
   const cards = scanCards(files);
   assert.equal(cardStats(text).cards, 1);
-  assert.equal(cards.length, 1);
-  assert.equal(cards[0].title, 'Real');
-  assert.equal(cards[0].citation.author, 'Smith');
-  assert.equal(cards[0].citation.year, '2024');
-  const issues = auditCards(cards, { checks: { stale: false } });
-  const updated = annotateEvidence(files, cards, issues, ['citation'], () => 'Missing fields.');
-  assert.match(
-    updated['notes.md'],
-    /  #### Real ###\n<!-- Evidence checkup \(citation\): Missing fields\. -->/
+  assert.deepEqual(cards, []);
+  assert.deepEqual(auditCards(cards, { checks: { stale: false } }), []);
+  assert.deepEqual(
+    annotateEvidence(files, cards, [], ['citation'], () => 'Missing fields.'),
+    files
   );
-  assert.match(updated['notes.md'], /```md\n#### fake\n```/);
 });
 
 test('unclosed fences and comments hide headings through the end of the document', async () => {
@@ -131,7 +122,7 @@ test('raw HTML and setext headings cannot produce or extend cards', async () => 
   );
 });
 
-test('bold evidence with ordinary numbers is not mistaken for a citation', async () => {
+test('Markdown citation-looking text is ignored by evidence checkup', async () => {
   const { scanCards } = await import('../src/lib/evidence/evidenceCheckup.js');
   const text = [
     '#### First',
@@ -144,10 +135,7 @@ test('bold evidence with ordinary numbers is not mistaken for a citation', async
     'Text',
     '**More evidence** — not a citation',
   ].join('\n');
-  assert.deepEqual(
-    scanCards({ 'notes.md': text }).map((card) => card.citation?.author || null),
-    ['Smith', 'Jones', null]
-  );
+  assert.deepEqual(scanCards({ 'notes.md': text }), []);
 });
 
 test('parser ignores headings in lists, tables, blockquotes and HTML and retains CRLF locations', async () => {
@@ -243,7 +231,6 @@ test('configurable depth and weak candidates with confidence', async () => {
 
 test('explicit marker pairs take priority over headings and preserve citation offsets', async () => {
   const { detectCards } = await import('../src/lib/evidence/cardDetection.js');
-  const { scanCards } = await import('../src/lib/evidence/evidenceCheckup.js');
   const { getSectionAt } = await import('../src/lib/evidence/card.js');
   const text = [
     '---',
@@ -273,12 +260,6 @@ test('explicit marker pairs take priority over headings and preserve citation of
   assert.equal(
     text.slice(cards[0].startOffset, cards[0].endOffset),
     '#### Before\r\n**Old 2020**\r\n'
-  );
-  const [explicit] = scanCards({ 'x.md': text }).filter((card) => card.title === 'Explicit title');
-  assert.equal(explicit.citation.author, 'Smith');
-  assert.equal(
-    text.slice(explicit.citationFieldSpans.author.start, explicit.citationFieldSpans.author.end),
-    'Smith'
   );
   assert.equal(getSectionAt(text, text.indexOf('Evidence')).title, 'Explicit title');
 });

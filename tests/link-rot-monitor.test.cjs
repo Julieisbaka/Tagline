@@ -1,5 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { tagdoc, heading, text } = require('./helpers/tagdoc.cjs');
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -116,9 +117,30 @@ test('classifyLinkResults separates temporary failures from confirmed dead links
 test('runLinkRotCheck reports dead links but treats all-unverified runs as failures', async () => {
   const { runLinkRotCheck } = await import('../src/lib/evidence/linkRotCheck.js');
   const contents = {
-    'a.md':
-      '#### One\n**Smith 2020** — [x](https://example.com/gone)\n\n' +
-      '#### Two\n**Jones 2021** — [y](https://example.com/slow)\n',
+    'a.tagdoc': tagdoc([
+      {
+        type: 'card',
+        content: [
+          heading('One', 4),
+          {
+            type: 'citation',
+            attrs: { author: 'Smith', year: '2020', url: 'https://example.com/gone' },
+            content: [text('Smith 2020')],
+          },
+        ],
+      },
+      {
+        type: 'card',
+        content: [
+          heading('Two', 4),
+          {
+            type: 'citation',
+            attrs: { author: 'Jones', year: '2021', url: 'https://example.com/slow' },
+            content: [text('Jones 2021')],
+          },
+        ],
+      },
+    ]),
   };
   const urls = ['https://example.com/gone', 'https://example.com/slow'];
   const created = [];
@@ -144,7 +166,8 @@ test('runLinkRotCheck reports dead links but treats all-unverified runs as failu
     inconclusive: false,
   });
   assert.equal(created.length, 1);
-  assert.equal(created[0].name, 'Vault health report 2026-11-29.md');
+  assert.equal(created[0].name, 'Vault health report 2026-11-29.tagdoc');
+  assert.equal(JSON.parse(created[0].text).type, 'tagline-document');
   assert.ok(created[0].text.includes(urls[0]));
 
   created.length = 0;
@@ -177,7 +200,21 @@ test('manual checks bypass the cooldown and cancellation is never overwritten', 
   const writeState = (next) => {
     state = next;
   };
-  const contents = { 'a.md': '#### One\n**Smith 2020** — [x](https://example.com/a)\n' };
+  const contents = {
+    'a.tagdoc': tagdoc([
+      {
+        type: 'card',
+        content: [
+          heading('One', 4),
+          {
+            type: 'citation',
+            attrs: { author: 'Smith', year: '2020', url: 'https://example.com/a' },
+            content: [text('Smith 2020')],
+          },
+        ],
+      },
+    ]),
+  };
   const outcome = await runRecordedLinkRotCheck({
     vaultKey: KEY,
     contents,

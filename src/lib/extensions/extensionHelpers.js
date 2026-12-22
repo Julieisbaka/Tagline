@@ -244,7 +244,7 @@ export function extensionHelper(method, args) {
     case 'helpers.vault.baseName':
       return baseName(requireHelperText(args[0], 'Path'));
     case 'helpers.vault.displayName':
-      return displayName(requireHelperText(args[0], 'Path'), args[1], args[2]);
+      return displayName(requireHelperText(args[0], 'Path'), args[1]);
     case 'helpers.vault.dirName':
       return dirName(requireHelperText(args[0], 'Path'));
     case 'helpers.vault.joinPath':

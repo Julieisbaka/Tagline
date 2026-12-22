@@ -45,7 +45,7 @@ export async function runLinkRotCheck({
     throw Object.assign(new Error(t(INCONCLUSIVE_MESSAGE)), { kind: 'network' });
   }
   const reportPath = await createFile(
-    `Vault health report ${now.toISOString().slice(0, 10)}.md`,
+    `Vault health report ${now.toISOString().slice(0, 10)}.tagdoc`,
     vaultHealthReport(cards, results, now)
   );
   return { cards, results, summary, reportPath };

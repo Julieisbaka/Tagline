@@ -12,12 +12,6 @@ import { parseCanvas } from '../../../electron/canvas.mjs';
  */
 export const isFlow = (p) => p.toLowerCase().endsWith('.flow');
 /**
- * Test a case-insensitive Markdown-document extension.
- * @param {string} p - The vault-relative path of the file to test.
- * @returns {boolean} - True if the file has a '.md' extension, false otherwise.
- */
-export const isMarkdown = (p) => p.toLowerCase().endsWith('.md');
-/**
  * Test a case-insensitive JSON Canvas extension.
  * @param {string} p - The vault-relative path of the file to test.
  * @returns {boolean} - True if the file has a '.canvas' extension, false otherwise.
@@ -40,7 +34,7 @@ export const isTagDocument = (p) => p.toLowerCase().endsWith('.tagdoc');
  * @param {string} p - The vault-relative path of the file to test.
  * @returns {boolean} - True for supported note, flow, canvas, and Tagline documents.
  */
-export const isDocument = (p) => isMarkdown(p) || isFlow(p) || isCanvas(p) || isTagDocument(p);
+export const isDocument = (p) => isFlow(p) || isCanvas(p) || isTagDocument(p);
 
 /**
  * Return the filename without a supported document extension.
@@ -49,21 +43,17 @@ export const isDocument = (p) => isMarkdown(p) || isFlow(p) || isCanvas(p) || is
  */
 export function baseName(p) {
   const file = p.split('/').pop();
-  return file.replace(/\.(md|flow|canvas|tagdoc)$/i, '');
+  return file.replace(/\.(flow|canvas|tagdoc)$/i, '');
 }
 
 /**
  * Format a filename using the workspace's extension-visibility preferences.
  * @param {string} p - The vault-relative path of the file.
  * @param {boolean} [hideFlowExtension=true] - Whether to hide the '.flow' extension.
- * @param {boolean} [showMarkdownExtension=false] - Whether to show the '.md' extension.
  * @returns {string} - The formatted filename.
  */
-export function displayName(p, hideFlowExtension = true, showMarkdownExtension = false) {
+export function displayName(p, hideFlowExtension = true) {
   const file = p.split('/').pop();
-  if (isMarkdown(p)) {
-    return showMarkdownExtension ? file : baseName(p);
-  }
   if (isCanvas(p)) {
     return baseName(p);
   }
@@ -278,20 +268,21 @@ export function extractMetadataTags(content) {
  * @returns {string|null} Matched path, or null when unresolved.
  */
 export function resolveLink(target, paths) {
-  const exact = paths.find((path) => path.toLowerCase() === target.trim().toLowerCase());
+  const documents = paths.filter(isDocument);
+  const exact = documents.find((path) => path.toLowerCase() === target.trim().toLowerCase());
   if (exact) {
     return exact;
   }
   const t = target
     .trim()
     .toLowerCase()
-    .replace(/\.(md|flow|canvas|tagdoc)$/i, '');
+    .replace(/\.(flow|canvas|tagdoc)$/i, '');
   if (!t) {
     return null;
   }
   let best = null;
-  for (const p of paths) {
-    const lower = p.toLowerCase().replace(/\.(md|flow|canvas|tagdoc)$/i, '');
+  for (const p of documents) {
+    const lower = p.toLowerCase().replace(/\.(flow|canvas|tagdoc)$/i, '');
     if (lower === t) {
       return p;
     }
@@ -386,7 +377,7 @@ function extractCanvasTargets(content) {
  *   - unresolved: Map of each unresolved link target to a set of paths referencing it.
  */
 export function buildIndex(contents) {
-  const paths = Object.keys(contents);
+  const paths = Object.keys(contents).filter(isDocument);
   const links = {};
   const backlinks = {};
   const tags = {};
@@ -475,7 +466,7 @@ export function buildIndex(contents) {
  * @returns {string} - The content with updated wiki links.
  */
 export function rewriteLinks(content, oldPath, newPath, allPaths, keepExtension = false) {
-  const newName = keepExtension ? newPath : newPath.replace(/\.(md|flow|canvas|tagdoc)$/i, '');
+  const newName = keepExtension ? newPath : newPath.replace(/\.(flow|canvas|tagdoc)$/i, '');
   return content.replace(WIKILINK_RE, (full, bang, target, heading = '', alias = '') => {
     const resolved = resolveLink(target, allPaths);
     if (resolved !== oldPath) {
@@ -505,7 +496,7 @@ export function rewriteTagDocumentLinks(
   ) {
     return content;
   }
-  const newTarget = keepExtension ? newPath : newPath.replace(/\.(md|flow|canvas|tagdoc)$/i, '');
+  const newTarget = keepExtension ? newPath : newPath.replace(/\.(flow|canvas|tagdoc)$/i, '');
   let changed = false;
   const rewrite = (node) => {
     if (

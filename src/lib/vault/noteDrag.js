@@ -1,4 +1,4 @@
-import { isMarkdown, isTagDocument } from './vault.js';
+import { isTagDocument } from './vault.js';
 
 export const VAULT_PATH_TYPE = 'text/vault-path';
 export const NOTE_LINK_TYPE = 'application/x-tagline-note-link';
@@ -17,7 +17,7 @@ export function hasNoteDrag(dataTransfer) {
  */
 export function draggedNotePath(dataTransfer, paths = []) {
   const path = dataTransfer?.getData(NOTE_LINK_TYPE) || dataTransfer?.getData(VAULT_PATH_TYPE);
-  return path && (isMarkdown(path) || isTagDocument(path)) && paths.includes(path) ? path : null;
+  return path && isTagDocument(path) && paths.includes(path) ? path : null;
 }
 
 /**

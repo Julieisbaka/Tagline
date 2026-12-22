@@ -6,29 +6,6 @@ const { listVault, readVaultSnapshot } = require('../electron/vaultFiles.cjs');
 const { temporaryDirectory } = require('./helpers/temporary.cjs');
 const { tagdoc } = require('./helpers/tagdoc.cjs');
 
-test('legacy Markdown outlines recognize setext headings', async () => {
-  const { outline } = await import('../src/lib/vault/vault.js');
-  const source =
-    '---\ntitle: Imported\n---\n\nPocket\n======\n\nHat\n---\n\n### Block\n\n#### Tag\n';
-  assert.deepEqual(outline(source), [
-    { level: 1, text: 'Pocket', line: 4 },
-    { level: 2, text: 'Hat', line: 7 },
-    { level: 3, text: 'Block', line: 10 },
-    { level: 4, text: 'Tag', line: 12 },
-  ]);
-  assert.deepEqual(outline(source.replaceAll('\n', '\r\n')), outline(source));
-  assert.deepEqual(outline('First line\nsecond line\n===\n\n---\n\n   ## Indented ##\n'), [
-    { level: 1, text: 'First line\nsecond line', line: 0 },
-    { level: 2, text: 'Indented', line: 6 },
-  ]);
-  assert.deepEqual(
-    outline(
-      '~~~md\nFalse heading\n===\n# Not a heading\n~~~\n\n````\n# Also code\n```\n````\n\n    # Indented code\n\nActual\n---\n'
-    ),
-    [{ level: 2, text: 'Actual', line: 13 }]
-  );
-});
-
 const fixture = (t) => temporaryDirectory(t, 'tagline-vault-files-');
 
 test('platform: vault snapshots preserve document types, sorting, paths, timestamps and hidden-file rules', async (t) => {
@@ -47,12 +24,14 @@ test('platform: vault snapshots preserve document types, sorting, paths, timesta
     ...documents,
     '.secret.tagdoc': tagdoc('Hidden'),
     '.hidden/Note.tagdoc': tagdoc('Hidden'),
+    'legacy.md': '# Not a vault document',
     'ignore.txt': 'Not a note',
   })) {
     await fs.writeFile(path.join(dir, name), text);
   }
   const snapshot = await readVaultSnapshot(dir);
   assert.deepEqual(snapshot.contents, documents);
+  assert.equal(snapshot.contents['legacy.md'], undefined);
   assert.deepEqual(snapshot.tree, await listVault(dir));
   assert.deepEqual(
     snapshot.tree.map((node) => node.name),

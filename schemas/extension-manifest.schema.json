@@ -418,7 +418,7 @@
               "type": "array",
               "maxItems": 8,
               "uniqueItems": true,
-              "items": { "enum": [".md", ".tagdoc", ".flow", ".canvas", ".json"] }
+              "items": { "enum": [".tagdoc", ".flow", ".canvas", ".json"] }
             },
             "mode": { "enum": ["read", "edit", "visual"] }
           },
@@ -468,7 +468,7 @@
           "minItems": 1,
           "maxItems": 4,
           "uniqueItems": true,
-          "items": { "enum": [".md", ".tagdoc", ".flow", ".canvas"] }
+          "items": { "enum": [".tagdoc", ".flow", ".canvas"] }
         },
         "command": { "$ref": "#/definitions/id" },
         "priority": { "type": "integer", "minimum": 0, "maximum": 100 }

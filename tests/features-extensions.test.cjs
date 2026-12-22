@@ -173,10 +173,7 @@ test('extension capabilities validate selection, command, helper, event and UI c
     extensionHelper('helpers.layout.moveWorkspace', [['cards', 'words'], 'words', 'cards']),
     ['words', 'cards']
   );
-  assert.equal(
-    extensionHelper('helpers.vault.resolveLink', ['Evidence', ['Evidence.md']]),
-    'Evidence.md'
-  );
+  assert.equal(extensionHelper('helpers.vault.resolveLink', ['Evidence', ['Evidence.md']]), null);
   assert.throws(
     () =>
       extensionHelper('helpers.flowCells.copy', [
@@ -441,10 +438,7 @@ test('utility helpers expose cards, checkup, search, themes and reject unbounded
   ]);
   const cards = extensionHelper('helpers.checkup.scan', [{ 'a.tagdoc': document }]);
   assert.equal(cards.length, 1);
-  assert.throws(
-    () => extensionHelper('helpers.checkup.scan', [{ 'old.md': '#### Card' }]),
-    /Convert legacy notes/
-  );
+  assert.deepEqual(extensionHelper('helpers.checkup.scan', [{ 'old.md': '#### Card' }]), []);
   assert.deepEqual(extensionHelper('helpers.checkup.citedUrls', [cards]), [
     'https://example.com/a',
   ]);

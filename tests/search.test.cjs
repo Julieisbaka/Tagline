@@ -86,21 +86,12 @@ test('search finds structured headings and aliases without searching hidden link
   assert.equal(contents['Case.tagdoc'], source);
 });
 
-test('legacy Markdown search normalizes heading titles and reference links', async () => {
+test('Markdown files are excluded from vault search', async () => {
   const { searchVault, filterSearchDocuments } = await import('../src/lib/search/search.js');
-  const source = '# **Clean** [[Target|energy]] &amp; <em>grid</em>\n\nEvidence.';
-  const contents = { 'Case.md': source };
+  const contents = { 'Case.md': '# Clean energy\n\nEvidence.' };
   const index = { tags: {} };
-  const results = searchVault(contents, index, '"clean energy"');
-  assert.equal(results[0].matches[0].text, 'Clean energy & grid');
-  assert.equal(results[0].matches[0].line, 0);
-  assert.deepEqual(filterSearchDocuments(contents, index, '"clean energy"'), contents);
-  assert.equal(searchVault(contents, index, 'target')[0].path, 'Case.md');
-  const reference = { 'Reference.md': '# [Clean][ref] **energy**\n\n[ref]: https://example.com' };
-  assert.equal(searchVault(reference, index, '"clean energy"')[0].matches[0].text, 'Clean energy');
-  const nested = { 'Nested.md': '> ## **Nested** [[Target|energy]]\n> Evidence.' };
-  assert.equal(searchVault(nested, index, '"nested energy"')[0].matches[0].text, 'Nested energy');
-  assert.equal(searchVault(nested, index, '"nested energy"')[0].matches[0].line, 0);
+  assert.deepEqual(searchVault(contents, index, 'clean'), []);
+  assert.deepEqual(filterSearchDocuments(contents, index, 'clean'), {});
 });
 
 test('passage proximity ranks a focused warrant above scattered term mentions', async () => {
@@ -348,7 +339,7 @@ test('keyword-only and semantic-only fusion preserve rankings and deterministic 
   }
 });
 
-test('search opens use document positions, flow cell maps and legacy Markdown lines', async () => {
+test('search jumps preserve positions for document and plain-file paths', async () => {
   const { makeJump } = await import('../src/lib/search/jump.js');
 
   assert.deepEqual(makeJump('Notes.tagdoc', { position: 15 }, 500), {

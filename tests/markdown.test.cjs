@@ -2,7 +2,6 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
 
 test('legacy Markdown headings are extracted as text without producing rendered HTML', async () => {
   const { headingText, slugify } = await import('../src/lib/markdown/markdown.js');
@@ -103,38 +102,37 @@ test('nested heading links resolve in source order with document references', as
   );
 });
 
-test('heading link lookups resolve source, display, and slug fragments with document references', async () => {
+test('vault heading navigation uses Tagline documents instead of Markdown text', async () => {
   const { slugify } = await import('../src/lib/markdown/markdown.js');
-  const { outline } = await import('../src/lib/vault/vault.js');
-  const content =
-    '# Other\n\n# [Clean][ref] **energy**\n\nSection body\n\n# Next\n\n[ref]: https://example.com\n';
-  const headings = outline(content);
+  const { createTagDocument, serializeTagDocument, tagDocumentOutline } =
+    await import('../src/lib/editor/tagDocument.js');
+  const content = serializeTagDocument(
+    createTagDocument({
+      type: 'doc',
+      content: [
+        {
+          type: 'heading',
+          attrs: { level: 1 },
+          content: [{ type: 'text', text: 'Clean energy' }],
+        },
+      ],
+    })
+  );
+  const headings = tagDocumentOutline(content);
+  assert.equal(headings[0].text, 'Clean energy');
+  assert.equal(slugify(headings[0].text), 'clean-energy');
   for (const file of [
     'src/App/useAppOperations.js',
     'src/App/useAppCommandContext.js',
     'src/components/CanvasFilePreview.jsx',
+    'src/components/layout/RightPanel.jsx',
   ]) {
     const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
-    const predicate = source.match(
-      /\((?:x|heading)\)\s*=>\s*slugify\([^\n]+?\)\s*===\s*slugify\([^\n]+?\)(?=\s*\n)/
-    );
-    assert.ok(predicate, `heading lookup exists in ${file}`);
-    for (const fragment of ['[Clean][ref] **energy**', 'Clean energy', 'clean-energy', 'Missing']) {
-      const matches = vm.runInNewContext(predicate[0], {
-        slugify,
-        content,
-        heading: fragment,
-        subpath: `#${fragment}`,
-        path: 'Note.md',
-        v: { contents: { 'Note.md': content } },
-        contents: { 'Note.md': content },
-        link: { path: 'Note.md', heading: fragment },
-      });
-      assert.equal(
-        headings.findIndex(matches),
-        fragment === 'Missing' ? -1 : 1,
-        `${file}: ${fragment}`
-      );
-    }
+    assert.doesNotMatch(source, /\boutline\(/, `no Markdown outline lookup in ${file}`);
   }
+  assert.match(
+    fs.readFileSync(path.join(__dirname, '..', 'src/App/useAppCommandContext.js'), 'utf8'),
+    /tagDocumentOutline/
+  );
+  assert.match(content, /tagline-document/);
 });

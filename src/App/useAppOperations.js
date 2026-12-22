@@ -6,17 +6,14 @@ import { defaultEditorMode } from '../lib/editor/editorModes.js';
 import { citationLabel } from '../lib/editor/debateNodes.js';
 import { createTagDocument, serializeTagDocument } from '../lib/editor/tagDocument.js';
 import { makeJump } from '../lib/search/jump.js';
-import { slugify } from '../lib/markdown/markdown.js';
 import { useAppExtensions } from '../lib/extensions/useAppExtensions.js';
 import { flushPendingEdits } from '../lib/vault/pendingEdits.js';
 import {
   baseName,
   dirName,
   isFlow,
-  isMarkdown,
   isTagDocument,
   joinPath,
-  outline,
   resolveLink,
 } from '../lib/vault/vault.js';
 
@@ -40,10 +37,6 @@ export function useAppOperations({
   t,
 }) {
   const setMode = (m) => {
-    if (activePath && isMarkdown(activePath) && m !== 'read') {
-      notify(t('Legacy Markdown is read-only. Use a JSON document for editing.'));
-      return;
-    }
     if (activePath && (m === mode || flushPendingEdits())) {
       setModes((s) => ({ ...s, [activePath]: m }));
     }
@@ -57,16 +50,9 @@ export function useAppOperations({
       setWebsite(null);
       tabs.openPath(path, newTab);
       if (line != null) {
-        // Flow cells are focused in the visual grid; legacy Markdown is
-        // read-only plain text, so its heading jumps land in read mode where
-        // the preview can scroll to the target line.
         setModes((s) => ({
           ...s,
-          [path]: isMarkdown(path)
-            ? 'read'
-            : isFlow(path) || isTagDocument(path)
-              ? 'visual'
-              : 'edit',
+          [path]: isFlow(path) || isTagDocument(path) ? 'visual' : 'edit',
         }));
         setJump(makeJump(path, line));
       }
@@ -79,7 +65,7 @@ export function useAppOperations({
       let path = resolveLink(target, paths);
       if (!path) {
         path = await v.createFile(
-          `${target.replace(/\.(md|tagdoc)$/i, '')}.tagdoc`,
+          `${target.replace(/\.tagdoc$/i, '')}.tagdoc`,
           serializeTagDocument(createTagDocument())
         );
         if (!path) {
@@ -89,12 +75,7 @@ export function useAppOperations({
       }
       tabs.openPath(path, newTab);
       if (heading) {
-        const h = isTagDocument(path)
-          ? null
-          : outline(v.contents[path] || '', { includeNested: true }).find(
-              (x) => slugify(x.text, v.contents[path]) === slugify(heading, v.contents[path])
-            );
-        setJump({ path, heading, line: h?.line ?? null, n: Date.now() });
+        setJump({ path, heading, line: null, n: Date.now() });
       }
     },
     [paths, v, tabs, notify, t, setJump]
@@ -225,7 +206,7 @@ export function useAppOperations({
     rename: (node) =>
       prompt(
         t('Rename “{name}”', { name: node.name }),
-        node.name.replace(/\.(md|tagdoc|flow|canvas)$/i, ''),
+        node.name.replace(/\.(tagdoc|flow|canvas)$/i, ''),
         (name) => doRename(node.path, renameTarget(node, name))
       ),
     move: doRename,

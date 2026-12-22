@@ -4,7 +4,6 @@ import {
   buildIndex,
   isCanvas,
   isFlow,
-  isMarkdown,
   isTagDocument,
   resolveLink,
   rewriteFlowLinks,
@@ -419,11 +418,11 @@ export function useVault(autoRelink = true, historyRetention = 50, canvasHistory
         to = result.path;
         const moved = paths.filter((p) => p === from || p.startsWith(from + '/'));
         for (const p of autoRelink
-          ? paths.filter((p) => isMarkdown(p) || isFlow(p) || isTagDocument(p))
+          ? paths.filter((p) => isFlow(p) || isTagDocument(p))
           : []) {
           let updated = all[p];
           for (const oldPath of moved.filter(
-            (m) => isMarkdown(m) || isFlow(m) || isTagDocument(m)
+            (m) => isFlow(m) || isTagDocument(m)
           )) {
             const newPath = to + oldPath.slice(from.length);
             // Links to a flow keep their extension so they still resolve once renamed.

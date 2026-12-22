@@ -34,31 +34,15 @@ test('JSON document backlinks resolve aliases, headings and relative paths', asy
   ]);
 });
 
-test('legacy Markdown backlink snippets resolve aliases, headings, relative paths, and markdown links', async () => {
-  const { buildIndex, backlinkSnippets } = await import('../src/lib/vault/vault.js');
-  const target = 'Notes/Target.md';
-  const paths = [target, 'Notes/Source.md', 'Other.md'];
-
-  const aliasContent = 'See [[Notes/Target|alias text]] here.';
-  const headingContent = 'See [[Target#Heading]] here.';
-  const relativeContent = 'See [[../Notes/Target]] here.';
-  const markdownContent = 'See [Label](./Notes/Target.md) here.';
-
+test('Markdown files do not participate in vault indexing or link resolution', async () => {
+  const { buildIndex, isDocument, resolveLink } = await import('../src/lib/vault/vault.js');
   const contents = {
-    [target]: '# Target',
-    'Notes/Source.md': [aliasContent, headingContent].join('\n'),
-    'Other.md': [relativeContent, markdownContent].join('\n'),
+    'Target.md': '# Target',
+    'Source.md': 'See [[Target]] and [Target](Target.md).',
+    'Note.tagdoc': tagdoc([paragraph([wikiLink('Target')])]),
   };
-
   const index = buildIndex(contents);
-  assert.deepEqual(index.backlinks[target].sort(), ['Notes/Source.md', 'Other.md']);
-
-  assert.deepEqual(backlinkSnippets(aliasContent, 'Notes/Source.md', target, paths), [
-    aliasContent,
-  ]);
-  assert.deepEqual(backlinkSnippets(headingContent, 'Notes/Source.md', target, paths), [
-    headingContent,
-  ]);
-  assert.deepEqual(backlinkSnippets(relativeContent, 'Other.md', target, paths), [relativeContent]);
-  assert.deepEqual(backlinkSnippets(markdownContent, 'Other.md', target, paths), [markdownContent]);
+  assert.deepEqual(index.paths, ['Note.tagdoc']);
+  assert.equal(isDocument('Target.md'), false);
+  assert.equal(resolveLink('Target', Object.keys(contents)), null);
 });

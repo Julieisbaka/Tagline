@@ -1,9 +1,9 @@
-import { baseName, isFlow, isMarkdown, isTagDocument } from '../vault/vault.js';
+import { baseName, isFlow, isTagDocument } from '../vault/vault.js';
 
 export function canLinkCard(path) {
   return (
     typeof path === 'string' &&
-    (isTagDocument(path) || isMarkdown(path)) &&
+    isTagDocument(path) &&
     !/[\[\]#|\r\n]/.test(path)
   );
 }

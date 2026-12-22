@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { buildCommands, commandScore } from '../lib/commands/commands.js';
 import { defaultEditorMode } from '../lib/editor/editorModes.js';
-import { tagDocumentNodeText, tagDocumentText } from '../lib/editor/tagDocument.js';
+import {
+  tagDocumentNodeText,
+  tagDocumentOutline,
+  tagDocumentText,
+} from '../lib/editor/tagDocument.js';
 import { selectedCard } from '../lib/editor/debateNodes.js';
 import {
   binding,
@@ -11,7 +15,7 @@ import {
 } from '../lib/commands/keybindings.js';
 import { slugify } from '../lib/markdown/markdown.js';
 import appUris from '../lib/shared/appUris.json';
-import { baseName, isCanvas, isFlow, isTagDocument, outline } from '../lib/vault/vault.js';
+import { baseName, isCanvas, isFlow, isTagDocument } from '../lib/vault/vault.js';
 import { documentTemplateCommands } from './documentTemplates.js';
 
 export function useAppCommandContext({
@@ -269,26 +273,22 @@ export function useAppCommandContext({
             ctxRef.current[command]?.();
             continue;
           }
-          if (!known.includes(link.path) && /\.md$/i.test(link.path)) {
-            const converted = link.path.replace(/\.md$/i, '.tagdoc');
-            if (known.includes(converted)) {
-              link = { ...link, path: converted };
-            }
-          }
           if (!known.includes(link.path)) {
             say(t('Link target not found in this vault: {path}', { path: link.path }));
             continue;
           }
           openNote(link.path);
           if (link.heading) {
-            const h = outline(contents[link.path] || '', { includeNested: true }).find(
-              (x) =>
-                slugify(x.text, contents[link.path]) === slugify(link.heading, contents[link.path])
-            );
+            const h = isTagDocument(link.path)
+              ? tagDocumentOutline(contents[link.path] || '').find(
+                  (item) => slugify(item.text) === slugify(link.heading)
+                )
+              : null;
             setJump({
               path: link.path,
               heading: link.heading,
-              line: h?.line ?? null,
+              position: h?.position,
+              line: null,
               n: Date.now(),
             });
           }

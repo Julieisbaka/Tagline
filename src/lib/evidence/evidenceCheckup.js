@@ -1,11 +1,11 @@
-import { detectCards } from './cardDetection.js';
 import { extractCardCitation } from './citationExtraction.js';
-import { isMarkdown, isTagDocument } from '../vault/vault.js';
-import { legacyMarkdown } from '../markdown/legacyParser.js';
-import { splitFrontmatter } from '../markdown/frontmatter.js';
-import { parseTagDocument, serializeTagDocument } from '../editor/tagDocument.js';
-
-const markdown = legacyMarkdown;
+import { isTagDocument } from '../vault/vault.js';
+import {
+  createTagDocument,
+  parseTagDocument,
+  serializeTagDocument,
+} from '../editor/tagDocument.js';
+import { citationLabel } from '../editor/debateNodes.js';
 
 export const CITATION_FIELDS = ['author', 'year', 'title', 'publication', 'url', 'accessed'];
 
@@ -161,73 +161,6 @@ export function scanCards(files, { maxCards = Infinity } = {}) {
       };
       visit(document.content, []);
       continue;
-    }
-    if (!isMarkdown(path)) {
-      continue;
-    }
-    const text = String(content ?? '');
-    const offsets = [0];
-    for (const match of text.matchAll(/\r\n|\r|\n/g)) {
-      offsets.push(match.index + match[0].length);
-    }
-    const references = markdown.lexer(splitFrontmatter(text).body).links;
-    let previous = null;
-    let previousSpans = {};
-    for (const card of detectCards(text)) {
-      const start = card.bodyStart ?? offsets[card.lineIndex + 1] ?? text.length;
-      const extraction = extractCardCitation(
-        text.slice(start, card.bodyEnd ?? card.endOffset),
-        references,
-        previous
-      );
-      const {
-        citation,
-        uncertainFields,
-        fieldConfidence,
-        fieldSpans,
-        authorKind,
-        inheritedFields,
-      } = extraction;
-      const spans = Object.fromEntries(
-        Object.entries(fieldSpans).map(([field, span]) => [
-          field,
-          {
-            start: start + span.start,
-            end: start + span.end,
-            ...(span.segments
-              ? {
-                  segments: span.segments.map((part) => ({
-                    start: start + part.start,
-                    end: start + part.end,
-                  })),
-                }
-              : {}),
-          },
-        ])
-      );
-      for (const field of inheritedFields) {
-        if (previousSpans[field]) {
-          spans[field] = previousSpans[field];
-        }
-      }
-      addCard({
-        path,
-        title: card.title,
-        lineIndex: card.lineIndex,
-        bodyStart: start,
-        bodyEnd: card.bodyEnd ?? card.endOffset,
-        citation,
-        citationUncertainFields: uncertainFields,
-        citationFieldConfidence: fieldConfidence,
-        citationFieldSpans: spans,
-        citationAuthorKind: authorKind,
-        citationInheritedFields: inheritedFields,
-        ...(extraction.ibidResolved !== undefined
-          ? { citationIbidResolved: extraction.ibidResolved }
-          : {}),
-      });
-      previous = citation && extraction.ibidResolved !== false ? extraction : null;
-      previousSpans = previous ? spans : {};
     }
   }
   return cards;
@@ -507,94 +440,102 @@ function issueCategory(issue) {
           : 'citation';
 }
 
-const stripMarkdown = (text) => {
-  let previous;
-  do {
-    previous = text;
-    text = text.replace(/<!--[\s\S]*?(?:-->|$)/g, '');
-  } while (text !== previous);
-  return text
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/[*_=~`>#]+/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-};
-
-/**
- * Build a Markdown vault health report listing dead links found by a link check.
- * @param {object[]} cards - Cards from scanCards.
- * @param {object} results - Map of URL to link-check result.
- * @param {Date} [now]
- * @returns {string} Markdown document.
- */
+/** Build a Tagline document reporting dead links found by a link check. */
 export function vaultHealthReport(cards, results, now = new Date()) {
   const issues = linkIssues(cards, results);
-  const lines = [
-    '# Vault health report',
-    '',
-    `Generated ${now.toISOString().slice(0, 10)}. Cards scanned: ${cards.length}. Dead links: ${issues.length}.`,
-    '',
+  const content = [
+    {
+      type: 'heading',
+      attrs: { level: 1 },
+      content: [{ type: 'text', text: 'Vault health report' }],
+    },
+    {
+      type: 'paragraph',
+      content: [
+        {
+          type: 'text',
+          text: `Generated ${now.toISOString().slice(0, 10)}. Cards scanned: ${cards.length}. Dead links: ${issues.length}.`,
+        },
+      ],
+    },
   ];
   const byPath = new Map();
   for (const issue of issues) {
     byPath.set(issue.path, [...(byPath.get(issue.path) || []), issue]);
   }
   if (!issues.length) {
-    lines.push('No dead links found.');
+    content.push({
+      type: 'paragraph',
+      content: [{ type: 'text', text: 'No dead links found.' }],
+    });
   }
   for (const [path, list] of byPath) {
-    lines.push(`## ${path}`, '');
+    content.push({
+      type: 'heading',
+      attrs: { level: 2 },
+      content: [{ type: 'text', text: path }],
+    });
     for (const issue of list) {
-      const archive = issue.archiveUrl ? ` ([archived](${issue.archiveUrl}))` : '';
-      lines.push(`- ${issue.card}: <${issue.url}> (${issue.reason})${archive}`);
+      const archive = issue.archiveUrl ? ` Archived copy: ${issue.archiveUrl}` : '';
+      content.push({
+        type: 'paragraph',
+        content: [
+          {
+            type: 'text',
+            text: `${issue.card}: ${issue.url} (${issue.reason}).${archive}`,
+          },
+        ],
+      });
     }
-    lines.push('');
   }
-  return lines.join('\n').trimEnd() + '\n';
+  return serializeTagDocument(createTagDocument({ type: 'doc', content }));
 }
 
 /**
- * Build a new Markdown doc of card cites, optionally with taglines and first/last sentences.
- * @param {object} files - Map of note path to content.
+ * Build a Tagline document of citations, optionally with taglines and first/last sentences.
  * @param {object[]} cards - Cards from scanCards.
  * @param {{tagline?: boolean, firstLast?: boolean}} [options]
- * @returns {string} Markdown document.
+ * @returns {string} Serialized Tagline document.
  */
-export function citesExtract(files, cards, { tagline = false, firstLast = false } = {}) {
-  const lines = ['# Cites extract', ''];
+export function citesExtract(cards, { tagline = false, firstLast = false } = {}) {
+  const content = [
+    {
+      type: 'heading',
+      attrs: { level: 1 },
+      content: [{ type: 'text', text: 'Cites extract' }],
+    },
+  ];
   for (const card of cards) {
-    const [cite = '', ...rest] = card.nodePath
-      ? [
-          card.citationText ||
-            Object.values(card.citation || {})
-              .filter(Boolean)
-              .join(', '),
-          card.quote,
-        ]
-      : files[card.path]
-          .slice(card.bodyStart, card.bodyEnd)
-          .trim()
-          .split(/\r?\n[ \t]*\r?\n/);
-    const citeText = stripMarkdown(cite);
+    const citation = card.citation || {};
+    const citeText = card.citationText || citationLabel(citation);
     if (!citeText) {
       continue;
     }
-    const entry = [];
     if (tagline) {
-      entry.push(`**${stripMarkdown(card.title)}**`);
+      content.push({
+        type: 'heading',
+        attrs: { level: 2 },
+        content: [{ type: 'text', text: card.title }],
+      });
     }
-    entry.push(citeText);
+    content.push({
+      type: 'citation',
+      attrs: Object.fromEntries(CITATION_FIELDS.map((field) => [field, citation[field] || ''])),
+      content: [{ type: 'text', text: citeText }],
+    });
     if (firstLast) {
-      const sentences = stripMarkdown(rest.join(' ')).match(/[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$/g);
+      const sentences = card.quote?.match(/[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$/g);
       const picked = sentences?.length ? [sentences[0], sentences.at(-1)] : [];
       if (sentences?.length === 1) {
         picked.pop();
       }
       if (picked.length) {
-        entry.push(picked.map((s) => s.trim()).join(' … '));
+        content.push({
+          type: 'paragraph',
+          content: [{ type: 'text', text: picked.map((sentence) => sentence.trim()).join(' … ') }],
+        });
       }
     }
-    lines.push(entry.join('\n\n'), '');
   }
-  return lines.join('\n').trimEnd() + '\n';
+  return serializeTagDocument(createTagDocument({ type: 'doc', content }));
 }

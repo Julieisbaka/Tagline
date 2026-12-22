@@ -55,10 +55,10 @@ function createVaultContext({
     }
     if (note && name) {
       const extension = path.posix.extname(name).toLowerCase();
-      if (extension === '.md') {
-        throw new ToolError('Convert legacy notes to Tagline documents before using agent access.');
-      }
       if (!MCP_DOCUMENT_EXTS.includes(extension)) {
+        if (extension) {
+          throw new ToolError(`Unsupported vault document type: ${extension}`);
+        }
         name += '.tagdoc';
       }
     }

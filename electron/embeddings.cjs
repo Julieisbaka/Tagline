@@ -263,7 +263,7 @@ function registerEmbeddings({
       // The renderer's search index produces every searchable note type. JSON documents (.tagdoc) and flow/canvas notes
       // must be accepted here or hybrid search rejects the whole request.
       for (const [file, content] of Object.entries(documents)) {
-        if (!/\.(md|tagdoc|flow|canvas)$/i.test(file) || typeof content !== 'string') {
+        if (!/\.(tagdoc|flow|canvas)$/i.test(file) || typeof content !== 'string') {
           throw new Error('Invalid search document.');
         }
       }

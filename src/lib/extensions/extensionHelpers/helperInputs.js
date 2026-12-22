@@ -122,9 +122,6 @@ export function requireDocuments(value) {
     throw new Error('Documents must be a path-to-text object.');
   }
   const entries = Object.entries(value);
-  if (entries.some(([path]) => /\.md$/i.test(path))) {
-    throw new Error('Convert legacy notes to Tagline documents before using document helpers.');
-  }
   if (
     entries.length > 10_000 ||
     entries.some(

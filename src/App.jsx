@@ -17,7 +17,6 @@ import {
   flattenTree,
   isCanvas,
   isDocument,
-  isMarkdown,
   resolveLink,
 } from './lib/vault/vault.js';
 
@@ -113,30 +112,7 @@ export default function App() {
   const resolve = useCallback((t) => resolveLink(t, paths), [paths]);
   const activePath = tabs.activeTab?.kind === 'file' ? tabs.activeTab.path : null;
   const activeContent = activePath ? v.contents[activePath] : undefined;
-  const mode =
-    activePath && isMarkdown(activePath)
-      ? 'read'
-      : (activePath && modes[activePath]) || defaultEditorMode(settings, activePath);
-
-  const { renamePath: renameTabPath, close: closeTab } = tabs;
-  useEffect(() => {
-    if (!v.ready) {
-      return;
-    }
-    for (const tab of openTabs) {
-      if (tab.kind !== 'file' || !isMarkdown(tab.path) || paths.includes(tab.path)) {
-        continue;
-      }
-      const converted = tab.path.replace(/\.md$/i, '.tagdoc');
-      if (paths.includes(converted)) {
-        if (openTabs.some((other) => other.id !== tab.id && other.path === converted)) {
-          closeTab(tab.id);
-        } else {
-          renameTabPath(tab.path, converted);
-        }
-      }
-    }
-  }, [v.ready, paths, openTabs, closeTab, renameTabPath]);
+  const mode = (activePath && modes[activePath]) || defaultEditorMode(settings, activePath);
 
   useEffect(() => {
     if (v.ready && settings.closeMissingTabs) {

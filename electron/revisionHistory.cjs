@@ -8,9 +8,8 @@ const { parseFlow } = require('./flow.mjs');
 const DEFAULT_RETENTION = 50;
 const MAX_RETENTION = 5000;
 const SNAPSHOT_ID = /^\d{13}-[0-9a-f-]{36}\.snapshot$/;
-const DOCUMENT = /\.(md|flow|canvas|tagdoc)$/i;
-const HISTORY_TYPES =
-  'Revision history supports Markdown, flow, Canvas, and Tagline documents only.';
+const DOCUMENT = /\.(flow|canvas|tagdoc)$/i;
+const HISTORY_TYPES = 'Revision history supports flow, Canvas, and Tagline documents only.';
 
 function validateRetention(value) {
   if (!Number.isInteger(value) || value < 1 || value > MAX_RETENTION) {

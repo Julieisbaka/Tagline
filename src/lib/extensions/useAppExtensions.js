@@ -90,7 +90,7 @@ export function useAppExtensions({
    * @returns {string} - The content of the required document.
    */
   const requireNote = (path) => {
-    if (!/\.(md|tagdoc|flow|canvas)$/i.test(path)) {
+    if (!/\.(tagdoc|flow|canvas)$/i.test(path)) {
       throw new Error('Extensions can only access supported note documents.');
     }
     const content = v.getContent(path);
@@ -129,7 +129,7 @@ export function useAppExtensions({
             ? 'canvas'
             : isFlow(activePath)
               ? 'flow'
-              : 'markdown',
+              : 'tagdoc',
       };
     },
     insertText: (text) => insertAtCursor(text),

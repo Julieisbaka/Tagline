@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { parseFlow } from '../../electron/flow.mjs';
 import { parseCanvas } from '../lib/canvas/canvas.js';
 import { renderTagDocumentHtml } from '../lib/editor/renderTagDocument.js';
@@ -7,24 +7,18 @@ import { slugify } from '../lib/markdown/markdown.js';
 import {
   isCanvas,
   isFlow,
-  isMarkdown,
   isTagDocument,
-  outline,
-  resolveLink,
 } from '../lib/vault/vault.js';
-import Preview from './Preview.jsx';
 
 export default memo(function CanvasFilePreview({
   path,
   subpath,
   contents,
-  paths,
   onOpenLink,
   onOpenUrl,
 }) {
   const { t } = useI18n();
   const content = path ? contents[path] : undefined;
-  const resolve = useCallback((target) => resolveLink(target, paths), [paths]);
   const parsed = useMemo(() => {
     if (content === undefined) {
       return {};
@@ -66,20 +60,7 @@ export default memo(function CanvasFilePreview({
         wrapper.append(range.cloneContents());
         return { html: wrapper.innerHTML };
       }
-      let text = content;
-      if (subpath?.startsWith('#')) {
-        const headings = outline(content, { includeNested: true });
-        const start = headings.findIndex(
-          (heading) => slugify(heading.text, content) === slugify(subpath.slice(1), content)
-        );
-        if (start >= 0) {
-          const end = headings
-            .slice(start + 1)
-            .find((heading) => heading.level <= headings[start].level);
-          text = content.split('\n').slice(headings[start].line, end?.line).join('\n');
-        }
-      }
-      return { text };
+      return { text: content };
     } catch (error) {
       return { error: error.message };
     }
@@ -119,17 +100,6 @@ export default memo(function CanvasFilePreview({
           }
         }}
         dangerouslySetInnerHTML={{ __html: parsed.html }}
-      />
-    );
-  }
-  if (isMarkdown(path)) {
-    return (
-      <Preview
-        className='canvas-node-preview'
-        content={parsed.text}
-        resolve={resolve}
-        onOpenLink={onOpenLink}
-        onTagClick={() => {}}
       />
     );
   }

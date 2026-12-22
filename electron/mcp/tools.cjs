@@ -462,11 +462,13 @@ function createTools(
           throw new ToolError(`Not found: ${source.rel}`);
         }
         if (stat.isFile() && /\.md$/i.test(source.rel)) {
-          throw new ToolError(
-            'Convert legacy notes to Tagline documents before using agent access.'
-          );
+          throw new ToolError('Markdown files are not Tagline vault documents.');
         }
-        const destination = resolve(to, { note: stat.isFile(), vaultRoot: source.root });
+        const sourceExtension = path.posix.extname(source.rel).toLowerCase();
+        const destination = resolve(to, {
+          note: stat.isFile() && ['.tagdoc', '.flow', '.canvas', '.json'].includes(sourceExtension),
+          vaultRoot: source.root,
+        });
         const result = await renamePath(source.rel, destination.rel, source.root);
         if (!result.ok) {
           throw new ToolError(`${destination.rel} already exists.`);
@@ -492,9 +494,7 @@ function createTools(
           throw new ToolError(`Not found: ${target.rel}`);
         }
         if (/\.md$/i.test(target.rel) && (await fs.stat(target.full)).isFile()) {
-          throw new ToolError(
-            'Convert legacy notes to Tagline documents before using agent access.'
-          );
+          throw new ToolError('Markdown files are not Tagline vault documents.');
         }
         await trashItem(target.full, target.root);
         notifyChanged();

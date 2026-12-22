@@ -329,7 +329,7 @@ test('manifest schema covers UI and packaged asset contribution declarations', (
   assert.equal(validate(rawManifest()), true, JSON.stringify(validate.errors));
   const tagdoc = rawManifest();
   tagdoc.contributes.panels[0].when = { extensions: ['.tagdoc'], mode: 'visual' };
-  tagdoc.contributes.fileHandlers[0].extensions = ['.tagdoc', '.md', '.flow', '.canvas'];
+  tagdoc.contributes.fileHandlers[0].extensions = ['.tagdoc', '.flow', '.canvas'];
   tagdoc.contributes.templates[0].file = 'templates/case.tagdoc';
   assert.equal(validate(tagdoc), true, JSON.stringify(validate.errors));
   const normalized = validateManifest(tagdoc, root);
@@ -342,6 +342,9 @@ test('manifest schema covers UI and packaged asset contribution declarations', (
   const invalid = rawManifest();
   invalid.contributes.panels[0].when = { arbitrary: true };
   assert.equal(validate(invalid), false);
+  const markdownHandler = rawManifest();
+  markdownHandler.contributes.fileHandlers[0].extensions = ['.md'];
+  assert.equal(validate(markdownHandler), false);
   const invalidFont = rawManifest();
   invalidFont.contributes.fonts[0].file = 'fonts/debate.svg';
   assert.equal(validate(invalidFont), false);
