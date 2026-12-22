@@ -84,7 +84,12 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   );
   await fs.writeFile(
     path.join(vault, 'Drafts.tagdoc'),
-    tagdoc([heading('Body')], { title: 'Before', count: 2 })
+    tagdoc([heading('Body')], {
+      title: 'Before',
+      count: 2,
+      details: { reviewed: false, sources: [1, null] },
+      tags: { legacy: true },
+    })
   );
   await fs.writeFile(
     path.join(vault, 'Alpha.tagdoc'),

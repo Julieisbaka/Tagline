@@ -332,6 +332,39 @@ module.exports = async function runScenario({
 
   await open('Drafts.tagdoc');
   await wait('!!document.querySelector(\'[aria-label="Value for title"]\')');
+  await wait('!!document.querySelector(\'[aria-label="JSON value for details"]\')');
+  await js(`(() => {
+    const input = document.querySelector('[aria-label="JSON value for details"]');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(input, '{"reviewed": true, "sources": [1, null, 3]}');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await button('.note-property:has([aria-label="JSON value for details"]) button', 'Apply');
+  await delay(800);
+  assert.deepEqual(
+    JSON.parse(await fs.readFile(path.join(vault, 'Drafts.tagdoc'), 'utf8')).metadata.details,
+    { reviewed: true, sources: [1, null, 3] }
+  );
+  await js(`(() => {
+    const input = document.querySelector('[aria-label="JSON value for details"]');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(input, '{"reviewed":');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await button('.note-property:has([aria-label="JSON value for details"]) button', 'Apply');
+  await wait(
+    '!!document.querySelector(\'.note-property:has([aria-label="JSON value for details"]) [role="alert"]\')'
+  );
+  assert.deepEqual(
+    JSON.parse(await fs.readFile(path.join(vault, 'Drafts.tagdoc'), 'utf8')).metadata.details,
+    { reviewed: true, sources: [1, null, 3] }
+  );
+  await button('.note-property:has([aria-label="JSON value for details"]) button', 'Cancel');
+  await js(`(() => {
+    const input = document.querySelector('[aria-label="JSON value for tags"]');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(input, '["policy"]');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await button('.note-property:has([aria-label="JSON value for tags"]) button', 'Apply');
+  await wait('!!document.querySelector(\'[aria-label="Remove tag policy"]\')');
   await js(`(() => {
     const input = document.querySelector('[aria-label="Value for title"]');
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Cancelled');

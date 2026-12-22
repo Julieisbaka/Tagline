@@ -40,7 +40,7 @@ const SAMPLE_VAULT = {
       ),
       heading('Writing and reading', 2),
       paragraph(
-        'Use Visual mode for formatted editing, JSON source for the document tree, and Read mode to review. Split view shows a live preview, and Properties supports YAML editing. Insert card and Insert citation add structured debate content.'
+        'Use Visual mode for formatted editing, JSON source for the document tree, and Read mode to review. Split view shows a live preview, and Properties lets you edit metadata. Insert card and Insert citation add structured debate content.'
       ),
       paragraph(
         'F4-F7 apply debate headings, F8 bolds citations, F9 underlines, F10 emphasizes, F11 highlights, and F12 clears formatting.'

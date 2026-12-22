@@ -197,40 +197,28 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           '52'
         );
         await js("document.querySelector('.note-properties summary').click()");
-        await js(
-          "Array.from(document.querySelectorAll('.note-properties button')).find(b => b.textContent === 'Edit properties as YAML').click()"
-        );
         await js(`(() => {
-          const input = document.querySelector('[aria-label="YAML value for Properties"]');
-          Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(input, 'tags: [policy]\\ntopic: climate\\n');
+          const input = document.querySelector('[aria-label="Property name"]');
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'topic');
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          document.querySelector('.note-property-add button').click();
+        })()`);
+        await wait('!!document.querySelector(\'[aria-label="Value for topic"]\')');
+        await js(`(() => {
+          const input = document.querySelector('[aria-label="Value for topic"]');
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'climate');
           input.dispatchEvent(new Event('input', { bubbles: true }));
           input.parentElement.querySelector('button').click();
         })()`);
-        await wait(
-          "document.querySelector('[aria-label=\"YAML value for Properties\"]')?.value.includes('climate')"
-        );
         await delay(800);
         assert.equal(
           JSON.parse(await fs.readFile(path.join(vault, 'Evidence.tagdoc'), 'utf8')).metadata.topic,
           'climate'
         );
         original.metadata.topic = 'climate';
-        await js(`(() => {
-          const input = document.querySelector('[aria-label="YAML value for Properties"]');
-          Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(input, 'tags: [');
-          input.dispatchEvent(new Event('input', { bubbles: true }));
-          input.parentElement.querySelector('button').click();
-        })()`);
-        await wait('!!document.querySelector(\'.note-properties [role="alert"]\')');
         assert.equal(
-          JSON.parse(await fs.readFile(path.join(vault, 'Evidence.tagdoc'), 'utf8')).metadata.topic,
-          'climate'
-        );
-        await js(
-          "Array.from(document.querySelectorAll('.note-properties button')).find(b => b.textContent === 'Cancel').click()"
-        );
-        await js(
-          "Array.from(document.querySelectorAll('.note-properties button')).find(b => b.textContent === 'Edit properties as fields').click()"
+          await js("document.querySelector('.note-properties').textContent.includes('YAML')"),
+          false
         );
         await js(
           "Array.from(document.querySelectorAll('.note-actions button')).find(b => b.textContent === 'Split view').click()"
