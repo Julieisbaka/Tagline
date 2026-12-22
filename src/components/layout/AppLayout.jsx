@@ -26,7 +26,6 @@ import ExtensionSurface from '../ExtensionSurface.jsx';
 import Icon from '../Icon.jsx';
 import FlowView from '../FlowView.jsx';
 import TagDocumentView from '../TagDocumentView.jsx';
-import Preview from '../Preview.jsx';
 import ConfigurableBar from './ConfigurableBar.jsx';
 import Ribbon from './Ribbon.jsx';
 import RightPanel from './RightPanel.jsx';
