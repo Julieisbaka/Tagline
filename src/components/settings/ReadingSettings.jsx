@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { formatDuration, spokenEvidence } from '../../lib/evidence/card.js';
+import { formatDuration } from '../../lib/evidence/card.js';
 import { useI18n } from '../../lib/i18n/i18n.js';
 import {
   calibrateReading,
@@ -67,11 +67,7 @@ export default function ReadingSettings({ settings, update, contents = {} }) {
   };
   const save = (draft) => {
     try {
-      const text = draft.document
-        ? tagDocumentSpeechText(draft.document, draft.scope)
-        : draft.scope === 'evidence'
-          ? spokenEvidence(draft.text)
-          : draft.text;
+      const text = draft.document ? tagDocumentSpeechText(draft.document, draft.scope) : draft.text;
       const sample = validateReadingSample({
         id: draft.id,
         name: draft.name,

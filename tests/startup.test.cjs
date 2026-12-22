@@ -283,63 +283,18 @@ test('first-run language matches supported OS locales and respects saved choices
   }
 });
 
-test('YAML frontmatter supports mappings, preserves exact prefixes and reports invalid metadata', async () => {
-  const { readFrontmatter, splitFrontmatter } = await import('../src/lib/markdown/frontmatter.js');
-  const prefix =
-    '\uFEFF---\r\n# Keep this comment\r\ntitle: Example\r\nnested:\r\n  choices: [one, two]\r\n---\r\n';
-  const body = '\r\n#### Card\r\n==Evidence==\r\n';
-  const metadata = readFrontmatter(prefix + body);
-  assert.equal(metadata.error, '');
-  assert.equal(metadata.prefix, prefix);
-  assert.equal(metadata.body, body);
-  assert.deepEqual(metadata.data, { title: 'Example', nested: { choices: ['one', 'two'] } });
-  assert.equal(splitFrontmatter('---\na: 1\n...').body, '');
-  assert.equal(readFrontmatter('---\n---').error, '');
-  assert.equal(
-    splitFrontmatter('# Note\n\n---\n').prefix,
-    '',
-    'body thematic breaks are not metadata'
-  );
-  for (const invalid of [
-    '---\na: [\n---\n# Note',
-    '---\na: 1\na: 2\n---',
-    '---\n- list\n---',
-    '---\na: 1',
-    '---\nvalue: !unknown something\n---',
-  ]) {
-    assert.ok(readFrontmatter(invalid).error, invalid);
-  }
-});
-
-test('duplicate evidence detection ignores whitespace and frontmatter', async () => {
+test('duplicate evidence detection compares plain document text and ignores whitespace', async () => {
   const { containsEvidence } = await import('../src/lib/evidence/card.js');
-  const doc = '---\ntitle: "Speech"\n---\n# Speech\n\n#### Tag\nSome   evidence\ntext.\n';
-  assert.equal(containsEvidence(doc, '#### Tag\nSome evidence text.'), true);
+  const doc = 'Speech\n\nSome   evidence\ntext.\n';
+  assert.equal(containsEvidence(doc, 'Some evidence text.'), true);
+  assert.equal(containsEvidence(doc, 'Speech'), true);
   assert.equal(containsEvidence(doc, 'Other card'), false);
-  assert.equal(containsEvidence(doc, 'title: "Speech"'), false);
   assert.equal(containsEvidence(doc, '  '), false);
 });
 
-test('metadata is excluded from note structure, evidence statistics and spoken text', async () => {
-  const { cardStats, getSectionAt, spokenEvidence } = await import('../src/lib/evidence/card.js');
-  const { outline, extractLinks } = await import('../src/lib/vault/vault.js');
-  const { speechStats } = await import('../src/lib/speech/readTime.js');
-  const prefix =
-    '---\ntitle: "#### Fake #metadata [[Hidden]] ==not evidence=="\nhtml: "<div>metadata</div>"\n---\n';
-  const body = '# Case\n\n#### Card\n**Author 24**\n==Real evidence== #body [[Visible]]\n';
-  assert.deepEqual(cardStats(prefix + body), cardStats(body));
-  assert.deepEqual(speechStats(prefix + body), speechStats(body));
-  assert.equal(spokenEvidence(prefix + body), spokenEvidence(body));
-  assert.deepEqual(extractLinks(prefix + body), ['Visible']);
-  assert.deepEqual(outline(prefix + body), [
-    { level: 1, text: 'Case', line: 4 },
-    { level: 4, text: 'Card', line: 6 },
-  ]);
-  assert.equal(getSectionAt(prefix + body, 5), null);
-  assert.deepEqual(
-    getSectionAt(prefix + body, prefix.length + body.indexOf('Real')),
-    getSectionAt(body, body.indexOf('Real'))
-  );
+test('wiki-link discovery reads literal text without metadata or code filtering', async () => {
+  const { extractLinks } = await import('../src/lib/vault/vault.js');
+  assert.deepEqual(extractLinks('Text [[First]]\n`[[Second]]`'), ['First', 'Second']);
 });
 
 test('release packaging keeps application identity and user data independent of version', () => {

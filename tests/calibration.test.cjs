@@ -178,7 +178,11 @@ test('JSON calibration reads document text or highlighted evidence and citation 
               type: 'evidenceCheckupComment',
               attrs: { category: 'citation', text: 'not spoken comment' },
             },
-            { type: 'citation', content: [{ type: 'text', text: 'Smith 2024 — Source title' }] },
+            {
+              type: 'citation',
+              attrs: { author: 'Smith', year: '2024' },
+              content: [{ type: 'text', text: 'Smith 2024 — Source title' }],
+            },
             {
               type: 'paragraph',
               content: [
@@ -247,15 +251,33 @@ test('speech card transfer preserves structured content and links to the source'
 
 test('calibration rejects invalid samples, empty spoken evidence and duplicate identities', async () => {
   const { speechStats, calibrateReading } = await import('../src/lib/speech/readTime.js');
-  const { spokenEvidence, cardStats } = await import('../src/lib/evidence/card.js');
+  const { createTagDocument, serializeTagDocument } =
+    await import('../src/lib/editor/tagDocument.js');
+  const { tagDocumentSpeechText } = await import('../src/lib/speech/tagDocumentSpeech.js');
   const { validateReadingSample } = await import('../src/lib/speech/readTime.js');
-  const content =
-    '#### Tag\n**Smith 2024** — not spoken publication\n==Read this.==\nNever read this.';
-  assert.deepEqual(
-    speechStats(spokenEvidence(content)).weightedSyllables,
-    cardStats(content).weightedSyllables
+  const content = serializeTagDocument(
+    createTagDocument({
+      type: 'doc',
+      content: [
+        {
+          type: 'card',
+          content: [
+            {
+              type: 'paragraph',
+              content: [
+                { type: 'text', text: 'Read this.', marks: [{ type: 'highlight' }] },
+                { type: 'text', text: ' Never read this.' },
+              ],
+            },
+            { type: 'citation', attrs: { author: 'Smith', year: '2024' }, content: [] },
+          ],
+        },
+      ],
+    })
   );
-  assert.ok(!spokenEvidence(content).includes('Never read'));
+  const spoken = tagDocumentSpeechText(content, 'evidence');
+  assert.deepEqual(speechStats(spoken), speechStats('Read this.\n\nSmith 2024'));
+  assert.ok(!spoken.includes('Never read'));
   const sample = {
     id: 'one',
     name: 'One',

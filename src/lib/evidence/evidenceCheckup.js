@@ -1,4 +1,3 @@
-import { extractCardCitation } from './citationExtraction.js';
 import { isTagDocument } from '../vault/vault.js';
 import {
   createTagDocument,
@@ -98,15 +97,10 @@ export function scanCards(files, { maxCards = Infinity } = {}) {
             return ['paragraph', 'heading', 'citation'].includes(part.type) ? `${text}\n` : text;
           };
           const citationNode = ownNodes.find((part) => part.type === 'citation');
-          const citationText = citationNode ? plainText(citationNode).trim() : '';
           const fields = Object.fromEntries(
             CITATION_FIELDS.map((field) => [field, citationNode?.attrs?.[field] || ''])
           );
           const hasFields = Object.values(fields).some((value) => value.trim());
-          const extraction =
-            !hasFields && citationText
-              ? extractCardCitation(`**${citationText.replace(/\*/g, '\\*')}**`)
-              : null;
           const reading = (part, highlightedOnly) => {
             if (
               ['citation', 'heading', 'card', 'evidenceCheckupComment'].includes(part.type) ||
@@ -144,13 +138,7 @@ export function scanCards(files, { maxCards = Infinity } = {}) {
               plainText(ownNodes.find((part) => part.type === 'heading') || {}).trim() || 'Card',
             lineIndex: -++index,
             nodePath,
-            citation: hasFields ? fields : extraction?.citation || null,
-            citationUncertainFields: extraction?.uncertainFields || [],
-            citationFieldConfidence: extraction?.fieldConfidence || {},
-            citationFieldSpans: {},
-            citationAuthorKind: extraction?.authorKind || 'unknown',
-            citationInheritedFields: [],
-            citationText,
+            citation: hasFields ? fields : null,
             quote,
             highlighted,
           });
@@ -192,17 +180,9 @@ export function auditCards(cards, options = {}, now = new Date()) {
       if (!card.citation) {
         issues.push({ ...base, kind: 'missing_citation' });
       } else {
-        const uncertain = requiredFields.filter((field) =>
-          card.citationUncertainFields?.includes(field)
-        );
-        const missing = requiredFields.filter(
-          (field) => !card.citation[field] && !uncertain.includes(field)
-        );
+        const missing = requiredFields.filter((field) => !card.citation[field]);
         if (missing.length) {
           issues.push({ ...base, kind: 'missing_fields', fields: missing });
-        }
-        if (uncertain.length) {
-          issues.push({ ...base, kind: 'uncertain_fields', fields: uncertain });
         }
       }
     }
@@ -223,22 +203,16 @@ export function auditCards(cards, options = {}, now = new Date()) {
 }
 
 /** Analyze highlighted readings locally. Results are suggestions for human review. */
-export async function recutIssues(files, cards) {
-  const { checkRecut, checkRecutText } = await import('./recutCheck.js');
+export async function recutIssues(cards) {
+  const { checkRecutText } = await import('./recutCheck.js');
   const issues = [];
   for (const [index, card] of cards.entries()) {
     if (index % 10 === 0) {
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
-    const body = card.nodePath
-      ? card.highlighted
-      : files[card.path].slice(card.bodyStart, card.bodyEnd);
+    const body = card.highlighted;
     const findings =
-      body.length > 100000
-        ? [{ reason: 'too_long', excerpt: '' }]
-        : card.nodePath
-          ? checkRecutText(body)
-          : checkRecut(body);
+      body.length > 100000 ? [{ reason: 'too_long', excerpt: '' }] : checkRecutText(body);
     issues.push(
       ...findings.map((finding) => ({
         path: card.path,
@@ -289,7 +263,7 @@ const normalizeField = (value) =>
     .trim()
     .replace(/\s+/g, ' ');
 
-/** Compare only present, unambiguous fields against fetched source metadata. */
+/** Compare present citation fields against fetched source metadata. */
 export function sourceIssues(cards, results) {
   const issues = [];
   for (const card of cards) {
@@ -307,7 +281,7 @@ export function sourceIssues(cards, results) {
     for (const field of comparableFields) {
       const citationValue = card.citation[field];
       const sourceValue = result.metadata?.[field];
-      if (!citationValue || !sourceValue || card.citationUncertainFields?.includes(field)) {
+      if (!citationValue || !sourceValue) {
         continue;
       }
       const cited = normalizeField(citationValue);

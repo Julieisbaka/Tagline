@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { dateValue, parseDate } from '../../lib/shared/calendar.js';
-import { createCitation } from '../../lib/evidence/citation.js';
+import { validateCitation } from '../../lib/evidence/citation.js';
 import { citationLabel } from '../../lib/editor/debateNodes.js';
 import { useI18n } from '../../lib/i18n/i18n.js';
 import DatePicker from '../DatePicker.jsx';
@@ -56,7 +56,7 @@ export default function CitationDialog({ onInsert, onClose, initialValues, editi
   };
   let citation = '';
   try {
-    createCitation(values);
+    validateCitation(values);
     citation = citationLabel(values);
   } catch {
     /* Display validation errors on submission, not while typing. */
@@ -68,13 +68,13 @@ export default function CitationDialog({ onInsert, onClose, initialValues, editi
         throw new Error(t('Enter a valid date in YYYY-MM-DD format.'));
       }
       if (editing) {
-        createCitation({
+        validateCitation({
           ...values,
           author: values.author || 'Author',
           year: values.year || '2000',
         });
       } else {
-        createCitation(values);
+        validateCitation(values);
       }
       const text = citationLabel(values);
       if (copy) {

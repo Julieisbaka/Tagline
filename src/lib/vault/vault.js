@@ -1,6 +1,4 @@
 // Pure helpers for indexing a vault: names, links, tags, backlinks.
-import { readFrontmatter, splitFrontmatter } from '../markdown/frontmatter.js';
-import { legacyMarkdown } from '../markdown/legacyParser.js';
 import { flowDocument } from '../flow/flowText.js';
 import { parseFlow } from '../../../electron/flow.mjs';
 import { parseCanvas } from '../../../electron/canvas.mjs';
@@ -84,42 +82,18 @@ export function joinPath(dir, name) {
 }
 
 const WIKILINK_RE = /(!?)\[\[([^\]|#]+)(#[^\]|]*)?(\|[^\]]*)?\]\]/g;
-const MDLINK_RE = /(?<!!)\[([^\]]*)\]\(([^)]+)\)/g;
 
 /**
- * Remove YAML metadata and inline/fenced code before link or tag extraction.
- * @param {string} content - The content of the document to process.
- * @returns {string} - The content with YAML frontmatter and code blocks removed.
- */
-function stripCode(content) {
-  return splitFrontmatter(content)
-    .body.replace(/```[\s\S]*?```/g, '')
-    .replace(/`[^`\n]*`/g, '');
-}
-
-/**
- * Extract wiki-link targets outside code, without headings or aliases.
+ * Extract Tagline wiki-link targets from text, without headings or aliases.
  * @param {string} content - The content of the document to scan for wiki-links.
  * @returns {string[]} - An array of extracted wiki-link targets.
  */
 export function extractLinks(content) {
   const out = [];
-  for (const m of stripCode(content).matchAll(WIKILINK_RE)) {
+  for (const m of String(content || '').matchAll(WIKILINK_RE)) {
     out.push(m[2].trim());
   }
   return out;
-}
-
-function normalizeMarkdownHref(href) {
-  let value = href.trim();
-  if (value.startsWith('<') && value.endsWith('>')) {
-    value = value.slice(1, -1).trim();
-  }
-  const titleMatch = value.match(/^(\S+)(?:\s+["'(].*)?$/);
-  if (titleMatch) {
-    value = titleMatch[1];
-  }
-  return value;
 }
 
 function normalizeVaultPath(path) {
@@ -149,17 +123,6 @@ function resolveDocumentTarget(target, sourcePath, paths) {
       ? normalizeVaultPath(joinPath(dirName(sourcePath), file))
       : file;
   return resolveLink(normalized, paths);
-}
-
-export function extractMarkdownLinks(content) {
-  const out = [];
-  for (const m of stripCode(content).matchAll(MDLINK_RE)) {
-    const href = normalizeMarkdownHref(m[2] || '');
-    if (href) {
-      out.push(href);
-    }
-  }
-  return out;
 }
 
 export function backlinkSnippets(content, sourcePath, targetPath, paths) {
@@ -222,15 +185,8 @@ export function backlinkSnippets(content, sourcePath, targetPath, paths) {
     }
     matched.add(line);
   };
-  for (const m of stripCode(content).matchAll(WIKILINK_RE)) {
+  for (const m of content.matchAll(WIKILINK_RE)) {
     const resolved = resolveDocumentTarget(m[2], sourcePath, paths);
-    if (resolved === targetPath) {
-      addLine(m.index ?? 0);
-    }
-  }
-  for (const m of stripCode(content).matchAll(MDLINK_RE)) {
-    const href = normalizeMarkdownHref(m[2] || '');
-    const resolved = resolveDocumentTarget(href, sourcePath, paths);
     if (resolved === targetPath) {
       addLine(m.index ?? 0);
     }
@@ -255,10 +211,6 @@ export function normalizeMetadataTags(value) {
         .filter((tag) => /^[a-z][\w/-]*$/.test(tag))
     ),
   ];
-}
-
-export function extractMetadataTags(content) {
-  return normalizeMetadataTags(readFrontmatter(content).data?.tags);
 }
 
 /**
@@ -301,7 +253,7 @@ function parsedFile(content) {
     return hit;
   }
   const targets = extractLinks(content);
-  const tags = [...new Set(extractMetadataTags(content))];
+  const tags = [];
   hit = { targets, tags };
   fileCache.set(content, hit);
   return hit;
@@ -338,7 +290,6 @@ function extractCanvasTargets(content) {
     return { targets: [], tags: [] };
   }
   const targets = [];
-  const tags = [];
   for (const node of canvas.nodes || []) {
     if (node.type === 'file' && typeof node.file === 'string' && node.file.trim()) {
       targets.push(node.file.trim());
@@ -357,13 +308,11 @@ function extractCanvasTargets(content) {
       }
     } else if (node.type === 'text' && typeof node.text === 'string') {
       targets.push(...extractLinks(node.text));
-      tags.push(...extractMetadataTags(node.text));
     } else if (node.type === 'group' && typeof node.label === 'string') {
       targets.push(...extractLinks(node.label));
-      tags.push(...extractMetadataTags(node.label));
     }
   }
-  return { targets, tags: [...new Set(tags)] };
+  return { targets, tags: [] };
 }
 
 /**
@@ -427,20 +376,6 @@ export function buildIndex(contents) {
         (backlinks[resolved] ||= new Set()).add(p);
       } else {
         (unresolved[target] ||= new Set()).add(p);
-      }
-    }
-    if (!isCanvas(p) && !isTagDocument(p)) {
-      const content = isFlow(p) ? flowDocument(raw).cells : raw;
-      for (const href of extractMarkdownLinks(content)) {
-        const resolved = resolveDocumentTarget(href, p, paths);
-        if (resolved) {
-          if (!links[p].includes(resolved)) {
-            links[p].push(resolved);
-          }
-          (backlinks[resolved] ||= new Set()).add(p);
-        } else {
-          (unresolved[href] ||= new Set()).add(p);
-        }
       }
     }
     for (const tag of docTags) {
@@ -535,54 +470,6 @@ export function rewriteFlowLinks(content, oldPath, newPath, allPaths) {
     ),
   }));
   return changed ? JSON.stringify({ ...flow, sheets }, null, 2) : content;
-}
-
-/**
- * Extract {level,text,line} headings outside fenced code; line is zero-based.
- * @param {string} content - The content of the document to scan for headings.
- * @param {object} [options] - Control inclusion of nested and converted list-item headings.
- * @returns {object[]} - An array of heading objects, each containing:
- *   - level: The heading level (1-6).
- *   - text: The trimmed heading text.
- *   - line: The zero-based line number where the heading appears.
- */
-export function outline(content, { includeNested = false, skipListItemHeadings = false } = {}) {
-  const metadata = splitFrontmatter(content);
-  content = (metadata.prefix.replace(/[^\n]/g, '') + metadata.body).replace(/\r\n?/g, '\n');
-  const out = [];
-  const walk = (tokens, text, start, skipFirstHeading = false) => {
-    let offset = 0;
-    let line = start;
-    for (const token of tokens) {
-      const raw = token.raw.replace(/\n+$/, '');
-      const found = text.indexOf(raw, offset);
-      const position = found < 0 ? offset : found;
-      line += (text.slice(offset, position).match(/\n/g) || []).length;
-      if (token.type === 'heading' && !skipFirstHeading) {
-        out.push({ level: token.depth, text: token.text.trim(), line });
-      } else if (includeNested && token.type === 'blockquote') {
-        walk(token.tokens, token.text.replace(/\n{2,}/g, '\n'), line);
-      } else if (includeNested && token.type === 'list') {
-        let itemOffset = 0;
-        let itemLine = line;
-        for (const item of token.items) {
-          const itemRaw = item.raw.replace(/\n+$/, '');
-          const foundItem = token.raw.indexOf(itemRaw, itemOffset);
-          const itemPosition = foundItem < 0 ? itemOffset : foundItem;
-          itemLine += (token.raw.slice(itemOffset, itemPosition).match(/\n/g) || []).length;
-          const checkbox = item.task ? /^\[[ xX]\][ \t]+/.exec(item.tokens[0]?.raw)?.[0] || '' : '';
-          walk(item.tokens, checkbox + item.text, itemLine, skipListItemHeadings);
-          itemLine += (itemRaw.match(/\n/g) || []).length;
-          itemOffset = itemPosition + itemRaw.length;
-        }
-      }
-      skipFirstHeading = false;
-      line += (raw.match(/\n/g) || []).length;
-      offset = position + raw.length;
-    }
-  };
-  walk(legacyMarkdown.lexer(content), content, 0);
-  return out;
 }
 
 /**

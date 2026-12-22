@@ -519,11 +519,6 @@ test('configurable shortcuts support platform modifiers, conflicts, clearing and
   );
 });
 
-test('intermediate empty highlight delimiters do not crash read-time statistics', async () => {
-  const { cardStats } = await import('../src/lib/evidence/card.js');
-  assert.equal(cardStats('====').highlighted, 0);
-});
-
 test('platform: OS flow opens handle cold starts, second instances, macOS events and vault selection', async () => {
   const fs = require('node:fs/promises');
   const path = require('node:path');

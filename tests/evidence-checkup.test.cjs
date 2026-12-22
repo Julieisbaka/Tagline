@@ -11,7 +11,9 @@ const card = (title, attrs, quote = '') => ({
           {
             type: 'citation',
             attrs,
-            content: [text([attrs.author, attrs.year, attrs.title, attrs.url].filter(Boolean).join(' '))],
+            content: [
+              text([attrs.author, attrs.year, attrs.title, attrs.url].filter(Boolean).join(' ')),
+            ],
           },
         ]
       : []),
@@ -25,7 +27,11 @@ test('structured cards support citation checks, recuts, extraction, and safe com
     await import('../src/lib/evidence/evidenceCheckup.js');
   const files = {
     'x.tagdoc': tagdoc([
-      card('Claim', { author: 'Smith', year: '2010', url: 'https://example.com' }, 'They is ready.'),
+      card(
+        'Claim',
+        { author: 'Smith', year: '2010', url: 'https://example.com' },
+        'They is ready.'
+      ),
       card('No citation', null),
     ]),
   };
@@ -38,7 +44,7 @@ test('structured cards support citation checks, recuts, extraction, and safe com
   const issues = auditCards(cards, {}, new Date('2026-01-01'));
   assert.ok(issues.some((issue) => issue.kind === 'stale_date'));
   assert.ok(issues.some((issue) => issue.kind === 'missing_citation'));
-  assert.ok((await recutIssues(files, cards)).some((issue) => issue.reason === 'agreement'));
+  assert.ok((await recutIssues(cards)).some((issue) => issue.reason === 'agreement'));
 
   const extracted = JSON.parse(citesExtract(cards, { tagline: true, firstLast: true }));
   const nodes = extracted.content.content;
@@ -76,7 +82,13 @@ test('checkup ignores Markdown and other non-vault files', async () => {
   };
   assert.deepEqual(scanCards(files), []);
   assert.deepEqual(
-    annotateEvidence(files, [], [{ path: 'legacy.md', kind: 'missing_citation' }], ['citation'], () => ''),
+    annotateEvidence(
+      files,
+      [],
+      [{ path: 'legacy.md', kind: 'missing_citation' }],
+      ['citation'],
+      () => ''
+    ),
     files
   );
 });

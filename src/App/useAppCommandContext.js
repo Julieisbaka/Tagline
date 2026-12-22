@@ -3,6 +3,7 @@ import { buildCommands, commandScore } from '../lib/commands/commands.js';
 import { defaultEditorMode } from '../lib/editor/editorModes.js';
 import {
   tagDocumentNodeText,
+  tagDocumentHeadingSlug,
   tagDocumentOutline,
   tagDocumentText,
 } from '../lib/editor/tagDocument.js';
@@ -13,7 +14,6 @@ import {
   KEYBINDINGS,
   matchesBinding,
 } from '../lib/commands/keybindings.js';
-import { slugify } from '../lib/markdown/markdown.js';
 import appUris from '../lib/shared/appUris.json';
 import { baseName, isCanvas, isFlow, isTagDocument } from '../lib/vault/vault.js';
 import { documentTemplateCommands } from './documentTemplates.js';
@@ -281,7 +281,8 @@ export function useAppCommandContext({
           if (link.heading) {
             const h = isTagDocument(link.path)
               ? tagDocumentOutline(contents[link.path] || '').find(
-                  (item) => slugify(item.text) === slugify(link.heading)
+                  (item) =>
+                    tagDocumentHeadingSlug(item.text) === tagDocumentHeadingSlug(link.heading)
                 )
               : null;
             setJump({

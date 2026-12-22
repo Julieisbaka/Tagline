@@ -6,11 +6,11 @@ import { formatDuration } from '../lib/evidence/card.js';
 import {
   parseTagDocument,
   serializeTagDocument,
+  tagDocumentHeadingSlug,
   tagDocumentOutline,
 } from '../lib/editor/tagDocument.js';
 import { visualExtensions } from '../lib/editor/visualExtensions.js';
 import { renderTagDocumentHtml } from '../lib/editor/renderTagDocument.js';
-import { slugify } from '../lib/markdown/markdown.js';
 import { calibrateReading, readingAssessment } from '../lib/speech/readTime.js';
 import { tagDocumentStats } from '../lib/speech/tagDocumentSpeech.js';
 import { baseName, isTagDocument } from '../lib/vault/vault.js';
@@ -415,7 +415,9 @@ export default function TagDocumentView({
     const headings = tagDocumentOutline(content);
     const target =
       headings.find((item) => item.position === jump.position && item.text === jump.heading) ||
-      headings.find((item) => slugify(item.text) === slugify(jump.heading || ''));
+      headings.find(
+        (item) => tagDocumentHeadingSlug(item.text) === tagDocumentHeadingSlug(jump.heading || '')
+      );
     completedJump.current = jump;
     if (target) {
       editor

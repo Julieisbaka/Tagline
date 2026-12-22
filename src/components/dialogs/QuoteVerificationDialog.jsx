@@ -1,37 +1,14 @@
 import { useMemo, useState } from 'react';
-import { detectCards } from '../../lib/evidence/cardDetection.js';
 import { scanCards } from '../../lib/evidence/evidenceCheckup.js';
 import { useI18n } from '../../lib/i18n/i18n.js';
-import { cardQuote, verifyQuote } from '../../lib/evidence/quoteVerification.js';
+import { verifyQuote } from '../../lib/evidence/quoteVerification.js';
 import ModalBackdrop from './ModalBackdrop.jsx';
 
 export default function QuoteVerificationDialog({ contents, onClose }) {
   const { t } = useI18n();
   const scan = useMemo(() => {
     try {
-      const files = new Map();
-      const cards = scanCards(contents).map((card) => {
-        if (card.nodePath) {
-          return card;
-        }
-        if (!files.has(card.path)) {
-          const text = String(contents[card.path] ?? '');
-          files.set(card.path, {
-            lines: text.split(/\r\n?|\n/),
-            sections: new Map(detectCards(text).map((section) => [section.lineIndex, section])),
-          });
-        }
-        const { lines, sections } = files.get(card.path);
-        const section = sections.get(card.lineIndex);
-        return {
-          ...card,
-          quote: cardQuote(
-            lines.slice(card.lineIndex, section.endLineIndex).join('\n'),
-            Boolean(card.citation)
-          ),
-        };
-      });
-      return { cards, error: '' };
+      return { cards: scanCards(contents), error: '' };
     } catch (error) {
       return { cards: [], error: error.message };
     }

@@ -1,4 +1,3 @@
-import { spokenCitations } from '../evidence/citation.js';
 import { parseTagDocument, serializeTagDocument } from '../editor/tagDocument.js';
 import { speechStats } from './readTime.js';
 
@@ -50,11 +49,8 @@ export function tagDocumentSpeechText(source, scope) {
         : children;
     }
     if (node.type === 'citation') {
-      const lead =
-        node.attrs?.author && node.attrs?.year
-          ? `${node.attrs.author} ${node.attrs.year}`
-          : text(node);
-      return `\n${spokenCitations(`**${lead}**`)}\n`;
+      const lead = [node.attrs?.author, node.attrs?.year].filter(Boolean).join(' ');
+      return `\n${lead || text(node)}\n`;
     }
     if (node.type === 'text') {
       return node.marks?.some((mark) => mark.type === 'highlight') ? node.text : ' ';

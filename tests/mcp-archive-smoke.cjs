@@ -83,12 +83,9 @@ const assert = require('node:assert/strict');
     recursive: true,
   });
   for (const file of [
-    'evidence/cardDetection.js',
-    'evidence/citationExtraction.js',
+    'evidence/citation.js',
     'evidence/evidenceCheckup.js',
     'shared/calendar.js',
-    'markdown/frontmatter.js',
-    'markdown/legacyParser.js',
     'vault/vault.js',
     'flow/flowText.js',
     'editor/tagDocument.js',
@@ -99,7 +96,6 @@ const assert = require('node:assert/strict');
     await fs.mkdir(path.dirname(path.join(stage, 'src', 'lib', file)), { recursive: true });
     await fs.copyFile(path.join(root, 'src', 'lib', file), path.join(stage, 'src', 'lib', file));
   }
-  assert.ok(config.build.files.includes('src/lib/evidence/citationExtraction/**/*'));
   assert.ok(config.build.files.includes('extensions/importer/**/*'));
   assert.ok(config.build.files.includes('extensions/high-contrast-themes/**/*'));
   await require('../scripts/build-extensions.cjs').buildExtensions();
@@ -124,11 +120,6 @@ const assert = require('node:assert/strict');
     {
       recursive: true,
     }
-  );
-  await fs.cp(
-    path.join(root, 'src', 'lib', 'evidence', 'citationExtraction'),
-    path.join(stage, 'src', 'lib', 'evidence', 'citationExtraction'),
-    { recursive: true }
   );
   const copied = new Set();
   async function copyDependency(

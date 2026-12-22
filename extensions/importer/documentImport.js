@@ -1,6 +1,6 @@
 import { MarkdownManager } from '@tiptap/markdown';
 import { isAlias, isMap, isPair, isScalar, parseDocument, visit } from 'yaml';
-import { readFrontmatter } from '../../src/lib/markdown/frontmatter.js';
+import { readFrontmatter } from './frontmatter.js';
 import { createTagDocument, serializeTagDocument } from '../../src/lib/editor/tagDocument.js';
 import { markdownExtensions } from './markdownExtensions.js';
 

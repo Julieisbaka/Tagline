@@ -9,33 +9,6 @@ function words(text) {
   }));
 }
 
-/** Prepare editable evidence text from a card, leaving the user in control of the quote. */
-export function cardQuote(card, hasCitation = true) {
-  const lines = card.split(/\r\n?|\n/).filter((line) => !/^\s*#{1,6}\s/.test(line));
-  const first = lines.findIndex((line) => line.trim());
-  if (hasCitation && first >= 0 && /^\s*(?:\*\*[^*\n]+\*\*|__[^_\n]+__)/.test(lines[first])) {
-    lines.splice(first, 1);
-  }
-  let text = lines
-    .join('\n')
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/&#(x[\da-f]+|\d+);/gi, (original, code) => {
-      const point = code[0].toLowerCase() === 'x' ? parseInt(code.slice(1), 16) : Number(code);
-      return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : original;
-    })
-    .replace(
-      /&(amp|lt|gt|quot|apos|nbsp);/gi,
-      (_, name) =>
-        ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' })[name.toLowerCase()]
-    );
-  let previous;
-  do {
-    previous = text;
-    text = text.replace(/<[^>]*>/g, '');
-  } while (text !== previous);
-  return text.replace(/(?:==|\+\+|\*\*|__)/g, '').trim();
-}
-
 /** Compare word sequences, returning source character ranges. This does not establish meaning or context. */
 export function verifyQuote(quote, source) {
   if (

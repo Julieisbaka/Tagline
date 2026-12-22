@@ -2,21 +2,11 @@ import { memo, useMemo } from 'react';
 import { parseFlow } from '../../electron/flow.mjs';
 import { parseCanvas } from '../lib/canvas/canvas.js';
 import { renderTagDocumentHtml } from '../lib/editor/renderTagDocument.js';
+import { tagDocumentHeadingSlug } from '../lib/editor/tagDocument.js';
 import { useI18n } from '../lib/i18n/i18n.js';
-import { slugify } from '../lib/markdown/markdown.js';
-import {
-  isCanvas,
-  isFlow,
-  isTagDocument,
-} from '../lib/vault/vault.js';
+import { isCanvas, isFlow, isTagDocument } from '../lib/vault/vault.js';
 
-export default memo(function CanvasFilePreview({
-  path,
-  subpath,
-  contents,
-  onOpenLink,
-  onOpenUrl,
-}) {
+export default memo(function CanvasFilePreview({ path, subpath, contents, onOpenLink, onOpenUrl }) {
   const { t } = useI18n();
   const content = path ? contents[path] : undefined;
   const parsed = useMemo(() => {
@@ -38,7 +28,8 @@ export default memo(function CanvasFilePreview({
         const doc = new DOMParser().parseFromString(html, 'text/html');
         const headings = [...doc.body.querySelectorAll('h1,h2,h3,h4,h5,h6')];
         const start = headings.findIndex(
-          (node) => slugify(node.textContent) === slugify(subpath.slice(1))
+          (node) =>
+            tagDocumentHeadingSlug(node.textContent) === tagDocumentHeadingSlug(subpath.slice(1))
         );
         if (start < 0) {
           return { html };

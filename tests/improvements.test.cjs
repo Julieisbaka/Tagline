@@ -136,26 +136,12 @@ test('platform: credentials await async availability, encrypt/decrypt asynchrono
   assert.equal((await call('status')).tokenConfigured, false);
 });
 
-test('citation creator validates, escapes markup, and reading time counts only the spoken lead', async () => {
-  const { createCitation, spokenCitations } = await import('../src/lib/evidence/citation.js');
-  const { cardStats, formatDuration } = await import('../src/lib/evidence/card.js');
-  const cite = createCitation({
-    author: 'Smith',
-    year: '2024',
-    title: 'A *study*',
-    url: 'https://example.com/a(b)',
-  });
-  assert.ok(cite.startsWith('**Smith 2024**'));
-  assert.ok(cite.includes('\\*study\\*'));
-  assert.throws(() => createCitation({ author: '', year: '24' }));
-  assert.throws(() => createCitation({ author: 'X', year: '2024', url: 'file:///bad' }));
-  assert.equal(spokenCitations('**Smith 24 — Example Journal 2024**'), 'Smith 24');
-  const stats = cardStats(`#### Tag\n${cite}\n==Read these words==`);
-  assert.equal(stats.citationWords, 2);
-  assert.equal(stats.highlighted, 3);
-  assert.equal(stats.readWords, 5);
-  assert.equal(cardStats('<mark>read <sup>this</sup></mark>').highlighted, 2);
-  assert.equal(cardStats('<scr<em>ipt>alert(1)</script>').words, 2);
+test('citation validation rejects invalid data and duration formatting remains stable', async () => {
+  const { validateCitation } = await import('../src/lib/evidence/citation.js');
+  const { formatDuration } = await import('../src/lib/evidence/card.js');
+  assert.doesNotThrow(() => validateCitation({ author: 'Smith', year: '2024', title: 'A study' }));
+  assert.throws(() => validateCitation({ author: '', year: '24' }));
+  assert.throws(() => validateCitation({ author: 'X', year: '2024', url: 'file:///bad' }));
   assert.equal(formatDuration(61), '1:01');
   assert.equal(formatDuration(12), '0:12');
 });
@@ -194,20 +180,6 @@ test('speech estimates expand numbers, years and initialisms and strip nonspoken
   assert.deepEqual(speechStats('<b>hello</b> &amp; world'), speechStats('hello and world'));
   assert.deepEqual(speechStats('[hello](https://example.com/very-long-url)'), speechStats('hello'));
   assert.deepEqual(speechStats('inter<em>national</em>'), speechStats('international'));
-});
-
-test('document and section read times include only highlights and spoken citation leads', async () => {
-  const { cardStats, getSectionAt } = await import('../src/lib/evidence/card.js');
-  const { speechStats } = await import('../src/lib/speech/readTime.js');
-  const content =
-    '#### Ignore heading\n**Smith 2024** — Long publication and credentials\n==Read this==\nNever spoken words';
-  const expected = speechStats('Read this Smith 2024');
-  const stats = cardStats(content);
-  assert.equal(stats.syllables, expected.syllables);
-  assert.equal(stats.weightedSyllables, expected.weightedSyllables);
-  assert.equal(cardStats(getSectionAt(content, 0).text).syllables, stats.syllables);
-  assert.equal(cardStats('==Read==').syllables, cardStats('<mark>Read</mark>').syllables);
-  assert.equal(cardStats('====').syllables, 0);
 });
 
 test('full text ranking favors titles and headings before limiting, respects phrases and tags', async () => {

@@ -407,9 +407,9 @@ test('dialog surface calls require declared IDs, HTML, and the ordinary UI grant
 
 test('utility helpers expose cards, checkup, search, themes and reject unbounded input', async () => {
   const { extensionHelper } = await import('../src/lib/extensions/extensionCapabilities.js');
-  const cardMarkdown = '#### Climate impact\n\n**Smith 2024** — "Study", https://example.com/a\n';
+  const cardText = 'Climate impact\nSmith 2024, Study, https://example.com/a\n';
   assert.equal(
-    extensionHelper('helpers.cards.containsEvidence', [cardMarkdown, 'Climate impact']),
+    extensionHelper('helpers.cards.containsEvidence', [cardText, 'Climate impact']),
     true
   );
 

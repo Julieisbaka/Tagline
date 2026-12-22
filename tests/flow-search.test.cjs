@@ -16,15 +16,22 @@ test('flow documents expose sheet and column headings plus cell text', async () 
       ],
     },
   ]);
-  const { text, cells } = flowDocument(content);
-  assert.ok(text.includes('# Case'));
-  assert.ok(text.includes('## 1AC'));
-  assert.ok(text.includes('## 1NC'));
+  const { text, cells, headingLines } = flowDocument(content);
+  assert.ok(text.includes('Sheet: Case'));
+  assert.ok(text.includes('Column: 1AC'));
+  assert.ok(text.includes('Column: 1NC'));
+  assert.ok(!text.includes('# Case'));
+  assert.deepEqual([...headingLines], [0, 1, 3]);
   assert.ok(text.includes('Aff plan text'));
   assert.ok(text.includes('Neg block text'));
   assert.ok(!text.includes('"version"'));
   assert.equal(cells, 'Aff plan text\nNeg block text');
-  assert.deepEqual(flowDocument('not json'), { text: 'not json', cells: 'not json', cellMap: [] });
+  assert.deepEqual(flowDocument('not json'), {
+    text: 'not json',
+    cells: 'not json',
+    cellMap: [],
+    headingLines: new Set(),
+  });
 });
 
 test('keyword search finds flow cells and treats sheet and column names as headings', async () => {
@@ -94,13 +101,13 @@ test('flowDocument maps synthetic cell lines back to sheet, row and column', asy
     },
   ]);
   const { text, cellMap } = flowDocument(content);
-  // Lines: 0 '# Case', 1 '## 1AC', 2 'Aff plan text', 3 '## 1NC', 4 'Neg block text'
+  // Lines: 0 'Sheet: Case', 1 'Column: 1AC', 2 'Aff plan text', 3 'Column: 1NC', 4 'Neg block text'
   assert.equal(cellMap[0], undefined);
   assert.equal(cellMap[1], undefined);
   assert.deepEqual(cellMap[2], { sheetIndex: 0, row: 0, column: 0 });
   assert.equal(cellMap[3], undefined);
   assert.deepEqual(cellMap[4], { sheetIndex: 0, row: 1, column: 1 });
-  assert.ok(text.includes('# Case'));
+  assert.ok(text.includes('Sheet: Case'));
   assert.ok(text.includes('Aff plan text'));
 });
 
@@ -117,11 +124,11 @@ test('multiline cells map every physical line to the same cell', async () => {
   const { text, cellMap } = flowDocument(content);
   const lines = text.split('\n');
   assert.deepEqual(lines, [
-    '# Case',
-    '## 1AC',
+    'Sheet: Case',
+    'Column: 1AC',
     'line one',
     'line two',
-    '## 1NC',
+    'Column: 1NC',
     'FIRST',
     'SECOND',
   ]);

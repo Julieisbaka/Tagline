@@ -145,7 +145,7 @@ export default function EvidenceCheckupDialog({
 
   const collectIssues = async (files, cards) => [
     ...auditCards(cards, settings),
-    ...(settings.checks.recut ? await recutIssues(files, cards) : []),
+    ...(settings.checks.recut ? await recutIssues(cards) : []),
   ];
 
   const scanVault = () =>
@@ -583,9 +583,7 @@ export default function EvidenceCheckupDialog({
             </div>
             <button
               disabled={!!busy || !scan}
-              onClick={() =>
-                saveContent('Cites extract', citesExtract(scan.cards, extract))
-              }
+              onClick={() => saveContent('Cites extract', citesExtract(scan.cards, extract))}
             >
               {t('Extract cites')}
             </button>

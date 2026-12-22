@@ -26,7 +26,10 @@ test('citesExtract and health report', async () => {
   assert.equal(plain[0].type, 'heading');
   assert.equal(plain[1].type, 'citation');
   assert.equal(plain[1].attrs.author, 'Jane Smith');
-  assert.equal(plain.some((node) => node.type === 'heading' && node.content[0].text === 'Tag one'), false);
+  assert.equal(
+    plain.some((node) => node.type === 'heading' && node.content[0].text === 'Tag one'),
+    false
+  );
   const full = JSON.parse(citesExtract(cards, { tagline: true, firstLast: true })).content.content;
   assert.equal(full[1].type, 'heading');
   assert.equal(full[1].content[0].text, 'Tag one');
@@ -43,7 +46,7 @@ test('citesExtract and health report', async () => {
   assert.doesNotMatch(report, /(^|\n)#|<https?:\/\//);
 });
 
-test('citesExtract preserves literal citation and quote text in structured nodes', async () => {
+test('citesExtract serializes structured citation fields and preserves quote text', async () => {
   const { scanCards, citesExtract } = await import('../src/lib/evidence/evidenceCheckup.js');
   const files = {
     'a.tagdoc': tagdoc([
@@ -51,7 +54,11 @@ test('citesExtract preserves literal citation and quote text in structured nodes
         type: 'card',
         content: [
           heading('A **literal** title', 4),
-          { type: 'citation', content: [text('Citation *text*')] },
+          {
+            type: 'citation',
+            attrs: { author: 'Citation', year: '2024' },
+            content: [text('Citation *text*')],
+          },
           paragraph('Evidence **text**.'),
         ],
       },
@@ -59,6 +66,6 @@ test('citesExtract preserves literal citation and quote text in structured nodes
   };
   const doc = JSON.parse(citesExtract(scanCards(files), { tagline: true, firstLast: true }));
   assert.equal(doc.content.content[1].content[0].text, 'A **literal** title');
-  assert.equal(doc.content.content[2].content[0].text, 'Citation *text*');
+  assert.equal(doc.content.content[2].content[0].text, 'Citation 2024');
   assert.equal(doc.content.content[3].content[0].text, 'Evidence **text**.');
 });

@@ -43,9 +43,3 @@ test('card links preserve cell text and resolve to the selected duplicate filena
   );
   assert.equal(rewriteFlowLinks(flow, 'Card.tagdoc', 'New.tagdoc', Object.keys(contents)), flow);
 });
-
-test('legacy Markdown wikilinks are extracted as plain heading text', async () => {
-  const { headingText } = await import('../src/lib/markdown/markdown.js');
-  assert.equal(headingText('[[Card#Evidence|Alias]]'), 'Alias');
-  assert.equal(headingText('[[Missing]]'), 'Missing');
-});

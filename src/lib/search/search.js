@@ -1,10 +1,5 @@
 import defaults from '../settings/defaultSettings.json' with { type: 'json' };
-import {
-  baseName,
-  isCanvas,
-  isFlow,
-  normalizeMetadataTags,
-} from '../vault/vault.js';
+import { baseName, isCanvas, isFlow, normalizeMetadataTags } from '../vault/vault.js';
 import { flowDocument } from '../flow/flowText.js';
 import { parseCanvas } from '../canvas/canvas.js';
 import {
@@ -125,8 +120,7 @@ function canvasText(content) {
 }
 
 const isTagDocument = (path) => path.toLowerCase().endsWith('.tagdoc');
-const isSearchable = (path) =>
-  isFlow(path) || isCanvas(path) || isTagDocument(path);
+const isSearchable = (path) => isFlow(path) || isCanvas(path) || isTagDocument(path);
 const searchText = (path, content) => {
   if (isFlow(path)) {
     return flowDocument(content).text;
@@ -148,6 +142,10 @@ function searchDocuments(contents) {
   return Object.entries(contents).flatMap(([path, raw]) => {
     if (!isSearchable(path)) {
       return [];
+    }
+    if (isFlow(path)) {
+      const projection = flowDocument(raw);
+      return [[path, projection.text, undefined, undefined, projection.headingLines]];
     }
     if (!isTagDocument(path)) {
       return [[path, searchText(path, raw)]];
@@ -180,14 +178,7 @@ export function filterSearchDocuments(contents, index, query) {
   const parsed = parseQuery(query);
   return Object.fromEntries(
     searchDocuments(contents).filter(([path, content, tags]) =>
-      matchesConstraints(
-        path,
-        fold(searchTitle(path)),
-        fold(content),
-        index,
-        parsed,
-        tags
-      )
+      matchesConstraints(path, fold(searchTitle(path)), fold(content), index, parsed, tags)
     )
   );
 }
@@ -215,7 +206,7 @@ function matchesConstraints(
 /** Prepare a snapshot once per vault-content change, not once per keystroke. */
 export function createSearchEngine(contents, index) {
   const prepared = new Map(
-    searchDocuments(contents).map(([path, content, tags, positions]) => {
+    searchDocuments(contents).map(([path, content, tags, positions, headingLines]) => {
       const labels = headingLabels(path, contents[path], positions);
       const searchable = `${content}\n${[...labels.values()].join('\n')}`;
       const tokens = words(searchable);
@@ -228,7 +219,7 @@ export function createSearchEngine(contents, index) {
         text: labels.get(line) ?? text,
         line,
         position: positions?.get(line),
-        heading: labels.has(line) || /^#{1,6}\s/.test(text),
+        heading: labels.has(line) || headingLines?.has(line) === true,
         normalized: fold(`${text} ${labels.get(line) ?? ''}`),
       }));
       return [

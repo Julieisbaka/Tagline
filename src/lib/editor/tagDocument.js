@@ -230,6 +230,24 @@ export function tagDocumentText(source) {
   return tagDocumentSearchData(source).text;
 }
 
+export function tagDocumentHeadingSlug(text) {
+  const value = String(text || '');
+  const slug = value
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s-]/gu, '')
+    .trim()
+    .replace(/\s+/g, '-');
+  if (slug) {
+    return slug;
+  }
+  let hash = 0;
+  for (let i = 0; i < value.length; i++) {
+    hash = (hash << 5) - hash + value.charCodeAt(i);
+    hash |= 0;
+  }
+  return `h${Math.abs(hash).toString(36)}`;
+}
+
 export function tagDocumentOutline(source) {
   const document = schema.nodeFromJSON(parseTagDocument(source).content);
   const headings = [];

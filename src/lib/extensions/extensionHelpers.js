@@ -31,8 +31,7 @@ import {
 } from '../editor/tagDocument.js';
 import { tagDocumentSpeechText, tagDocumentStats } from '../speech/tagDocumentSpeech.js';
 import { fillDocumentTemplate } from '../editor/documentTemplate.js';
-import { createCitation } from '../evidence/citation.js';
-import { expandTwoDigitYear, isValidIsbn } from '../evidence/citationExtraction.js';
+import { expandTwoDigitYear, isValidIsbn, validateCitation } from '../evidence/citation.js';
 import { remainingAt } from '../speech/countdown.js';
 import { cellBounds, copyFlowCells, parseFlowCells, pasteFlowCells } from '../flow/flowCells.js';
 import { folderPaths, normalizeFolders } from '../vault/folderPaths.js';
@@ -405,7 +404,7 @@ export function extensionHelper(method, args) {
       if (typeof details.author !== 'string' || typeof details.year !== 'string') {
         throw new Error('Citation author and year are required text fields.');
       }
-      createCitation(details);
+      validateCitation(details);
       return details;
     }
     case 'helpers.citations.isValidIsbn':

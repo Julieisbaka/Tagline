@@ -27,18 +27,3 @@ test('quote comparison highlights normalized word matches and flags gaps or alte
   assert.equal(verifyQuote('one two one two', 'one two one two').status, 'match');
   assert.equal(verifyQuote('absent '.repeat(205), source).limited, true);
 });
-
-test('card quote preparation removes headings and citation lines', async () => {
-  const { cardQuote } = await import('../src/lib/evidence/quoteVerification.js');
-  assert.equal(
-    cardQuote('#### Tag\n**Smith 2024** — Citation\n==Actual evidence=='),
-    'Actual evidence'
-  );
-  assert.equal(
-    cardQuote('#### Tag\n**Smith 2024** — Citation\n**Water &amp; air** are vital.'),
-    'Water & air are vital.'
-  );
-  assert.equal(cardQuote('&lt;script&gt;alert(1)&lt;/script&gt; Safe'), 'alert(1) Safe');
-  assert.equal(cardQuote('&#60;script&#62;alert(1)&#60;/script&#62; Safe'), 'alert(1) Safe');
-  assert.equal(cardQuote('#### Tag\n**This is evidence**', false), 'This is evidence');
-});

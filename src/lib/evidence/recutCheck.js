@@ -1,62 +1,5 @@
 import nlp from 'compromise';
-import { legacyMarkdown } from '../markdown/legacyParser.js';
 import { spokenText } from '../speech/readTime.js';
-
-const markdown = legacyMarkdown;
-const evidenceHighlight = {
-  name: 'evidenceHighlight',
-  level: 'inline',
-  start: (source) => source.indexOf('=='),
-  tokenizer(source) {
-    const match = /^==(?=\S)([\s\S]*?\S)==/.exec(source);
-    if (match) {
-      return {
-        type: 'evidenceHighlight',
-        raw: match[0],
-        tokens: this.lexer.inlineTokens(match[1]),
-      };
-    }
-    return undefined;
-  },
-};
-
-/** Extract the highlighted reading in order, not each highlight as a separate sentence. */
-export function highlightedReading(body) {
-  const pieces = [];
-  let markDepth = 0;
-  const walk = (tokens, highlighted = false) => {
-    for (const token of tokens || []) {
-      if (token.type === 'html') {
-        if (/^<mark\b[^>]*>$/i.test(token.raw)) {
-          markDepth++;
-        } else if (/^<\/mark\s*>$/i.test(token.raw)) {
-          markDepth = Math.max(0, markDepth - 1);
-          if (!markDepth) {
-            pieces.push(' ');
-          }
-        }
-      } else if (token.type === 'evidenceHighlight') {
-        walk(token.tokens, true);
-        pieces.push(' ');
-      } else if (token.type === 'codespan' || token.type === 'code' || token.type === 'heading') {
-        continue;
-      } else if (token.type === 'list') {
-        walk(token.items, highlighted);
-      } else if (token.tokens) {
-        walk(token.tokens, highlighted);
-        if (token.type === 'paragraph' || token.type === 'list_item') {
-          pieces.push(' ');
-        }
-      } else if ((highlighted || markDepth) && token.type === 'text') {
-        pieces.push(token.text);
-      } else if ((highlighted || markDepth) && token.type === 'br') {
-        pieces.push(' ');
-      }
-    }
-  };
-  walk(markdown.lexer(body, [evidenceHighlight]));
-  return spokenText(pieces.join('')).replace(/\s+/g, ' ').trim();
-}
 
 const dangling =
   /^(?:and|or|but|because|if|unless|while|although|though|when|where|which|who|that|to|of|for|with|without|in|on|at|by|as|the|a|an)$/i;
@@ -85,10 +28,6 @@ const repeatedWords = new Set([
 ]);
 
 /** Flag likely English reading problems; these are hints, not grammar verdicts. */
-export function checkRecut(body) {
-  return checkRecutText(highlightedReading(body));
-}
-
 export function checkRecutText(reading) {
   const text = spokenText(reading).replace(/\s+/g, ' ').trim();
   if (text.length > 20000) {

@@ -1,5 +1,4 @@
 import { syllable } from 'syllable';
-import { splitFrontmatter } from '../markdown/frontmatter.js';
 import { PAUSE_UNITS } from './readTime/calibration.js';
 
 export { calibrateReading, validateReadingSample } from './readTime/calibration.js';
@@ -141,16 +140,15 @@ function stripNonspokenMarkup(value) {
 }
 
 /**
- * Convert Markdown/HTML into plain speech text, excluding frontmatter and URLs.
- * This function processes the input content, removing frontmatter, non-spoken markup, and URLs, resulting in a clean text suitable for spoken rendering.
- * @param {string} value - The Markdown or HTML content to process.
+ * Convert text and HTML into plain speech text, excluding non-spoken markup and URLs.
+ * @param {string} value - The text or HTML content to process.
  * @param {object} [options] - Delivery policy for competitive speech.
  * @param {boolean} [options.skipParenthetical=false] - Drop parenthetical and bracketed spans such as citation or qualification asides.
  * @param {boolean} [options.skipSectionLabels=false] - Drop lines that are only an all-caps section label.
  * @returns {string} - The plain text representation for spoken output.
  */
 export function spokenText(value, { skipParenthetical = false, skipSectionLabels = false } = {}) {
-  let text = stripNonspokenMarkup(splitFrontmatter(value).body);
+  let text = stripNonspokenMarkup(String(value || ''));
   let previous;
   do {
     previous = text;
@@ -167,7 +165,6 @@ export function spokenText(value, { skipParenthetical = false, skipSectionLabels
     text = text.replace(/^[ \t]*(?:\p{Lu}[\p{Lu}\p{N}&'’]+(?:[ \t]+|$)){2,}/gmu, '');
   }
   return text
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/https?:\/\/\S+/gi, '')
     .replace(/&#(x[\da-f]+|\d+);/gi, (_, code) => {
       const number = code[0].toLowerCase() === 'x' ? parseInt(code.slice(1), 16) : Number(code);
@@ -192,41 +189,11 @@ function wordCount(text) {
 }
 
 /**
- * Highlight spans are marked with ==highlight== or <mark>; both support nesting
- * after markup is stripped. Returns one plain-text span per outermost mark.
- * @param {string} text - The text to scan for highlights.
- * @returns {string[]} - Plain-text highlighted spans.
- */
-function highlightSpans(text) {
-  const spans = [];
-  let depth = 0;
-  let start = -1;
-  const pattern = /==/g;
-  let match;
-  while ((match = pattern.exec(text))) {
-    if (depth === 0) {
-      start = match.index + 2;
-      depth = 1;
-    } else if (text[match.index - 1] === '=' && text[match.index + 2] === '=') {
-      // A === run inside a span: consume it without changing the depth.
-      pattern.lastIndex += 1;
-    } else {
-      depth--;
-      if (depth === 0) {
-        spans.push(text.slice(start, match.index));
-      }
-    }
-  }
-  return spans;
-}
-
-/**
  * Count spoken words, syllables, complexity, sentences, and pause units.
  * @param {string} text - The input text to analyze for speech characteristics.
  * @param {object} [options] - Delivery policy for competitive speech.
  * @param {boolean} [options.skipParenthetical=false] - Drop parenthetical and bracketed spans.
  * @param {boolean} [options.skipSectionLabels=false] - Drop all-caps section label lines.
- * @param {boolean} [options.slowHighlights=false] - Speak highlighted spans deliberately; their words and syllables count twice.
  * @returns {object} - An object containing speech statistics, including per-class pause counts.
  */
 export function speechStats(text, options = {}) {
@@ -261,16 +228,6 @@ export function speechStats(text, options = {}) {
     // dense consonant clusters take longer even at an identical syllable count.
     const clusters = (spoken.toLowerCase().match(/[bcdfghjklmnpqrstvwxyz]{3,}/g) || []).length;
     complexity += Math.max(0, count - 2) * 0.1 + Math.min(0.3, clusters * 0.08);
-  }
-  if (options.slowHighlights) {
-    // Deliberate delivery of marked evidence roughly doubles its time on mic.
-    for (const span of highlightSpans(text)) {
-      for (const token of span.match(/[\p{L}]+(?:['’-][\p{L}]+)*|\d+(?:\.\d+)?/gu) || []) {
-        const spoken = /^\d/.test(token) ? spokenNumber(token) : token;
-        syllables += Math.max(1, syllable(spoken));
-        spokenWords += (spoken.match(/[\p{L}]+/gu) || []).length;
-      }
-    }
   }
   const punctuation = plain.replace(/\d[,.]\d/g, '0').replace(/\b(?:[A-Z]\.){2,}/g, 'initialism');
   const sentenceEnds = tokens.length ? (punctuation.match(/[.!?]+(?=\s|$)/g) || []).length : 0;
