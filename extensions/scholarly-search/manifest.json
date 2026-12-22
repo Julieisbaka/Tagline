@@ -4,19 +4,11 @@
   "name": "Scholarly Search",
   "version": "0.4.2-dev",
   "description": "Search Crossref and create evidence cards from reviewed source metadata.",
-  "authors": [
-    "Tagline contributors"
-  ],
+  "authors": ["Tagline contributors"],
   "sourceUrl": "https://github.com/Julieisbaka/Tagline/tree/main/extensions/scholarly-search",
   "main": "main.js",
-  "permissions": [
-    "ui",
-    "network",
-    "vault:write"
-  ],
-  "networkHosts": [
-    "api.crossref.org"
-  ],
+  "permissions": ["ui", "network", "vault:write"],
+  "networkHosts": ["api.crossref.org"],
   "contributes": {
     "webviews": [
       {

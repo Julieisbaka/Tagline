@@ -3,12 +3,7 @@
   "title": "Tagline theme",
   "description": "Custom or extension theme. Omitted colors inherit from the dark/light base. Runtime also validates setting targets/defaults and profile-specific resource limits.",
   "type": "object",
-  "required": [
-    "version",
-    "name",
-    "mode",
-    "colors"
-  ],
+  "required": ["version", "name", "mode", "colors"],
   "properties": {
     "$schema": {
       "type": "string"
@@ -26,10 +21,7 @@
       "maxLength": 80
     },
     "mode": {
-      "enum": [
-        "dark",
-        "light"
-      ]
+      "enum": ["dark", "light"]
     },
     "colors": {
       "type": "object",
@@ -84,21 +76,13 @@
           "type": "object",
           "properties": {
             "contrast": {
-              "enum": [
-                "standard",
-                "high"
-              ]
+              "enum": ["standard", "high"]
             },
             "colorVision": {
               "type": "array",
               "maxItems": 4,
               "items": {
-                "enum": [
-                  "protanopia",
-                  "deuteranopia",
-                  "tritanopia",
-                  "achromatopsia"
-                ]
+                "enum": ["protanopia", "deuteranopia", "tritanopia", "achromatopsia"]
               }
             },
             "reducedMotion": {
@@ -215,15 +199,10 @@
         },
         {
           "type": "object",
-          "required": [
-            "variable"
-          ],
+          "required": ["variable"],
           "properties": {
             "type": {
-              "enum": [
-                "string",
-                "number"
-              ]
+              "enum": ["string", "number"]
             },
             "variable": {
               "type": "string",
@@ -255,13 +234,7 @@
             },
             "properties": {
               "unit": {
-                "enum": [
-                  "px",
-                  "em",
-                  "rem",
-                  "%",
-                  ""
-                ]
+                "enum": ["px", "em", "rem", "%", ""]
               }
             }
           },
@@ -287,9 +260,7 @@
                 "$ref": "#/definitions/colorToken"
               }
             },
-            "required": [
-              "variable"
-            ]
+            "required": ["variable"]
           },
           "then": {
             "properties": {

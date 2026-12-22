@@ -7,9 +7,6 @@
   "authors": ["Tagline contributors"],
   "sourceUrl": "https://github.com/Julieisbaka/Tagline/tree/main/extensions/high-contrast-themes",
   "contributes": {
-    "themes": [
-      "themes/high-contrast-dark.json",
-      "themes/high-contrast-light.json"
-    ]
+    "themes": ["themes/high-contrast-dark.json", "themes/high-contrast-light.json"]
   }
 }

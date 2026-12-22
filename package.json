@@ -32,8 +32,8 @@
     "icons": "electron scripts/generate-icons.cjs",
     "lint": "eslint \"src/**/*.{js,jsx}\" \"tests/**/*.cjs\" \"scripts/**/*.cjs\" \"electron/**/*.cjs\" \"extensions/**/*.{js,jsx,cjs,mjs}\" \"eslint.config.js\"",
     "lint:fix": "eslint \"src/**/*.{js,jsx}\" \"tests/**/*.cjs\" \"scripts/**/*.cjs\" \"electron/**/*.cjs\" \"extensions/**/*.{js,jsx,cjs,mjs}\" \"eslint.config.js\" --fix",
-    "format": "prettier --write \"src/**/*.{js,jsx,css,json}\" \"tests/**/*.cjs\" \"scripts/**/*.cjs\" \"electron/**/*.cjs\" \"*.{json,md,yml}\"",
-    "format:check": "prettier --check \"src/**/*.{js,jsx,css,json}\" \"tests/**/*.cjs\" \"scripts/**/*.cjs\" \"electron/**/*.cjs\" \"*.{json,md,yml}\""
+    "format": "prettier --write \"src/**/*.{js,jsx,css,json}\" \"tests/**/*.cjs\" \"scripts/**/*.cjs\" \"electron/**/*.cjs\" \"{docs,electron,extensions,schemas,scripts,tests,website}/**/*.json\" \"*.{json,md,yml}\"",
+    "format:check": "prettier --check \"src/**/*.{js,jsx,css,json}\" \"tests/**/*.cjs\" \"scripts/**/*.cjs\" \"electron/**/*.cjs\" \"{docs,electron,extensions,schemas,scripts,tests,website}/**/*.json\" \"*.{json,md,yml}\""
   },
   "license": "MIT",
   "build": {

@@ -12,11 +12,7 @@
     "groups": [
       {
         "group": "Start here",
-        "pages": [
-          "index",
-          "getting-started",
-          "features"
-        ]
+        "pages": ["index", "getting-started", "features"]
       },
       {
         "group": "Product guides",
@@ -160,9 +156,7 @@
   "seo": {
     "organization": {
       "url": "https://julieisbaka.dev",
-      "sameAs": [
-        "https://github.com/Julieisbaka"
-      ]
+      "sameAs": ["https://github.com/Julieisbaka"]
     }
   },
   "api": {
@@ -175,11 +169,7 @@
     "prompt": "Search or ask..."
   },
   "contextual": {
-    "options": [
-      "view",
-      "copy",
-      "download-pdf"
-    ],
+    "options": ["view", "copy", "download-pdf"],
     "display": "header"
   },
   "styling": {

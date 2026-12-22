@@ -111,8 +111,14 @@
             "required": ["id", "title", "light", "dark"],
             "additionalProperties": false,
             "properties": {
-              "id": { "$ref": "#/definitions/id" },
-              "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+              "id": {
+                "$ref": "#/definitions/id"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
               "light": {
                 "type": "string",
                 "pattern": "^(?![/\\\\]|[a-zA-Z]:).+\\.[jJ][sS][oO][nN]$"
@@ -126,7 +132,9 @@
         },
         "translations": {
           "type": "object",
-          "propertyNames": { "pattern": "^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$" },
+          "propertyNames": {
+            "pattern": "^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$"
+          },
           "additionalProperties": {
             "type": "string",
             "pattern": "^(?![/\\\\]|[a-zA-Z]:).+\\.[jJ][sS][oO][nN]$"
@@ -141,8 +149,15 @@
             "required": ["id", "name", "file"],
             "additionalProperties": false,
             "properties": {
-              "id": { "type": "string", "pattern": "^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$" },
-              "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
               "file": {
                 "type": "string",
                 "pattern": "^(?![/\\\\]|[a-zA-Z]:).+\\.[jJ][sS][oO][nN]$"
@@ -154,17 +169,23 @@
         "fonts": {
           "type": "array",
           "maxItems": 20,
-          "items": { "$ref": "#/definitions/font" }
+          "items": {
+            "$ref": "#/definitions/font"
+          }
         },
         "templates": {
           "type": "array",
           "maxItems": 50,
-          "items": { "$ref": "#/definitions/template" }
+          "items": {
+            "$ref": "#/definitions/template"
+          }
         },
         "timerPresets": {
           "type": "array",
           "maxItems": 20,
-          "items": { "$ref": "#/definitions/timerPreset" }
+          "items": {
+            "$ref": "#/definitions/timerPreset"
+          }
         },
         "settings": {
           "type": "array",
@@ -190,7 +211,9 @@
         "dialogs": {
           "type": "array",
           "maxItems": 10,
-          "items": { "$ref": "#/definitions/dialog" }
+          "items": {
+            "$ref": "#/definitions/dialog"
+          }
         },
         "ribbonItems": {
           "type": "array",
@@ -216,17 +239,23 @@
         "statusBarItems": {
           "type": "array",
           "maxItems": 20,
-          "items": { "$ref": "#/definitions/statusBarItem" }
+          "items": {
+            "$ref": "#/definitions/statusBarItem"
+          }
         },
         "contextMenus": {
           "type": "array",
           "maxItems": 50,
-          "items": { "$ref": "#/definitions/contextMenu" }
+          "items": {
+            "$ref": "#/definitions/contextMenu"
+          }
         },
         "fileHandlers": {
           "type": "array",
           "maxItems": 20,
-          "items": { "$ref": "#/definitions/fileHandler" }
+          "items": {
+            "$ref": "#/definitions/fileHandler"
+          }
         }
       },
       "additionalProperties": true
@@ -275,7 +304,11 @@
               },
               {
                 "required": ["dialogs"],
-                "properties": { "dialogs": { "minItems": 1 } }
+                "properties": {
+                  "dialogs": {
+                    "minItems": 1
+                  }
+                }
               },
               {
                 "required": ["ribbonItems"],
@@ -287,15 +320,27 @@
               },
               {
                 "required": ["statusBarItems"],
-                "properties": { "statusBarItems": { "minItems": 1 } }
+                "properties": {
+                  "statusBarItems": {
+                    "minItems": 1
+                  }
+                }
               },
               {
                 "required": ["contextMenus"],
-                "properties": { "contextMenus": { "minItems": 1 } }
+                "properties": {
+                  "contextMenus": {
+                    "minItems": 1
+                  }
+                }
               },
               {
                 "required": ["fileHandlers"],
-                "properties": { "fileHandlers": { "minItems": 1 } }
+                "properties": {
+                  "fileHandlers": {
+                    "minItems": 1
+                  }
+                }
               }
             ]
           }
@@ -402,15 +447,34 @@
       }
     },
     "webview": {
-      "allOf": [{ "$ref": "#/definitions/surface" }],
-      "properties": { "placement": { "const": "search" } }
+      "allOf": [
+        {
+          "$ref": "#/definitions/surface"
+        }
+      ],
+      "properties": {
+        "placement": {
+          "const": "search"
+        }
+      }
     },
     "panel": {
-      "allOf": [{ "$ref": "#/definitions/surface" }],
+      "allOf": [
+        {
+          "$ref": "#/definitions/surface"
+        }
+      ],
       "properties": {
-        "icon": { "type": "string", "pattern": "^[a-z-]{1,40}$" },
-        "placement": { "enum": ["right-panel", "sidebar-bottom", "editor-side"] },
-        "persistVisibility": { "type": "boolean" },
+        "icon": {
+          "type": "string",
+          "pattern": "^[a-z-]{1,40}$"
+        },
+        "placement": {
+          "enum": ["right-panel", "sidebar-bottom", "editor-side"]
+        },
+        "persistVisibility": {
+          "type": "boolean"
+        },
         "when": {
           "type": "object",
           "properties": {
@@ -418,60 +482,112 @@
               "type": "array",
               "maxItems": 8,
               "uniqueItems": true,
-              "items": { "enum": [".tagdoc", ".flow", ".canvas", ".json"] }
+              "items": {
+                "enum": [".tagdoc", ".flow", ".canvas", ".json"]
+              }
             },
-            "mode": { "enum": ["read", "edit", "visual"] }
+            "mode": {
+              "enum": ["read", "edit", "visual"]
+            }
           },
           "additionalProperties": false,
           "anyOf": [
-            { "required": ["mode"] },
-            { "required": ["extensions"], "properties": { "extensions": { "minItems": 1 } } }
+            {
+              "required": ["mode"]
+            },
+            {
+              "required": ["extensions"],
+              "properties": {
+                "extensions": {
+                  "minItems": 1
+                }
+              }
+            }
           ]
         }
       }
     },
     "dialog": {
-      "allOf": [{ "$ref": "#/definitions/surface" }],
+      "allOf": [
+        {
+          "$ref": "#/definitions/surface"
+        }
+      ],
       "properties": {
-        "size": { "enum": ["small", "medium", "large"], "default": "medium" },
-        "dismissOnBackdrop": { "type": "boolean", "default": true }
+        "size": {
+          "enum": ["small", "medium", "large"],
+          "default": "medium"
+        },
+        "dismissOnBackdrop": {
+          "type": "boolean",
+          "default": true
+        }
       }
     },
     "statusBarItem": {
       "type": "object",
       "required": ["id", "title", "icon", "command"],
       "properties": {
-        "id": { "$ref": "#/definitions/id" },
-        "title": { "$ref": "#/definitions/title" },
-        "icon": { "type": "string", "pattern": "^[a-z-]{1,40}$" },
-        "command": { "$ref": "#/definitions/id" }
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "title": {
+          "$ref": "#/definitions/title"
+        },
+        "icon": {
+          "type": "string",
+          "pattern": "^[a-z-]{1,40}$"
+        },
+        "command": {
+          "$ref": "#/definitions/id"
+        }
       }
     },
     "contextMenu": {
       "type": "object",
       "required": ["id", "title", "context", "command"],
       "properties": {
-        "id": { "$ref": "#/definitions/id" },
-        "title": { "$ref": "#/definitions/title" },
-        "context": { "enum": ["editor", "file-explorer", "tab", "canvas", "flow"] },
-        "command": { "$ref": "#/definitions/id" }
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "title": {
+          "$ref": "#/definitions/title"
+        },
+        "context": {
+          "enum": ["editor", "file-explorer", "tab", "canvas", "flow"]
+        },
+        "command": {
+          "$ref": "#/definitions/id"
+        }
       }
     },
     "fileHandler": {
       "type": "object",
       "required": ["id", "title", "extensions", "command"],
       "properties": {
-        "id": { "$ref": "#/definitions/id" },
-        "title": { "$ref": "#/definitions/title" },
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "title": {
+          "$ref": "#/definitions/title"
+        },
         "extensions": {
           "type": "array",
           "minItems": 1,
           "maxItems": 4,
           "uniqueItems": true,
-          "items": { "enum": [".tagdoc", ".flow", ".canvas"] }
+          "items": {
+            "enum": [".tagdoc", ".flow", ".canvas"]
+          }
         },
-        "command": { "$ref": "#/definitions/id" },
-        "priority": { "type": "integer", "minimum": 0, "maximum": 100 }
+        "command": {
+          "$ref": "#/definitions/id"
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        }
       }
     },
     "font": {
@@ -479,7 +595,10 @@
       "required": ["family", "file", "license"],
       "additionalProperties": false,
       "properties": {
-        "family": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._-]{0,79}$" },
+        "family": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._-]{0,79}$"
+        },
         "file": {
           "type": "string",
           "pattern": "^(?![/\\\\]|[a-zA-Z]:).+\\.([wW][oO][fF][fF]2|[wW][oO][fF][fF]|[tT][tT][fF]|[oO][tT][fF])$",
@@ -487,15 +606,24 @@
         },
         "weight": {
           "oneOf": [
-            { "type": "integer", "enum": [100, 200, 300, 400, 500, 600, 700, 800, 900] },
+            {
+              "type": "integer",
+              "enum": [100, 200, 300, 400, 500, 600, 700, 800, 900]
+            },
             {
               "type": "string",
               "pattern": "^(100|200|300|400|500|600|700|800|900)( (100|200|300|400|500|600|700|800|900))?$"
             }
           ]
         },
-        "style": { "enum": ["normal", "italic", "oblique"] },
-        "license": { "type": "string", "pattern": "\\S", "maxLength": 200 },
+        "style": {
+          "enum": ["normal", "italic", "oblique"]
+        },
+        "license": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 200
+        },
         "source": {
           "type": "string",
           "pattern": "^https://(?![^/?#@]*@)[^/?#\\s]+(?:[/?#][^\\s]*)?$",
@@ -508,9 +636,17 @@
       "required": ["id", "label", "prep", "speeches"],
       "additionalProperties": false,
       "properties": {
-        "id": { "$ref": "#/definitions/id" },
-        "label": { "$ref": "#/definitions/title" },
-        "prep": { "type": "number", "minimum": 0, "maximum": 999 },
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "label": {
+          "$ref": "#/definitions/title"
+        },
+        "prep": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 999
+        },
         "speeches": {
           "type": "array",
           "minItems": 1,
@@ -520,8 +656,14 @@
             "required": ["label", "minutes"],
             "additionalProperties": false,
             "properties": {
-              "label": { "$ref": "#/definitions/title" },
-              "minutes": { "type": "number", "exclusiveMinimum": 0, "maximum": 999 }
+              "label": {
+                "$ref": "#/definitions/title"
+              },
+              "minutes": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 999
+              }
             }
           }
         }
@@ -532,8 +674,12 @@
       "required": ["id", "title", "file"],
       "additionalProperties": false,
       "properties": {
-        "id": { "$ref": "#/definitions/id" },
-        "title": { "$ref": "#/definitions/title" },
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "title": {
+          "$ref": "#/definitions/title"
+        },
         "file": {
           "type": "string",
           "pattern": "^(?![/\\\\]|[a-zA-Z]:).+\\.[tT][aA][gG][dD][oO][cC]$",
@@ -736,7 +882,13 @@
           }
         },
         {
-          "if": { "properties": { "type": { "enum": ["secret", "path"] } } },
+          "if": {
+            "properties": {
+              "type": {
+                "enum": ["secret", "path"]
+              }
+            }
+          },
           "then": {
             "propertyNames": {
               "enum": ["id", "title", "description", "type", "default", "pathKind"]
@@ -744,7 +896,13 @@
           }
         },
         {
-          "if": { "properties": { "type": { "enum": ["array", "object"] } } },
+          "if": {
+            "properties": {
+              "type": {
+                "enum": ["array", "object"]
+              }
+            }
+          },
           "then": {
             "propertyNames": {
               "enum": ["id", "title", "description", "type", "default", "schema", "maxLength"]

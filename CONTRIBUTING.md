@@ -15,6 +15,8 @@ Thanks for your interest in contributing to Tagline, a knowledge vault and works
    npm test              # unit tests
    ```
 
+   `npm run format` formats source files and project JSON files; use `format:check` to check them without changes.
+
 4. **Commit** with a conventional message (e.g., `feat: ...`, `fix: ...`, `docs: ...`).
 5. **Open a pull request** against `main`. Describe what changed and why.
 
