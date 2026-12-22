@@ -2,11 +2,16 @@ import { importDocx } from './docx.js';
 import { exportHtml } from './html.js';
 import { importPdf } from './pdf.js';
 import { importMarkdown } from './documentImport.js';
-import { importMarkdownVault, REPORT } from './vaultImport.js';
+import { importMarkdownVault } from './vaultImport.js';
 
 const DIALOG = 'transfer-dialog';
 let pendingImport = null;
 let exportTitle = '';
+let vaultRevision = 0;
+
+await tagline.events.on('vault.changed', () => {
+  vaultRevision++;
+});
 
 const escapeHtml = (value) =>
   String(value).replace(
@@ -35,12 +40,12 @@ textarea{min-height:180px;font:12px ui-monospace,monospace}
 <h2>${mode === 'import' ? 'Import document' : 'Export HTML'}</h2>
 <p>${
   mode === 'import'
-    ? 'Select a DOCX, PDF or Markdown file, review the converted JSON and warnings, then add it to the open vault. The source file is not modified.'
+    ? 'Select documents, review the preview and warnings, then add them to the open vault. Source files are not modified.'
     : 'Export the active JSON document, including the latest editor contents, to a standalone HTML file.'
 }</p>
 ${
   mode === 'import'
-    ? '<button id="choose">Choose DOCX, PDF or Markdown</button><label for="name">Note name</label><input id="name" disabled><label for="preview">Tagline document JSON preview</label><textarea id="preview" readonly disabled></textarea><div id="warnings" role="status"></div><button id="save" disabled>Add to vault</button>'
+    ? '<button id="choose">Choose DOCX, PDF or Markdown</button><button id="choose-vault">Choose Markdown from vault</button><label for="name">Note name</label><input id="name" disabled><label for="preview">Import preview</label><textarea id="preview" readonly disabled></textarea><div id="warnings" role="status"></div><button id="save" disabled>Add to vault</button>'
     : `<p id="title">${escapeHtml(exportTitle)}</p><button id="export">Save HTML file</button>`
 }
 <div id="status" role="alert"></div>
@@ -48,21 +53,29 @@ ${
 const post = (action, data = {}) => taglineWebview.postMessage({ action, ...data });
 const status = document.getElementById('status');
 taglineWebview.onMessage(message => {
-  if (message.type === 'error') status.textContent = message.message;
+  if (message.type === 'error') {
+    status.textContent = message.message;
+    const save = document.getElementById('save');
+    if (save) save.disabled = !message.retryable;
+  }
   if (message.type === 'preview') {
     document.getElementById('name').value = message.name;
-    document.getElementById('name').disabled = false;
+    document.getElementById('name').disabled = !!message.multiple;
     document.getElementById('preview').value = message.content;
     document.getElementById('preview').disabled = false;
     document.getElementById('warnings').textContent = message.warnings.join('\\n');
-    document.getElementById('save').disabled = false;
+    document.getElementById('save').disabled = !!message.empty;
     status.textContent = '';
   }
-  if (message.type === 'saved') status.textContent = message.message;
+  if (message.type === 'saved') {
+    status.textContent = message.message;
+    const save = document.getElementById('save');
+    if (save) save.disabled = true;
+  }
 });
 ${
   mode === 'import'
-    ? "document.getElementById('choose').onclick = () => post('choose');\ndocument.getElementById('save').onclick = () => post('save', {name: document.getElementById('name').value, content: document.getElementById('preview').value});"
+    ? "document.getElementById('choose').onclick = () => post('choose');\ndocument.getElementById('choose-vault').onclick = () => post('choose-vault');\ndocument.getElementById('save').onclick = () => { document.getElementById('save').disabled = true; post('save', {name: document.getElementById('name').value, content: document.getElementById('preview').value}); };"
     : "document.getElementById('export').onclick = () => post('export');"
 }
 </script></body></html>`;
@@ -117,9 +130,66 @@ await tagline.dialogs.onMessage(DIALOG, async (message) => {
         type: 'preview',
         ...pendingImport,
       });
+    } else if (message?.action === 'choose-vault') {
+      pendingImport = null;
+      const revision = vaultRevision;
+      const { documents, warnings } = importMarkdownVault(await tagline.vault.stagedSnapshot());
+      if (revision !== vaultRevision) {
+        throw new Error('The active vault changed. Choose documents again.');
+      }
+      const summarize = (items) => {
+        const shown = items.slice(0, 20).map((item) => item.slice(0, 200));
+        if (items.length > shown.length) {
+          shown.push(`...and ${items.length - shown.length} more.`);
+        }
+        return shown;
+      };
+      const content = summarize(documents.map(({ path }) => path)).join('\n');
+      pendingImport = { documents, content, revision };
+      await tagline.dialogs.postMessage(DIALOG, {
+        type: 'preview',
+        multiple: true,
+        empty: !documents.length,
+        name: `${documents.length} documents`,
+        content,
+        warnings:
+          documents.length || warnings.length
+            ? summarize(warnings)
+            : ['No Markdown documents found.'],
+      });
     } else if (message?.action === 'save') {
       if (!pendingImport || message.content !== pendingImport.content) {
         throw new Error('The preview is no longer current. Select the source file again.');
+      }
+      if (pendingImport.documents) {
+        const { documents, revision } = pendingImport;
+        pendingImport = null;
+        const added = [];
+        const failures = [];
+        let interrupted = '';
+        for (const [index, document] of documents.entries()) {
+          if (revision !== vaultRevision) {
+            interrupted = ` The active vault changed; ${documents.length - index} remaining document(s) were not imported.`;
+            break;
+          }
+          try {
+            added.push(await tagline.vault.create(document.path, document.content));
+          } catch (error) {
+            failures.push(`${document.path}: ${error.message}`);
+          }
+        }
+        await tagline.dialogs.postMessage(DIALOG, {
+          type: 'saved',
+          message: `Added ${added.length} document(s).${interrupted}${
+            failures.length
+              ? ` Failed (${failures.length}):\n${failures
+                  .slice(0, 20)
+                  .map((failure) => failure.slice(0, 200))
+                  .join('\n')}${failures.length > 20 ? '\nAdditional failures omitted.' : ''}`
+              : ''
+          }`,
+        });
+        return;
       }
       const filename = String(message.name || pendingImport.name)
         .trim()
@@ -160,22 +230,11 @@ await tagline.dialogs.onMessage(DIALOG, async (message) => {
     await tagline.dialogs.postMessage(DIALOG, {
       type: 'error',
       message: String(error?.message || error).slice(0, 1000),
+      retryable: !!pendingImport && (!pendingImport.documents || !!pendingImport.documents.length),
     });
   }
 });
 
 await tagline.commands.register('import-document', () => show('import'));
 await tagline.commands.register('export-html', () => show('export'));
-await tagline.commands.register('import-markdown-vault', async () => {
-  const snapshot = await tagline.vault.stagedSnapshot();
-  const result = await importMarkdownVault(snapshot);
-  const committed = await tagline.vault.applyStagedChanges({
-    token: snapshot.token,
-    title: 'Import Markdown vault documents',
-    description: `${result.summary}\nReport: ${REPORT}`,
-    changes: result.changes,
-  });
-  if (committed.canceled) {
-    await tagline.notify('Import canceled. No documents were changed.');
-  }
-});
+await tagline.commands.register('import-markdown-vault', () => show('import'));

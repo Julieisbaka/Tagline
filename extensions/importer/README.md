@@ -2,15 +2,15 @@
 
 Importer is a core extension for importing DOCX, text-based PDF, and Markdown files into `.tagdoc`
 documents and exporting HTML. Enable it under Settings > Extensions and use **Import document**
-or **Export**. Import does not modify the source file.
+or **Export**. Imports do not modify source files.
 
 It runs in the extension sandbox and uses `files` for user-selected files, `editor` to
-read the active document, `vault:read` and `vault:write` for vault conversion and
+read the active document, `vault:read` and `vault:write` for vault-wide import and
 note creation, and `ui` for its dialog.
 
-**Import Markdown vault documents** stages a vault-wide conversion, asks for
-confirmation, keeps a sibling backup and saves exact originals and a report under
-`.tagline/extensions/importer/`. Unsupported files remain unchanged.
+Use **Choose Markdown from vault** in the import dialog to preview and add eligible
+Markdown documents from the open vault. The originals and existing references remain
+unchanged; files that cannot be imported are reported in the preview.
 
 DOCX supports paragraphs, headings, common inline formatting, hyperlinks, lists, and
 tables. Tracked changes use the accepted state. Footnotes and endnotes are appended as

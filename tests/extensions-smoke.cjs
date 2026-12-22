@@ -7,7 +7,7 @@ if (!process.versions.electron) {
   return;
 }
 
-const { app, dialog, shell } = require('electron');
+const { app, shell } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -567,52 +567,6 @@ tagline.commands.register('save-checks', async () => {
           'extension frames'
         );
         assert.equal((await extensionStorage('demo')).installRuns, 1);
-        const migratorCheck = await js(`(async () => {
-          const loaded = await window.api.loadExtension('importer');
-          const frame = document.createElement('iframe');
-          frame.setAttribute('sandbox', 'allow-scripts');
-          frame.style.display = 'none';
-          frame.src = new URL('extension-sandbox.html', document.baseURI).href;
-          const channel = new MessageChannel();
-          let timer;
-          try {
-            return await new Promise((resolve, reject) => {
-              timer = setTimeout(() => reject(new Error('Importer worker timed out')), 20000);
-              channel.port1.onmessage = async ({data}) => {
-                try {
-                  if (data.type === 'failed' || data.type === 'error') throw new Error(data.message);
-                  if (data.type === 'call') {
-                    let value = true;
-                    if (data.method === 'vault.stagedSnapshot') value = await window.api.extensionStagedSnapshot('importer');
-                    if (data.method === 'vault.applyStagedChanges') {
-                      const changes = data.args[0].changes;
-                      resolve({ converted: changes.some(item => item.path === 'Legacy.tagdoc'),
-                        original: changes.some(item => item.path.endsWith('/markdown-originals/Legacy.md')),
-                        report: changes.some(item => item.path.endsWith('/markdown-to-json.json')) });
-                      value = {canceled: true};
-                    }
-                    channel.port1.postMessage({type:'result',id:data.id,value});
-                  } else if (data.type === 'ready') {
-                    channel.port1.postMessage({type:'command',command:'import-markdown-vault'});
-                  }
-                } catch (error) { reject(error); }
-              };
-              frame.onload = () => frame.contentWindow.postMessage({
-                type:'start',source:loaded.source,limits:loaded.limits,firstInstall:false
-              }, '*', [channel.port2]);
-              document.body.append(frame);
-            });
-          } finally {
-            clearTimeout(timer);
-            channel.port1.close();
-            frame.remove();
-          }
-        })()`);
-        assert.deepEqual(migratorCheck, {
-          converted: true,
-          original: true,
-          report: true,
-        });
         assert.equal((await extensionStorage('nosy')).installPermissionDenied, true);
         assert.equal(
           await js(
@@ -1122,57 +1076,37 @@ tagline.commands.register('save-checks', async () => {
           `!document.querySelector('iframe[data-extension="demo"]')`,
           'flooding worker removed'
         );
-        const originalMessageBox = dialog.showMessageBox;
-        let acceptMigration = false;
-        let lockedDuringConfirmation = false;
-        dialog.showMessageBox = async (...args) => {
-          const options = args.at(-1);
-          if (options.title === 'Staged vault changes') {
-            lockedDuringConfirmation = await js('document.body.inert');
-            return { response: acceptMigration ? 0 : 1 };
-          }
-          if (options.title === 'Staged vault changes complete') {
-            return { response: 0 };
-          }
-          return originalMessageBox(...args);
-        };
         await palette('Importer: Import Markdown vault documents');
-        await toast('Import canceled');
-        assert.equal(lockedDuringConfirmation, true);
-        assert.equal(await js('document.body.inert'), false);
-        acceptMigration = true;
-        const reloaded = new Promise((resolve) => wc.once('did-finish-load', resolve));
-        await palette('Importer: Import Markdown vault documents');
-        await reloaded;
+        const importFrame = await waitFor(
+          async () => {
+            for (const candidate of wc.mainFrame.framesInSubtree) {
+              if (
+                candidate.url.endsWith('extension-webview.html') &&
+                (await candidate.executeJavaScript('!!document.querySelector("#choose-vault")'))
+              ) {
+                return candidate;
+              }
+            }
+            return false;
+          },
+          { message: 'Importer dialog did not open' }
+        );
+        await importFrame.executeJavaScript('document.querySelector("#choose-vault").click()');
+        await waitFor(
+          () => importFrame.executeJavaScript('!document.querySelector("#save").disabled'),
+          { message: 'Vault import preview did not load' }
+        );
+        await importFrame.executeJavaScript('document.querySelector("#save").click()');
         await wait(
           '!!document.querySelector(\'.tree-item[title="Legacy.tagdoc"]\')',
-          'converted vault reloaded'
+          'imported document'
         );
-        dialog.showMessageBox = originalMessageBox;
         assert.equal(
           JSON.parse(await fs.readFile(path.join(vault, 'Legacy.tagdoc'), 'utf8')).type,
           'tagline-document'
         );
         assert.equal(
-          await fs.readFile(
-            path.join(
-              vault,
-              '.tagline',
-              'extensions',
-              'importer',
-              'markdown-originals',
-              'Legacy.md'
-            ),
-            'utf8'
-          ),
-          '# Legacy content\n'
-        );
-        const backups = (await fs.readdir(root)).filter((name) =>
-          name.startsWith('vault.tagline-backup-')
-        );
-        assert.equal(backups.length, 1);
-        assert.equal(
-          await fs.readFile(path.join(root, backups[0], 'Legacy.md'), 'utf8'),
+          await fs.readFile(path.join(vault, 'Legacy.md'), 'utf8'),
           '# Legacy content\n'
         );
         console.log('Extension smoke test passed');

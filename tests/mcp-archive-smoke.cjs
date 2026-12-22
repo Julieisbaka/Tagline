@@ -199,7 +199,8 @@ const assert = require('node:assert/strict');
     authorize: async () => ({ name: 'Importer' }),
     confirm: async () => ({ response: 0 }),
   });
-  let migrated;
+  let importMessage;
+  let importPreview;
   const context = require('node:vm').createContext({
     TextEncoder,
     TextDecoder,
@@ -215,30 +216,40 @@ const assert = require('node:assert/strict');
     clearTimeout,
     console,
     tagline: {
-      dialogs: { onMessage: async () => {} },
+      dialogs: {
+        onMessage: async (_id, handler) => {
+          importMessage = handler;
+        },
+        setHtml: async () => {},
+        show: async () => {},
+        postMessage: async (_id, message) => {
+          if (message.type === 'preview') {
+            importPreview = message.content;
+          } else if (message.type === 'error') {
+            throw new Error(message.message);
+          }
+        },
+      },
       commands: { register: async (id, handler) => commands.set(id, handler) },
+      events: { on: async () => {} },
       vault: {
         stagedSnapshot: () => staged.snapshot('importer'),
-        applyStagedChanges: async (request) => (migrated = await staged.apply('importer', request)),
+        create: async (file, content) => {
+          await fs.writeFile(path.join(migrationVault, file), content, { flag: 'wx' });
+          return file;
+        },
       },
     },
   });
   await require('node:vm').runInContext(`(async () => { ${source}\n })()`, context);
   await commands.get('import-markdown-vault')();
+  await importMessage({ action: 'choose-vault' });
+  await importMessage({ action: 'save', content: importPreview });
   assert.equal(
     JSON.parse(await fs.readFile(path.join(migrationVault, 'Note.tagdoc'), 'utf8')).type,
     'tagline-document'
   );
-  assert.equal(await fs.readFile(path.join(migrated.backup, 'Note.md'), 'utf8'), '# Original\n');
-  assert.equal(
-    JSON.parse(
-      await fs.readFile(
-        path.join(migrationVault, '.tagline/extensions/importer/markdown-to-json.json'),
-        'utf8'
-      )
-    ).summary.converted,
-    1
-  );
+  assert.equal(await fs.readFile(path.join(migrationVault, 'Note.md'), 'utf8'), '# Original\n');
   const flowVault = path.join(temp, 'flow-vault');
   await fs.mkdir(flowVault);
   const oldFlow = '{"version":1,"sheets":[{"name":"Case","columns":["1AC"],"rows":[["Claim"]]}]}';
