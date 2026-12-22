@@ -19,7 +19,7 @@ function createMcpService({
   trashItem,
   notifyChanged = () => {},
   openNote = () => {},
-  version = '0.0.0',
+  version = '0.0.0', // Unknown
 }) {
   const context = createVaultContext({
     getVaultRoot,
