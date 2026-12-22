@@ -59,7 +59,6 @@ const assert = require('node:assert/strict');
     })
   );
   await fs.writeFile(path.join(vault, 'Invalid.tagdoc'), '{ invalid JSON');
-  await fs.writeFile(path.join(vault, 'Legacy.md'), '# Legacy\n');
   await fs.writeFile(path.join(profile, 'config.json'), JSON.stringify({ lastVault: vault }));
   app.setPath('userData', profile);
   app.setPath('sessionData', profile);
@@ -69,7 +68,10 @@ const assert = require('node:assert/strict');
     win.webContents.setBackgroundThrottling(false);
     win.webContents.once('did-finish-load', async () => {
       const wc = win.webContents;
-      const js = (code) => wc.executeJavaScript(code);
+      const js = (code) =>
+        wc.executeJavaScript(code).catch((error) => {
+          throw new Error(`Renderer script failed: ${code}`, { cause: error });
+        });
       const wait = require('./helpers/wait.cjs').rendererWait(js, { timeout: 10000 });
       try {
         await wait("!!document.querySelector('.onboarding-skip')");
@@ -136,17 +138,6 @@ const assert = require('node:assert/strict');
         );
         await js("document.querySelector('.settings-close').click()");
 
-        await js('document.querySelector(\'.tree-item[title="Legacy.md"]\').click()');
-        await wait(
-          "document.querySelector('.note-view .preview')?.textContent.includes('# Legacy')"
-        );
-        assert.equal(
-          await js(
-            '!!document.querySelector(\'.note-view [contenteditable=true], .note-view textarea, .note-view [aria-label="Editor mode"]\')'
-          ),
-          false
-        );
-
         await js('document.querySelector(\'.panel-tabs [title="Timer"]\').click()');
         await wait("!!document.querySelector('.timer-controls .primary')");
         assert.equal(
@@ -196,9 +187,7 @@ const assert = require('node:assert/strict');
             'Date.now = window.timerWallClock; delete window.timerWallClock; delete window.timerClockOffset; delete window.timerBefore'
           );
         }
-        console.log(
-          'PASS: structured speech-card transfer and timer work; Markdown remains read-only.'
-        );
+        console.log('PASS: structured speech-card transfer and timer work.');
         app.exit(0);
       } catch (error) {
         console.error(error);

@@ -96,7 +96,6 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       sheets: [{ name: 'Case', columns: ['1AC', '1NC'], rows: [['Claim', 'Answer']] }],
     })
   );
-  await fs.writeFile(path.join(vault, 'Legacy.md'), '# Legacy\n');
   await fs.writeFile(path.join(profile, 'config.json'), JSON.stringify({ lastVault: vault }));
   app.setPath('userData', profile);
   app.setPath('sessionData', profile);
@@ -115,8 +114,8 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         await js(`(async () => {
           const vault = await window.api.getLastVault();
           localStorage.setItem('tabs:' + vault.root, JSON.stringify({
-            tabs: [{ id: 'migrated', kind: 'file', path: 'Evidence.md' }],
-            activeId: 'migrated'
+            tabs: [{ id: 'restored', kind: 'file', path: 'Evidence.tagdoc' }],
+            activeId: 'restored'
           }));
         })()`);
         await new Promise((resolve) => {
@@ -517,18 +516,6 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           "!![...document.querySelectorAll('button')].find(el => el.textContent.trim() === 'Open JSON source')"
         );
         assert.equal(await fs.readFile(path.join(vault, 'Evidence.tagdoc'), 'utf8'), invalid);
-        await js('document.querySelector(\'.tree-item[title="Legacy.md"]\').click()');
-        await wait("!!document.querySelector('.preview.plain-text')");
-        assert.equal(
-          await js("document.querySelector('.preview.plain-text').textContent"),
-          '# Legacy\n'
-        );
-        assert.equal(
-          await js(
-            '!!document.querySelector(\'.note-view [contenteditable=true], .note-view textarea, .note-view [aria-label="Editor mode"]\')'
-          ),
-          false
-        );
         wc.sendInputEvent({ type: 'keyDown', keyCode: 'N', modifiers });
         wc.sendInputEvent({ type: 'keyUp', keyCode: 'N', modifiers });
         await wait('!!document.querySelector(\'.tree-item[title="Untitled.tagdoc"]\')');
@@ -539,7 +526,6 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         const newNote = JSON.parse(await fs.readFile(path.join(vault, 'Untitled.tagdoc'), 'utf8'));
         assert.equal(newNote.type, 'tagline-document');
         assert.match(JSON.stringify(newNote.content), /New JSON evidence/);
-        await assert.rejects(fs.stat(path.join(vault, 'Untitled.md')), { code: 'ENOENT' });
         await js(`(() => {
           window.renameEvents = [];
           for (const name of ['focusin', 'focusout', 'input']) {
@@ -602,7 +588,6 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
           await fs.readFile(path.join(vault, 'Other.tagdoc'), 'utf8'),
           tagdoc([heading('Other')])
         );
-        assert.equal(await fs.readFile(path.join(vault, 'Legacy.md'), 'utf8'), '# Legacy\n');
         const choose = async (label) => {
           await wait(
             `!![...document.querySelectorAll('.palette-item')].find(el => el.textContent.includes(${JSON.stringify(label)}))`
@@ -728,9 +713,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
             .rows[0][0],
           'Claim'
         );
-        console.log(
-          'PASS: JSON editing, templates, Flow modes and rename, and read-only legacy Markdown.'
-        );
+        console.log('PASS: JSON editing, templates, Flow modes and rename.');
         app.exit(0);
       } catch (error) {
         console.error(error);

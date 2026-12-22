@@ -115,8 +115,6 @@ tagline.commands.register('index', async () => {
     const files = await tagline.vault.list();
     const card = await tagline.vault.read('Card.tagdoc');
     if (!(await tagline.helpers.vault.isTagDocument('Card.tagdoc'))) throw new Error('Tagdoc helper failed');
-    const legacy = await tagline.vault.read('Legacy.md');
-    if (!legacy.includes('Legacy content')) throw new Error('Legacy Markdown should remain readable');
     const index = JSON.stringify({ type: 'tagline-document', version: 1, metadata: {}, content: {
       type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: files.join(', ') + ' ' + card.length }] }]
     }});
@@ -170,10 +168,10 @@ tagline.commands.register('vault-apis', async () => {
   if (renamed !== 'Renamed Operations.tagdoc') throw new Error('Rename returned wrong path');
   await tagline.vault.append(renamed, '-saved');
   await tagline.vault.flush();
-  let markdownWriteRejected = false;
-  try { await tagline.vault.write('Legacy.md', 'not allowed'); }
-  catch (error) { markdownWriteRejected = error.message.includes('only write'); }
-  if (!markdownWriteRejected) throw new Error('Markdown write was not rejected');
+  let unsupportedWriteRejected = false;
+  try { await tagline.vault.write('Unsupported.txt', 'not allowed'); }
+  catch (error) { unsupportedWriteRejected = error.message.includes('only write'); }
+  if (!unsupportedWriteRejected) throw new Error('Unsupported write was not rejected');
   let malformedJsonRejected = false;
   try { await tagline.vault.write('Renamed Operations.tagdoc', '{'); }
   catch (error) { malformedJsonRejected = error.message.includes('Invalid document JSON'); }
@@ -627,7 +625,7 @@ tagline.commands.register('save-checks', async () => {
           await js(
             `[...document.querySelectorAll('.tree-item')].map((el) => el.textContent.trim()).sort()`
           ),
-          ['Card', 'Legacy', 'Round']
+          ['Card', 'Round']
         );
 
         await palette('Demo: Try escaping');
