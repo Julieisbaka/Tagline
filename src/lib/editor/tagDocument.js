@@ -122,7 +122,44 @@ function checkNode(node) {
   }
 }
 
-export function parseTagDocument(source) {
+function knownNode(node) {
+  if (!object(node) || typeof node.type !== 'string' || !Object.hasOwn(schema.nodes, node.type)) {
+    return null;
+  }
+  const result = Object.fromEntries(Object.entries(node).filter(([key]) => nodeKeys.has(key)));
+  if (object(result.attrs)) {
+    const attrs = schema.nodes[node.type].spec.attrs || {};
+    result.attrs = Object.fromEntries(
+      Object.entries(result.attrs).filter(([key]) => Object.hasOwn(attrs, key))
+    );
+  }
+  if (Array.isArray(result.marks)) {
+    result.marks = result.marks
+      .filter(
+        (mark) =>
+          object(mark) && typeof mark.type === 'string' && Object.hasOwn(schema.marks, mark.type)
+      )
+      .map((mark) => {
+        const attrs = schema.marks[mark.type].spec.attrs || {};
+        const known = { type: mark.type };
+        if (object(mark.attrs)) {
+          known.attrs = Object.fromEntries(
+            Object.entries(mark.attrs).filter(([key]) => Object.hasOwn(attrs, key))
+          );
+        }
+        return known;
+      });
+  }
+  if (Array.isArray(result.content)) {
+    result.content = result.content.map(knownNode).filter(Boolean);
+  }
+  if (node.type === 'doc' && !result.content?.length) {
+    result.content = [{ type: 'paragraph' }];
+  }
+  return result;
+}
+
+export function parseTagDocument(source, { allowUnsupported = false } = {}) {
   if (typeof source !== 'string') {
     throw new Error('Document source must be a JSON string.');
   }
@@ -133,13 +170,21 @@ export function parseTagDocument(source) {
     throw new Error(`Invalid document JSON: ${error.message}`, { cause: error });
   }
   checkJsonValue(document);
-  checkKeys(document, envelopeKeys, 'document');
-  if (document.type !== 'tagline-document') {
+  if (!object(document) || document.type !== 'tagline-document') {
     throw new Error('Invalid document type.');
   }
   if (document.version !== 1) {
-    throw new Error(`Unsupported document version: ${String(document.version)}.`);
+    if (!allowUnsupported) {
+      throw new Error(`Unsupported document version: ${String(document.version)}.`);
+    }
+    document = {
+      type: document.type,
+      version: 1,
+      metadata: document.metadata,
+      content: knownNode(document.content),
+    };
   }
+  checkKeys(document, envelopeKeys, 'document');
   if (!object(document.metadata)) {
     throw new Error('Document metadata must be an object.');
   }

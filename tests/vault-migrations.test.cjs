@@ -433,11 +433,36 @@ test('recovery after a completed swap retains both upgraded vault and backup', a
   assert.equal((await readManifest(backup)).version, 0);
 });
 
-test('future and corrupt manifests never prompt or change vault data', async (t) => {
+test('future vaults can be explicitly opened without changing the manifest', async (t) => {
+  const { root } = await fixture(t);
+  await seed(root, 99);
+  const file = path.join(root, '.tagline', 'vault.json');
+  const original = await fs.readFile(file, 'utf8');
+  await assert.rejects(prepareVault(root), /newer format/);
+  for (const [response, expected] of [
+    [0, false],
+    [1, true],
+  ]) {
+    let prompted = false;
+    assert.equal(
+      await prepareVault(root, {
+        showMessageBox: async (options) => {
+          prompted = true;
+          assert.deepEqual(options.buttons, ['Cancel', 'Load anyway']);
+          return { response };
+        },
+      }),
+      expected
+    );
+    assert.equal(prompted, true);
+    assert.equal(await fs.readFile(file, 'utf8'), original);
+  }
+});
+
+test('corrupt manifests never prompt or change vault data', async (t) => {
   const { root } = await fixture(t);
   await seed(root, 99);
   const options = { showMessageBox: () => assert.fail('Unexpected prompt') };
-  await assert.rejects(prepareVault(root, options), /newer format/);
   for (const text of ['{"version":"1"}', 'null', '{broken']) {
     await fs.writeFile(path.join(root, '.tagline', 'vault.json'), text);
     await assert.rejects(prepareVault(root, options));

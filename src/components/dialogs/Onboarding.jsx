@@ -23,6 +23,7 @@ export default function Onboarding({
   onCreateNote,
   onCreateFlow,
   onCreateCanvas,
+  onSettings,
   hasVault,
   error,
   clearError,
@@ -217,6 +218,11 @@ export default function Onboarding({
               {t('Skip tour')}
             </button>
             <div className='dialog-buttons'>
+              {!hasVault && (
+                <button disabled={busy} onClick={onSettings}>
+                  {t('Settings')}
+                </button>
+              )}
               {step > 0 && (
                 <button disabled={busy} onClick={() => setStep(step - 1)}>
                   {t('Back')}

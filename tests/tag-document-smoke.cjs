@@ -45,6 +45,25 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     },
   };
   await fs.writeFile(path.join(vault, 'Evidence.tagdoc'), JSON.stringify(original));
+  const futureDocument = JSON.stringify({
+    ...original,
+    version: 99,
+    futureField: true,
+    content: {
+      type: 'doc',
+      content: [
+        { type: 'futureNode' },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Future evidence' }] },
+      ],
+    },
+  });
+  const futureFlow = JSON.stringify({
+    version: 99,
+    extra: 'retained',
+    sheets: [{ name: 'Case', columns: ['1AC'], rows: [['Future argument']] }],
+  });
+  await fs.writeFile(path.join(vault, 'Future.tagdoc'), futureDocument);
+  await fs.writeFile(path.join(vault, 'Future.flow'), futureFlow);
   await fs.writeFile(
     path.join(vault, 'Templates', 'Case.tagdoc'),
     JSON.stringify({
@@ -125,6 +144,41 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         await wait("!!document.querySelector('.onboarding-skip')");
         await js("document.querySelector('.onboarding-skip').click()");
         await wait("!!document.querySelector('.visual-document p')");
+        await js('document.querySelector(\'.tree-item[title="Future.tagdoc"]\').click()');
+        await wait(
+          "!![...document.querySelectorAll('.editor-notice button')].find(button => button.textContent === 'Load anyway')"
+        );
+        await js(
+          "[...document.querySelectorAll('.editor-notice button')].find(button => button.textContent === 'Load anyway').click()"
+        );
+        await wait(
+          "document.querySelector('.visual-document')?.textContent.includes('Future evidence')"
+        );
+        assert.equal(await fs.readFile(path.join(vault, 'Future.tagdoc'), 'utf8'), futureDocument);
+        await js("document.querySelector('.visual-document').focus()");
+        await wc.insertText('Edited ');
+        await wait("document.querySelector('.visual-document')?.textContent.includes('Edited')");
+        await delay(800);
+        const editedFuture = JSON.parse(
+          await fs.readFile(path.join(vault, 'Future.tagdoc'), 'utf8')
+        );
+        assert.equal(editedFuture.version, 1);
+        assert.match(JSON.stringify(editedFuture.content), /Edited/);
+        await js('document.querySelector(\'.tree-item[title="Future.flow"]\').click()');
+        await wait(
+          "!![...document.querySelectorAll('.flow-error button')].find(button => button.textContent === 'Load anyway')"
+        );
+        await js(
+          "[...document.querySelectorAll('.flow-error button')].find(button => button.textContent === 'Load anyway').click()"
+        );
+        await wait("document.querySelector('.flow-grid textarea')?.value === 'Future argument'");
+        assert.equal(await fs.readFile(path.join(vault, 'Future.flow'), 'utf8'), futureFlow);
+        await js("document.querySelector('.flow-add-row').click()");
+        await delay(800);
+        const editedFlow = JSON.parse(await fs.readFile(path.join(vault, 'Future.flow'), 'utf8'));
+        assert.equal(editedFlow.version, 2);
+        assert.equal(editedFlow.extra, 'retained');
+        assert.equal(editedFlow.sheets[0].rows.length, 2);
         await wait('!!document.querySelector(\'.tree-item[title="Evidence.tagdoc"]\')');
         await js('document.querySelector(\'.tree-item[title="Evidence.tagdoc"]\').click()');
         await wait("!!document.querySelector('.visual-document p')");

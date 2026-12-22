@@ -85,6 +85,16 @@ app.on('browser-window-created', (_event, win) => {
         "!!document.querySelector('.welcome') && !!document.querySelector('.onboarding-dialog')"
       );
       assert.equal(settings.internalFlags.hasSeenOnboarding, false);
+      await js(
+        "[...document.querySelectorAll('.onboarding-footer button')].find(button => button.textContent === 'Settings').click()"
+      );
+      await wait(
+        "!!document.querySelector('[data-settings-panel=installation]:not([hidden]) .installation-settings')"
+      );
+      await js(
+        "document.querySelector('.settings-backdrop').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))"
+      );
+      await wait("!!document.querySelector('.onboarding-dialog')");
       await js("document.querySelector('.onboarding-skip').click()");
       await wait("!document.querySelector('.onboarding-dialog')");
       assert.equal(
@@ -99,6 +109,22 @@ app.on('browser-window-created', (_event, win) => {
         'tour leaves vault choice to the user'
       );
       assert.equal(await js('window.api.getLastVault()'), null, 'tour never creates a vault');
+      await js(
+        "[...document.querySelectorAll('.welcome-actions button')].find(button => button.textContent === 'Settings').click()"
+      );
+      await wait(
+        "!!document.querySelector('[data-settings-panel=installation]:not([hidden]) .installation-settings')"
+      );
+      assert.equal(
+        await js(
+          "!![...document.querySelectorAll('.installation-settings button')].find(button => button.textContent === 'Check for updates')"
+        ),
+        true
+      );
+      await js(
+        "document.querySelector('.settings-backdrop').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))"
+      );
+      await wait("!document.querySelector('.settings-backdrop')");
       await new Promise((resolve) => {
         win.webContents.once('did-finish-load', resolve);
         win.webContents.reload();

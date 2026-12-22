@@ -81,6 +81,7 @@ export default function AppLayout({ app }) {
           onCreateNote={ctx.newNote}
           onCreateFlow={ctx.newFlow}
           onCreateCanvas={ctx.newCanvas}
+          onSettings={() => app.setModal({ type: 'settings', section: 'installation' })}
           hasVault={!!v.vault}
           error={v.error}
           clearError={v.clearError}
@@ -265,6 +266,7 @@ function AppLayoutContent({ app }) {
           onOpen={v.chooseVault}
           onSample={v.createSample}
           onManage={() => setModal({ type: 'vaults' })}
+          onSettings={() => setModal({ type: 'settings', section: 'installation' })}
           error={v.error}
         />
         {modal?.type === 'settings' && settingsDialog}

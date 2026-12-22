@@ -37,7 +37,7 @@ New `.flow` files use `"version": 2`. A flow contains sheets with names, column 
 }
 ```
 
-Version 1 files remain supported. Opening one does not migrate it; visual editor changes write version 2. Source editing and other APIs may preserve the original version. Unsupported versions are rejected. For the card-link workflow and backlinks, see [flows and canvases](/flows-and-canvases#flow-v2).
+Version 1 files remain supported. Opening one does not migrate it; visual editor changes write version 2. Source editing and other APIs may preserve the original version. For unsupported flow and TagDoc versions, **Load anyway** opens the parts this version understands. Opening does not itself rewrite the file; visual edits can discard unknown TagDoc content and write the current format. For the card-link workflow and backlinks, see [flows and canvases](/flows-and-canvases#flow-v2).
 
 ## Enable validation and completion in VS Code {#editor-support}
 

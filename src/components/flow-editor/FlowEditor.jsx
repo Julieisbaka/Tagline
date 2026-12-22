@@ -1,7 +1,12 @@
 import { redo as redoEditor, undo as undoEditor } from '@codemirror/commands';
 import { flushSync } from 'react-dom';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { EMPTY_FLOW, FLOW_VERSION, flowColumns, parseFlow } from '../../../electron/flow.mjs';
+import {
+  EMPTY_FLOW,
+  FLOW_VERSION,
+  flowColumns,
+  parseFlow as parseFlowData,
+} from '../../../electron/flow.mjs';
 import {
   cellBounds,
   copyFlowCells,
@@ -41,6 +46,8 @@ export default function FlowEditor({
 }) {
   const { t } = useI18n();
   const confirm = useConfirm();
+  const [forcedPath, setForcedPath] = useState(null);
+  const parseFlow = (source) => parseFlowData(source, { allowUnsupported: forcedPath === path });
   const [active, setActive] = useState(0);
   const [reorderAnnouncement, setReorderAnnouncement] = useState('');
   const [renaming, setRenaming] = useState(null);
@@ -70,12 +77,12 @@ export default function FlowEditor({
   currentContent.current = content;
   const parsed = useMemo(() => {
     try {
-      const data = parseFlow(content || '{}');
+      const data = parseFlowData(content || '{}', { allowUnsupported: forcedPath === path });
       return { data };
     } catch (e) {
       return { error: e.message };
     }
-  }, [content]);
+  }, [content, forcedPath, path]);
   const idx = useMemo(
     () => Math.min(active, (parsed.data?.sheets.length ?? 1) - 1),
     [active, parsed.data?.sheets.length]
@@ -285,6 +292,9 @@ export default function FlowEditor({
         {parsed.error && (
           <div className='editor-notice' role='alert'>
             {parsed.error}
+            {parsed.error === 'Unsupported flow version.' && (
+              <button onClick={() => setForcedPath(path)}>{t('Load anyway')}</button>
+            )}
             <JsonRecovery path={path} content={content} onRestore={onRestore} />
           </div>
         )}
@@ -307,6 +317,9 @@ export default function FlowEditor({
     return (
       <div className='flow-error'>
         <p>{t('This flow file could not be parsed ({error}).', { error: parsed.error })}</p>
+        {parsed.error === 'Unsupported flow version.' && (
+          <button onClick={() => setForcedPath(path)}>{t('Load anyway')}</button>
+        )}
         <JsonRecovery path={path} content={content} onRestore={onRestore} />
         <button
           onClick={async () => {

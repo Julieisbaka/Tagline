@@ -33,6 +33,19 @@ test('new flow block separation preserves existing files and preset constants', 
   assert.throws(() => createFlow('true'), /Invalid flow creation/);
 });
 
+test('unsupported flows load only when explicitly allowed', async () => {
+  const { EMPTY_FLOW, parseFlow } = await import('../electron/flow.mjs');
+  const future = { ...JSON.parse(EMPTY_FLOW), version: 99, extra: { future: true } };
+  const source = JSON.stringify(future);
+  assert.throws(() => parseFlow(source), /Unsupported flow version/);
+  assert.deepEqual(parseFlow(source, { allowUnsupported: true }), future);
+  future.sheets[0].rows = [['invalid']];
+  assert.throws(
+    () => parseFlow(JSON.stringify(future), { allowUnsupported: true }),
+    /Invalid flow structure/
+  );
+});
+
 test('flow rectangular clipboard data round-trips and expands without overwriting other cells', async () => {
   const { cellBounds, copyFlowCells, parseFlowCells, pasteFlowCells } =
     await import('../src/lib/flow/flowCells.js');

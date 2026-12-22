@@ -148,6 +148,44 @@ test('JSON document rejects malformed, newer, or unrepresentable content without
   );
 });
 
+test('explicitly loading a newer TagDoc ignores unknown fields, nodes and marks', async () => {
+  const { parseTagDocument, serializeTagDocument } =
+    await import('../src/lib/editor/tagDocument.js');
+  const future = {
+    type: 'tagline-document',
+    version: 2,
+    metadata: { topic: 'debate' },
+    futureField: true,
+    content: {
+      type: 'doc',
+      content: [
+        { type: 'futureNode', content: [{ type: 'text', text: 'unknown' }] },
+        {
+          type: 'paragraph',
+          attrs: { future: true },
+          content: [
+            { type: 'text', text: 'Known', marks: [{ type: 'futureMark' }, { type: 'bold' }] },
+          ],
+        },
+      ],
+    },
+  };
+  const source = JSON.stringify(future);
+  assert.throws(() => parseTagDocument(source), /Unsupported document version/);
+  const loaded = parseTagDocument(source, { allowUnsupported: true });
+  assert.equal(loaded.version, 1);
+  assert.deepEqual(loaded.metadata, future.metadata);
+  assert.deepEqual(loaded.content.content, [
+    {
+      type: 'paragraph',
+      attrs: {},
+      content: [{ type: 'text', text: 'Known', marks: [{ type: 'bold' }] }],
+    },
+  ]);
+  assert.deepEqual(parseTagDocument(serializeTagDocument(loaded)), loaded);
+  assert.throws(() => parseTagDocument('{', { allowUnsupported: true }), /Invalid document JSON/);
+});
+
 test('JSON document search text preserves inline formatting boundaries and visible links', async () => {
   const { createTagDocument, serializeTagDocument, tagDocumentText } =
     await import('../src/lib/editor/tagDocument.js');

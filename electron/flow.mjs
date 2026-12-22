@@ -20,16 +20,16 @@ export function createFlow(separateNegativeBlock = false) {
 
 export const EMPTY_FLOW = createFlow();
 
-export function parseFlow(content) {
+export function parseFlow(content, { allowUnsupported = false } = {}) {
   if (typeof content !== 'string') {throw new Error('Flow content must be JSON text.');}
   const data = JSON.parse(content);
+  if (data && typeof data === 'object' && data.version !== 1 && data.version !== FLOW_VERSION && !allowUnsupported) {throw new Error('Unsupported flow version.');}
   if (!data || typeof data !== 'object' || Array.isArray(data) ||
     !Array.isArray(data.sheets) || !data.sheets.length || data.sheets.some((sheet) =>
       !sheet || typeof sheet.name !== 'string' || !Array.isArray(sheet.columns) || !sheet.columns.length ||
       sheet.columns.some((column) => typeof column !== 'string') || !Array.isArray(sheet.rows) ||
       sheet.rows.some((row) => !Array.isArray(row) || row.length !== sheet.columns.length ||
         row.some((cell) => typeof cell !== 'string')))) {throw new Error('Invalid flow structure.');}
-  if (data.version !== 1 && data.version !== FLOW_VERSION) {throw new Error('Unsupported flow version.');}
   return data;
 }
 

@@ -44,7 +44,7 @@ const toolbarItems = [
 
 export default function TagDocumentView({
   path,
-  content,
+  content: sourceContent,
   jump,
   mode,
   setMode,
@@ -69,6 +69,22 @@ export default function TagDocumentView({
   onTabLayoutChange,
 }) {
   const { t } = useI18n();
+  const [forced, setForced] = useState(null);
+  const [forceError, setForceError] = useState('');
+  const content =
+    mode !== 'edit' && forced?.path === path && forced.source === sourceContent
+      ? forced.content
+      : sourceContent;
+  const loadAnyway = () => {
+    try {
+      const document = parseTagDocument(sourceContent, { allowUnsupported: true });
+      setForced({ path, source: sourceContent, content: serializeTagDocument(document) });
+      setForceError('');
+      setMode('visual');
+    } catch (error) {
+      setForceError(error.message);
+    }
+  };
   const [title, setTitle] = useState(() => baseName(path));
   const [renameError, setRenameError] = useState('');
   const [renameSubmitting, setRenameSubmitting] = useState(false);
@@ -644,6 +660,10 @@ export default function TagDocumentView({
               {parsed.error && (
                 <div className='editor-notice error-text' role='alert'>
                   {t('This JSON document is invalid: {error}', { error: parsed.error })}
+                  {parsed.error.startsWith('Unsupported document version:') && (
+                    <button onClick={loadAnyway}>{t('Load anyway')}</button>
+                  )}
+                  {forceError && <p role='alert'>{forceError}</p>}
                 </div>
               )}
               <JsonEditor
@@ -670,6 +690,10 @@ export default function TagDocumentView({
           ) : parsed.error ? (
             <div className='editor-notice error-text' role='alert'>
               {t('This JSON document cannot be rendered safely: {error}', { error: parsed.error })}
+              {parsed.error.startsWith('Unsupported document version:') && (
+                <button onClick={loadAnyway}>{t('Load anyway')}</button>
+              )}
+              {forceError && <p role='alert'>{forceError}</p>}
               <button onClick={() => setMode('edit')}>{t('Open JSON source')}</button>
             </div>
           ) : (

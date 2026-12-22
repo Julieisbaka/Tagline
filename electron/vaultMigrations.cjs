@@ -430,6 +430,20 @@ async function prepareVault(root, { showMessageBox, steps = migrations } = {}) {
     await fs.mkdir(root, { recursive: true });
     const manifest = await readManifest(root);
     const fromVersion = manifest.version;
+    if (fromVersion > steps.length && showMessageBox) {
+      migrationPlan(steps.length, steps);
+      const { response } = await showMessageBox({
+        type: 'warning',
+        title: 'Unsupported vault format',
+        message: 'This vault uses a newer format. Update Tagline or load it anyway.',
+        detail: 'Tagline will load what it understands and ignore unsupported features.',
+        buttons: ['Cancel', 'Load anyway'],
+        defaultId: 0,
+        cancelId: 0,
+        noLink: true,
+      });
+      return response === 1;
+    }
     const plan = migrationPlan(fromVersion, steps);
     if (!plan.length) {
       return true;
