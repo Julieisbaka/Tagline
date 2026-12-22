@@ -95,6 +95,31 @@ test('selected-file operations require the saved files grant', async () => {
   await assert.rejects(denied.handle('files.save', [options, 'text']), /not allowed/);
 });
 
+test('Importer can subscribe to vault changes with its declared permissions', async () => {
+  const { ExtensionHost } = await import('../src/lib/extensions/extensions.js');
+  const { applicationEvents } = await import('../src/lib/extensions/extensionCapabilities.js');
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(__dirname, '../extensions/importer/manifest.json'), 'utf8')
+  );
+  const host = new ExtensionHost(manifest, '', {}, undefined, false, manifest.permissions);
+  const messages = [];
+  host.port = { postMessage: (message) => messages.push(message) };
+  const id = await host.handle('events.subscribe', ['vault.changed']);
+  applicationEvents.emit('vault.changed', { open: true });
+  assert.deepEqual(messages, [{ type: 'application-event', id, event: { open: true } }]);
+  await host.handle('events.unsubscribe', [id]);
+
+  const denied = new ExtensionHost(
+    manifest,
+    '',
+    {},
+    undefined,
+    false,
+    manifest.permissions.filter((permission) => permission !== 'events')
+  );
+  await assert.rejects(denied.handle('events.subscribe', ['vault.changed']), /not allowed/);
+});
+
 test('extension capabilities validate selection, command, helper, event and UI contracts', async (t) => {
   const { ExtensionHost } = await import('../src/lib/extensions/extensions.js');
   const { registerLanguages } = await import('../src/lib/i18n/localization.js');

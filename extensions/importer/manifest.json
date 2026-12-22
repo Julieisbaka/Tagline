@@ -7,7 +7,7 @@
   "authors": ["Tagline contributors"],
   "sourceUrl": "https://github.com/Julieisbaka/Tagline/tree/main/extensions/importer",
   "main": "bundle.js",
-  "permissions": ["api", "editor", "files", "ui", "vault:read", "vault:write"],
+  "permissions": ["api", "editor", "events", "files", "ui", "vault:read", "vault:write"],
   "contributes": {
     "commands": [
       {

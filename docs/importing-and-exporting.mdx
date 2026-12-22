@@ -17,8 +17,9 @@ independent backups.
 ### Managing the extension {#importer}
 
 Importer is enabled by default. Manage it in **Settings &gt; Extensions &gt; Core Plugins**.
-It requests `files`, `ui`, `editor`, `vault:read`, `vault:write`, and `api` permissions and runs in
+It requests `files`, `ui`, `editor`, `events`, `vault:read`, `vault:write`, and `api` permissions and runs in
 the extension sandbox. Files outside the vault are selected through system dialogs.
+If you previously customized Importer's permissions, allow `events` so it can start.
 
 ## Import a document {#import}
 
