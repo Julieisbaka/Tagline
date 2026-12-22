@@ -4,12 +4,12 @@ export const FLOW_PRESETS = {
   'CX notes': ['1AC CX', '1NC CX', '2AC CX', '2NC CX'],
 };
 
+export const FLOW_VERSION = 2;
+
 export function flowColumns(preset, separateNegativeBlock = false) {
   if (!Object.hasOwn(FLOW_PRESETS, preset) || typeof separateNegativeBlock !== 'boolean') {throw new Error('Invalid flow creation options.');}
   return FLOW_PRESETS[preset].flatMap((column) => column === 'Block' && separateNegativeBlock ? ['2NC', '1NR'] : [column]);
 }
-
-export const FLOW_VERSION = 2;
 
 export function createFlow(separateNegativeBlock = false) {
   const columns = flowColumns('On-case (Aff)', separateNegativeBlock);
