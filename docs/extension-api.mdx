@@ -14,6 +14,8 @@ Extensions live in the app profile, not in a vault. Reload after changing extens
 
 Entry scripts run in a sandboxed worker with the supplied `tagline` bridge. They are async function bodies, not ES modules: top-level `await` works, but top-level `import`/`export` and CommonJS `require` do not. Bundle dependencies into a self-contained script.
 
+Source imports are resolved when the extension author builds the bundle, not from the installed app at runtime. This applies equally to bundled and community extensions: include any needed utility code in your own bundle, and use the `tagline` API for app capabilities.
+
 ### First-install setup
 
 Register at most one `tagline.onInstall(handler)` synchronously while the entry script initializes. Tagline awaits it before marking the host ready. Use idempotent setup: an interrupted callback may run again on the next load. Successful setup is remembered by extension ID, so ordinary reloads, updates, and disable/re-enable do not repeat it. Extensions without an entry script do not have this hook.

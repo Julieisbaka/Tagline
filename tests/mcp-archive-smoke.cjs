@@ -97,6 +97,7 @@ const assert = require('node:assert/strict');
     await fs.copyFile(path.join(root, 'src', 'lib', file), path.join(stage, 'src', 'lib', file));
   }
   assert.ok(config.build.files.includes('extensions/importer/**/*'));
+  assert.ok(config.build.files.includes('extensions/migrator/**/*'));
   assert.ok(config.build.files.includes('extensions/high-contrast-themes/**/*'));
   await require('../scripts/build-extensions.cjs').buildExtensions();
   await fs.mkdir(path.join(stage, 'extensions'), { recursive: true });
@@ -121,6 +122,13 @@ const assert = require('node:assert/strict');
       recursive: true,
     }
   );
+  await fs.mkdir(path.join(stage, 'extensions', 'migrator'));
+  for (const file of ['manifest.json', 'bundle.js']) {
+    await fs.copyFile(
+      path.join(root, 'extensions', 'migrator', file),
+      path.join(stage, 'extensions', 'migrator', file)
+    );
+  }
   const copied = new Set();
   async function copyDependency(
     dep,
@@ -231,6 +239,55 @@ const assert = require('node:assert/strict');
     ).summary.converted,
     1
   );
+  const flowVault = path.join(temp, 'flow-vault');
+  await fs.mkdir(flowVault);
+  const oldFlow = '{"version":1,"sheets":[{"name":"Case","columns":["1AC"],"rows":[["Claim"]]}]}';
+  await fs.writeFile(path.join(flowVault, 'Round.flow'), oldFlow);
+  const flowStaged = createStagedChanges({
+    getVaultRoot: () => flowVault,
+    authorize: async () => ({ name: 'Migrator' }),
+    confirm: async () => ({ response: 0 }),
+  });
+  let onMigratorMessage;
+  let flowBackup;
+  const migratorContext = require('node:vm').createContext({
+    TextEncoder,
+    TextDecoder,
+    Uint8Array,
+    atob,
+    btoa,
+    tagline: {
+      dialogs: {
+        onMessage: async (_id, handler) => {
+          onMigratorMessage = handler;
+        },
+        postMessage: async (_id, message) => {
+          throw new Error(`Unexpected migration result: ${message.message}`);
+        },
+      },
+      commands: { register: async () => {} },
+      vault: {
+        flush: async () => {},
+        stagedSnapshot: () => flowStaged.snapshot('migrator'),
+        applyStagedChanges: async (request) => {
+          const result = await flowStaged.apply('migrator', request);
+          flowBackup = result.backup;
+          return result;
+        },
+      },
+    },
+  });
+  const migratorSource = await fs.readFile(
+    path.join(archive, 'extensions', 'migrator', 'bundle.js'),
+    'utf8'
+  );
+  await require('node:vm').runInContext(`(async () => { ${migratorSource}\n })()`, migratorContext);
+  await onMigratorMessage({ action: 'migrate-flows' });
+  assert.equal(
+    JSON.parse(await fs.readFile(path.join(flowVault, 'Round.flow'), 'utf8')).version,
+    2
+  );
+  assert.equal(await fs.readFile(path.join(flowBackup, 'Round.flow'), 'utf8'), oldFlow);
   const service = createMcpService({ getVaultRoot: () => vault, getAllowWrites: () => false });
   for (const [name, args, check] of [
     ['list_cards', {}, (value) => assert.equal(value.count, 1)],

@@ -7,7 +7,7 @@ if (!process.versions.electron) {
   return;
 }
 
-const { app } = require('electron');
+const { app, dialog } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -124,6 +124,21 @@ const dialogHtml = `<script>
     });
   `
   );
+  const communityMigrator = path.join(profile, 'extensions', 'community-migrator');
+  await fs.mkdir(communityMigrator);
+  const migratorManifest = JSON.parse(
+    await fs.readFile(path.join(__dirname, '..', 'extensions', 'migrator', 'manifest.json'), 'utf8')
+  );
+  migratorManifest.id = 'community-migrator';
+  migratorManifest.name = 'Community migrator';
+  await fs.writeFile(
+    path.join(communityMigrator, 'manifest.json'),
+    JSON.stringify(migratorManifest)
+  );
+  await fs.copyFile(
+    path.join(__dirname, '..', 'extensions', 'migrator', 'bundle.js'),
+    path.join(communityMigrator, 'bundle.js')
+  );
   const { validateManifest, reviewSignature } = require('../electron/extensions/manifest.cjs');
   await fs.writeFile(
     path.join(profile, 'config.json'),
@@ -131,8 +146,13 @@ const dialogHtml = `<script>
       lastVault: vault,
       modelAutoload: false,
       internalFlags: { hasSeenOnboarding: true },
-      enabledExtensions: ['surface-test'],
-      extensionReviews: { 'surface-test': reviewSignature(validateManifest(manifest, extension)) },
+      enabledExtensions: ['surface-test', 'community-migrator'],
+      extensionReviews: {
+        'surface-test': reviewSignature(validateManifest(manifest, extension)),
+        'community-migrator': reviewSignature(
+          validateManifest(migratorManifest, communityMigrator)
+        ),
+      },
     })
   );
   app.setPath('userData', profile);
@@ -348,6 +368,48 @@ const dialogHtml = `<script>
             'No version 1 flows found.',
           { message: 'Migrator did not report that there are no version 1 flows' }
         );
+        await js('document.querySelector(".extension-webview-dialog header button").click()');
+        await wait("!document.querySelector('.extension-webview-dialog')");
+        await js(
+          'document.querySelector(\'[data-ribbon-item="ext:community-migrator.migrator-ribbon"]\').click()'
+        );
+        await wait(
+          '!!document.querySelector(\'.extension-webview-dialog[aria-label="Community migrator: Migrator"]\')'
+        );
+        const community = await frame('Upgrade flows to version 2');
+        await community.executeJavaScript('document.querySelector("#migrate").click()');
+        await waitFor(
+          async () =>
+            (await community.executeJavaScript('document.querySelector("#status").textContent')) ===
+            'No version 1 flows found.',
+          { message: 'Community Migrator could not use the staged vault API' }
+        );
+        const oldFlow =
+          '{"version":1,"sheets":[{"name":"Case","columns":["1AC"],"rows":[["Claim"]]}]}';
+        await fs.writeFile(path.join(vault, 'Old.flow'), oldFlow);
+        const originalMessageBox = dialog.showMessageBox;
+        let confirmations = 0;
+        dialog.showMessageBox = async (...args) => {
+          if (args.at(-1).title === 'Staged vault changes') {
+            confirmations++;
+            return { response: 1 };
+          }
+          return originalMessageBox(...args);
+        };
+        try {
+          await community.executeJavaScript('document.querySelector("#migrate").click()');
+          await waitFor(
+            async () =>
+              (await community.executeJavaScript(
+                'document.querySelector("#status").textContent'
+              )) === 'Migration canceled. No files were changed.',
+            { message: 'Community Migrator could not request staged changes' }
+          );
+          assert.equal(confirmations, 1);
+          assert.equal(await fs.readFile(path.join(vault, 'Old.flow'), 'utf8'), oldFlow);
+        } finally {
+          dialog.showMessageBox = originalMessageBox;
+        }
         await js('document.querySelector(".extension-webview-dialog header button").click()');
         const choose = async (label) => {
           const expression = `[...document.querySelectorAll('.palette-item')].find(el => el.textContent.includes(${JSON.stringify(label)}))`;
