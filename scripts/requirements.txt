@@ -1,4 +1,4 @@
-torch==2.15.0
+torch==2.16.0
 optimum[onnxruntime]==2.3.1
 transformers==5.26.0
 sentencepiece==0.2.3
