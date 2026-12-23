@@ -319,16 +319,23 @@ export default function SettingsPanels({
           </section>
         </SettingsGroup>
         <SettingsGroup title={t('All settings')}>
-          {Object.entries(DEFAULTS).map(([key, defaultValue]) =>
-            key === 'internalFlags' || key === 'customCss' || key === 'customCssEnabled' ? null : (
-              <AutoSetting
-                key={key}
-                def={settingDefinition(key, defaultValue)}
-                settings={settings}
-                update={update}
-              />
-            )
-          )}
+          {Object.entries(DEFAULTS)
+            .filter(([key, defaultValue]) => {
+              const definition = settingDefinition(key, defaultValue);
+              return !definition.devOnly || import.meta.env.DEV;
+            })
+            .map(([key, defaultValue]) =>
+              key === 'internalFlags' ||
+              key === 'customCss' ||
+              key === 'customCssEnabled' ? null : (
+                <AutoSetting
+                  key={key}
+                  def={settingDefinition(key, defaultValue)}
+                  settings={settings}
+                  update={update}
+                />
+              )
+            )}
         </SettingsGroup>
       </section>
       <section

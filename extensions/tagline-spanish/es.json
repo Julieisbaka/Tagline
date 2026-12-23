@@ -212,7 +212,6 @@
   "Update download progress": "Progreso de descarga de la actualización",
   "Saving pending edits and starting the installer…": "Guardando cambios pendientes e iniciando el instalador…",
   "No compatible in-app download is available. Use View releases to install manually.": "Esta versión no tiene una descarga compatible en la aplicación. Usa Ver versiones para instalarla manualmente.",
-  "In-app downloads require a packaged installation. Use View releases to get an installer.": "Las descargas en la aplicación solo están disponibles en una instalación empaquetada. Usa Ver versiones para obtener un instalador.",
   "Visual editor spellcheck": "Corrección ortográfica del editor visual",
   "Source editor spellcheck": "Corrección ortográfica del editor de código",
   "Readable content width (pixels)": "Ancho de contenido legible (píxeles)",
@@ -420,7 +419,6 @@
   "Version": "Versión",
   "Build type": "Tipo de compilación",
   "Packaged application": "Aplicación empaquetada",
-  "Development build": "Compilación de desarrollo",
   "Operating system": "Sistema operativo",
   "Architecture": "Arquitectura",
   "Application executable": "Ejecutable de la aplicación",
@@ -440,7 +438,6 @@
   "Keep settings, extensions, themes, and downloaded models.": "Conservar ajustes, extensiones, temas y modelos descargados.",
   "Remove profile data": "Eliminar los datos del perfil",
   "Delete settings, extensions, themes, and models too.": "Eliminar también ajustes, extensiones, temas y modelos descargados.",
-  "Uninstall is available only in a packaged installation.": "La desinstalación solo está disponible en una instalación empaquetada.",
   "Starting…": "Iniciando…",
   "Continue": "Continuar",
   "Could not load this view: {error}": "No se pudo cargar esta vista: {error}",
@@ -1479,6 +1476,5 @@
   "Show an overview with the current viewport highlighted.": "Muestra una vista general con la ventana actual resaltada.",
   "Read and edit the active note and visual editor": "Leer y editar la nota activa y el editor visual",
   "The saved Google Docs configuration could not be read and was backed up. Reconnect your accounts or reset all connections.": "No se pudo leer la configuración guardada de Google Docs y se hizo una copia. Vuelve a conectar tus cuentas o restablece todas las conexiones.",
-  "Play this sound when a timer ends.": "Reproduce este sonido al terminar un temporizador.",
-  "Log detailed console output (development only).": "Registra salida detallada en la consola (solo desarrollo)."
+  "Play this sound when a timer ends.": "Reproduce este sonido al terminar un temporizador."
 }

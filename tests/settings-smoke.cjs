@@ -167,6 +167,11 @@ app.getAppPath = () => path.resolve(__dirname, '..');
       const settings = async (section = 'files') => {
         await click('.ribbon button:last-child');
         await wait("!!document.querySelector('.settings')");
+        assert.equal(
+          await js("document.querySelectorAll('[data-setting=verboseLogging]').length"),
+          0,
+          'development-only settings are absent from production settings panels'
+        );
         await click(`[data-section="${section}"]`);
       };
       const done = () => button('.settings button', 'Done');

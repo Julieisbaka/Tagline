@@ -1,8 +1,8 @@
 // Declarative registry for every user-facing setting. This is the single
 // source the settings UI renders from: adding a key to defaultSettings.json
 // automatically exposes it in the advanced "All settings" list (inferred
-// control), and giving it an entry in settingsSchema.json upgrades it to a
-// curated row with label, description, constraints and help notes.
+// control), unless it is development-only. Entries in settingsSchema.json
+// provide curated labels, descriptions, constraints and help notes.
 import schema from './settingsSchema.json' with { type: 'json' };
 
 export const SETTING_GROUPS = schema.settingGroups;
