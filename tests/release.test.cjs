@@ -230,6 +230,35 @@ test('release workflow runs only manually, packages all architectures and publis
   assert.match(linuxInstallation.run, /^xvfb-run\b.*npm run test:installation$/);
 });
 
+test('release builds cache Electron and builder downloads before installation', () => {
+  const { build } = workflow.jobs;
+  const cacheIndex = build.steps.findIndex((step) => step.name === 'Cache Electron downloads');
+  const installIndex = build.steps.findIndex((step) => step.run?.startsWith('npm ci'));
+  assert.ok(cacheIndex >= 0 && cacheIndex < installIndex);
+  const cache = build.steps[cacheIndex];
+  assert.equal(cache.uses, 'actions/cache@v4');
+  assert.deepEqual(cache.with.path.trim().split('\n'), [
+    '${{ matrix.electron_cache }}',
+    '${{ matrix.builder_cache }}',
+  ]);
+  const prefix =
+    'electron-${{ runner.os }}-${{ runner.arch }}-${{ matrix.platform }}-${{ matrix.arch }}-';
+  assert.equal(cache.with.key, `${prefix}\${{ hashFiles('package-lock.json') }}`);
+  assert.equal(cache.with['restore-keys'].trim(), prefix);
+  assert.deepEqual(
+    build.strategy.matrix.include.map(({ platform, electron_cache, builder_cache }) => [
+      platform,
+      electron_cache,
+      builder_cache,
+    ]),
+    [
+      ['win', '~/AppData/Local/electron/Cache', '~/AppData/Local/electron-builder/Cache'],
+      ['mac', '~/Library/Caches/electron', '~/Library/Caches/electron-builder'],
+      ['linux', '~/.cache/electron', '~/.cache/electron-builder'],
+    ]
+  );
+});
+
 test('release tests shared logic once and gates every platform build on it', () => {
   const { scripts } = require('../package.json');
   assert.equal(scripts.test, 'node --test --test-reporter=tap "tests/**/*.test.cjs"');

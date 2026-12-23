@@ -76,15 +76,21 @@ jobs:
             platform: win
             renderer_platform: win32
             arch: x64
+            electron_cache: ~/AppData/Local/electron/Cache
+            builder_cache: ~/AppData/Local/electron-builder/Cache
           - os: macos-15
             platform: mac
             renderer_platform: darwin
             arch: arm64
             app_path: release/mac-arm64
+            electron_cache: ~/Library/Caches/electron
+            builder_cache: ~/Library/Caches/electron-builder
           - os: ubuntu-latest
             platform: linux
             renderer_platform: linux
             arch: x64
+            electron_cache: ~/.cache/electron
+            builder_cache: ~/.cache/electron-builder
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
@@ -96,6 +102,15 @@ jobs:
         with:
           node-version: '24'
           cache: npm
+      - name: Cache Electron downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ matrix.electron_cache }}
+            ${{ matrix.builder_cache }}
+          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ matrix.platform }}-${{ matrix.arch }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            electron-${{ runner.os }}-${{ runner.arch }}-${{ matrix.platform }}-${{ matrix.arch }}-
       - run: npm ci --foreground-scripts
         env:
           ONNXRUNTIME_NODE_INSTALL: 'skip'
