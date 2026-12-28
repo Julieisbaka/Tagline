@@ -230,6 +230,37 @@ test('release workflow runs only manually, packages all architectures and publis
   assert.match(linuxInstallation.run, /^xvfb-run\b.*npm run test:installation$/);
 });
 
+test('release publish job attests build provenance for all installers before publishing', () => {
+  assert.deepEqual(workflow.permissions, { contents: 'read' });
+  assert.deepEqual(workflow.jobs.publish.permissions, {
+    contents: 'write',
+    'pull-requests': 'read',
+    'id-token': 'write',
+    attestations: 'write',
+  });
+  const { steps } = workflow.jobs.publish;
+  const downloadIndex = steps.findIndex((step) => step.uses === 'actions/download-artifact@v4');
+  const attestIndex = steps.findIndex((step) =>
+    step.uses?.startsWith('actions/attest-build-provenance@')
+  );
+  const publishIndex = steps.findIndex((step) => step.name === 'Publish complete release');
+  assert.ok(downloadIndex >= 0, 'publish job downloads built artifacts');
+  assert.ok(
+    attestIndex > downloadIndex,
+    'attestation step runs after downloading built installers'
+  );
+  assert.ok(
+    attestIndex < publishIndex,
+    'attestation step runs before publishing the draft release'
+  );
+  const attestStep = steps[attestIndex];
+  assert.deepEqual(attestStep.with['subject-path'].trim().split('\n'), [
+    'artifacts/Tagline-${{ needs.version.outputs.version }}-win-x64.exe',
+    'artifacts/Tagline-${{ needs.version.outputs.version }}-mac-arm64.dmg',
+    'artifacts/Tagline-${{ needs.version.outputs.version }}-linux-x86_64.AppImage',
+  ]);
+});
+
 test('release builds cache Electron and builder downloads before installation', () => {
   const { build } = workflow.jobs;
   const cacheIndex = build.steps.findIndex((step) => step.name === 'Cache Electron downloads');
@@ -554,6 +585,7 @@ test('release uploads exactly three installers and correct checksums before publ
   const created = calls.find(([name]) => name === 'create')[1];
   assert.equal(created.draft, true);
   assert.equal(created.target_commitish, context.sha);
+  assert.match(created.body, /gh attestation verify <installer-file> --repo test\/tagline/);
   assert.match(created.body, /What's changed.*commits/);
   assert.match(
     created.body,
