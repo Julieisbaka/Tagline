@@ -95,6 +95,9 @@ const { createVault } = require(path.join(__dirname, 'main', 'vault.cjs'));
 const { createWindowManager } = require(path.join(__dirname, 'main', 'window.cjs'));
 const { registerAppIpc } = require(path.join(__dirname, 'main', 'ipcApp.cjs'));
 const { registerVaultIpc } = require(path.join(__dirname, 'main', 'ipcVault.cjs'));
+const { createMainFrameIpc: wrapMainFrameIpc } = require(
+  path.join(__dirname, 'main', 'ipcGuard.cjs')
+);
 const vault = createVault({ app, path, fs, fssync, randomUUID, process, dialog }, state);
 const { readConfig, writeConfig, updateConfig, resolveInVault, openVault, cleanupConfigTemps } =
   vault;
@@ -124,6 +127,10 @@ function assertMainFrameSender(event, action = 'Main frame access') {
   ) {
     throw new Error(`${action} is only available to the application main frame.`);
   }
+}
+
+function createMainFrameIpc(action = 'Main frame access') {
+  return wrapMainFrameIpc(ipcMain, assertMainFrameSender, action);
 }
 
 function registerIpc() {
@@ -181,7 +188,7 @@ function registerIpc() {
 
 const primary = registerFlowFiles({
   app,
-  ipcMain,
+  ipcMain: createMainFrameIpc('Flow file access'),
   getWindow: () => state.win,
   createWindow,
   getVaultRoot: () => state.vaultRoot,
@@ -189,7 +196,12 @@ const primary = registerFlowFiles({
 });
 
 if (primary) {
-  registerUriHandler({ app, ipcMain, getWindow: () => state.win, createWindow });
+  registerUriHandler({
+    app,
+    ipcMain: createMainFrameIpc('URI handling'),
+    getWindow: () => state.win,
+    createWindow,
+  });
   app
     .whenReady()
     .then(() => {
@@ -216,10 +228,24 @@ if (primary) {
       });
       registerTabroom({ ipcMain, session, BrowserWindow, dialog, getWindow: () => state.win });
       state.closeWebsiteView = registerBrowser({ ipcMain, shell, getWindow: () => state.win });
-      registerDocuments({ ipcMain, dialog, getWindow: () => state.win });
+      registerDocuments({
+        ipcMain: createMainFrameIpc('Document access'),
+        dialog,
+        getWindow: () => state.win,
+      });
       registerGoogleDocs({ app, ipcMain, safeStorage, dialog, shell, getWindow: () => state.win });
-      registerFonts({ app, ipcMain, dialog, getWindow: () => state.win });
-      registerTimerSound({ app, ipcMain, dialog, getWindow: () => state.win });
+      registerFonts({
+        app,
+        ipcMain: createMainFrameIpc('Font settings'),
+        dialog,
+        getWindow: () => state.win,
+      });
+      registerTimerSound({
+        app,
+        ipcMain: createMainFrameIpc('Timer sound settings'),
+        dialog,
+        getWindow: () => state.win,
+      });
       registerFloatingTimer({
         ipcMain,
         BrowserWindow,
@@ -250,7 +276,7 @@ if (primary) {
       }
       const embeddings = registerEmbeddings({
         app,
-        ipcMain,
+        ipcMain: createMainFrameIpc('Semantic search'),
         safeStorage,
         getVaultRoot: () => state.vaultRoot,
         readConfig,
@@ -259,7 +285,7 @@ if (primary) {
       });
       const nli = registerNli({
         app,
-        ipcMain,
+        ipcMain: createMainFrameIpc('Political DEBATE analysis'),
         dialog,
         getWindow: () => state.win,
         readConfig,
@@ -267,7 +293,12 @@ if (primary) {
         readToken: embeddings.readToken,
         assertMainFrameSender,
       });
-      const summary = registerSummarization({ app, ipcMain, readConfig, assertMainFrameSender });
+      const summary = registerSummarization({
+        app,
+        ipcMain: createMainFrameIpc('Summarization'),
+        readConfig,
+        assertMainFrameSender,
+      });
       state.localModels = { embeddings, nli, summary };
       createWindow();
       // Quietly check for and download an update shortly after startup. Never

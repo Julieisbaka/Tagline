@@ -1,5 +1,6 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { createMainFrameIpc } = require('./main/ipcGuard.cjs');
 
 const formats = {
   '.flac': { mime: 'audio/flac', valid: (data) => data.subarray(0, 4).toString() === 'fLaC' },
@@ -18,7 +19,8 @@ const formats = {
 };
 const MAX_SOUND_BYTES = 10 * 1024 * 1024;
 
-function registerTimerSound({ app, ipcMain, dialog, getWindow }) {
+function registerTimerSound({ app, ipcMain, dialog, getWindow, assertMainFrameSender }) {
+  const ipc = createMainFrameIpc(ipcMain, assertMainFrameSender, 'Timer sound settings');
   const file = path.join(app.getPath('userData'), 'timer-sound.json');
   const read = async () => {
     try {
@@ -40,8 +42,8 @@ function registerTimerSound({ app, ipcMain, dialog, getWindow }) {
     }
   };
 
-  ipcMain.handle('timerSound:read', read);
-  ipcMain.handle('timerSound:import', async () => {
+  ipc.handle('timerSound:read', read);
+  ipc.handle('timerSound:import', async () => {
     const result = await dialog.showOpenDialog(getWindow(), {
       title: 'Choose timer sound',
       properties: ['openFile'],
@@ -69,7 +71,7 @@ function registerTimerSound({ app, ipcMain, dialog, getWindow }) {
     await fs.writeFile(file, JSON.stringify(saved));
     return { name: saved.name };
   });
-  ipcMain.handle('timerSound:clear', async () => {
+  ipc.handle('timerSound:clear', async () => {
     try {
       await fs.unlink(file);
     } catch (error) {
