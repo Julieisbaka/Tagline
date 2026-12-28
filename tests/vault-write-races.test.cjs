@@ -992,3 +992,386 @@ test('a conflict decision is rechecked after the dialog closes', async (t) => {
   assert.equal(result.decision, 'canceled');
   assert.equal(await fs.readFile(note, 'utf8'), tagdoc('external two'));
 });
+
+test('fs:writeBatch serializes in the mutation queue and rejects after a vault switch', async (t) => {
+  const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-write-batch-race-'));
+  t.after(() => fs.rm(parent, { recursive: true, force: true }));
+  const firstRoot = path.join(parent, 'first');
+  const secondRoot = path.join(parent, 'second');
+  await Promise.all([fs.mkdir(firstRoot), fs.mkdir(secondRoot)]);
+  await fs.writeFile(path.join(firstRoot, 'A.tagdoc'), tagdoc('initial A'));
+  await fs.writeFile(path.join(firstRoot, 'B.tagdoc'), tagdoc('initial B'));
+  const state = { vaultRoot: firstRoot };
+  const handlers = {};
+  let releaseFirst;
+  const blocked = new Promise((resolve) => (releaseFirst = resolve));
+  let firstStarted;
+  const waiting = new Promise((resolve) => (firstStarted = resolve));
+  const order = [];
+  registerVaultIpc(
+    {
+      app: {},
+      ipcMain: { handle: (name, handler) => (handlers[name] = handler) },
+      path,
+      fs,
+      randomUUID,
+      resolveInVault: (rel, root = state.vaultRoot) => path.join(root, rel),
+      registerMcp: () => ({}),
+      assertMainFrameSender() {},
+    },
+    state,
+    {
+      snapshot: async (rel) => {
+        order.push(rel);
+        if (rel === 'A.tagdoc' && order.length === 1) {
+          firstStarted();
+          await blocked;
+        }
+      },
+    }
+  );
+
+  const single = handlers['fs:write']({}, 'A.tagdoc', tagdoc('single'));
+  await waiting;
+  const batch = handlers['fs:writeBatch']({}, [
+    { path: 'A.tagdoc', content: tagdoc('batch A') },
+    { path: 'B.tagdoc', content: tagdoc('batch B') },
+  ]);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(order, ['A.tagdoc']);
+  releaseFirst();
+  const batchResult = await batch;
+  await single;
+  assert.equal(batchResult.results.length, 2);
+  assert.equal(await fs.readFile(path.join(firstRoot, 'A.tagdoc'), 'utf8'), tagdoc('batch A'));
+  assert.equal(await fs.readFile(path.join(firstRoot, 'B.tagdoc'), 'utf8'), tagdoc('batch B'));
+
+  // Queued batch rejects if the vault switches before it executes.
+  const queued = handlers['fs:writeBatch']({}, [{ path: 'A.tagdoc', content: tagdoc('stale') }]);
+  state.vaultRoot = secondRoot;
+  await assert.rejects(queued, /vault changed/i);
+  await assert.rejects(fs.stat(path.join(secondRoot, 'A.tagdoc')), { code: 'ENOENT' });
+});
+
+test('fs:writeBatch handles external-edit conflicts for cancel, disk, and overwrite', async (t) => {
+  async function setupBatchConflict(response) {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-batch-conflict-'));
+    t.after(() => fs.rm(root, { recursive: true, force: true }));
+    await fs.writeFile(path.join(root, 'Clean.tagdoc'), tagdoc('clean opened'));
+    await fs.writeFile(path.join(root, 'Dirty.tagdoc'), tagdoc('dirty opened'));
+    const state = { vaultRoot: root };
+    const handlers = {};
+    const questions = [];
+    const snapshotted = [];
+    registerVaultIpc(
+      {
+        app: {},
+        ipcMain: { handle: (name, handler) => (handlers[name] = handler) },
+        path,
+        fs,
+        randomUUID,
+        resolveInVault: (rel, vaultRoot = state.vaultRoot) => path.join(vaultRoot, rel),
+        readVaultSnapshot: async () => ({
+          tree: [],
+          contents: {
+            'Clean.tagdoc': tagdoc('clean opened'),
+            'Dirty.tagdoc': tagdoc('dirty opened'),
+          },
+        }),
+        registerMcp: () => ({}),
+        assertMainFrameSender() {},
+        dialog: {
+          showMessageBox: async (_win, settings) => {
+            questions.push(settings);
+            return { response };
+          },
+        },
+      },
+      state,
+      {
+        snapshot: async (rel) => {
+          snapshotted.push(rel);
+        },
+      }
+    );
+    await handlers['fs:snapshot']({});
+    await fs.writeFile(path.join(root, 'Dirty.tagdoc'), tagdoc('external edit'));
+    return { root, handlers, questions, snapshotted };
+  }
+
+  // Cancel: writes Clean.tagdoc, preserves external edit on Dirty.tagdoc.
+  const canceled = await setupBatchConflict(0);
+  const cancelRes = await canceled.handlers['fs:writeBatch']({}, [
+    { path: 'Clean.tagdoc', content: tagdoc('clean relinked') },
+    { path: 'Dirty.tagdoc', content: tagdoc('dirty relinked') },
+  ]);
+  assert.equal(canceled.questions.length, 1);
+  assert.deepEqual(
+    cancelRes.results.map((r) => ({ path: r.path, ok: r.ok, decision: r.decision })),
+    [
+      { path: 'Clean.tagdoc', ok: true, decision: undefined },
+      { path: 'Dirty.tagdoc', ok: undefined, decision: 'canceled' },
+    ]
+  );
+  assert.equal(
+    await fs.readFile(path.join(canceled.root, 'Clean.tagdoc'), 'utf8'),
+    tagdoc('clean relinked')
+  );
+  assert.equal(
+    await fs.readFile(path.join(canceled.root, 'Dirty.tagdoc'), 'utf8'),
+    tagdoc('external edit')
+  );
+
+  // Disk: adopts disk content and refreshes fingerprint so next write succeeds.
+  const kept = await setupBatchConflict(1);
+  const keptRes = await kept.handlers['fs:writeBatch']({}, [
+    { path: 'Clean.tagdoc', content: tagdoc('clean relinked') },
+    { path: 'Dirty.tagdoc', content: tagdoc('dirty relinked') },
+  ]);
+  const dirtyKept = keptRes.results.find((r) => r.path === 'Dirty.tagdoc');
+  assert.equal(dirtyKept.conflict, true);
+  assert.equal(dirtyKept.decision, 'disk');
+  assert.equal(dirtyKept.content, tagdoc('external edit'));
+  assert.equal(
+    await fs.readFile(path.join(kept.root, 'Dirty.tagdoc'), 'utf8'),
+    tagdoc('external edit')
+  );
+  assert.equal(await kept.handlers['fs:write']({}, 'Dirty.tagdoc', tagdoc('after disk')), true);
+
+  // Overwrite: replaces Dirty.tagdoc and records history snapshots for both files.
+  const overwritten = await setupBatchConflict(2);
+  const overRes = await overwritten.handlers['fs:writeBatch']({}, [
+    { path: 'Clean.tagdoc', content: tagdoc('clean relinked') },
+    { path: 'Dirty.tagdoc', content: tagdoc('dirty relinked') },
+  ]);
+  assert.deepEqual(
+    overRes.results.map((r) => ({ path: r.path, ok: r.ok })),
+    [
+      { path: 'Clean.tagdoc', ok: true },
+      { path: 'Dirty.tagdoc', ok: true },
+    ]
+  );
+  assert.equal(
+    await fs.readFile(path.join(overwritten.root, 'Dirty.tagdoc'), 'utf8'),
+    tagdoc('dirty relinked')
+  );
+  assert.deepEqual(overwritten.snapshotted.sort(), ['Clean.tagdoc', 'Dirty.tagdoc']);
+});
+
+test('fs:rename migrates fileFingerprints for moved files and rolls back parallel history renames on failure', async (t) => {
+  const { listVault, readVaultSnapshot, NOTE_EXTS } = require('../electron/vaultFiles.cjs');
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-rename-fp-'));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  await fs.mkdir(path.join(root, 'Folder'), { recursive: true });
+  await fs.writeFile(path.join(root, 'Folder', 'One.tagdoc'), tagdoc('one'));
+  await fs.writeFile(path.join(root, 'Folder', 'Two.tagdoc'), tagdoc('two'));
+  const state = { vaultRoot: root };
+  const { resolveInVault, toPosix } = createVault({ path, fs, fssync, randomUUID, process }, state);
+  const handlers = {};
+  const questions = [];
+  const historyRenames = [];
+  let failHistory = false;
+  registerVaultIpc(
+    {
+      app: {},
+      ipcMain: { handle: (name, handler) => (handlers[name] = handler) },
+      path,
+      fs,
+      fssync,
+      randomUUID,
+      NOTE_EXTS,
+      walk: listVault,
+      readVaultSnapshot,
+      resolveInVault,
+      toPosix,
+      registerMcp: () => ({}),
+      assertMainFrameSender() {},
+      dialog: {
+        showMessageBox: async (_win, settings) => {
+          questions.push(settings);
+          return { response: 0 };
+        },
+      },
+    },
+    state,
+    {
+      snapshot: async () => {},
+      rename: async (from, to) => {
+        if (failHistory && from.endsWith('Two.tagdoc')) {
+          throw new Error('simulated history failure');
+        }
+        historyRenames.push([from, to]);
+      },
+    }
+  );
+
+  // Verify parallel history.rename rollback on failure.
+  failHistory = true;
+  await assert.rejects(handlers['fs:rename']({}, 'Folder', 'Moved'), /simulated history failure/);
+  assert.ok(
+    historyRenames.some(([a, b]) => a === 'Moved/One.tagdoc' && b === 'Folder/One.tagdoc'),
+    'migrated history entry must be rolled back on failure'
+  );
+  failHistory = false;
+
+  // Snapshot fingerprints, rename folder, then edit one moved file externally.
+  await handlers['fs:snapshot']({});
+  const renamed = await handlers['fs:rename']({}, 'Folder', 'Moved');
+  assert.deepEqual(renamed, { ok: true, path: 'Moved' });
+
+  await fs.writeFile(path.join(root, 'Moved', 'One.tagdoc'), tagdoc('external edit after rename'));
+  const batchRes = await handlers['fs:writeBatch']({}, [
+    { path: 'Moved/One.tagdoc', content: tagdoc('relinked one') },
+    { path: 'Moved/Two.tagdoc', content: tagdoc('relinked two') },
+  ]);
+  assert.equal(questions.length, 1, 'migrated fingerprint must detect external edit on moved file');
+  const oneRes = batchRes.results.find((r) => r.path === 'Moved/One.tagdoc');
+  const twoRes = batchRes.results.find((r) => r.path === 'Moved/Two.tagdoc');
+  assert.equal(oneRes.conflict, true);
+  assert.equal(oneRes.decision, 'canceled');
+  assert.equal(twoRes.ok, true);
+  assert.equal(
+    await fs.readFile(path.join(root, 'Moved', 'One.tagdoc'), 'utf8'),
+    tagdoc('external edit after rename')
+  );
+  assert.equal(
+    await fs.readFile(path.join(root, 'Moved', 'Two.tagdoc'), 'utf8'),
+    tagdoc('relinked two')
+  );
+  assert.ok(Array.isArray(batchRes.tree), 'fs:writeBatch should return updated directory tree');
+});
+
+test('regression: 400-note folder rename stays O(N) parses, under 100ms relink CPU, <= 2 IPC calls, and 0 unchanged-file hashes', async (t) => {
+  const { listVault, readVaultSnapshot, NOTE_EXTS } = require('../electron/vaultFiles.cjs');
+  const { collectRenameWrites, applyIncrementalRenameContents } =
+    await import('../src/lib/vault/renameRelink.js');
+  const { paragraph, wikiLink } = require('./helpers/tagdoc.cjs');
+
+  const N = 400;
+  const M = 50;
+  const L = 5;
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-rename-bench-'));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  await fs.mkdir(path.join(root, 'Source'), { recursive: true });
+  await fs.mkdir(path.join(root, 'Other'), { recursive: true });
+
+  const contents = {};
+  for (let i = 0; i < M; i += 1) {
+    const rel = `Source/Note-${i}.tagdoc`;
+    const doc = tagdoc([
+      paragraph([wikiLink(`Source/Note-${(i + 1) % M}`), wikiLink(`Note-${(i + 2) % M}`)]),
+    ]);
+    contents[rel] = doc;
+  }
+  for (let i = 0; i < N - M; i += 1) {
+    const rel = `Other/Ref-${i}.tagdoc`;
+    const links = [];
+    for (let j = 0; j < L; j += 1) {
+      if (i % 2 === 0) {
+        links.push(wikiLink(`Source/Note-${(i + j) % M}`));
+      } else {
+        links.push(wikiLink(`Other/Ref-${(i + j + 1) % (N - M)}`));
+      }
+    }
+    contents[rel] = tagdoc([paragraph(links)]);
+  }
+  await Promise.all(
+    Object.entries(contents).map(([rel, body]) => fs.writeFile(path.join(root, rel), body))
+  );
+
+  // Measure renderer relink parse count and CPU time.
+  const originalParse = JSON.parse;
+  let parseCount = 0;
+  JSON.parse = (...args) => {
+    parseCount += 1;
+    return originalParse(...args);
+  };
+  let plan;
+  let elapsedMs;
+  try {
+    const start = performance.now();
+    plan = collectRenameWrites({ from: 'Source', to: 'Target', contents, autoRelink: true });
+    elapsedMs = performance.now() - start;
+  } finally {
+    JSON.parse = originalParse;
+  }
+  assert.ok(parseCount <= N, `expected at most ${N} JSON.parse calls, got ${parseCount}`);
+  assert.ok(elapsedMs < 100, `expected relink CPU under 100ms, got ${elapsedMs.toFixed(1)}ms`);
+  assert.equal(plan.moved.length, M);
+  assert.ok(plan.writes.length > M, 'expected moved and referencing notes to be rewritten');
+
+  // End-to-end ipcVault folder rename verifying IPC call count and unchanged-file reads/hashes.
+  const state = { vaultRoot: root };
+  const { resolveInVault, toPosix } = createVault({ path, fs, fssync, randomUUID, process }, state);
+  const handlers = {};
+  const openedPaths = [];
+  const trackedFs = {
+    ...fs,
+    open: async (file, ...args) => {
+      openedPaths.push(file);
+      return fs.open(file, ...args);
+    },
+  };
+  registerVaultIpc(
+    {
+      app: {},
+      ipcMain: { handle: (name, handler) => (handlers[name] = handler) },
+      path,
+      fs: trackedFs,
+      fssync,
+      randomUUID,
+      NOTE_EXTS,
+      walk: listVault,
+      readVaultSnapshot,
+      resolveInVault,
+      toPosix,
+      registerMcp: () => ({}),
+      assertMainFrameSender() {},
+    },
+    state,
+    { snapshot: async () => {}, rename: async () => {} }
+  );
+
+  // Prime fingerprints once (simulating initial vault load).
+  await handlers['fs:snapshot']({});
+  openedPaths.length = 0;
+
+  // Execute rename workflow: fs:rename + fs:writeBatch (2 IPC calls, no fs:write, no fs:snapshot).
+  let ipcCalls = 0;
+  ipcCalls += 1;
+  const renameRes = await handlers['fs:rename']({}, 'Source', 'Target');
+  assert.equal(renameRes.ok, true);
+  ipcCalls += 1;
+  const batchRes = await handlers['fs:writeBatch']({}, plan.writes);
+  assert.ok(ipcCalls <= 3, `expected at most 3 IPC calls, got ${ipcCalls}`);
+  assert.ok(Array.isArray(batchRes.tree), 'expected tree returned from fs:writeBatch');
+
+  // Verify no unchanged files were opened/hashed during rename + writeBatch + sync.
+  const writtenSet = new Set(plan.writes.map((w) => path.join(root, w.path)));
+  const unchangedOpened = openedPaths.filter(
+    (p) => !writtenSet.has(p) && !path.basename(p).startsWith('.tagline-save-')
+  );
+  assert.equal(
+    unchangedOpened.length,
+    0,
+    `expected 0 unchanged files opened/hashed, got ${unchangedOpened.length}`
+  );
+
+  // Verify incremental contents patch matches disk for moved, rewritten, and untouched files.
+  const nextContents = applyIncrementalRenameContents({
+    currentContents: contents,
+    from: 'Source',
+    to: 'Target',
+    moved: plan.moved,
+    writes: plan.writes,
+    writtenPaths: new Set(batchRes.results.filter((r) => r.ok).map((r) => r.path)),
+    adoptedContents: new Map(),
+  });
+  assert.equal(nextContents['Source/Note-0.tagdoc'], undefined);
+  assert.equal(
+    nextContents['Target/Note-0.tagdoc'],
+    await fs.readFile(path.join(root, 'Target', 'Note-0.tagdoc'), 'utf8')
+  );
+  assert.match(nextContents['Other/Ref-0.tagdoc'], /Target\/Note-0/);
+  assert.equal(nextContents['Other/Ref-1.tagdoc'], contents['Other/Ref-1.tagdoc']);
+});

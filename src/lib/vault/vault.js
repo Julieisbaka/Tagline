@@ -214,6 +214,56 @@ export function normalizeMetadataTags(value) {
 }
 
 /**
+ * Pre-index candidate vault document paths for O(1) link resolution matching resolveLink precedence.
+ * @param {string[]} paths Candidate document paths.
+ * @returns {(target: string) => string|null} Resolver function mapping target to matched path or null.
+ */
+export function createLinkResolver(paths) {
+  const exactMap = new Map();
+  const strippedMap = new Map();
+  const suffixMap = new Map();
+  for (const p of paths) {
+    if (!isDocument(p)) {
+      continue;
+    }
+    const lowerFull = p.toLowerCase();
+    if (!exactMap.has(lowerFull)) {
+      exactMap.set(lowerFull, p);
+    }
+    const lower = lowerFull.replace(/\.(flow|canvas|tagdoc)$/i, '');
+    if (!strippedMap.has(lower)) {
+      strippedMap.set(lower, p);
+    }
+    let slash = lower.indexOf('/');
+    while (slash !== -1) {
+      const suffix = lower.slice(slash + 1);
+      if (suffix && !suffixMap.has(suffix)) {
+        suffixMap.set(suffix, p);
+      }
+      slash = lower.indexOf('/', slash + 1);
+    }
+    const base = baseName(p).toLowerCase();
+    if (base && !suffixMap.has(base)) {
+      suffixMap.set(base, p);
+    }
+  }
+  return (target) => {
+    const trimmedLower = String(target || '')
+      .trim()
+      .toLowerCase();
+    const exact = exactMap.get(trimmedLower);
+    if (exact) {
+      return exact;
+    }
+    const t = trimmedLower.replace(/\.(flow|canvas|tagdoc)$/i, '');
+    if (!t) {
+      return null;
+    }
+    return strippedMap.get(t) ?? suffixMap.get(t) ?? null;
+  };
+}
+
+/**
  * Map a note name or path to a candidate vault path; exact paths take precedence.
  * @param {string} target Note name or vault-relative path.
  * @param {string[]} paths Candidate document paths.
@@ -389,6 +439,110 @@ export function buildIndex(contents) {
    */
   const toArrays = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, [...v]]));
   return { paths, links, backlinks: toArrays(backlinks), tags, unresolved: toArrays(unresolved) };
+}
+
+/**
+ * Rewrite wiki links resolving to any moved path in a single pass, preserving headings and aliases.
+ * @param {string} content - The content of the document containing wiki links.
+ * @param {Map<string, { newPath: string, keepExtension?: boolean }>} replacements - Map of old paths to new path descriptors.
+ * @param {((target: string) => string|null)|string[]} resolve - Pre-indexed link resolver or list of document paths.
+ * @param {boolean} [forceKeepExtension=false] - Force keeping extensions on all rewritten targets (e.g. for flow cells).
+ * @returns {string} - The content with updated wiki links.
+ */
+export function rewriteLinksBatch(content, replacements, resolve, forceKeepExtension = false) {
+  if (!replacements || replacements.size === 0) {
+    return content;
+  }
+  const resolveTarget = typeof resolve === 'function' ? resolve : createLinkResolver(resolve);
+  return content.replace(WIKILINK_RE, (full, bang, target, heading = '', alias = '') => {
+    const resolved = resolveTarget(target);
+    const replacement = resolved ? replacements.get(resolved) : null;
+    if (!replacement) {
+      return full;
+    }
+    const keepExtension = forceKeepExtension || Boolean(replacement.keepExtension);
+    const newName = keepExtension
+      ? replacement.newPath
+      : replacement.newPath.replace(/\.(flow|canvas|tagdoc)$/i, '');
+    return `${bang}[[${newName}${heading}${alias}]]`;
+  });
+}
+
+/**
+ * Rewrite structured wikiLink nodes in a Tagline document in a single parse/serialize pass.
+ * @param {string} content - Serialized .tagdoc JSON.
+ * @param {Map<string, { newPath: string, keepExtension?: boolean }>} replacements - Map of old paths to new path descriptors.
+ * @param {((target: string) => string|null)|string[]} resolve - Pre-indexed link resolver or list of document paths.
+ * @returns {string} - Updated serialized .tagdoc JSON, or original content if unchanged/invalid.
+ */
+export function rewriteTagDocumentLinksBatch(content, replacements, resolve) {
+  if (!replacements || replacements.size === 0) {
+    return content;
+  }
+  let document;
+  try {
+    document = JSON.parse(content);
+  } catch {
+    return content;
+  }
+  if (
+    document?.type !== 'tagline-document' ||
+    document.version !== 1 ||
+    document.content?.type !== 'doc'
+  ) {
+    return content;
+  }
+  const resolveTarget = typeof resolve === 'function' ? resolve : createLinkResolver(resolve);
+  let changed = false;
+  const rewrite = (node) => {
+    if (node?.type === 'wikiLink' && typeof node.attrs?.target === 'string') {
+      const resolved = resolveTarget(node.attrs.target);
+      const replacement = resolved ? replacements.get(resolved) : null;
+      if (replacement) {
+        node.attrs.target = replacement.keepExtension
+          ? replacement.newPath
+          : replacement.newPath.replace(/\.(flow|canvas|tagdoc)$/i, '');
+        changed = true;
+      }
+    }
+    if (Array.isArray(node?.content)) {
+      node.content.forEach(rewrite);
+    }
+  };
+  rewrite(document.content);
+  return changed ? `${JSON.stringify(document, null, 2)}\n` : content;
+}
+
+/**
+ * Rewrite wiki links in valid flow cells in a single parse/serialize pass without modifying unrelated JSON fields.
+ * @param {string} content - Serialized .flow JSON.
+ * @param {Map<string, { newPath: string, keepExtension?: boolean }>} replacements - Map of old paths to new path descriptors.
+ * @param {((target: string) => string|null)|string[]} resolve - Pre-indexed link resolver or list of document paths.
+ * @returns {string} - Updated serialized .flow JSON, or original content if unchanged/invalid.
+ */
+export function rewriteFlowLinksBatch(content, replacements, resolve) {
+  if (!replacements || replacements.size === 0) {
+    return content;
+  }
+  let flow;
+  try {
+    flow = parseFlow(content);
+  } catch {
+    return content;
+  }
+  const resolveTarget = typeof resolve === 'function' ? resolve : createLinkResolver(resolve);
+  let changed = false;
+  const sheets = flow.sheets.map((sheet) => ({
+    ...sheet,
+    rows: sheet.rows.map((row) =>
+      row.map((cell) => {
+        const next = rewriteLinksBatch(cell, replacements, resolveTarget, true);
+        changed ||= next !== cell;
+        return next;
+      })
+    ),
+  }));
+  return changed ? JSON.stringify({ ...flow, sheets }, null, 2) : content;
 }
 
 /**
