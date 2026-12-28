@@ -42,9 +42,22 @@ jobs:
           path: dist
           key: renderer-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('package.json', 'package-lock.json', 'index.html', 'vite.config.mjs', 'src/**', 'electron/**', 'public/**') }}
 
+      - name: Cache extension bundles
+        id: extensions
+        uses: actions/cache@v4
+        with:
+          path: |
+            extensions/migrator/bundle.js
+            extensions/importer/bundle.js
+          key: extensions-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('package.json', 'package-lock.json', 'scripts/build-extensions.cjs', 'extensions/migrator/**', 'extensions/importer/**') }}
+
       - name: Build renderer
         if: steps.renderer.outputs.cache-hit != 'true'
         run: npm run build
+
+      - name: Build extensions
+        if: steps.extensions.outputs.cache-hit != 'true' && steps.renderer.outputs.cache-hit == 'true'
+        run: node scripts/build-extensions.cjs
 
 
   lint-and-test:
@@ -102,11 +115,27 @@ jobs:
         with:
           path: dist
           key: renderer-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('package.json', 'package-lock.json', 'index.html', 'vite.config.mjs', 'src/**', 'electron/**', 'public/**') }}
+      - name: Restore extension bundles
+        id: extensions
+        uses: actions/cache@v4
+        with:
+          path: |
+            extensions/migrator/bundle.js
+            extensions/importer/bundle.js
+          key: extensions-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('package.json', 'package-lock.json', 'scripts/build-extensions.cjs', 'extensions/migrator/**', 'extensions/importer/**') }}
       - name: Build renderer on cache miss
         if: steps.renderer.outputs.cache-hit != 'true'
         run: npm run build
       - name: Build extensions
+        if: steps.extensions.outputs.cache-hit != 'true' && steps.renderer.outputs.cache-hit == 'true'
         run: node scripts/build-extensions.cjs
+      - name: Cache Electron downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/electron
+          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            electron-${{ runner.os }}-${{ runner.arch }}-
       - name: Install Electron binary
         run: npx --no install-electron
       - name: Configure Electron sandbox
