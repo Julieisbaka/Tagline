@@ -18,6 +18,8 @@ function createGoogleDocs({ app, safeStorage, dialog, shell, getWindow, fetchImp
   const configFile = path.join(app.getPath('userData'), 'google-docs.json');
   let sending = false;
   let configuring = false;
+  let connecting = false;
+  let connectCanceled = false;
   let configRecovery = null;
   // Move an unreadable config aside instead of letting every IPC action throw.
   // Mirrors the quarantine pattern used by the main config in main/vault.cjs.
@@ -279,12 +281,20 @@ function createGoogleDocs({ app, safeStorage, dialog, shell, getWindow, fetchImp
     if (configuring || sending) {
       throw new Error('A Google Docs connection change or upload is already in progress.');
     }
-    if (!(await safeStorage.isAsyncEncryptionAvailable())) {
-      throw new Error('OS credential encryption is unavailable.');
-    }
     configuring = true;
+    connecting = true;
+    connectCanceled = false;
     try {
+      if (!(await safeStorage.isAsyncEncryptionAvailable())) {
+        throw new Error('OS credential encryption is unavailable.');
+      }
+      if (connectCanceled) {
+        throw new Error('Google sign-in canceled.');
+      }
       const config = await readConfig();
+      if (connectCanceled) {
+        throw new Error('Google sign-in canceled.');
+      }
       const identity = await oauth.authorize();
       const current = config.connections.find(
         (item) => item.type === 'oauth' && item.subject === identity.subject
@@ -315,7 +325,15 @@ function createGoogleDocs({ app, safeStorage, dialog, shell, getWindow, fetchImp
       return { ...(await status()), savedConnectionId: connection.id };
     } finally {
       configuring = false;
+      connecting = false;
+      connectCanceled = false;
     }
+  };
+  const cancelConnect = () => {
+    if (connecting) {
+      connectCanceled = true;
+    }
+    oauth.cancel();
   };
   const disconnect = async (connectionId) => {
     if (configuring || sending) {
@@ -500,7 +518,7 @@ function createGoogleDocs({ app, safeStorage, dialog, shell, getWindow, fetchImp
     status,
     save,
     connect,
-    cancelConnect: oauth.cancel,
+    cancelConnect,
     disconnect,
     reset,
     sendNote,
