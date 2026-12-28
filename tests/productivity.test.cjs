@@ -1,8 +1,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const dns = require('node:dns');
 const {
   parseMetadata,
   publicAddress,
+  publicLookup,
   validateUrl,
   extractCitation,
 } = require('../electron/citationMetadata.cjs');
@@ -102,7 +104,20 @@ test('citation metadata strips nested and entity-decoded markup', () => {
   assert.doesNotMatch(fields.title, /[<>]/);
 });
 
-test('citation URLs reject local networks, credentials and non-web schemes', async () => {
+test('citation URLs reject local networks, credentials and non-web schemes', async (t) => {
+  const blockedIpv6Addresses = [
+    '2002:7f00:1::',
+    '2002:a9fe:a9fe::',
+    '2002::127.0.0.1',
+    '2001::1',
+    '2001:0000:4136:e378:8000:63bf:3fff:fdd2',
+    '2001:0db8::1',
+    '2::1',
+    '2001:2::1',
+    '2001:10::1',
+    '2001:20::1',
+    '3fff::1',
+  ];
   for (const address of [
     '127.0.0.1',
     '10.2.3.4',
@@ -114,11 +129,16 @@ test('citation URLs reject local networks, credentials and non-web schemes', asy
     '::ffff:127.0.0.1',
     'fc00::1',
     '2001:db8::1',
+    'fe80::1%eth0',
+    '2606:4700:4700::1111%eth0',
+    ...blockedIpv6Addresses,
   ]) {
     assert.equal(publicAddress(address), false, address);
   }
   assert.equal(publicAddress('8.8.8.8'), true);
   assert.equal(publicAddress('2606:4700:4700::1111'), true);
+  assert.equal(publicAddress('2606:4700:4700::ABCD'), true);
+  assert.doesNotThrow(() => validateUrl('https://[2606:4700:4700::1111]/'));
   for (const url of [
     'file:///secret',
     'https://localhost/a',
@@ -126,9 +146,28 @@ test('citation URLs reject local networks, credentials and non-web schemes', asy
     'http://[::1]',
     'https://user:password@example.com',
     'https://example.com:8080',
+    ...blockedIpv6Addresses.map((ip) => `http://[${ip}]/`),
   ]) {
-    assert.throws(() => validateUrl(url));
+    assert.throws(() => validateUrl(url), url);
   }
+  const lookup = (resolvedAddress) =>
+    new Promise((resolve, reject) => {
+      const mock = t.mock.method(dns, 'lookup', (_host, _options, callback) => {
+        callback(null, [{ address: resolvedAddress, family: 6 }]);
+      });
+      publicLookup('example.com', { all: true }, (error, addresses) => {
+        mock.mock.restore();
+        if (error) {
+          return reject(error);
+        }
+        resolve(addresses);
+      });
+    });
+  for (const ip of blockedIpv6Addresses) {
+    await assert.rejects(lookup(ip), /private network/, ip);
+  }
+  const allowedAddresses = await lookup('2606:4700:4700::1111');
+  assert.equal(allowedAddresses[0].address, '2606:4700:4700::1111');
   await assert.rejects(extractCitation('http://127.0.0.1'), /private network/);
   for (const value of ['', 'not a url', 'https://', 'https://[bad]']) {
     await assert.rejects(extractCitation(value), /Enter a valid article URL/);
