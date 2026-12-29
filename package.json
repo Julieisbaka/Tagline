@@ -147,7 +147,7 @@
     "@codemirror/language": "^6.13.1",
     "@codemirror/search": "^6.7.3",
     "@codemirror/state": "^6.7.6",
-    "@codemirror/view": "^6.44.4",
+    "@codemirror/view": "^6.44.5",
     "@huggingface/transformers": "^4.3.2",
     "@lezer/highlight": "^1.2.5",
     "@tiptap/core": "3.35.3",
