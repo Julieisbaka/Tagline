@@ -1,5 +1,6 @@
 import { createTagDocument, parseTagDocument, serializeTagDocument } from './tagDocument.js';
 import { citationLabel } from './debateNodes.js';
+import { isGoogleDocsOptionalColor } from './visualExtensions.js';
 
 const MARKS = [
   ['bold', 'bold'],
@@ -46,16 +47,13 @@ function backgroundIsVisible(background, warnings) {
     return false;
   }
   const { red = 0, green = 0, blue = 0 } = background.color.rgbColor;
-  const visible = red < 1 || green < 1 || blue < 1;
-  if (visible && (red !== 1 || green !== 1 || blue !== 0)) {
-    warn(warnings, 'Highlight colors were normalized to yellow.');
-  }
-  return visible;
+  return red < 1 || green < 1 || blue < 1;
 }
 
 function readMarks(style, warnings) {
   const marks = MARKS.filter(([key]) => style[key]).map(([, type]) => ({ type }));
-  if (backgroundIsVisible(style.backgroundColor, warnings)) {
+  const highlighted = backgroundIsVisible(style.backgroundColor, warnings);
+  if (highlighted) {
     marks.push({ type: 'highlight' });
   }
   if (style.link?.url) {
@@ -63,8 +61,24 @@ function readMarks(style, warnings) {
   } else if (style.link) {
     warn(warnings, 'Internal Google Docs links were omitted.');
   }
-  if (style.foregroundColor || style.fontSize || style.weightedFontFamily || style.baselineOffset) {
-    warn(warnings, 'Font colors, sizes, fonts, and baseline offsets are not preserved.');
+  const colors = { foregroundColor: null, backgroundColor: null };
+  for (const [key, value] of [
+    ['foregroundColor', style.foregroundColor],
+    ['backgroundColor', highlighted ? style.backgroundColor : undefined],
+  ]) {
+    if (value !== undefined) {
+      if (isGoogleDocsOptionalColor(value)) {
+        colors[key] = structuredClone(value);
+      } else {
+        warn(warnings, `An unsupported Google ${key} was omitted.`);
+      }
+    }
+  }
+  if (Object.values(colors).some((value) => value !== null)) {
+    marks.push({ type: 'googleDocsColor', attrs: colors });
+  }
+  if (style.fontSize || style.weightedFontFamily || style.baselineOffset) {
+    warn(warnings, 'Font sizes, fonts, and baseline offsets are not preserved.');
   }
   return marks;
 }
@@ -254,6 +268,7 @@ export function googleDocsToTagDocument(googleDocument) {
 
 function writeTextStyle(marks, warnings) {
   const style = {};
+  const googleColors = marks?.find((mark) => mark.type === 'googleDocsColor')?.attrs;
   for (const mark of marks || []) {
     const google = MARKS.find(([, type]) => type === mark.type);
     if (google) {
@@ -265,9 +280,15 @@ function writeTextStyle(marks, warnings) {
       if (Object.keys(mark.attrs).some((key) => key !== 'href' && mark.attrs[key] != null)) {
         warn(warnings, 'Link attributes other than the URL were omitted.');
       }
-    } else {
+    } else if (mark.type !== 'googleDocsColor') {
       warn(warnings, `TagDoc mark ${mark.type} was omitted.`);
     }
+  }
+  if (googleColors?.foregroundColor != null) {
+    style.foregroundColor = structuredClone(googleColors.foregroundColor);
+  }
+  if (style.backgroundColor && googleColors?.backgroundColor != null) {
+    style.backgroundColor = structuredClone(googleColors.backgroundColor);
   }
   return style;
 }
@@ -447,6 +468,7 @@ export function tagDocumentToGoogleDocsRequests(tagDocument) {
           italic: !!textStyle.italic,
           underline: !!textStyle.underline,
           strikethrough: !!textStyle.strikethrough,
+          ...(textStyle.foregroundColor ? { foregroundColor: textStyle.foregroundColor } : {}),
           ...(textStyle.backgroundColor ? { backgroundColor: textStyle.backgroundColor } : {}),
           ...(textStyle.link ? { link: textStyle.link } : {}),
         };
@@ -454,7 +476,15 @@ export function tagDocumentToGoogleDocsRequests(tagDocument) {
           updateTextStyle: {
             range: { startIndex: index, endIndex: index + content.length },
             textStyle: style,
-            fields: 'bold,italic,underline,strikethrough,backgroundColor,link',
+            fields: [
+              'bold',
+              'italic',
+              'underline',
+              'strikethrough',
+              'backgroundColor',
+              'link',
+              ...(textStyle.foregroundColor ? ['foregroundColor'] : []),
+            ].join(','),
           },
         });
       }

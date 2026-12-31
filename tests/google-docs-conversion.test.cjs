@@ -38,6 +38,13 @@ test('Google documents preserve debate formatting and inherit named styles', asy
     { type: 'underline' },
     { type: 'highlight' },
     { type: 'link', attrs: { href: 'https://example.com' } },
+    {
+      type: 'googleDocsColor',
+      attrs: {
+        foregroundColor: null,
+        backgroundColor: { color: { rgbColor: { red: 1, green: 1 } } },
+      },
+    },
   ]);
   const exported = tagDocumentToGoogleDocs(imported.document);
   assert.deepEqual(googleDocsToTagDocument(exported.document).document, imported.document);
@@ -233,7 +240,7 @@ test('TagDoc-only structures are normalized with warnings and reach a fixed poin
   assert.deepEqual(tagDocumentToGoogleDocs(normalized).document, first.document);
 });
 
-test('default heading levels and non-yellow highlights are normalized explicitly', async () => {
+test('default heading levels and non-yellow highlights are preserved appropriately', async () => {
   const { createTagDocument } = await import('../src/lib/editor/tagDocument.js');
   const { googleDocsToTagDocument, tagDocumentToGoogleDocs } =
     await import('../src/lib/editor/googleDocsConversion.js');
@@ -259,7 +266,143 @@ test('default heading levels and non-yellow highlights are normalized explicitly
       },
     ])
   );
-  assert.ok(imported.warnings.some((warning) => warning.includes('normalized to yellow')));
+  const marks = imported.document.content.content[0].content[0].marks;
+  assert.ok(marks.some((mark) => mark.type === 'highlight'));
+  assert.deepEqual(marks.find((mark) => mark.type === 'googleDocsColor').attrs.backgroundColor, {
+    color: { rgbColor: { red: 1 } },
+  });
+  assert.deepEqual(
+    tagDocumentToGoogleDocs(imported.document).document.body.content[0].paragraph.elements[0]
+      .textRun.textStyle.backgroundColor,
+    { color: { rgbColor: { red: 1 } } }
+  );
+});
+
+test('Google colors survive conversion, editing and request generation without visible rendering', async () => {
+  const { getSchema } = await import('@tiptap/core');
+  const { EditorState } = await import('@tiptap/pm/state');
+  const { history, undo, redo } = await import('@tiptap/pm/history');
+  const { visualExtensions } = await import('../src/lib/editor/visualExtensions.js');
+  const { Card, Citation } = await import('../src/lib/editor/debateNodes.js');
+  const { parseTagDocument, serializeTagDocument } =
+    await import('../src/lib/editor/tagDocument.js');
+  const { exportHtml } = await import('../extensions/importer/html.js');
+  const { googleDocsToTagDocument, tagDocumentToGoogleDocs, tagDocumentToGoogleDocsRequests } =
+    await import('../src/lib/editor/googleDocsConversion.js');
+  const foregroundColor = { color: { rgbColor: { red: 0.25, blue: 0.5 } } };
+  const backgroundColor = { color: { rgbColor: { red: 1, green: 0.5 } } };
+  const imported = googleDocsToTagDocument(
+    google([
+      {
+        paragraph: {
+          elements: [
+            text('quote', { foregroundColor, backgroundColor }),
+            text(' plain', { foregroundColor: { color: { rgbColor: { green: 1 } } } }),
+            text('\n'),
+          ],
+        },
+      },
+    ])
+  );
+  const before = imported.document;
+  const schema = getSchema([...visualExtensions(), Card, Citation]);
+  const state = EditorState.create({
+    schema,
+    doc: schema.nodeFromJSON(before.content),
+    plugins: [history()],
+  });
+  const edited = state.apply(state.tr.insertText('X', 3));
+  let historyState = edited;
+  assert.equal(
+    undo(historyState, (transaction) => {
+      historyState = historyState.apply(transaction);
+    }),
+    true
+  );
+  assert.equal(historyState.doc.textContent, 'quote plain');
+  assert.equal(
+    historyState.doc.firstChild.firstChild.marks.some(
+      (mark) => mark.type.name === 'googleDocsColor'
+    ),
+    true
+  );
+  assert.equal(
+    redo(historyState, (transaction) => {
+      historyState = historyState.apply(transaction);
+    }),
+    true
+  );
+  assert.equal(historyState.doc.textContent, 'quXote plain');
+  assert.deepEqual(
+    historyState.doc.firstChild.firstChild.marks.find(
+      (mark) => mark.type.name === 'googleDocsColor'
+    ).attrs.foregroundColor,
+    foregroundColor
+  );
+  const document = { ...before, content: edited.doc.toJSON() };
+  const converted = tagDocumentToGoogleDocs(document);
+  const run = converted.document.body.content[0].paragraph.elements[0].textRun;
+  assert.equal(run.content, 'quXote');
+  assert.deepEqual(run.textStyle.foregroundColor, foregroundColor);
+  assert.deepEqual(run.textStyle.backgroundColor, backgroundColor);
+  const requests = tagDocumentToGoogleDocsRequests(document).requests;
+  const style = requests.find((request) => request.updateTextStyle)?.updateTextStyle;
+  assert.deepEqual(style.textStyle.foregroundColor, foregroundColor);
+  assert.deepEqual(style.textStyle.backgroundColor, backgroundColor);
+  assert.match(style.fields, /foregroundColor/);
+  assert.deepEqual(
+    googleDocsToTagDocument(converted.document).document,
+    parseTagDocument(serializeTagDocument(document))
+  );
+
+  const mark = edited.doc.firstChild.firstChild.marks.find(
+    (item) => item.type.name === 'googleDocsColor'
+  );
+  const rendered = schema.marks.googleDocsColor.spec.toDOM(mark, true);
+  assert.equal(rendered[0], 'span');
+  assert.equal(rendered[1].style, undefined);
+  const html = exportHtml('test', serializeTagDocument(document));
+  assert.match(html, /quXote/);
+  assert.doesNotMatch(html, /googleDocsColor|foregroundColor|backgroundColor|google-docs-color/);
+
+  const withoutHighlight = edited.apply(edited.tr.removeMark(1, 7, schema.marks.highlight));
+  const cleared = tagDocumentToGoogleDocs({ ...document, content: withoutHighlight.doc.toJSON() });
+  const clearedStyle = cleared.document.body.content[0].paragraph.elements[0].textRun.textStyle;
+  assert.equal(clearedStyle.backgroundColor, undefined);
+  assert.deepEqual(clearedStyle.foregroundColor, foregroundColor);
+});
+
+test('Google color metadata is validated by TagDoc and the public schema', async () => {
+  const Ajv = require('ajv');
+  const schema = require('../schemas/tagdoc.schema.json');
+  const { createTagDocument, serializeTagDocument } =
+    await import('../src/lib/editor/tagDocument.js');
+  const validate = new Ajv({ strict: false }).compile(schema);
+  const document = createTagDocument({
+    type: 'doc',
+    content: [
+      {
+        type: 'paragraph',
+        content: [
+          {
+            type: 'text',
+            text: 'a',
+            marks: [
+              {
+                type: 'googleDocsColor',
+                attrs: { foregroundColor: { color: { rgbColor: { red: 0.5 } } } },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  assert.equal(validate(document), true);
+  assert.doesNotThrow(() => serializeTagDocument(document));
+  document.content.content[0].content[0].marks[0].attrs.foregroundColor.color.rgbColor.red = 3;
+  assert.equal(validate(document), false);
+  assert.throws(() => serializeTagDocument(document), /Invalid Google Docs foregroundColor/);
 });
 
 test('three-way merge combines independent blocks and retains conflicts for review', async () => {

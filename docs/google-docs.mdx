@@ -74,7 +74,11 @@ tabs are rejected rather than silently discarded. It converts paragraphs, headin
 text formatting, highlights, external links, lists, and tables into TagDoc. The reverse
 converter produces a Google Docs-shaped representation, **not an API write request**.
 Conversion reports losses, including images, suggestions, document metadata, and TagDoc-only
-structures. Formatting is normalized, and unsupported features may be omitted.
+structures. Formatting is normalized, and unsupported features may be omitted. Google Docs
+text colors and highlighted background colors are kept as non-visual marks attached to the text.
+They follow ordinary text edits and can be restored by the converter; Tagline displays its usual
+single highlight color instead. Removing the highlight prevents its original background from
+being exported, and clearing formatting removes the color metadata.
 
 For a new, empty Google Doc, a separate request builder generates `batchUpdate` requests for
 paragraphs, headings, inline styles, links, highlights, and flat lists. It rejects tables and

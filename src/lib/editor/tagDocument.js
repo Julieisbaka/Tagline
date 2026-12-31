@@ -1,6 +1,6 @@
 import { getSchema } from '@tiptap/core';
 import { Card, Citation, CITATION_ATTRIBUTES } from './debateNodes.js';
-import { visualExtensions } from './visualExtensions.js';
+import { isGoogleDocsOptionalColor, visualExtensions } from './visualExtensions.js';
 
 const schema = getSchema([...visualExtensions(), Card, Citation]);
 const envelopeKeys = new Set(['type', 'version', 'metadata', 'content']);
@@ -112,6 +112,13 @@ function checkNode(node) {
         throw new Error(`Unknown document mark: ${String(mark.type)}.`);
       }
       checkAttributes(mark.attrs, schema.marks[mark.type].spec, mark.type);
+      if (mark.type === 'googleDocsColor' && mark.attrs) {
+        for (const key of ['foregroundColor', 'backgroundColor']) {
+          if (mark.attrs[key] != null && !isGoogleDocsOptionalColor(mark.attrs[key])) {
+            throw new Error(`Invalid Google Docs ${key}.`);
+          }
+        }
+      }
     }
   }
   if (node.content !== undefined) {
