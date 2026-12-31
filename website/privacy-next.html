@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description"
+    content="Learn how the Tagline website and local-first desktop app handle information and optional integrations.">
+  <meta name="theme-color" content="#ffffff">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Privacy policy — Tagline">
+  <meta property="og:description" content="How the Tagline website and local-first desktop app handle information.">
+  <title>Privacy policy — Tagline</title>
+  <link rel="icon" href="website/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="website/styles/base.css">
+  <link rel="stylesheet" href="website/styles/docs.css">
+  <link rel="stylesheet" href="website/styles/responsive.css">
+</head>
+
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="brand" href="website/index.html">
+      <img class="brand-mark" src="website/favicon.svg" alt="" aria-hidden="true">
+      <span>Tagline</span>
+    </a>
+    <nav class="main-nav" aria-label="Main navigation">
+      <a href="website/index.html#features">Features</a>
+      <a href="website/pricing.html">Pricing</a>
+      <a href="https://tagline.julieisbaka.dev/docs">Docs</a>
+      <a href="website/changelog.html">Changelog</a>
+      <a href="https://github.com/Julieisbaka/Tagline">GitHub</a>
+    </nav>
+    <a class="button button-small button-outline" href="https://github.com/Julieisbaka/Tagline/releases/latest">
+      Get Tagline <span aria-hidden="true">↗</span>
+    </a>
+  </header>
+
+  <main id="main" class="docs-page section-wrap">
+    <div class="docs-hero">
+      <p class="eyebrow"><span class="eyebrow-mark" aria-hidden="true">✳</span> Your information, your call</p>
+      <h1>Privacy policy</h1>
+      <p>Tagline is designed around local files and optional connections. This policy explains what happens when you
+        visit this website or use the Tagline desktop app.</p>
+    </div>
+
+    <div class="docs-shell">
+      <aside class="docs-sidebar">
+        <h2>Legal</h2>
+        <nav aria-label="Legal pages">
+          <a href="website/privacy.html">Privacy policy</a>
+          <a href="website/terms.html">Terms of service</a>
+          <a href="https://tagline.julieisbaka.dev/docs">Documentation</a>
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <section id="scope">
+          <h2>What this policy covers</h2>
+          <p>This policy applies to the Tagline website and documentation published by the Tagline project, and to
+            desktop app releases published by the Tagline project (together, “Tagline”). It does not cover
+            independently built, modified, or redistributed versions of the app or the practices of their publishers.
+            The project does not operate a user account, synchronization, or cloud-storage service.</p>
+        </section>
+
+        <section id="website">
+          <h2>When you visit this website</h2>
+          <p>The website is made up of static pages. It has no sign-in, contact form, advertising, or analytics
+            scripts, and the site itself does not set cookies. The pages link to services such as GitHub; those
+            services operate independently and may collect information under their own privacy policies.</p>
+          <p>The site is published using GitHub Pages. Like other web hosts, GitHub may process technical information
+            such as your IP address, browser details, and request time to deliver and protect the site. The Tagline
+            project does not control GitHub’s infrastructure or its retention practices. See
+            <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub’s
+              privacy statement</a> for details.
+          </p>
+        </section>
+
+        <section id="desktop-app">
+          <h2>When you use the desktop app</h2>
+          <p>Tagline stores your vault files, such as notes and speech materials, in folders on your device. The
+            project does not receive those files through a Tagline-operated cloud service. App settings and downloaded
+            models may be stored in the app’s local profile rather than in your vault. You are responsible for
+            protecting your device and backing up your files.</p>
+          <p>Some features make network requests. For example, tournament and caselist features connect to Tabroom
+            or OpenCaselist; local-model features may download model files; and optional Google Docs features connect
+            to Google or a webhook you choose. Packaged builds also check the public GitHub Releases API and download
+            a compatible update shortly after startup by default; disable this in
+            <strong>Settings &gt; Installation &gt; Automatically check for and download updates on startup</strong>.
+            Updates are never installed automatically; installing a downloaded update requires your choice. The
+            relevant provider may receive information such as your request, account details, or the content you send,
+            and handles it under its own terms and privacy practices.</p>
+        </section>
+
+        <section id="google">
+          <h2>Google Docs and Drive</h2>
+          <p>If you connect a Google account directly, Tagline requests your account identity and email address and
+            access to files you create with or explicitly select for Tagline through Google. It does not request
+            unrestricted access to all files in your Drive. Google handles sign-in and file selection in your browser.
+            When you select a Google Doc for use in Tagline, the app requests its content and revision information
+            from Google so it can convert the document locally. Google may also receive information about your
+            requests and account under its own privacy policy.</p>
+          <p>When you choose to send a document to Google Docs, Tagline asks for confirmation before sending its
+            contents. A direct connection sends it to Google Drive. If you choose an Apps Script webhook instead, the
+            document and the webhook secret are sent to the configured endpoint; the script then uses its Google
+            account to create the document. Review the endpoint, script, account, and any inherited folder sharing
+            permissions before sending. These transfers create new documents rather than changing sharing permissions
+            on existing documents.</p>
+          <p>Tagline stores connected account information in its local app profile. It protects direct connection
+            refresh tokens and webhook secrets with operating-system credential encryption; direct access tokens are
+            used in the app’s main process and are not exposed to the renderer or extensions. The project does not
+            receive these credentials through a Tagline-operated service. The
+            <a href="https://tagline.julieisbaka.dev/docs/google-docs">Google Docs guide</a> describes the connection
+            and transfer options.</p>
+          <p>Disconnecting removes the locally saved connection and credentials, but does not revoke Google’s
+            authorization or delete files in Google Drive. You can manage or revoke access through your
+            <a href="https://myaccount.google.com/connections">Google Account connections</a>. Google’s retention
+            and security practices apply to information held by Google.</p>
+          <p>Tagline’s use and transfer to any other app of information received from Google APIs will adhere to the
+            <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data
+              Policy</a>, including its Limited Use requirements.</p>
+        </section>
+
+        <section id="messages">
+          <h2>Messages you send</h2>
+          <p>If you contact the project through GitHub, GitHub receives and hosts your message and account information.
+            Public issues and discussions are visible to others. Do not post passwords, access tokens, private
+            documents, or other sensitive information there.</p>
+        </section>
+
+        <section id="choices">
+          <h2>Your choices and data controls</h2>
+          <ul>
+            <li>Your local vault files remain under your control; edit, back up, or delete them using your device.</li>
+            <li>Use optional integrations only when you want to, review the destination, and consult the provider’s
+              privacy policy before connecting.</li>
+            <li>Manage or revoke third-party account permissions with the provider. Removing a local app connection
+              may not revoke the provider-side authorization.</li>
+            <li>You can use the website without submitting information to the Tagline project.</li>
+          </ul>
+        </section>
+
+        <section id="retention">
+          <h2>Security, retention, and changes</h2>
+          <p>Information stored on your device is subject to your device’s security and backup settings. Information
+            sent to a third party is subject to that provider’s retention and security practices. The project cannot
+            access or delete local files or data held by third parties on your behalf.</p>
+          <p>We may update this policy as the website or app changes. Please review the policy periodically,
+            especially before using an optional integration.</p>
+        </section>
+
+        <section id="contact">
+          <h2>Contact</h2>
+          <p>For privacy questions, contact the project through the
+            <a href="https://github.com/Julieisbaka/Tagline">Tagline repository on GitHub</a>. That repository is
+            public, so do not include sensitive information in a public issue.
+          </p>
+        </section>
+
+        <p class="docs-source">See also the <a href="website/terms.html">Terms of service</a>.</p>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <a class="brand" href="website/index.html"><img class="brand-mark" src="website/favicon.svg" alt=""
+        aria-hidden="true"><span>Tagline</span></a>
+    <p>A local-first workspace for policy debate.</p>
+    <nav aria-label="Footer navigation">
+      <a href="website/index.html">Home</a>
+      <a href="website/pricing.html">Pricing</a>
+      <a href="https://tagline.julieisbaka.dev/docs">Documentation</a>
+      <a href="website/privacy.html">Privacy</a>
+      <a href="website/terms.html">Terms</a>
+      <a href="https://github.com/Julieisbaka/Tagline">App repository</a>
+    </nav>
+  </footer>
+</body>
+
+</html>

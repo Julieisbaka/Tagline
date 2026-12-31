@@ -49,6 +49,9 @@ contextBridge.exposeInMainWorld('api', {
       ipcRenderer.invoke('googleDocs:save', endpoint, secret, connectionId),
     disconnect: (connectionId) => ipcRenderer.invoke('googleDocs:disconnect', connectionId),
     reset: () => ipcRenderer.invoke('googleDocs:reset'),
+    pickDocument: (connectionId) => ipcRenderer.invoke('googleDocs:pickDocument', connectionId),
+    readDocument: (connectionId, documentId) =>
+      ipcRenderer.invoke('googleDocs:readDocument', connectionId, documentId),
     sendNote: (document) => ipcRenderer.invoke('googleDocs:sendNote', document),
     uploadFile: (connectionId) => ipcRenderer.invoke('googleDocs:uploadFile', connectionId),
     saveScript: () => ipcRenderer.invoke('googleDocs:saveScript'),
@@ -224,7 +227,9 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.invoke('fs:write', p, c, retention, canvasMode),
   writeBatch: (entries, retention, canvasMode) =>
     ipcRenderer.invoke('fs:writeBatch', entries, retention, canvasMode),
-  create: (p, c) => ipcRenderer.invoke('fs:create', p, c),
+  create: (p, c, expectedRoot) => ipcRenderer.invoke('fs:create', p, c, expectedRoot),
+  writeGuarded: (p, expected, content, retention, root) =>
+    ipcRenderer.invoke('fs:writeGuarded', p, expected, content, retention, root),
   mkdir: (p) => ipcRenderer.invoke('fs:mkdir', p),
   rename: (a, b) => ipcRenderer.invoke('fs:rename', a, b),
   remove: (p) => ipcRenderer.invoke('fs:delete', p),

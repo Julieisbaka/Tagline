@@ -89,6 +89,7 @@ for background on the underlying document model.
 | `evidenceCheckupComment` | A block atom with `category` and `text` attributes, defaulting to `"citation"` and `""`. It represents an evidence-review annotation, not quoted source text.                                                |
 | `cardMarker`             | A block atom with a `kind` attribute, defaulting to `start`. An unmatched or ambiguous imported `start` or `end` marker may be retained for review; a marker is not itself a card.                           |
 | `highlight`              | A mark on text that preserves highlighting as structured formatting.                                                                                                                                         |
+| `googleDocsColor`        | A non-visual text mark carrying Google Docs `foregroundColor` and `backgroundColor` values for conversion. Either value may be null or a Google Docs optional RGB color object.                                 |
 
 ## Interoperability guidance {#interoperability}
 
@@ -101,6 +102,11 @@ for background on the underlying document model.
 - Distinguish `evidenceCheckupComment` and `cardMarker` from source text. They may be
   omitted from a lossy presentation, but an editor must preserve them.
 - Preserve `highlight` on displayed text.
+- Preserve `googleDocsColor` with its text when editing, but do not display its colors. The
+  Google Docs converter restores its background color only while the text also has a
+  `highlight` mark. Clearing formatting removes the color metadata with other marks.
+- Older TagDoc consumers that do not recognize `googleDocsColor` may reject documents
+  containing it; loading them without support for the mark can discard the saved colors.
 - A lossless editor must preserve supported nodes, attributes, marks, and metadata.
   HTML renderers must escape text and attribute values and validate link destinations.
 

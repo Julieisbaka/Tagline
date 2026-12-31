@@ -14,7 +14,12 @@ import {
 } from '../../lib/vault/vault.js';
 import { useLinkRotMonitor } from '../../lib/evidence/useLinkRotMonitor.js';
 import { appendSpeechCard } from '../../lib/speech/tagDocumentSpeech.js';
-import { createTagDocument, serializeTagDocument } from '../../lib/editor/tagDocument.js';
+import {
+  createTagDocument,
+  parseTagDocument,
+  serializeTagDocument,
+} from '../../lib/editor/tagDocument.js';
+import { googleDocsLink } from '../../lib/editor/googleDocsLinked.js';
 import { flushPendingEdits } from '../../lib/vault/pendingEdits.js';
 import { STATUS_ITEMS } from '../../lib/settings/workspaceItems.js';
 import { deferred } from '../Deferred.jsx';
@@ -47,6 +52,7 @@ const QuoteVerificationDialog = deferred(
 const HypothesisDialog = deferred(() => import('../dialogs/HypothesisDialog.jsx'), true);
 const SummaryDialog = deferred(() => import('../dialogs/SummaryDialog.jsx'), true);
 const HistoryDialog = deferred(() => import('../dialogs/HistoryDialog.jsx'), true);
+const GoogleDocsLinkDialog = deferred(() => import('../dialogs/GoogleDocsLinkDialog.jsx'), true);
 const VaultManagerDialog = deferred(() => import('../dialogs/VaultManagerDialog.jsx'), true);
 const OpenCaselistDialog = deferred(() => import('../dialogs/OpenCaselistDialog.jsx'), true);
 const TabroomDialog = deferred(() => import('../dialogs/TabroomDialog.jsx'), true);
@@ -135,6 +141,8 @@ function AppLayoutContent({ app }) {
     setVisualEditor,
     favorites,
   } = app;
+  const vaultRoot = useRef(v.vault?.root);
+  vaultRoot.current = v.vault?.root;
   const panelActivation = useRef(0);
   useEffect(() => {
     const latest = Math.max(
@@ -405,6 +413,25 @@ function AppLayoutContent({ app }) {
           onOpenLink={openLink}
           onOpenHistory={() => openHistory(tab.path)}
           onExport={ctx.exportNote}
+          onRefreshGoogleDoc={() =>
+            setModal({ type: 'google-docs-link', path: tab.path, root: v.vault.root })
+          }
+          onOpenGoogleDoc={() => {
+            try {
+              const link = googleDocsLink(parseTagDocument(v.getContent(tab.path)));
+              if (!link) {
+                throw new Error(t('This document is not linked to Google Docs.'));
+              }
+              window.api.googleDocs
+                .openDocument(
+                  `https://docs.google.com/document/d/${link.documentId}/edit`,
+                  link.accountEmail
+                )
+                .catch((error) => notify(error.message));
+            } catch (error) {
+              notify(error.message);
+            }
+          }}
           tabId={tab.id}
           tabLayout={tab}
           onTabLayoutChange={tabs.updateTab}
@@ -470,6 +497,7 @@ function AppLayoutContent({ app }) {
           hideFlowExtension={settings.hideFlowExtension}
           extensions={ext}
           mode={mode}
+          onLinkGoogleDoc={() => setModal({ type: 'google-docs-link', root: v.vault.root })}
         />
       )}
       {showLeft && (
@@ -661,6 +689,19 @@ function AppLayoutContent({ app }) {
         />
       )}
       {modal?.type === 'settings' && settingsDialog}
+      {modal?.type === 'google-docs-link' && (
+        <GoogleDocsLinkDialog
+          key={`${modal.root}:${modal.path || ''}`}
+          path={modal.path}
+          root={modal.root}
+          isCurrentVault={(root) => vaultRoot.current === root}
+          vault={v}
+          onOpen={(path) => open(path)}
+          onSettings={() => setModal({ type: 'settings', section: 'integrations' })}
+          onClose={() => setModal(null)}
+          notify={notify}
+        />
+      )}
       {caselistDialog}
       {tabroomDialog}
       {modal?.type === 'vaults' && (

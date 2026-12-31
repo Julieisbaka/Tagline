@@ -10,6 +10,7 @@ import {
   tagDocumentOutline,
 } from '../lib/editor/tagDocument.js';
 import { visualExtensions } from '../lib/editor/visualExtensions.js';
+import { GOOGLE_DOCS_LINK } from '../lib/editor/googleDocsLinked.js';
 import { renderTagDocumentHtml } from '../lib/editor/renderTagDocument.js';
 import { calibrateReading, readingAssessment } from '../lib/speech/readTime.js';
 import { tagDocumentStats } from '../lib/speech/tagDocumentSpeech.js';
@@ -56,6 +57,8 @@ export default function TagDocumentView({
   onOpenLink,
   onOpenHistory,
   onExport,
+  onRefreshGoogleDoc,
+  onOpenGoogleDoc,
   onRename,
   notify,
   settings,
@@ -513,6 +516,12 @@ export default function TagDocumentView({
           </span>
         )}
         <div className='note-actions'>
+          {parsed.document && Object.hasOwn(parsed.document.metadata, GOOGLE_DOCS_LINK) && (
+            <>
+              <button onClick={onOpenGoogleDoc}>{t('Open Google Doc')}</button>
+              <button onClick={onRefreshGoogleDoc}>{t('Refresh Google Doc')}</button>
+            </>
+          )}
           <button onClick={onOpenHistory}>{t('History')}</button>
           <select
             aria-label={t('Editor mode')}
