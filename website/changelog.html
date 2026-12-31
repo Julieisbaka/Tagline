@@ -74,8 +74,23 @@
         <section id="v0-5-0">
           <p class="article-kicker">In development</p>
           <h2>0.5.0 <span class="feature-status">In development</span></h2>
+          <h3>Added</h3>
+          <ul>
+            <li>
+              Link a Google Doc using Google Picker, open it in your browser, and manually refresh
+              its local TagDoc copy. Conflicting edits can be reviewed before applying changes;
+              local edits are not uploaded to Google.
+            </li>
+            <li>
+              Google Docs conversion preserves supported formatting, including text and highlight
+              colors as non-visual metadata, and reports conversion warnings for unsupported content.
+            </li>
+          </ul>
           <h3>Fixed</h3>
           <ul>
+            <li>
+              Development-only settings are no longer shown in production builds.
+            </li>
             <li>
               Development only translations are no longer included in the Spanish translation files.
             </li>
