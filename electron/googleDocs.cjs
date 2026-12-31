@@ -347,6 +347,53 @@ function createGoogleDocs({ app, safeStorage, dialog, shell, getWindow, fetchImp
       configuring = false;
     }
   };
+  const pickDocument = async (connectionId) => {
+    if (configuring || sending) {
+      throw new Error('A Google Docs operation is already in progress.');
+    }
+    configuring = true;
+    try {
+      const config = await readConfig();
+      const connection = connectionFor(config, connectionId);
+      if (connection.type !== 'oauth') {
+        throw new Error('Select a direct Google account connection to choose a Google Doc.');
+      }
+      const selected = await oauth.authorize(connection.account.email);
+      const document = await oauth.readDocument(selected.accessToken, selected.documentId);
+      return { document, account: connection.account, connectionId };
+    } finally {
+      configuring = false;
+    }
+  };
+  const readDocument = async (connectionId, documentId) => {
+    if (configuring || sending) {
+      throw new Error('A Google Docs operation is already in progress.');
+    }
+    sending = true;
+    try {
+      const saved = await readConfig();
+      const connection = connectionFor(saved, connectionId);
+      if (connection.type !== 'oauth') {
+        throw new Error('Select a direct Google account connection to read a Google Doc.');
+      }
+      const credentials = await decryptTokens(connection);
+      const tokens = await oauth.refresh(credentials.refreshToken);
+      const identity = await oauth.account(tokens.accessToken);
+      if (
+        identity.subject !== connection.subject ||
+        identity.account.email !== connection.account.email
+      ) {
+        throw new Error('Google returned a different account. Reconnect the selected account.');
+      }
+      if (tokens.refreshToken && tokens.refreshToken !== credentials.refreshToken) {
+        connection.encryptedTokens = await encryptTokens(tokens.refreshToken);
+        await writeConfig(saved);
+      }
+      return oauth.readDocument(tokens.accessToken, documentId);
+    } finally {
+      sending = false;
+    }
+  };
   const upload = async (title, mimeType, bytes, connectionId) => {
     title = validateTitle(title);
     if (!bytes.length || bytes.length > MAX_BYTES) {
@@ -503,6 +550,8 @@ function createGoogleDocs({ app, safeStorage, dialog, shell, getWindow, fetchImp
     cancelConnect: oauth.cancel,
     disconnect,
     reset,
+    pickDocument,
+    readDocument,
     sendNote,
     uploadFile,
     saveScript,
@@ -527,6 +576,8 @@ function registerGoogleDocs(options) {
     'cancelConnect',
     'disconnect',
     'reset',
+    'pickDocument',
+    'readDocument',
     'sendNote',
     'uploadFile',
     'saveScript',

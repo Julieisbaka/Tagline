@@ -9,12 +9,15 @@ const SCOPES = [
 ];
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const USERINFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo';
+const DRIVE_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+const DRIVE_ABOUT_URL = 'https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)';
+const DOCS_URL = 'https://docs.googleapis.com/v1/documents';
 const UPLOAD_URL =
   'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id%2Cname%2CmimeType';
 
 function createGoogleOAuth({ shell, fetchImpl = fetch, authorizationTimeout = 180000 }) {
   let cancelPending;
-  const request = async (url, options, upload = false) => {
+  const request = async (url, options, upload = false, limit = 64 * 1024) => {
     let response;
     try {
       response = await fetchImpl(url, {
@@ -32,7 +35,6 @@ function createGoogleOAuth({ shell, fetchImpl = fetch, authorizationTimeout = 18
           : 'Cannot reach Google. Check your connection and try again.'
       );
     }
-    const limit = 64 * 1024;
     if (!response.body) {
       throw new Error('Google returned an empty response.');
     }
@@ -58,7 +60,7 @@ function createGoogleOAuth({ shell, fetchImpl = fetch, authorizationTimeout = 18
       throw new Error(
         upload
           ? 'Cannot read the Google Drive result. Check Drive before retrying.'
-          : 'Cannot read the Google authorization response. Try connecting again.'
+          : 'Cannot read the Google response or it exceeds the allowed size.'
       );
     } finally {
       await reader.cancel();
@@ -71,7 +73,7 @@ function createGoogleOAuth({ shell, fetchImpl = fetch, authorizationTimeout = 18
       throw new Error(
         upload
           ? 'Invalid Google Drive result. Check Drive before retrying.'
-          : 'Google returned an invalid authorization response.'
+          : 'Google returned an invalid response.'
       );
     }
     if (!response.ok) {
@@ -94,7 +96,7 @@ function createGoogleOAuth({ shell, fetchImpl = fetch, authorizationTimeout = 18
     }
     return data;
   };
-  const tokens = async (parameters, requireRefresh, signal) => {
+  const tokens = async (parameters, requireRefresh, signal, picker = false) => {
     const data = await request(TOKEN_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -119,6 +121,9 @@ function createGoogleOAuth({ shell, fetchImpl = fetch, authorizationTimeout = 18
       );
     }
     const granted = typeof data.scope === 'string' ? data.scope.split(' ') : [];
+    if (picker && !granted.includes(DRIVE_FILE_SCOPE)) {
+      throw new Error('Google did not grant access to the selected file.');
+    }
     if (
       requireRefresh &&
       (!granted.includes('openid') ||
@@ -151,7 +156,7 @@ function createGoogleOAuth({ shell, fetchImpl = fetch, authorizationTimeout = 18
     }
     return { subject: data.sub, account: { email: data.email.toLowerCase(), displayName: '' } };
   };
-  const authorize = async () => {
+  const authorize = async (pickerEmail) => {
     if (cancelPending) {
       throw new Error('Google sign-in is already in progress.');
     }
@@ -200,8 +205,15 @@ function createGoogleOAuth({ shell, fetchImpl = fetch, authorizationTimeout = 18
         res.end('Sign-in was not completed. Return to Tagline.');
         rejectCode(new Error('Google sign-in was declined or could not be completed.'));
       } else if (url.searchParams.getAll('code').length === 1 && url.searchParams.get('code')) {
+        const ids = url.searchParams.getAll('picked_file_ids');
+        if (pickerEmail && (ids.length !== 1 || !/^[A-Za-z0-9_-]{1,256}$/.test(ids[0]))) {
+          res.writeHead(400);
+          res.end('A single Google document must be selected.');
+          rejectCode(new Error('Google did not return one selected document.'));
+          return;
+        }
         res.end('You can close this tab and return to Tagline to finish connecting.');
-        resolveCode(url.searchParams.get('code'));
+        resolveCode({ code: url.searchParams.get('code'), documentId: ids[0] });
       } else {
         res.writeHead(400);
         res.end('Missing authorization code.');
@@ -230,24 +242,48 @@ function createGoogleOAuth({ shell, fetchImpl = fetch, authorizationTimeout = 18
         client_id: CLIENT_ID,
         redirect_uri: redirect,
         response_type: 'code',
-        scope: SCOPES.join(' '),
+        scope: pickerEmail ? DRIVE_FILE_SCOPE : SCOPES.join(' '),
         access_type: 'offline',
-        prompt: 'consent select_account',
+        prompt: pickerEmail ? 'consent' : 'consent select_account',
         state,
         code_challenge: createHash('sha256').update(verifier).digest('base64url'),
         code_challenge_method: 'S256',
+        ...(pickerEmail
+          ? {
+              trigger_onepick: 'true',
+              mimetypes: 'application/vnd.google-apps.document',
+              login_hint: pickerEmail,
+            }
+          : {}),
       }).toString();
       try {
         await shell.openExternal(url.href);
       } catch {
         throw new Error('Cannot open the Google sign-in page in your browser.');
       }
-      const code = await codePromise;
+      const { code, documentId } = await codePromise;
       const result = await tokens(
         { code, code_verifier: verifier, redirect_uri: redirect, grant_type: 'authorization_code' },
-        true,
-        controller.signal
+        !pickerEmail,
+        controller.signal,
+        !!pickerEmail
       );
+      if (pickerEmail) {
+        const data = await request(DRIVE_ABOUT_URL, {
+          headers: { Authorization: `Bearer ${result.accessToken}` },
+          signal: controller.signal,
+        });
+        if (
+          typeof data.user?.emailAddress !== 'string' ||
+          data.user.emailAddress.toLowerCase() !== pickerEmail.toLowerCase()
+        ) {
+          throw new Error('The selected Google account does not match the saved connection.');
+        }
+        if (cancelReason) {
+          throw cancelReason;
+        }
+        return { documentId, accessToken: result.accessToken };
+      }
       const identity = await account(result.accessToken, controller.signal);
       if (cancelReason) {
         throw cancelReason;
@@ -264,6 +300,22 @@ function createGoogleOAuth({ shell, fetchImpl = fetch, authorizationTimeout = 18
   };
   const refresh = (refreshToken) =>
     tokens({ refresh_token: refreshToken, grant_type: 'refresh_token' }, false);
+  const readDocument = async (accessToken, documentId) => {
+    if (typeof documentId !== 'string' || !/^[A-Za-z0-9_-]{1,256}$/.test(documentId)) {
+      throw new Error('Invalid Google document ID.');
+    }
+    const url = `${DOCS_URL}/${documentId}?includeTabsContent=true&suggestionsViewMode=PREVIEW_WITHOUT_SUGGESTIONS`;
+    const data = await request(
+      url,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+      false,
+      10 * 1024 * 1024
+    );
+    if (data.documentId !== documentId || typeof data.revisionId !== 'string' || !data.revisionId) {
+      throw new Error('Google did not return the selected document and an editable revision.');
+    }
+    return data;
+  };
   const upload = async (accessToken, title, mimeType, bytes) => {
     const boundary = `tagline_${randomBytes(24).toString('hex')}`;
     const body = Buffer.concat([
@@ -298,7 +350,17 @@ function createGoogleOAuth({ shell, fetchImpl = fetch, authorizationTimeout = 18
     }
     return { id: data.id, title, url: `https://docs.google.com/document/d/${data.id}/edit` };
   };
-  return { authorize, refresh, account, upload, cancel: () => cancelPending?.() };
+  return { authorize, refresh, account, readDocument, upload, cancel: () => cancelPending?.() };
 }
 
-module.exports = { createGoogleOAuth, CLIENT_ID, SCOPES, TOKEN_URL, USERINFO_URL, UPLOAD_URL };
+module.exports = {
+  createGoogleOAuth,
+  CLIENT_ID,
+  SCOPES,
+  TOKEN_URL,
+  USERINFO_URL,
+  UPLOAD_URL,
+  DRIVE_FILE_SCOPE,
+  DRIVE_ABOUT_URL,
+  DOCS_URL,
+};

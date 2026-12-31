@@ -13,6 +13,9 @@ const {
   TOKEN_URL,
   USERINFO_URL,
   UPLOAD_URL,
+  DRIVE_FILE_SCOPE,
+  DRIVE_ABOUT_URL,
+  DOCS_URL,
 } = require('../electron/googleOAuth.cjs');
 
 const ACCESS = 'private-access-token';
@@ -57,6 +60,9 @@ async function setup(t, options = {}) {
         callback.search = new URLSearchParams({
           code: 'test-auth-code',
           state: authUrl.searchParams.get('state'),
+          ...(authUrl.searchParams.has('trigger_onepick')
+            ? { picked_file_ids: 'selected-doc' }
+            : {}),
         });
         callbacks.push(callback.href);
         const result = await fetch(callback);
@@ -159,6 +165,161 @@ test('desktop OAuth uses a system browser, random loopback callback, state and S
     /fetch failed/,
     'Callback listener is closed after connection'
   );
+});
+
+test('Picker requests only file access, verifies the account and reads the selected document', async (t) => {
+  const documentUrl = `${DOCS_URL}/selected-doc?includeTabsContent=true&suggestionsViewMode=PREVIEW_WITHOUT_SUGGESTIONS`;
+  let picker = false;
+  const mock = await setup(t, {
+    response: (url, init) => {
+      if (
+        url === TOKEN_URL &&
+        new URLSearchParams(init.body).get('grant_type') === 'authorization_code' &&
+        picker
+      ) {
+        return json({ access_token: ACCESS, token_type: 'Bearer', scope: DRIVE_FILE_SCOPE });
+      }
+      if (url === DRIVE_ABOUT_URL) {
+        assert.equal(init.headers.Authorization, `Bearer ${ACCESS}`);
+        return json({ user: { emailAddress: account.email } });
+      }
+      if (url === documentUrl) {
+        return json({ documentId: 'selected-doc', revisionId: 'revision-1', tabs: [] });
+      }
+    },
+  });
+  const saved = await mock.service.connect();
+  picker = true;
+  const result = await mock.service.pickDocument(saved.savedConnectionId);
+  assert.equal(mock.authUrl.searchParams.get('scope'), DRIVE_FILE_SCOPE);
+  assert.equal(mock.authUrl.searchParams.get('trigger_onepick'), 'true');
+  assert.equal(mock.authUrl.searchParams.get('prompt'), 'consent');
+  assert.equal(mock.authUrl.searchParams.get('login_hint'), account.email);
+  assert.equal(result.document.documentId, 'selected-doc');
+  assert.equal(result.document.revisionId, 'revision-1');
+  assert.ok(!JSON.stringify(result).includes(ACCESS));
+  assert.ok(!JSON.stringify(result).includes(REFRESH));
+  const read = await mock.service.readDocument(saved.savedConnectionId, 'selected-doc');
+  assert.equal(read.revisionId, 'revision-1');
+  await assert.rejects(
+    mock.service.readDocument(saved.savedConnectionId, '../other'),
+    /Invalid Google document ID/
+  );
+});
+
+test('Picker rejects a different signed-in account before reading its selection', async (t) => {
+  const mock = await setup(t, {
+    response: (url) => {
+      if (url === DRIVE_ABOUT_URL) {
+        return json({ user: { emailAddress: 'other@example.com' } });
+      }
+    },
+  });
+  const saved = await mock.service.connect();
+  await assert.rejects(mock.service.pickDocument(saved.savedConnectionId), /does not match/);
+  assert.equal(
+    mock.requests.some(({ url }) => url.startsWith(DOCS_URL)),
+    false
+  );
+});
+
+test('Picker rejects missing or multiple selected file IDs', async (t) => {
+  for (const ids of [null, 'first,second']) {
+    const mock = await setup(t, {
+      browser: async (url) => {
+        const callback = new URL(url.searchParams.get('redirect_uri'));
+        callback.searchParams.set('code', 'test-auth-code');
+        callback.searchParams.set('state', url.searchParams.get('state'));
+        if (url.searchParams.has('trigger_onepick') && ids !== null) {
+          callback.searchParams.set('picked_file_ids', ids);
+        }
+        await fetch(callback);
+      },
+    });
+    const saved = await mock.service.connect();
+    await assert.rejects(
+      mock.service.pickDocument(saved.savedConnectionId),
+      /one selected document/
+    );
+  }
+});
+
+test('Picker rejects a missing file grant and invalid or oversized document responses', async (t) => {
+  let picker = false;
+  let documentReply;
+  const mock = await setup(t, {
+    response: (url, init) => {
+      if (
+        url === TOKEN_URL &&
+        new URLSearchParams(init.body).get('grant_type') === 'authorization_code' &&
+        picker
+      ) {
+        return json({
+          access_token: ACCESS,
+          token_type: 'Bearer',
+          scope: documentReply === 'missing-grant' ? 'openid' : DRIVE_FILE_SCOPE,
+        });
+      }
+      if (url === DRIVE_ABOUT_URL) {
+        return json({ user: { emailAddress: account.email } });
+      }
+      if (url.startsWith(DOCS_URL)) {
+        if (documentReply === 'large') {
+          return new Response('{}', { headers: { 'content-length': String(11 * 1024 * 1024) } });
+        }
+        return json(documentReply);
+      }
+    },
+  });
+  const saved = await mock.service.connect();
+  picker = true;
+  documentReply = 'missing-grant';
+  await assert.rejects(mock.service.pickDocument(saved.savedConnectionId), /did not grant/);
+  assert.equal(
+    mock.requests.some(({ url }) => url === DRIVE_ABOUT_URL),
+    false
+  );
+  documentReply = { documentId: 'other-doc', revisionId: 'r1' };
+  await assert.rejects(mock.service.pickDocument(saved.savedConnectionId), /selected document/);
+  documentReply = { documentId: 'selected-doc' };
+  await assert.rejects(mock.service.pickDocument(saved.savedConnectionId), /editable revision/);
+  documentReply = 'large';
+  await assert.rejects(mock.service.pickDocument(saved.savedConnectionId), /allowed size/);
+});
+
+test('Picker cancellation closes its listener and does not read a document', async (t) => {
+  let picker = false;
+  const mock = await setup(t, {
+    browser: async (url) => {
+      if (picker) {
+        return;
+      }
+      const callback = new URL(url.searchParams.get('redirect_uri'));
+      callback.search = new URLSearchParams({
+        code: 'test-auth-code',
+        state: url.searchParams.get('state'),
+      });
+      await fetch(callback);
+    },
+  });
+  const saved = await mock.service.connect();
+  picker = true;
+  const selection = mock.service.pickDocument(saved.savedConnectionId);
+  const deadline = Date.now() + 5000;
+  while (
+    Date.now() < deadline &&
+    !mock.opened.some((url) => new URL(url).searchParams.has('trigger_onepick'))
+  ) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  assert.ok(mock.opened.some((url) => new URL(url).searchParams.has('trigger_onepick')));
+  mock.service.cancelConnect();
+  await assert.rejects(selection, /canceled/);
+  assert.equal(
+    mock.requests.some(({ url }) => url.startsWith(DOCS_URL)),
+    false
+  );
+  await assert.rejects(fetch(mock.authUrl.searchParams.get('redirect_uri')), /fetch failed/);
 });
 
 test('old script connections and OAuth coexist and reconnecting updates only the same Google subject', async (t) => {
