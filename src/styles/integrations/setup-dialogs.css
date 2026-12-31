@@ -9,6 +9,24 @@
   overflow-y: auto;
 }
 
+.google-docs-link-dialog {
+  width: min(760px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
+.google-docs-conflict-choice {
+  display: block;
+  margin-block: 10px;
+}
+
+.google-docs-conflict-choice pre {
+  max-height: 180px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .google-docs-setup li {
   margin-block: 10px;
 }

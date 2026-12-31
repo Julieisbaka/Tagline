@@ -3,6 +3,7 @@ import { useI18n } from '../lib/i18n/i18n.js';
 import { useDraft } from '../lib/vault/useDraft.js';
 import { flushPendingEdits } from '../lib/vault/pendingEdits.js';
 import { parseTagDocument, serializeTagDocument } from '../lib/editor/tagDocument.js';
+import { GOOGLE_DOCS_LINK } from '../lib/editor/googleDocsLinked.js';
 
 function TextValue({ property, value, onSave, t }) {
   const [draft, setDraft, commit] = useDraft(value ?? '', onSave);
@@ -238,7 +239,8 @@ export default function NoteProperties({
 }) {
   const { t } = useI18n();
   const metadata = useMemo(() => {
-    const data = parseTagDocument(content).metadata;
+    const data = { ...parseTagDocument(content).metadata };
+    delete data[GOOGLE_DOCS_LINK];
     return { data, raw: JSON.stringify(data, null, 2) };
   }, [content]);
   const contentRef = useRef(content);
@@ -283,7 +285,7 @@ export default function NoteProperties({
   const add = (event) => {
     event.preventDefault();
     const key = newKey.trim();
-    if (!key || Object.hasOwn(metadata.data, key)) {
+    if (!key || key === GOOGLE_DOCS_LINK || Object.hasOwn(metadata.data, key)) {
       return;
     }
     save(key, newType === 'boolean' ? false : '');
@@ -392,7 +394,11 @@ export default function NoteProperties({
             </select>
             <button
               type='submit'
-              disabled={!newKey.trim() || Object.hasOwn(metadata.data, newKey.trim())}
+              disabled={
+                !newKey.trim() ||
+                newKey.trim() === GOOGLE_DOCS_LINK ||
+                Object.hasOwn(metadata.data, newKey.trim())
+              }
             >
               {t('Add property')}
             </button>

@@ -225,7 +225,9 @@ contextBridge.exposeInMainWorld('api', {
   read: (p) => ipcRenderer.invoke('fs:read', p),
   write: (p, c, retention, canvasMode) =>
     ipcRenderer.invoke('fs:write', p, c, retention, canvasMode),
-  create: (p, c) => ipcRenderer.invoke('fs:create', p, c),
+  create: (p, c, expectedRoot) => ipcRenderer.invoke('fs:create', p, c, expectedRoot),
+  writeGuarded: (p, expected, content, retention, root) =>
+    ipcRenderer.invoke('fs:writeGuarded', p, expected, content, retention, root),
   mkdir: (p) => ipcRenderer.invoke('fs:mkdir', p),
   rename: (a, b) => ipcRenderer.invoke('fs:rename', a, b),
   remove: (p) => ipcRenderer.invoke('fs:delete', p),

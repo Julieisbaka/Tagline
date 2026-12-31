@@ -62,38 +62,38 @@ Tagline shows the verified email for each saved connection. Select a connection 
 
 Both connection methods create a new Google Doc. They do not overwrite existing documents or change their sharing permissions. With a webhook destination folder, its existing permissions may be inherited.
 
-## Conversion and reconciliation foundations
+## Link a Google Doc
 
-The source code includes experimental, standalone Google Docs and TagDoc conversion and
-reconciliation modules. They are **not connected to the app, Google APIs, or the transfer
-workflow above**. They do not provide Google Doc editing or synchronization yet.
+1. Connect a Google account using **direct sign-in** above. Apps Script connections cannot
+   select or refresh existing Google Docs.
+2. In an open vault, choose **Link Google Doc…** in the file sidebar. Choose the direct account,
+   then select one document in Google Picker. Tagline accesses only files granted to the app.
+3. Review any conversion warnings and choose **Create linked copy**. Tagline creates a new
+   local TagDoc; it does not overwrite your Google Doc.
+4. Open the linked copy and choose **Open Google Doc** to edit it in your browser. When you
+   return, choose **Refresh Google Doc**, review warnings and resolve every conflict, then
+   choose **Apply Google changes**.
 
-The converter accepts a Google Docs API document resource with the complete content of one
-tab. Callers must request `includeTabsContent=true` so multiple tabs can be detected; multiple
-tabs are rejected rather than silently discarded. It converts paragraphs, headings, common
-text formatting, highlights, external links, lists, and tables into TagDoc. The reverse
-converter produces a Google Docs-shaped representation, **not an API write request**.
-Conversion reports losses, including images, suggestions, document metadata, and TagDoc-only
-structures. Formatting is normalized, and unsupported features may be omitted. Google Docs
-text colors and highlighted background colors are kept as non-visual marks attached to the text.
-They follow ordinary text edits and can be restored by the converter; Tagline displays its usual
-single highlight color instead. Removing the highlight prevents its original background from
-being exported, and clearing formatting removes the color metadata.
+Refresh is manual. Local edits are **not uploaded to Google**, including when you choose the
+local side of a conflict. The app preserves the prior local version in revision history and
+checks for local and Google changes before saving. Google can still change after that check:
+refresh again to detect later changes. The linked file stores its last converted Google version
+and account connection identifier as metadata for the next merge. If you remove or reset the
+connection, select the Google Doc again to create a new linked copy. A direct reconnection of
+the same account without removing its connection keeps the existing link.
 
-For a new, empty Google Doc, a separate request builder generates `batchUpdate` requests for
-paragraphs, headings, inline styles, links, highlights, and flat lists. It rejects tables and
-nested lists rather than emitting incomplete requests. The request builder does not create,
-fetch, or modify documents. Its output has not been validated against a live Google account.
+Linking requires an editable Google Doc with one tab. Multiple tabs are rejected rather than
+silently discarded. Google suggestions are excluded from the requested document view. The
+converter handles paragraphs, headings, common text formatting, highlights, external links,
+lists, and tables; unsupported content and formatting can be omitted or normalized. Review the
+warnings before creating or refreshing a copy. Google text and highlight colors are stored as
+non-visual text marks, while Tagline displays its usual single highlight color. Clearing
+formatting removes the hidden color metadata.
 
-The reconciliation module accepts a previously synchronized TagDoc base, a local copy, and a
-converted remote copy. It merges independent top-level block changes conservatively; ambiguous
-or overlapping changes are returned as conflicts with the remote version proposed. An
-unconnected orchestration layer prepares and resolves a merge using injected operations.
-Its future host must check the Google revision, guard against changes to the local file, and
-retain the previous local copy before saving. Checking a remote revision and writing a local
-file cannot be one atomic operation across Google and the local filesystem; a later refresh
-must detect any remote change after the check. The stored base must represent the last common
-remote snapshot, not an unpushed merged local copy.
+The local document and embedded merge base together must fit within the vault’s 5 MiB
+per-file snapshot limit. The reverse converter and new-document `batchUpdate` request builder
+remain separate from the linked workflow; they do not publish local edits. Their output has not
+been validated against a live Google account.
 
 ## Webhook response codes {#response-codes}
 

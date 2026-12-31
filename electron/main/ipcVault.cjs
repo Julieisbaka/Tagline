@@ -560,12 +560,41 @@ function registerVaultIpc(
     return writeVaultFile(rel, content, retention, canvasMode);
   });
 
-  ipcMain.handle('fs:create', async (event, rel, content = '') => {
+  ipcMain.handle('fs:writeGuarded', (event, rel, expected, content, retention, vaultRoot) => {
+    assertMainFrameSender(event, 'Vault file access');
+    if (
+      typeof expected !== 'string' ||
+      typeof content !== 'string' ||
+      typeof vaultRoot !== 'string' ||
+      vaultRoot !== state.vaultRoot
+    ) {
+      throw new Error('The active vault or document changed before the file could be saved.');
+    }
+    return writeVaultFile(
+      rel,
+      async (full) => {
+        const current = await currentFingerprint(full);
+        if (!current || current.unstable || current.text !== expected) {
+          throw new Error('The local document changed on disk. Reload and refresh again.');
+        }
+        return { content, result: true };
+      },
+      retention,
+      'complete',
+      vaultRoot,
+      false
+    );
+  });
+
+  ipcMain.handle('fs:create', async (event, rel, content = '', expectedRoot) => {
     assertMainFrameSender(event, 'Vault file access');
     if (typeof content !== 'string') {
       throw new Error('Invalid file content.');
     }
     const vaultRoot = state.vaultRoot;
+    if (expectedRoot !== undefined && expectedRoot !== vaultRoot) {
+      throw new Error('The active vault changed before the file could be created.');
+    }
     const generation = vaultGeneration;
     return serializeVaultMutation(async () => {
       assertVaultUnchanged(vaultRoot, generation, 'the file could be created');
