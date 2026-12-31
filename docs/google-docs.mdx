@@ -62,6 +62,35 @@ Tagline shows the verified email for each saved connection. Select a connection 
 
 Both connection methods create a new Google Doc. They do not overwrite existing documents or change their sharing permissions. With a webhook destination folder, its existing permissions may be inherited.
 
+## Conversion and reconciliation foundations
+
+The source code includes experimental, standalone Google Docs and TagDoc conversion and
+reconciliation modules. They are **not connected to the app, Google APIs, or the transfer
+workflow above**. They do not provide Google Doc editing or synchronization yet.
+
+The converter accepts a Google Docs API document resource with the complete content of one
+tab. Callers must request `includeTabsContent=true` so multiple tabs can be detected; multiple
+tabs are rejected rather than silently discarded. It converts paragraphs, headings, common
+text formatting, highlights, external links, lists, and tables into TagDoc. The reverse
+converter produces a Google Docs-shaped representation, **not an API write request**.
+Conversion reports losses, including images, suggestions, document metadata, and TagDoc-only
+structures. Formatting is normalized, and unsupported features may be omitted.
+
+For a new, empty Google Doc, a separate request builder generates `batchUpdate` requests for
+paragraphs, headings, inline styles, links, highlights, and flat lists. It rejects tables and
+nested lists rather than emitting incomplete requests. The request builder does not create,
+fetch, or modify documents. Its output has not been validated against a live Google account.
+
+The reconciliation module accepts a previously synchronized TagDoc base, a local copy, and a
+converted remote copy. It merges independent top-level block changes conservatively; ambiguous
+or overlapping changes are returned as conflicts with the remote version proposed. An
+unconnected orchestration layer prepares and resolves a merge using injected operations.
+Its future host must check the Google revision, guard against changes to the local file, and
+retain the previous local copy before saving. Checking a remote revision and writing a local
+file cannot be one atomic operation across Google and the local filesystem; a later refresh
+must detect any remote change after the check. The stored base must represent the last common
+remote snapshot, not an unpushed merged local copy.
+
 ## Webhook response codes {#response-codes}
 
 The webhook accepts a JSON `POST` request. Upload requests include the shared secret, the expected Google account, a title, MIME type, and base64-encoded file bytes. The separate `account` action verifies which account will execute a transfer without creating a document.
