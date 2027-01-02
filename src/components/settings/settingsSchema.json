@@ -9,23 +9,8 @@
           "key": "lowResourceMode",
           "type": "lowResourceMode",
           "label": "Low-resource mode",
-          "description": "Disable model autoload and lower cache and search limits. Previous preferences return when disabled.",
+          "description": "Disable model autoload and lower search limits. Previous preferences return when disabled.",
           "activeNote": "Low-resource caps are active; saved values may exceed them."
-        },
-        {
-          "key": "visualCacheEntries",
-          "type": "number",
-          "label": "Maximum visual cache entries (0 disables)",
-          "description": "Rendered documents kept in memory for faster reopening.",
-          "min": 0,
-          "max": 256
-        },
-        {
-          "key": "visualCacheCharacters",
-          "type": "number",
-          "label": "Maximum visual cache characters",
-          "min": 0,
-          "max": 100000000
         },
         {
           "key": "searchMaxResults",

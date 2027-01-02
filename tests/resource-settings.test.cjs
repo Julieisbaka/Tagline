@@ -10,18 +10,12 @@ const { modelCache, withModelPathsLock } = require('../electron/modelCache.cjs')
 
 test('low-resource limits preserve smaller settings and restore original values', async () => {
   const { resourceLimits } = await import('../src/lib/settings/resourceLimits.js');
-  const original = {
-    visualCacheEntries: 16,
-    visualCacheCharacters: 4000000,
-    searchMaxResults: 200,
-  };
+  const original = { searchMaxResults: 200 };
   assert.deepEqual(resourceLimits({ ...original, lowResourceMode: true }), {
-    visualCacheEntries: 8,
-    visualCacheCharacters: 2000000,
     searchMaxResults: 20,
   });
   assert.deepEqual(resourceLimits({ ...original, lowResourceMode: false }), original);
-  const smaller = { visualCacheEntries: 2, visualCacheCharacters: 1000, searchMaxResults: 5 };
+  const smaller = { searchMaxResults: 5 };
   assert.deepEqual(resourceLimits({ ...smaller, lowResourceMode: true }), smaller);
 });
 

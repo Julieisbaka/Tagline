@@ -415,8 +415,6 @@ const { tagdoc, heading, paragraph, text, wikiLink } = require('./helpers/tagdoc
         await wait(
           `[...document.querySelectorAll('.integration-settings button')].some(b => b.textContent === '${modelButton}')`
         );
-        await input('[data-setting=visualCacheEntries]', '0');
-        await input('[data-setting=visualCacheCharacters]', '1000');
         await input('[data-setting=searchMaxResults]', '1');
         await click('.advanced-settings button', 'Import font file');
         await wait("JSON.parse(localStorage.getItem('tagline-settings')).importedFont > 0");
@@ -435,10 +433,6 @@ const { tagdoc, heading, paragraph, text, wikiLink } = require('./helpers/tagdoc
         );
         await wait("!!document.querySelector('.visual-document')");
         await settings();
-        assert.equal(
-          await js("JSON.parse(localStorage.getItem('tagline-settings')).visualCacheEntries"),
-          0
-        );
         assert.equal(
           await js("JSON.parse(localStorage.getItem('tagline-settings')).searchMaxResults"),
           1

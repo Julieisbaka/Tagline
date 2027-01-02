@@ -3,9 +3,7 @@ import { setRuntimeLimits } from '../../../electron/customization.mjs';
 import DEFAULTS from './defaultSettings.json' with { type: 'json' };
 import { setLanguage, subscribeLanguages } from '../i18n/i18n.js';
 import { initialLanguage } from '../i18n/localization.js';
-import { resourceLimits } from './resourceLimits.js';
 import { applyTheme, getTheme } from '../ui/themes.js';
-import { configureVisualCache } from '../editor/visualCache.js';
 
 const KEY = 'tagline-settings';
 
@@ -139,14 +137,6 @@ export function useSettings() {
     settings.largerClickTargets,
     settings.readableWidthPixels,
   ]);
-  useLayoutEffect(() => {
-    const limits = resourceLimits({
-      visualCacheEntries: settings.visualCacheEntries,
-      visualCacheCharacters: settings.visualCacheCharacters,
-      lowResourceMode: settings.lowResourceMode,
-    });
-    configureVisualCache(limits.visualCacheEntries, limits.visualCacheCharacters);
-  }, [settings.visualCacheEntries, settings.visualCacheCharacters, settings.lowResourceMode]);
   useLayoutEffect(() => {
     if (!settings.customCssEnabled || !settings.customCss) {
       return;
