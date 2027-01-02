@@ -1,3 +1,5 @@
+const { createOperationRegistry } = require('../networkOperations.cjs');
+
 function registerAppIpc(
   {
     app,
@@ -14,6 +16,7 @@ function registerAppIpc(
     extractCitation,
     checkLinks,
     fetchQuoteSource,
+    networkOperations = createOperationRegistry(),
     keyDefinitions,
     readConfig,
     writeConfig,
@@ -146,21 +149,55 @@ function registerAppIpc(
     getVaultRoot: () => state.vaultRoot,
     resolveInVault,
   });
-  ipcMain.handle('citation:extract', (event, url) => {
-    assertMainFrameSender(event, 'Citation lookup');
-    return extractCitation(url);
+  ipcMain.handle('network:cancel', (event, operationId) => {
+    assertMainFrameSender(event, 'Cancel network operation');
+    return networkOperations.cancel(operationId);
   });
-  ipcMain.handle('citation:sourceMetadata', (event, url) => {
+  ipcMain.handle('citation:extract', (event, url, options = {}) => {
     assertMainFrameSender(event, 'Citation lookup');
-    return extractCitation(url, { sourceOnly: true });
+    const { signal, cleanup } = networkOperations.register(options?.operationId, event.sender);
+    return Promise.resolve()
+      .then(() => extractCitation(url, { signal }))
+      .finally(cleanup);
   });
-  ipcMain.handle('evidence:checkLinks', (event, urls, options) => {
+  ipcMain.handle('citation:sourceMetadata', (event, url, options = {}) => {
+    assertMainFrameSender(event, 'Citation lookup');
+    const { signal, cleanup } = networkOperations.register(options?.operationId, event.sender);
+    return Promise.resolve()
+      .then(() => extractCitation(url, { sourceOnly: true, signal }))
+      .finally(cleanup);
+  });
+  ipcMain.handle('evidence:checkLinks', (event, urls, options = {}) => {
     assertMainFrameSender(event, 'Link checking');
-    return checkLinks(urls, options);
+    const safeOptions =
+      options && typeof options === 'object' && !Array.isArray(options) ? options : {};
+    const { operationId, signal, cleanup } = networkOperations.register(
+      safeOptions.operationId,
+      event.sender
+    );
+    return Promise.resolve()
+      .then(() =>
+        checkLinks(urls, {
+          ...safeOptions,
+          operationId,
+          signal,
+          onProgress: operationId
+            ? (progress) =>
+                networkOperations.emitProgress(event.sender, {
+                  kind: 'evidence:checkLinks',
+                  ...progress,
+                })
+            : undefined,
+        })
+      )
+      .finally(cleanup);
   });
-  ipcMain.handle('evidence:quoteSource', (event, url) => {
+  ipcMain.handle('evidence:quoteSource', (event, url, options = {}) => {
     assertMainFrameSender(event, 'Quote verification');
-    return fetchQuoteSource(url);
+    const { signal, cleanup } = networkOperations.register(options?.operationId, event.sender);
+    return Promise.resolve()
+      .then(() => fetchQuoteSource(url, { signal }))
+      .finally(cleanup);
   });
   ipcMain.handle('keybindings:set', (event, overrides) => {
     assertMainFrameSender(event, 'Keyboard shortcut settings');

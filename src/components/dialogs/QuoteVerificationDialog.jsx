@@ -1,8 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { scanCards } from '../../lib/evidence/evidenceCheckup.js';
 import { useI18n } from '../../lib/i18n/i18n.js';
 import { verifyQuote } from '../../lib/evidence/quoteVerification.js';
+import {
+  cancelOperation,
+  createOperationId,
+  formatUrlHost,
+  isAbortError,
+} from '../../lib/shared/networkOperation.js';
 import ModalBackdrop from './ModalBackdrop.jsx';
+import NetworkProgressStrip from './NetworkProgressStrip.jsx';
 
 export default function QuoteVerificationDialog({ contents, onClose }) {
   const { t } = useI18n();
@@ -19,7 +26,65 @@ export default function QuoteVerificationDialog({ contents, onClose }) {
   const [quote, setQuote] = useState('');
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const mountedRef = useRef(true);
+  const runIdRef = useRef(0);
+  const activeRunRef = useRef(0);
+  const activeOpRef = useRef('');
+  const canceledRunsRef = useRef(new Set());
+
+  const cancelActive = ({ showCanceled = false } = {}) => {
+    if (activeRunRef.current) {
+      canceledRunsRef.current.add(activeRunRef.current);
+    }
+    const opId = activeOpRef.current;
+    activeOpRef.current = '';
+    if (opId) {
+      cancelOperation(opId);
+    }
+    if (mountedRef.current) {
+      setBusy(false);
+      setElapsedSeconds(0);
+      if (showCanceled) {
+        setError('');
+        setMessage(t('Canceled.'));
+      }
+    }
+  };
+
+  const handleClose = () => {
+    cancelActive({ showCanceled: false });
+    onClose();
+  };
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const canceledRuns = canceledRunsRef.current;
+    return () => {
+      mountedRef.current = false;
+      if (activeRunRef.current) {
+        canceledRuns.add(activeRunRef.current);
+      }
+      const opId = activeOpRef.current;
+      activeOpRef.current = '';
+      if (opId) {
+        cancelOperation(opId);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!busy) {
+      setElapsedSeconds(0);
+      return undefined;
+    }
+    const timer = setInterval(() => {
+      setElapsedSeconds((seconds) => seconds + 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [busy]);
 
   const selectCard = (value) => {
     setSelected(value);
@@ -28,18 +93,42 @@ export default function QuoteVerificationDialog({ contents, onClose }) {
     setUrl(value === '' ? '' : card.citation?.url || '');
     setResult(null);
     setError('');
+    setMessage('');
   };
   const run = async () => {
+    const runId = ++runIdRef.current;
+    activeRunRef.current = runId;
+    const isCanceled = () => !mountedRef.current || canceledRunsRef.current.has(runId);
+    const operationId = createOperationId('quote-source');
+    activeOpRef.current = operationId;
     setBusy(true);
+    setElapsedSeconds(0);
     setError('');
+    setMessage('');
     setResult(null);
     try {
-      const source = await window.api.fetchQuoteSource(url.trim());
+      const source = await window.api.fetchQuoteSource(url.trim(), { operationId });
+      if (isCanceled()) {
+        return;
+      }
       setResult({ ...source, ...verifyQuote(quote, source.text) });
     } catch (e) {
-      setError(e.message);
+      if (
+        !isCanceled() &&
+        !isAbortError(e) &&
+        mountedRef.current &&
+        activeRunRef.current === runId
+      ) {
+        setError(e.message);
+      }
     } finally {
-      setBusy(false);
+      if (activeOpRef.current === operationId) {
+        activeOpRef.current = '';
+      }
+      if (mountedRef.current && activeRunRef.current === runId) {
+        setBusy(false);
+        setElapsedSeconds(0);
+      }
     }
   };
   const labels = {
@@ -61,7 +150,7 @@ export default function QuoteVerificationDialog({ contents, onClose }) {
     highlighted.push(result.text.slice(position));
   }
   return (
-    <ModalBackdrop onMouseDown={busy ? undefined : onClose}>
+    <ModalBackdrop onMouseDown={handleClose}>
       <div
         className='modal dialog analysis-dialog'
         role='dialog'
@@ -115,8 +204,20 @@ export default function QuoteVerificationDialog({ contents, onClose }) {
             'Matches ignore punctuation and case. This cannot verify meaning, context, hidden text, or selective shortening. Review the original source.'
           )}
         </p>
+        {busy && (
+          <NetworkProgressStrip
+            label={t('Fetching source')}
+            counter={elapsedSeconds > 0 ? t('{seconds}s elapsed', { seconds: elapsedSeconds }) : ''}
+            sublabel={
+              url.trim() ? t('Fetching {host}...', { host: formatUrlHost(url.trim()) }) : ''
+            }
+            percent={null}
+            onCancel={() => cancelActive({ showCanceled: true })}
+            cancelLabel={t('Cancel')}
+          />
+        )}
         <div className='dialog-buttons'>
-          <button onClick={onClose} disabled={busy}>
+          <button type='button' onClick={handleClose}>
             {t('Close')}
           </button>
           <button className='primary' disabled={busy || !url.trim() || !quote.trim()} onClick={run}>
@@ -128,6 +229,7 @@ export default function QuoteVerificationDialog({ contents, onClose }) {
             {error || scan.error}
           </p>
         )}
+        {message && <p role='status'>{message}</p>}
         {result && (
           <section aria-live='polite'>
             <p>

@@ -5,6 +5,11 @@ const { promisify } = require('node:util');
 const defaults = require('../src/lib/settings/defaultSettings.json');
 const { resolveCaselistTeam } = require('./tabroomCaselist.cjs');
 const { createIsolatedSession, createSignInWindow } = require('./integrationSession.cjs');
+const {
+  createAbortError,
+  isAbortError,
+  createOperationRegistry,
+} = require('./networkOperations.cjs');
 
 const pbkdf2 = promisify(crypto.pbkdf2);
 const PASSWORD_ITERATIONS = 600000;
@@ -72,20 +77,36 @@ function roundData(value) {
   return result;
 }
 
-async function responseBytes(response, limit) {
-  if (Number(response.headers.get('content-length')) > limit) {
+async function responseBytes(response, limit, { signal, onProgress } = {}) {
+  if (signal?.aborted) {
+    await response.body?.cancel();
+    throw createAbortError();
+  }
+  const contentLength = Number(response.headers.get('content-length'));
+  if (contentLength > limit) {
     await response.body?.cancel();
     throw new Error('OpenCaselist response is too large.');
   }
+  const total = Number.isFinite(contentLength) && contentLength > 0 ? contentLength : null;
   const chunks = [];
   let length = 0;
   if (!response.body) {
     return Buffer.alloc(0);
   }
   const reader = response.body.getReader();
+  const onAbort = () => {
+    reader.cancel(createAbortError()).catch(() => {});
+  };
+  signal?.addEventListener('abort', onAbort, { once: true });
   try {
     while (true) {
+      if (signal?.aborted) {
+        throw createAbortError();
+      }
       const { done, value } = await reader.read();
+      if (signal?.aborted) {
+        throw createAbortError();
+      }
       if (done) {
         break;
       }
@@ -94,9 +115,18 @@ async function responseBytes(response, limit) {
         throw new Error('OpenCaselist response is too large.');
       }
       chunks.push(Buffer.from(value));
+      if (onProgress) {
+        onProgress({ loaded: length, total });
+      }
     }
+  } catch (error) {
+    if (signal?.aborted || isAbortError(error)) {
+      throw createAbortError();
+    }
+    throw error;
   } finally {
-    await reader.cancel();
+    signal?.removeEventListener('abort', onAbort);
+    await reader.cancel().catch(() => {});
     reader.releaseLock();
   }
   return Buffer.concat(chunks);
@@ -286,9 +316,18 @@ function createOpenCaselist({
     }
   };
 
-  const request = async (route, { method = 'GET', body, binary = false } = {}) => {
+  const request = async (
+    route,
+    { method = 'GET', body, binary = false, signal, onProgress } = {}
+  ) => {
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
     const started = generation;
     const current = await status();
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
     if (generation !== started) {
       throw new Error('OpenCaselist session changed. Try again.');
     }
@@ -298,18 +337,23 @@ function createOpenCaselist({
     if (method !== 'GET') {
       requireWritePassword(true);
     }
+    const timeoutSignal = AbortSignal.timeout(60000);
+    const combinedSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
     let response;
     try {
       response = await session.fetch(`${API}${route}`, {
         method,
         credentials: 'include',
         redirect: 'error',
-        signal: AbortSignal.timeout(60000),
+        signal: combinedSignal,
         ...(body
           ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
           : {}),
       });
-    } catch {
+    } catch (error) {
+      if (signal?.aborted || isAbortError(error)) {
+        throw createAbortError();
+      }
       throw new Error(
         'OpenCaselist request failed. Check your connection. Before retrying a change, refresh to check whether it was saved.'
       );
@@ -334,11 +378,21 @@ function createOpenCaselist({
         `OpenCaselist request failed (${response.status}). Refresh before retrying a change.`
       );
     }
+    if (signal?.aborted) {
+      await response.body?.cancel();
+      throw createAbortError();
+    }
     if (generation !== started) {
       await response.body?.cancel();
       throw new Error('OpenCaselist session changed. Try again.');
     }
-    const bytes = await responseBytes(response, binary ? MAX_FILE : MAX_JSON);
+    const bytes = await responseBytes(response, binary ? MAX_FILE : MAX_JSON, {
+      signal,
+      onProgress: binary ? onProgress : undefined,
+    });
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
     if (generation !== started) {
       throw new Error('OpenCaselist session changed. Try again.');
     }
@@ -356,7 +410,7 @@ function createOpenCaselist({
     }
     return data;
   };
-  const list = async (kind, selection = {}) => {
+  const list = async (kind, selection = {}, options = {}) => {
     let route;
     if (kind === 'caselists') {
       route = '/caselists?archived=true';
@@ -369,7 +423,7 @@ function createOpenCaselist({
     } else {
       throw new Error('Invalid OpenCaselist list.');
     }
-    const result = await request(route);
+    const result = await request(route, { signal: options?.signal });
     const validItem = (item) => {
       if (!item || typeof item !== 'object' || Array.isArray(item)) {
         return false;
@@ -387,9 +441,10 @@ function createOpenCaselist({
     }
     return result;
   };
-  const search = async (caselist, query) => {
+  const search = async (caselist, query, options = {}) => {
     const result = await request(
-      `/search?${new URLSearchParams({ shard: text(caselist, 'caselist'), q: text(query, 'search query', 500) })}`
+      `/search?${new URLSearchParams({ shard: text(caselist, 'caselist'), q: text(query, 'search query', 500) })}`,
+      { signal: options?.signal }
     );
     if (
       !Array.isArray(result) ||
@@ -399,18 +454,24 @@ function createOpenCaselist({
     }
     return result;
   };
-  const resolveTabroomTeam = async (caselist, team) => {
+  const resolveTabroomTeam = async (caselist, team, options = {}) => {
     const started = generation;
     const result = await resolveCaselistTeam({
       caselist,
       team,
-      list: async (...args) => {
+      list: async (kind, sel) => {
+        if (options?.signal?.aborted) {
+          throw createAbortError();
+        }
         if (generation !== started) {
           throw new Error('OpenCaselist session changed. Try again.');
         }
-        return list(...args);
+        return list(kind, sel, options);
       },
     });
+    if (options?.signal?.aborted) {
+      throw createAbortError();
+    }
     if (generation !== started) {
       throw new Error('OpenCaselist session changed. Try again.');
     }
@@ -434,7 +495,10 @@ function createOpenCaselist({
     });
     return result.response === 1;
   };
-  const write = async (action, selection, value) => {
+  const write = async (action, selection, value, options = {}) => {
+    if (options?.signal?.aborted) {
+      throw createAbortError();
+    }
     requireWritePassword();
     const base = teamRoute(selection);
     let route, method, body;
@@ -470,8 +534,11 @@ function createOpenCaselist({
     ) {
       return { cancelled: true };
     }
+    if (options?.signal?.aborted) {
+      throw createAbortError();
+    }
     if (action === 'update-round') {
-      const current = await request(route);
+      const current = await request(route, { signal: options?.signal });
       if (
         !current ||
         (typeof current.opensource !== 'string' &&
@@ -482,10 +549,13 @@ function createOpenCaselist({
       }
       body.opensource = current.opensource ?? null;
     }
-    await request(route, { method, body });
+    await request(route, { method, body, signal: options?.signal });
     return { saved: true };
   };
-  const upload = async (selection, value) => {
+  const upload = async (selection, value, options = {}) => {
+    if (options?.signal?.aborted) {
+      throw createAbortError();
+    }
     requireWritePassword();
     const route = `${teamRoute(selection)}/rounds`;
     const body = roundData(value);
@@ -496,6 +566,9 @@ function createOpenCaselist({
     });
     if (result.canceled || !result.filePaths[0]) {
       return { cancelled: true };
+    }
+    if (options?.signal?.aborted) {
+      throw createAbortError();
     }
     const file = result.filePaths[0];
     const stat = await fs.stat(file);
@@ -511,16 +584,22 @@ function createOpenCaselist({
     ) {
       return { cancelled: true };
     }
+    if (options?.signal?.aborted) {
+      throw createAbortError();
+    }
     body.opensource = (await fs.readFile(file)).toString('base64');
     if (Buffer.byteLength(body.opensource, 'base64') > MAX_FILE) {
       throw new Error('The disclosure file grew beyond 50 MB.');
     }
     body.filename = filename;
     body.cites = [];
-    await request(route, { method: 'POST', body });
+    await request(route, { method: 'POST', body, signal: options?.signal });
     return { saved: true };
   };
-  const download = async (remotePath) => {
+  const download = async (remotePath, options = {}) => {
+    if (options?.signal?.aborted) {
+      throw createAbortError();
+    }
     text(remotePath, 'download path', 2048);
     const root = getVaultRoot();
     if (!root) {
@@ -559,7 +638,12 @@ function createOpenCaselist({
     }
     const { bytes } = await request(`/download?${new URLSearchParams({ path: remotePath })}`, {
       binary: true,
+      signal: options?.signal,
+      onProgress: options?.onProgress,
     });
+    if (options?.signal?.aborted) {
+      throw createAbortError();
+    }
     if (getVaultRoot() !== root || (await fs.realpath(root)) !== rootReal) {
       throw new Error('The vault changed. Download again in the current vault.');
     }
@@ -582,6 +666,15 @@ function createOpenCaselist({
   };
 }
 
+const CANCELABLE_OPTION_INDEX = {
+  list: 2,
+  search: 2,
+  resolveTabroomTeam: 2,
+  write: 3,
+  upload: 2,
+  download: 1,
+};
+
 function registerOpenCaselist({
   ipcMain,
   session,
@@ -591,6 +684,7 @@ function registerOpenCaselist({
   getVaultRoot,
   readConfig,
   writeConfig,
+  networkOperations = createOperationRegistry(),
 }) {
   let service;
   const getService = () => {
@@ -629,7 +723,40 @@ function registerOpenCaselist({
       ) {
         throw new Error('OpenCaselist is only available to the application.');
       }
-      return getService()[action](...args);
+      const optionIndex = CANCELABLE_OPTION_INDEX[action];
+      if (optionIndex === undefined) {
+        return getService()[action](...args);
+      }
+      const rawOptions = args[optionIndex];
+      const options =
+        rawOptions && typeof rawOptions === 'object' && !Array.isArray(rawOptions)
+          ? rawOptions
+          : {};
+      const { operationId, signal, cleanup } = networkOperations.register(
+        options.operationId,
+        event.sender
+      );
+      const nextArgs = [...args];
+      if (operationId) {
+        nextArgs[optionIndex] = {
+          ...options,
+          signal,
+          ...(action === 'download'
+            ? {
+                onProgress: ({ loaded, total }) =>
+                  networkOperations.emitProgress(event.sender, {
+                    operationId,
+                    kind: 'opencaselist:download',
+                    loaded,
+                    total,
+                  }),
+              }
+            : {}),
+        };
+      }
+      return Promise.resolve()
+        .then(() => getService()[action](...nextArgs))
+        .finally(cleanup);
     });
   }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CITATION_FIELDS,
   DEFAULT_CHECKUP,
@@ -22,8 +22,15 @@ import {
 } from '../../lib/evidence/linkRotState.js';
 import { runRecordedLinkRotCheck } from '../../lib/evidence/linkRotCheck.js';
 import { readStoredJson } from '../../lib/shared/storedJson.js';
+import {
+  cancelOperation,
+  createOperationId,
+  formatUrlHost,
+  isAbortError,
+} from '../../lib/shared/networkOperation.js';
 
 import ModalBackdrop from './ModalBackdrop.jsx';
+import NetworkProgressStrip from './NetworkProgressStrip.jsx';
 
 const STORAGE_KEY = 'tagline.evidenceCheckup';
 const FIELD_LABELS = {
@@ -78,12 +85,76 @@ export default function EvidenceCheckupDialog({
   const [links, setLinks] = useState(null);
   const [sources, setSources] = useState(null);
   const [busy, setBusy] = useState('');
+  const [progress, setProgress] = useState(null);
   const [error, setError] = useState('');
   const [addComments, setAddComments] = useState(false);
   const [message, setMessage] = useState('');
   const linkRotState = useLinkRotState();
   const linkRot = useLinkRotStatus(vaultKey);
   const [extract, setExtract] = useState({ tagline: false, firstLast: false });
+  const mountedRef = useRef(true);
+  const runIdRef = useRef(0);
+  const activeRunRef = useRef(0);
+  const activeOpsRef = useRef(new Set());
+  const canceledRunsRef = useRef(new Set());
+
+  const cancelActiveOperations = ({ showCanceled = false } = {}) => {
+    if (activeRunRef.current) {
+      canceledRunsRef.current.add(activeRunRef.current);
+    }
+    const ids = [...activeOpsRef.current];
+    activeOpsRef.current.clear();
+    for (const id of ids) {
+      cancelOperation(id);
+    }
+    if (mountedRef.current) {
+      setBusy('');
+      setProgress(null);
+      if (showCanceled) {
+        setError('');
+        setMessage(t('Canceled.'));
+      }
+    }
+  };
+
+  const handleClose = () => {
+    cancelActiveOperations({ showCanceled: false });
+    onClose();
+  };
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const unsubscribe = window.api?.onNetworkProgress?.((event) => {
+      if (
+        !mountedRef.current ||
+        !event?.operationId ||
+        !activeOpsRef.current.has(event.operationId) ||
+        event.kind !== 'evidence:checkLinks'
+      ) {
+        return;
+      }
+      setProgress({
+        kind: 'links',
+        completed: Number(event.completed) || 0,
+        total: Number(event.total) || 0,
+        currentUrl: event.currentUrl || '',
+      });
+    });
+    const canceledRuns = canceledRunsRef.current;
+    const activeOps = activeOpsRef.current;
+    return () => {
+      mountedRef.current = false;
+      unsubscribe?.();
+      if (activeRunRef.current) {
+        canceledRuns.add(activeRunRef.current);
+      }
+      const ids = [...activeOps];
+      activeOps.clear();
+      for (const id of ids) {
+        cancelOperation(id);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
@@ -99,15 +170,29 @@ export default function EvidenceCheckupDialog({
   };
 
   const run = async (name, action) => {
+    const runId = ++runIdRef.current;
+    activeRunRef.current = runId;
+    const isCanceled = () => !mountedRef.current || canceledRunsRef.current.has(runId);
     setBusy(name);
+    setProgress(null);
     setError('');
     setMessage('');
     try {
-      await action();
+      await action({ runId, isCanceled });
     } catch (e) {
-      setError(e.message);
+      if (
+        !isCanceled() &&
+        !isAbortError(e) &&
+        mountedRef.current &&
+        activeRunRef.current === runId
+      ) {
+        setError(e.message);
+      }
     } finally {
-      setBusy('');
+      if (mountedRef.current && activeRunRef.current === runId) {
+        setBusy('');
+        setProgress(null);
+      }
     }
   };
 
@@ -168,31 +253,79 @@ export default function EvidenceCheckupDialog({
     });
 
   const checkCitedLinks = () =>
-    run('links', async () => {
-      const results = await window.api.checkEvidenceLinks(citedUrls(scan.cards), {
-        timeoutSeconds: settings.linkTimeoutSeconds,
-        archiveFallback: settings.archiveFallback,
+    run('links', async ({ isCanceled }) => {
+      const urls = citedUrls(scan.cards);
+      const operationId = createOperationId('evidence-links');
+      activeOpsRef.current.add(operationId);
+      setProgress({
+        kind: 'links',
+        completed: 0,
+        total: urls.length,
+        currentUrl: urls[0] || '',
       });
+      let results;
+      try {
+        results = await window.api.checkEvidenceLinks(urls, {
+          timeoutSeconds: settings.linkTimeoutSeconds,
+          archiveFallback: settings.archiveFallback,
+          operationId,
+        });
+      } finally {
+        activeOpsRef.current.delete(operationId);
+      }
+      if (isCanceled()) {
+        return;
+      }
       if (addComments) {
         const files = await saveComments(scan.files, scan.cards, linkIssues(scan.cards, results), [
           'link',
         ]);
+        if (isCanceled()) {
+          return;
+        }
         const cards = scanCards(files);
-        setScan({ files, cards, issues: await collectIssues(files, cards) });
+        const updatedIssues = await collectIssues(files, cards);
+        if (isCanceled()) {
+          return;
+        }
+        setScan({ files, cards, issues: updatedIssues });
+      }
+      if (isCanceled()) {
+        return;
       }
       setLinks(results);
     });
 
   const checkLinksNow = () =>
-    run('linkrot', async () => {
-      const { summary } = await runRecordedLinkRotCheck({
-        vaultKey,
-        contents,
-        createFile,
-        settings,
-        checkLinks: (urls, options) => window.api.checkEvidenceLinks(urls, options),
-        t,
-      });
+    run('linkrot', async ({ isCanceled }) => {
+      const operationId = createOperationId('linkrot');
+      activeOpsRef.current.add(operationId);
+      let summary;
+      try {
+        ({ summary } = await runRecordedLinkRotCheck({
+          vaultKey,
+          contents,
+          createFile,
+          settings,
+          checkLinks: (urls, options) => {
+            setProgress({
+              kind: 'links',
+              completed: 0,
+              total: urls.length,
+              currentUrl: urls[0] || '',
+            });
+            return window.api.checkEvidenceLinks(urls, { ...options, operationId });
+          },
+          isCanceled,
+          shouldRecord: () => !isCanceled(),
+          t,
+        }));
+      } finally {
+        activeOpsRef.current.delete(operationId);
+      }
+      if (isCanceled()) {
+        return;
+      }
       setMessage(
         t('Background link check completed. {dead} dead links, {unverified} unverified.', {
           dead: summary.dead,
@@ -242,21 +375,53 @@ export default function EvidenceCheckupDialog({
   };
 
   const compareSources = () =>
-    run('sources', async () => {
+    run('sources', async ({ isCanceled }) => {
       const urls = citedUrls(scan.cards);
       const results = {};
+      let completed = 0;
       let next = 0;
+      setProgress({
+        kind: 'sources',
+        completed: 0,
+        total: urls.length,
+        currentUrl: urls[0] || '',
+      });
       const worker = async () => {
         while (next < urls.length) {
-          const url = urls[next++];
-          try {
-            results[url] = { metadata: await window.api.sourceCitationMetadata(url) };
-          } catch (error) {
-            results[url] = { error: error.message };
+          if (isCanceled()) {
+            return;
           }
+          const url = urls[next++];
+          const operationId = createOperationId('source-meta');
+          activeOpsRef.current.add(operationId);
+          try {
+            results[url] = {
+              metadata: await window.api.sourceCitationMetadata(url, { operationId }),
+            };
+          } catch (error) {
+            if (isCanceled() || isAbortError(error)) {
+              return;
+            }
+            results[url] = { error: error.message };
+          } finally {
+            activeOpsRef.current.delete(operationId);
+          }
+          if (isCanceled()) {
+            return;
+          }
+          completed += 1;
+          setProgress({
+            kind: 'sources',
+            completed,
+            total: urls.length,
+            currentUrl: url,
+          });
         }
       };
       await Promise.all(Array.from({ length: Math.min(3, urls.length) }, worker));
+      if (isCanceled()) {
+        return;
+      }
       if (
         scan.cards.some(
           (card) => card.citation?.url && getContent(card.path) !== scan.files[card.path]
@@ -280,8 +445,18 @@ export default function EvidenceCheckupDialog({
           );
         });
         const files = await saveComments(scan.files, eligible, findings, ['source']);
+        if (isCanceled()) {
+          return;
+        }
         const cards = scanCards(files);
-        setScan({ files, cards, issues: await collectIssues(files, cards) });
+        const updatedIssues = await collectIssues(files, cards);
+        if (isCanceled()) {
+          return;
+        }
+        setScan({ files, cards, issues: updatedIssues });
+      }
+      if (isCanceled()) {
+        return;
       }
       setSources(results);
     });
@@ -354,10 +529,7 @@ export default function EvidenceCheckupDialog({
   };
 
   return (
-    <ModalBackdrop
-      className='modal-backdrop evidence-backdrop'
-      onMouseDown={busy ? undefined : onClose}
-    >
+    <ModalBackdrop className='modal-backdrop evidence-backdrop' onMouseDown={handleClose}>
       <div
         className='modal dialog evidence-checkup-dialog'
         role='dialog'
@@ -496,8 +668,30 @@ export default function EvidenceCheckupDialog({
           )}
         </p>
 
+        {(busy === 'links' || busy === 'sources' || busy === 'linkrot') && (
+          <NetworkProgressStrip
+            label={busy === 'sources' ? t('Comparing sources') : t('Checking cited links')}
+            counter={
+              progress?.total
+                ? t('{completed} of {total} URLs', {
+                    completed: progress.completed,
+                    total: progress.total,
+                  })
+                : ''
+            }
+            sublabel={
+              progress?.currentUrl
+                ? t('Checking {host}...', { host: formatUrlHost(progress.currentUrl) })
+                : ''
+            }
+            percent={progress?.total ? (progress.completed / progress.total) * 100 : null}
+            onCancel={() => cancelActiveOperations({ showCanceled: true })}
+            cancelLabel={t('Cancel')}
+          />
+        )}
+
         <div className='dialog-buttons'>
-          <button disabled={!!busy} onClick={onClose}>
+          <button type='button' onClick={handleClose}>
             {t('Close')}
           </button>
           <button disabled={!!busy} onClick={scanVault}>

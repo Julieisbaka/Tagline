@@ -6,20 +6,24 @@ const {
 } = require('./citationMetadata/network.cjs');
 const { parseUrl, cleanUrl, doiFromUrl } = require('./citationMetadata/urls.cjs');
 const { parseMetadata, text, names } = require('./citationMetadata/parsing.cjs');
+const { createAbortError, isAbortError } = require('./networkOperations.cjs');
 
 function crossrefYear(value) {
   const year = Number(value?.['date-parts']?.[0]?.[0]);
   return Number.isInteger(year) && year >= 1000 && year <= 9999 ? String(year) : '';
 }
 
-async function crossrefCitation(address) {
+async function crossrefCitation(address, { signal } = {}) {
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
   const doi = doiFromUrl(address);
   if (!doi) {
     return null;
   }
   const path = doi.split('/').map(encodeURIComponent).join('/');
   const endpoint = validateUrl(`https://api.crossref.org/works/doi/${path}`);
-  const { json } = await download(endpoint, 0, 'json');
+  const { json } = await download(endpoint, 0, 'json', { signal });
   let response;
   try {
     response = JSON.parse(json);
@@ -46,7 +50,10 @@ async function crossrefCitation(address) {
   return fields.author || fields.year || fields.title || fields.publication ? fields : null;
 }
 
-async function extractCitation(value, { sourceOnly = false } = {}) {
+async function extractCitation(value, { sourceOnly = false, signal } = {}) {
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
   if (typeof value !== 'string' || value.length > 8000) {
     throw new Error('Enter a valid article URL.');
   }
@@ -63,7 +70,7 @@ async function extractCitation(value, { sourceOnly = false } = {}) {
   let crossrefError = null;
   if (doi) {
     try {
-      const metadata = await crossrefCitation(value);
+      const metadata = await crossrefCitation(value, { signal });
       if (metadata) {
         return {
           ...metadata,
@@ -79,13 +86,16 @@ async function extractCitation(value, { sourceOnly = false } = {}) {
         };
       }
     } catch (error) {
+      if (isAbortError(error) || signal?.aborted) {
+        throw createAbortError();
+      }
       crossrefError = error;
     }
   }
   let fields;
   let resolvedUrl = originalUrl;
   try {
-    const result = await download(validateUrl(value));
+    const result = await download(validateUrl(value), 0, 'html', { signal });
     resolvedUrl = cleanUrl(result.url);
     fields = parseMetadata(result.html, result.url, { allowUrlFallback: !sourceOnly });
     fields.originalUrl = originalUrl;
@@ -93,6 +103,9 @@ async function extractCitation(value, { sourceOnly = false } = {}) {
       fields.resolvedUrl = resolvedUrl;
     }
   } catch (error) {
+    if (isAbortError(error) || signal?.aborted) {
+      throw createAbortError();
+    }
     if (sourceOnly) {
       if (crossrefError) {
         throw new Error(
