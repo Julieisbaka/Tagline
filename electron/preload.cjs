@@ -225,6 +225,8 @@ contextBridge.exposeInMainWorld('api', {
   read: (p) => ipcRenderer.invoke('fs:read', p),
   write: (p, c, retention, canvasMode) =>
     ipcRenderer.invoke('fs:write', p, c, retention, canvasMode),
+  writeBatch: (entries, retention, canvasMode) =>
+    ipcRenderer.invoke('fs:writeBatch', entries, retention, canvasMode),
   create: (p, c, expectedRoot) => ipcRenderer.invoke('fs:create', p, c, expectedRoot),
   writeGuarded: (p, expected, content, retention, root) =>
     ipcRenderer.invoke('fs:writeGuarded', p, expected, content, retention, root),

@@ -43,3 +43,59 @@ test('card links preserve cell text and resolve to the selected duplicate filena
   );
   assert.equal(rewriteFlowLinks(flow, 'Card.tagdoc', 'New.tagdoc', Object.keys(contents)), flow);
 });
+
+test('rewriteFlowLinksBatch matches rewriteFlowLinks and preserves extensions and malformed input', async () => {
+  const { createLinkResolver, rewriteFlowLinks, rewriteFlowLinksBatch } =
+    await import('../src/lib/vault/vault.js');
+  const paths = [
+    'Card.tagdoc',
+    'Evidence/Card.tagdoc',
+    'Evidence/Other.tagdoc',
+    'Evidence/Sub.flow',
+    'Round.flow',
+  ];
+  const resolve = createLinkResolver(paths);
+  const flow = JSON.stringify({
+    version: 1,
+    metadata: 'keep',
+    sheets: [
+      {
+        name: 'Case',
+        columns: ['1AC', '1NC'],
+        rows: [
+          [
+            'Arg\n[[Evidence/Card.tagdoc#Tag|Card]] and [[Other|Second]]',
+            'See [[Sub.flow|Flow]] and [[Card.tagdoc]]',
+          ],
+        ],
+      },
+    ],
+  });
+  const moves = [
+    ['Evidence/Card.tagdoc', 'Moved/Card.tagdoc'],
+    ['Evidence/Other.tagdoc', 'Moved/Other.tagdoc'],
+    ['Evidence/Sub.flow', 'Moved/Sub.flow'],
+  ];
+  let sequential = flow;
+  for (const [oldPath, newPath] of moves) {
+    sequential = rewriteFlowLinks(sequential, oldPath, newPath, paths);
+  }
+  // Even when replacements specify keepExtension: false for .tagdoc, flow cells keep extensions.
+  const replacements = new Map(
+    moves.map(([oldPath, newPath]) => [
+      oldPath,
+      { newPath, keepExtension: oldPath.endsWith('.flow') },
+    ])
+  );
+  const batched = rewriteFlowLinksBatch(flow, replacements, resolve);
+  assert.equal(batched, sequential);
+  const parsed = JSON.parse(batched);
+  assert.equal(parsed.metadata, 'keep');
+  assert.equal(
+    parsed.sheets[0].rows[0][0],
+    'Arg\n[[Moved/Card.tagdoc#Tag|Card]] and [[Moved/Other.tagdoc|Second]]'
+  );
+  assert.equal(parsed.sheets[0].rows[0][1], 'See [[Moved/Sub.flow|Flow]] and [[Card.tagdoc]]');
+  assert.equal(rewriteFlowLinksBatch('invalid JSON', replacements, resolve), 'invalid JSON');
+  assert.equal(rewriteFlowLinksBatch(flow, new Map(), resolve), flow);
+});

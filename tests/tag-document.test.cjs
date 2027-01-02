@@ -579,3 +579,104 @@ test('structured templates preserve document content and merge metadata without 
   );
   assert.throws(() => applyDocumentTemplate(currentSource, filled, 'invalid'), /Unknown/);
 });
+
+test('createLinkResolver matches resolveLink precedence and batch rewriters preserve formatting', async () => {
+  const { createTagDocument, serializeTagDocument } =
+    await import('../src/lib/editor/tagDocument.js');
+  const {
+    createLinkResolver,
+    resolveLink,
+    rewriteLinks,
+    rewriteLinksBatch,
+    rewriteTagDocumentLinks,
+    rewriteTagDocumentLinksBatch,
+  } = await import('../src/lib/vault/vault.js');
+
+  const paths = [
+    'Ignore.json',
+    'Notes/Alpha.tagdoc',
+    'Archive/Sub/Dup.tagdoc',
+    'Sub/Dup.tagdoc',
+    'Other/Sub/Dup.tagdoc',
+    'Folder/Shared.flow',
+    'Folder/Shared.tagdoc',
+    'Deep/Nested/Target.canvas',
+  ];
+  const resolve = createLinkResolver(paths);
+  const probes = [
+    'Notes/Alpha.tagdoc',
+    'notes/alpha.tagdoc',
+    '  Notes/Alpha  ',
+    'Alpha',
+    'Dup',
+    'Sub/Dup',
+    'Sub/Dup.tagdoc',
+    'Archive/Sub/Dup',
+    'Other/Sub/Dup',
+    'Shared',
+    'Folder/Shared',
+    'Folder/Shared.tagdoc',
+    'Folder/Shared.flow',
+    'Nested/Target',
+    'Target.canvas',
+    'Ignore.json',
+    'Ignore',
+    'Missing',
+    '',
+    '   ',
+    '.tagdoc',
+  ];
+  for (const probe of probes) {
+    assert.equal(resolve(probe), resolveLink(probe, paths), `resolver parity for "${probe}"`);
+  }
+
+  const text =
+    'See [[Dup#Section|Alias]], ![[Folder/Shared.flow|Flow]], [[Archive/Sub/Dup#H2]], and [[Missing]].';
+  const moved = [
+    { oldPath: 'Sub/Dup.tagdoc', newPath: 'Renamed/Dup.tagdoc', keepExtension: false },
+    { oldPath: 'Archive/Sub/Dup.tagdoc', newPath: 'Archive/New/Dup.tagdoc', keepExtension: false },
+    { oldPath: 'Folder/Shared.flow', newPath: 'Moved/Shared.flow', keepExtension: true },
+  ];
+  const replacements = new Map(
+    moved.map(({ oldPath, newPath, keepExtension }) => [oldPath, { newPath, keepExtension }])
+  );
+  let sequentialText = text;
+  for (const { oldPath, newPath, keepExtension } of moved) {
+    sequentialText = rewriteLinks(sequentialText, oldPath, newPath, paths, keepExtension);
+  }
+  assert.equal(rewriteLinksBatch(text, replacements, resolve), sequentialText);
+  assert.equal(
+    rewriteLinksBatch(text, replacements, resolve),
+    'See [[Archive/New/Dup#Section|Alias]], ![[Moved/Shared.flow|Flow]], [[Archive/New/Dup#H2]], and [[Missing]].'
+  );
+
+  const sourceDoc = serializeTagDocument(
+    createTagDocument({
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'wikiLink', attrs: { target: 'Sub/Dup', alias: 'dup' } },
+            { type: 'text', text: ' and ' },
+            { type: 'wikiLink', attrs: { target: 'Folder/Shared.flow', alias: 'flow' } },
+            { type: 'text', text: ' and ' },
+            { type: 'wikiLink', attrs: { target: 'Missing' } },
+          ],
+        },
+      ],
+    })
+  );
+  let sequentialDoc = sourceDoc;
+  for (const { oldPath, newPath, keepExtension } of moved) {
+    sequentialDoc = rewriteTagDocumentLinks(sequentialDoc, oldPath, newPath, paths, keepExtension);
+  }
+  const batchDoc = rewriteTagDocumentLinksBatch(sourceDoc, replacements, resolve);
+  assert.equal(batchDoc, sequentialDoc);
+  assert.equal(batchDoc.endsWith('\n'), true);
+
+  // Malformed or unsupported documents are returned untouched.
+  assert.equal(rewriteTagDocumentLinksBatch('{invalid', replacements, resolve), '{invalid');
+  const unsupported = JSON.stringify({ type: 'other', version: 1, content: { type: 'doc' } });
+  assert.equal(rewriteTagDocumentLinksBatch(unsupported, replacements, resolve), unsupported);
+});

@@ -1,16 +1,7 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { translate } from '../i18n/i18n.js';
-import {
-  buildIndex,
-  isCanvas,
-  isFlow,
-  isTagDocument,
-  resolveLink,
-  rewriteFlowLinks,
-  rewriteLinks,
-  rewriteTagDocumentLinks,
-} from './vault.js';
-import { parseCanvas, serializeCanvas } from '../canvas/canvas.js';
+import { buildIndex } from './vault.js';
+import { applyIncrementalRenameContents, collectRenameWrites } from './renameRelink.js';
 import { flushPendingEdits } from './pendingEdits.js';
 
 const api = window.api;
@@ -428,8 +419,8 @@ export function useVault(autoRelink = true, historyRetention = 50, canvasHistory
         return null;
       }
       try {
+        const epoch = saveEpoch.current;
         const all = contentsRef.current;
-        const paths = Object.keys(all);
         const result = await api.rename(from, to);
         if (result?.ok === false && result.code === 'destination-exists') {
           report(
@@ -443,65 +434,68 @@ export function useVault(autoRelink = true, historyRetention = 50, canvasHistory
           throw new Error('The rename operation returned an invalid result.');
         }
         to = result.path;
-        const moved = paths.filter((p) => p === from || p.startsWith(from + '/'));
-        for (const p of autoRelink ? paths.filter((p) => isFlow(p) || isTagDocument(p)) : []) {
-          let updated = all[p];
-          for (const oldPath of moved.filter((m) => isFlow(m) || isTagDocument(m))) {
-            const newPath = to + oldPath.slice(from.length);
-            // Links to a flow keep their extension so they still resolve once renamed.
-            updated = isFlow(p)
-              ? rewriteFlowLinks(updated, oldPath, newPath, paths)
-              : isTagDocument(p)
-                ? rewriteTagDocumentLinks(updated, oldPath, newPath, paths, isFlow(oldPath))
-                : rewriteLinks(updated, oldPath, newPath, paths, isFlow(oldPath));
+        const { moved, writes: writesToApply } = collectRenameWrites({
+          from,
+          to,
+          contents: all,
+          autoRelink,
+        });
+        let nextTree = null;
+        const writtenPaths = new Set();
+        const adoptedContents = new Map();
+        const canceledMessages = [];
+        if (writesToApply.length > 0) {
+          snapshotEpoch.current += 1;
+          const batchResult = await api.writeBatch(
+            writesToApply,
+            historyRetentionRef.current,
+            canvasHistoryModeRef.current
+          );
+          if (Array.isArray(batchResult?.tree)) {
+            nextTree = batchResult.tree;
           }
-          const destination = moved.includes(p) ? to + p.slice(from.length) : p;
-          if (updated !== all[p]) {
-            await api.write(
-              destination,
-              updated,
-              historyRetentionRef.current,
-              canvasHistoryModeRef.current
-            );
+          for (const entry of batchResult?.results || []) {
+            if (entry?.conflict) {
+              if (entry.decision === 'disk' && typeof entry.content === 'string') {
+                adoptedContents.set(entry.path, entry.content);
+              } else if (entry.decision === 'canceled') {
+                canceledMessages.push(entry.message || 'External file change canceled the save.');
+              }
+            } else if (entry?.ok) {
+              writtenPaths.add(entry.path);
+            }
           }
         }
-        for (const p of autoRelink ? paths.filter(isCanvas) : []) {
-          let canvas;
-          try {
-            canvas = parseCanvas(all[p]);
-          } catch {
-            // Leave an unparseable canvas untouched rather than failing the rename.
-            continue;
-          }
-          let changed = false;
-          const nodes = canvas.nodes.map((node) => {
-            if (node.type !== 'file') {
-              return node;
-            }
-            const linked = resolveLink(node.file, paths);
-            if (!linked || !moved.includes(linked)) {
-              return node;
-            }
-            changed = true;
-            return { ...node, file: to + linked.slice(from.length) };
+        if (!nextTree) {
+          nextTree = await api.list();
+        }
+        if (saveEpoch.current === epoch) {
+          snapshotEpoch.current += 1;
+          const nextContents = applyIncrementalRenameContents({
+            currentContents: contentsRef.current,
+            from,
+            to,
+            moved,
+            writes: writesToApply,
+            writtenPaths,
+            adoptedContents,
+            inflightWrites: writes.current,
+            pendingWrites: pending.current,
           });
-          if (changed) {
-            await api.write(
-              moved.includes(p) ? to + p.slice(from.length) : p,
-              serializeCanvas({ ...canvas, nodes }),
-              historyRetentionRef.current,
-              canvasHistoryModeRef.current
-            );
+          contentsRef.current = nextContents;
+          setContents(nextContents);
+          setTree(nextTree);
+          if (canceledMessages.length > 0) {
+            report(new Error(canceledMessages[0]));
           }
         }
-        await reload();
         return to;
       } catch (e) {
         report(e);
         return null;
       }
     },
-    [flush, reload, autoRelink]
+    [flush, autoRelink]
   );
 
   const remove = useCallback(
