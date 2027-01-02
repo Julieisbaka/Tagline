@@ -14,7 +14,7 @@ import { GOOGLE_DOCS_LINK } from '../lib/editor/googleDocsLinked.js';
 import { renderTagDocumentHtml } from '../lib/editor/renderTagDocument.js';
 import { calibrateReading, readingAssessment } from '../lib/speech/readTime.js';
 import { tagDocumentStats } from '../lib/speech/tagDocumentSpeech.js';
-import { baseName, isTagDocument } from '../lib/vault/vault.js';
+import { isTagDocument } from '../lib/vault/vault.js';
 import { draggedNoteLink, draggedNotePath, hasNoteDrag } from '../lib/vault/noteDrag.js';
 import { useI18n } from '../lib/i18n/i18n.js';
 import { deferred } from './Deferred.jsx';
@@ -22,6 +22,7 @@ import EditorLinkForm from './EditorLinkForm.jsx';
 import EditorToolbar from './EditorToolbar.jsx';
 import Icon from './Icon.jsx';
 import JsonEditor from './JsonEditor.jsx';
+import NoteHeader from './NoteHeader.jsx';
 import NoteProperties from './NoteProperties.jsx';
 import NoteSplitter from './NoteSplitter.jsx';
 import VisualFindReplace from './VisualFindReplace.jsx';
@@ -88,9 +89,6 @@ export default function TagDocumentView({
       setForceError(error.message);
     }
   };
-  const [title, setTitle] = useState(() => baseName(path));
-  const [renameError, setRenameError] = useState('');
-  const [renameSubmitting, setRenameSubmitting] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [linkOpen, setLinkOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
@@ -447,24 +445,6 @@ export default function TagDocumentView({
       editor.view.focus();
     }
   }, [jump, content, editor, mode, parsed.document, setMode]);
-  const commitTitle = () => {
-    const next = title.trim();
-    if (!next || next === baseName(path) || renameSubmitting) {
-      setTitle(baseName(path));
-      return;
-    }
-    setRenameSubmitting(true);
-    onRename(path, next, (error, result) => {
-      setRenameSubmitting(false);
-      if (error) {
-        setRenameError(error);
-        setTitle(baseName(path));
-      } else {
-        setRenameError('');
-        setTitle(result || baseName(path));
-      }
-    });
-  };
   const insertNode = (node) => {
     const inserted = editor?.chain().focus().insertContent(node).run();
     if (!inserted) {
@@ -499,166 +479,152 @@ export default function TagDocumentView({
 
   return (
     <div className='note-view'>
-      <div className='note-header'>
-        <input
-          className='note-title'
-          aria-label={t('Note title')}
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          onBlur={commitTitle}
-          onKeyDown={(event) => event.key === 'Enter' && event.target.blur()}
-          disabled={renameSubmitting}
-          title={renameError}
-        />
-        {renameError && (
-          <span className='error-text' role='alert'>
-            {renameError}
-          </span>
-        )}
-        <div className='note-actions'>
-          {parsed.document && Object.hasOwn(parsed.document.metadata, GOOGLE_DOCS_LINK) && (
+      <NoteHeader
+        path={path}
+        onRename={onRename}
+        onOpenHistory={onOpenHistory}
+        modeLabel={t('Editor mode')}
+        modeValue={mode}
+        modeOptions={[
+          { value: 'visual', label: t('Visual') },
+          { value: 'edit', label: t('JSON source') },
+          { value: 'read', label: t('Read') },
+        ]}
+        onModeChange={setMode}
+        leadingActions={
+          parsed.document &&
+          Object.hasOwn(parsed.document.metadata, GOOGLE_DOCS_LINK) && (
             <>
               <button onClick={onOpenGoogleDoc}>{t('Open Google Doc')}</button>
               <button onClick={onRefreshGoogleDoc}>{t('Refresh Google Doc')}</button>
             </>
-          )}
-          <button onClick={onOpenHistory}>{t('History')}</button>
-          <select
-            aria-label={t('Editor mode')}
-            value={mode}
-            onChange={(event) => setMode(event.target.value)}
+          )
+        }
+      >
+        {mode !== 'read' && (
+          <button
+            aria-pressed={split}
+            onClick={() => onTabLayoutChange?.(tabId, { split: !split })}
           >
-            <option value='visual'>{t('Visual')}</option>
-            <option value='edit'>{t('JSON source')}</option>
-            <option value='read'>{t('Read')}</option>
-          </select>
-          {mode !== 'read' && (
+            {t('Split view')}
+          </button>
+        )}
+        <button onClick={onExport}>{t('Export')}</button>
+        {mode === 'read' && (
+          <button
+            className={`icon-btn${highlightOnly ? ' active' : ''}`}
+            aria-label={t('Show highlighted text only')}
+            aria-pressed={highlightOnly}
+            title={t('Show highlighted text only')}
+            onClick={() => setHighlightOnly(!highlightOnly)}
+          >
+            <Icon name='highlighter' />
+          </button>
+        )}
+        {mode === 'visual' && parsed.document && (
+          <>
             <button
-              aria-pressed={split}
-              onClick={() => onTabLayoutChange?.(tabId, { split: !split })}
-            >
-              {t('Split view')}
-            </button>
-          )}
-          <button onClick={onExport}>{t('Export')}</button>
-          {mode === 'read' && (
-            <button
-              className={`icon-btn${highlightOnly ? ' active' : ''}`}
-              aria-label={t('Show highlighted text only')}
-              aria-pressed={highlightOnly}
-              title={t('Show highlighted text only')}
-              onClick={() => setHighlightOnly(!highlightOnly)}
-            >
-              <Icon name='highlighter' />
-            </button>
-          )}
-          {mode === 'visual' && parsed.document && (
-            <>
-              <button
-                onClick={() =>
-                  insertNode({
-                    type: 'card',
-                    content: [
-                      {
-                        type: 'heading',
-                        attrs: { level: 4 },
-                        content: [{ type: 'text', text: t('Claim') }],
-                      },
-                      { type: 'paragraph' },
-                    ],
-                  })
-                }
-              >
-                {t('Insert card')}
-              </button>
-              <button onClick={() => insertNode({ type: 'citation' })}>
-                {t('Insert citation')}
-              </button>
-              <button onClick={prepareSpeechCard}>{t('Send card to speech document')}</button>
-              <button
-                disabled={!editorState?.at(-1)}
-                onClick={() => setCitationFields(editor.getAttributes('citation'))}
-              >
-                {t('Edit citation fields')}
-              </button>
-            </>
-          )}
-        </div>
-        {citationFields && (
-          <CitationDialog
-            editing
-            initialValues={citationFields}
-            onClose={() => setCitationFields(null)}
-            onInsert={(_text, values) => {
-              const chain = editor.chain().focus().updateAttributes('citation', values);
-              if (editor.state.selection.$from.parent.content.size === 0) {
-                const label = citationLabel(values);
-                if (label) {
-                  chain.insertContent({ type: 'text', text: label });
-                }
+              onClick={() =>
+                insertNode({
+                  type: 'card',
+                  content: [
+                    {
+                      type: 'heading',
+                      attrs: { level: 4 },
+                      content: [{ type: 'text', text: t('Claim') }],
+                    },
+                    { type: 'paragraph' },
+                  ],
+                })
               }
-              if (!chain.run()) {
-                throw new Error(t('Could not update citation fields.'));
+            >
+              {t('Insert card')}
+            </button>
+            <button onClick={() => insertNode({ type: 'citation' })}>{t('Insert citation')}</button>
+            <button onClick={prepareSpeechCard}>{t('Send card to speech document')}</button>
+            <button
+              disabled={!editorState?.at(-1)}
+              onClick={() => setCitationFields(editor.getAttributes('citation'))}
+            >
+              {t('Edit citation fields')}
+            </button>
+          </>
+        )}
+      </NoteHeader>
+      {citationFields && (
+        <CitationDialog
+          editing
+          initialValues={citationFields}
+          onClose={() => setCitationFields(null)}
+          onInsert={(_text, values) => {
+            const chain = editor.chain().focus().updateAttributes('citation', values);
+            if (editor.state.selection.$from.parent.content.size === 0) {
+              const label = citationLabel(values);
+              if (label) {
+                chain.insertContent({ type: 'text', text: label });
+              }
+            }
+            if (!chain.run()) {
+              throw new Error(t('Could not update citation fields.'));
+            }
+          }}
+        />
+      )}
+      {speechCard && (
+        <ModalBackdrop onMouseDown={() => setSpeechCard(null)}>
+          <form
+            className='modal dialog'
+            role='dialog'
+            aria-modal='true'
+            aria-label={t('Send card to speech document')}
+            onMouseDown={(event) => event.stopPropagation()}
+            onSubmit={(event) => {
+              event.preventDefault();
+              try {
+                onSendCard(speechTarget, speechCard);
+                setSpeechCard(null);
+              } catch (error) {
+                setSpeechError(error.message);
               }
             }}
-          />
-        )}
-        {speechCard && (
-          <ModalBackdrop onMouseDown={() => setSpeechCard(null)}>
-            <form
-              className='modal dialog'
-              role='dialog'
-              aria-modal='true'
-              aria-label={t('Send card to speech document')}
-              onMouseDown={(event) => event.stopPropagation()}
-              onSubmit={(event) => {
-                event.preventDefault();
-                try {
-                  onSendCard(speechTarget, speechCard);
-                  setSpeechCard(null);
-                } catch (error) {
-                  setSpeechError(error.message);
-                }
-              }}
-            >
-              <h3>{t('Send card to speech document')}</h3>
-              <label className='setting-row'>
-                <span>{t('Destination document')}</span>
-                <select
-                  aria-label={t('Destination document')}
-                  value={speechTarget}
-                  onChange={(event) => setSpeechTarget(event.target.value)}
-                >
-                  <option value=''>{t('Choose a document')}</option>
-                  {paths
-                    .filter((item) => item !== path && isTagDocument(item))
-                    .map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              {!paths.some((item) => item !== path && isTagDocument(item)) && (
-                <p>{t('Create another JSON document to use as a speech document.')}</p>
-              )}
-              {speechError && (
-                <p className='error-text' role='alert'>
-                  {speechError}
-                </p>
-              )}
-              <div className='dialog-buttons'>
-                <button type='button' onClick={() => setSpeechCard(null)}>
-                  {t('Cancel')}
-                </button>
-                <button className='primary' type='submit' disabled={!speechTarget}>
-                  {t('Send card')}
-                </button>
-              </div>
-            </form>
-          </ModalBackdrop>
-        )}
-      </div>
+          >
+            <h3>{t('Send card to speech document')}</h3>
+            <label className='setting-row'>
+              <span>{t('Destination document')}</span>
+              <select
+                aria-label={t('Destination document')}
+                value={speechTarget}
+                onChange={(event) => setSpeechTarget(event.target.value)}
+              >
+                <option value=''>{t('Choose a document')}</option>
+                {paths
+                  .filter((item) => item !== path && isTagDocument(item))
+                  .map((item) => (
+                    <option key={item} value={item}>
+                      {item}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            {!paths.some((item) => item !== path && isTagDocument(item)) && (
+              <p>{t('Create another JSON document to use as a speech document.')}</p>
+            )}
+            {speechError && (
+              <p className='error-text' role='alert'>
+                {speechError}
+              </p>
+            )}
+            <div className='dialog-buttons'>
+              <button type='button' onClick={() => setSpeechCard(null)}>
+                {t('Cancel')}
+              </button>
+              <button className='primary' type='submit' disabled={!speechTarget}>
+                {t('Send card')}
+              </button>
+            </div>
+          </form>
+        </ModalBackdrop>
+      )}
       <div
         className={`note-body${settings.readableWidth ? ' readable' : ''}${split ? ' split-view' : ''}`}
         style={split ? { '--note-split': `${splitPosition}%` } : undefined}

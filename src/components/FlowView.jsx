@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { baseName } from '../lib/vault/vault.js';
 import { useI18n } from '../lib/i18n/i18n.js';
 import { deferred } from './Deferred.jsx';
+import NoteHeader from './NoteHeader.jsx';
 
 const FlowEditor = deferred(() => import('./flow-editor/FlowEditor.jsx'));
 
@@ -22,12 +22,8 @@ export default function FlowView({
   extensions,
 }) {
   const { t } = useI18n();
-  const [title, setTitle] = useState(baseName(path));
-  const [renameSubmitting, setRenameSubmitting] = useState(false);
-  const [renameError, setRenameError] = useState('');
   const [modeAnnouncement, setModeAnnouncement] = useState('');
   const previousMode = useRef({ path, mode });
-  useEffect(() => setTitle(baseName(path)), [path]);
   useEffect(() => {
     const previous = previousMode.current;
     previousMode.current = { path, mode };
@@ -37,23 +33,6 @@ export default function FlowView({
       );
     }
   }, [path, mode, t]);
-
-  const commitTitle = () => {
-    const next = title.trim();
-    if (renameSubmitting) {
-      return;
-    }
-    if (!next || next === baseName(path)) {
-      setTitle(baseName(path));
-      return;
-    }
-    setRenameSubmitting(true);
-    onRename(path, next, (error, result) => {
-      setRenameSubmitting(false);
-      setRenameError(error || '');
-      setTitle(error ? baseName(path) : baseName(result || path));
-    });
-  };
 
   return (
     <div className='note-view'>
@@ -66,34 +45,18 @@ export default function FlowView({
       >
         {modeAnnouncement}
       </span>
-      <div className='note-header'>
-        <input
-          className='note-title'
-          aria-label={t('Note title')}
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          onBlur={commitTitle}
-          onKeyDown={(event) => event.key === 'Enter' && event.target.blur()}
-          disabled={renameSubmitting}
-          title={renameError}
-        />
-        {renameError && (
-          <span className='error-text' role='alert'>
-            {renameError}
-          </span>
-        )}
-        <div className='note-actions'>
-          <button onClick={onOpenHistory}>{t('History')}</button>
-          <select
-            aria-label={t('Flow mode')}
-            value={mode === 'edit' ? 'source' : 'visual'}
-            onChange={(event) => setMode(event.target.value === 'source' ? 'edit' : 'visual')}
-          >
-            <option value='visual'>{t('Visual')}</option>
-            <option value='source'>{t('JSON source')}</option>
-          </select>
-        </div>
-      </div>
+      <NoteHeader
+        path={path}
+        onRename={onRename}
+        onOpenHistory={onOpenHistory}
+        modeLabel={t('Flow mode')}
+        modeValue={mode === 'edit' ? 'source' : 'visual'}
+        modeOptions={[
+          { value: 'visual', label: t('Visual') },
+          { value: 'source', label: t('JSON source') },
+        ]}
+        onModeChange={(value) => setMode(value === 'source' ? 'edit' : 'visual')}
+      />
       <FlowEditor
         path={path}
         mode={mode}
