@@ -2,10 +2,12 @@ const { Worker } = require('node:worker_threads');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const { modelCache } = require('./modelCache.cjs');
+const { createMainFrameIpc } = require('./main/ipcGuard.cjs');
 
 const MODEL = 'Xenova/long-t5-tglobal-base-16384-book-summary';
 
 function registerSummarization({ app, ipcMain, readConfig, assertMainFrameSender }) {
+  const ipc = createMainFrameIpc(ipcMain, assertMainFrameSender, 'Summarization');
   const storage = path.join(app.getPath('userData'), 'summarization');
   const cache = modelCache(app.getPath('userData'), 'summarization');
   let worker = null;
@@ -74,7 +76,7 @@ function registerSummarization({ app, ipcMain, readConfig, assertMainFrameSender
     });
   }
 
-  ipcMain.handle('summary:status', async () => {
+  ipc.handle('summary:status', async () => {
     const dir = path.join(storage, 'models', ...MODEL.split('/'));
     const files = [
       'config.json',
@@ -94,12 +96,8 @@ function registerSummarization({ app, ipcMain, readConfig, assertMainFrameSender
     }
     return { ...state, downloaded: state.ready || downloaded, model: MODEL };
   });
-  ipcMain.handle('summary:cacheSize', (event) => {
-    assertMainFrameSender(event);
-    return cache.size();
-  });
-  ipcMain.handle('summary:manage', async (_e, remove) => {
-    assertMainFrameSender(_e);
+  ipc.handle('summary:cacheSize', () => cache.size());
+  ipc.handle('summary:manage', async (_e, remove) => {
     if (typeof remove !== 'boolean') {
       throw new Error('Invalid model operation.');
     }
@@ -121,7 +119,7 @@ function registerSummarization({ app, ipcMain, readConfig, assertMainFrameSender
       state = { ...state, busy: false };
     }
   });
-  ipcMain.handle('summary:load', async () => {
+  ipc.handle('summary:load', async () => {
     if (state.busy) {
       throw new Error('A summary model task is already running. Please wait.');
     }
@@ -142,7 +140,7 @@ function registerSummarization({ app, ipcMain, readConfig, assertMainFrameSender
     }
     return request({ type: 'summarize', content });
   }
-  ipcMain.handle('summary:run', (_event, content) => summarize(content));
+  ipc.handle('summary:run', async (_event, content) => summarize(content));
   app.on('before-quit', () => {
     if (worker) {
       worker.terminate();

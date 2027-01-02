@@ -1,4 +1,5 @@
 const path = require('node:path');
+const { createMainFrameIpc } = require('./main/ipcGuard.cjs');
 
 const { settingsSections, uiPages } = require('../src/lib/shared/appUris.json');
 
@@ -98,7 +99,15 @@ function uiUri(page) {
   return `${SCHEME}://ui/${encodeURIComponent(page)}`;
 }
 
-function registerUriHandler({ app, ipcMain, getWindow, createWindow, argv = process.argv }) {
+function registerUriHandler({
+  app,
+  ipcMain,
+  getWindow,
+  createWindow,
+  argv = process.argv,
+  assertMainFrameSender,
+}) {
+  const ipc = createMainFrameIpc(ipcMain, assertMainFrameSender, 'URI handling');
   const pending = [];
   const enqueue = (values) => {
     for (const value of values) {
@@ -134,7 +143,7 @@ function registerUriHandler({ app, ipcMain, getWindow, createWindow, argv = proc
   });
   // The window is created by the single-instance handler in flowFiles.cjs.
   app.on('second-instance', (_event, commandLine) => enqueue(uriArguments(commandLine)));
-  ipcMain.handle('uri:pending', () => pending.shift() || null);
+  ipc.handle('uri:pending', () => pending.shift() || null);
   return { enqueue };
 }
 
