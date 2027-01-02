@@ -7,37 +7,26 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { reviewTokenFor } = require('./update-core-registry.cjs');
 const { replaceRootVersions } = require('./lockfile-version.cjs');
-
-const DEV_SUFFIX = '-dev';
-const STATUS = 'In development';
-const EXTENSIONS = [
-  'migrator',
-  'scholarly-search',
-  'tagline-spanish',
-  'importer',
-  'high-contrast-themes',
-];
-
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function releaseAnchor(version) {
-  return `v${version.replace(/\./g, '-')}`;
-}
-
-function matchCount(text, pattern) {
-  return [...text.matchAll(pattern)].length;
-}
+const {
+  DEV_SUFFIX,
+  STATUS,
+  EXTENSIONS,
+  escapeRegExp,
+  releaseAnchor,
+  matchCount,
+  getExtensionManifestPaths,
+  versionFieldPatternFor,
+  assertLockfileRootVersion,
+  assertSingleVersionField,
+  assertRewrittenVersions,
+} = require('./release-version-utils.cjs');
 
 function bumpDevVersion(rootDir, { check = false } = {}) {
   const packagePath = path.join(rootDir, 'package.json');
   const lockPath = path.join(rootDir, 'package-lock.json');
   const changelogPath = path.join(rootDir, 'website', 'changelog.html');
   const registryPath = path.join(rootDir, 'extensions', 'core-registry.json');
-  const manifestPaths = Object.fromEntries(
-    EXTENSIONS.map((folder) => [folder, path.join(rootDir, 'extensions', folder, 'manifest.json')])
-  );
+  const manifestPaths = getExtensionManifestPaths(rootDir);
 
   const packageText = fs.readFileSync(packagePath, 'utf8');
   const lockText = fs.readFileSync(lockPath, 'utf8');
@@ -62,25 +51,20 @@ function bumpDevVersion(rootDir, { check = false } = {}) {
   const devVersion = `${nextVersion}${DEV_SUFFIX}`;
   const anchor = releaseAnchor(nextVersion);
 
-  if (lock.version !== version || lock.packages?.['']?.version !== version) {
-    throw new Error(
-      `package-lock.json must use ${version} in both "version" and packages[""].version before starting ${devVersion}.`
-    );
-  }
+  assertLockfileRootVersion(lock, version, `before starting ${devVersion}`);
 
-  const versionFieldPattern = new RegExp(`("version"\\s*:\\s*")${escapeRegExp(version)}(")`, 'g');
-  if (matchCount(packageText, versionFieldPattern) !== 1) {
-    throw new Error(`Expected exactly one "version": "${version}" field in package.json.`);
-  }
+  const versionFieldPattern = versionFieldPatternFor(version);
+  assertSingleVersionField(packageText, version, 'package.json', versionFieldPattern);
   for (const folder of EXTENSIONS) {
     if (JSON.parse(manifestTexts[folder]).version !== version) {
       throw new Error(`extensions/${folder}/manifest.json must use version ${version}.`);
     }
-    if (matchCount(manifestTexts[folder], versionFieldPattern) !== 1) {
-      throw new Error(
-        `Expected exactly one "version": "${version}" field in extensions/${folder}/manifest.json.`
-      );
-    }
+    assertSingleVersionField(
+      manifestTexts[folder],
+      version,
+      `extensions/${folder}/manifest.json`,
+      versionFieldPattern
+    );
   }
 
   const currentAnchor = releaseAnchor(version);
@@ -163,15 +147,12 @@ function bumpDevVersion(rootDir, { check = false } = {}) {
     updatedRegistryText = updatedRegistryText.replace(tokenPattern, `$1${token}$2`);
   }
 
-  const updatedPkg = JSON.parse(updatedPackageText);
-  const updatedLock = JSON.parse(updatedLockText);
-  if (
-    updatedPkg.version !== devVersion ||
-    updatedLock.version !== devVersion ||
-    updatedLock.packages?.['']?.version !== devVersion
-  ) {
-    throw new Error('Version rewrite did not produce the expected development versions.');
-  }
+  assertRewrittenVersions(
+    updatedPackageText,
+    updatedLockText,
+    devVersion,
+    'Version rewrite did not produce the expected development versions.'
+  );
   if (updatedChangelogText === changelogText || updatedRegistryText === registryText) {
     throw new Error('Changelog or registry rewrite did not change the expected content.');
   }
