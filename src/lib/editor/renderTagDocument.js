@@ -18,9 +18,12 @@ const UNSAFE_TAGS = [
   'track',
 ];
 
+export function renderTagDocumentContentHtml(docContent) {
+  return DOMPurify.sanitize(generateHTML(docContent, [...visualExtensions(), Card, Citation]), {
+    FORBID_TAGS: UNSAFE_TAGS,
+  });
+}
+
 export function renderTagDocumentHtml(content) {
-  return DOMPurify.sanitize(
-    generateHTML(parseTagDocument(content).content, [...visualExtensions(), Card, Citation]),
-    { FORBID_TAGS: UNSAFE_TAGS }
-  );
+  return renderTagDocumentContentHtml(parseTagDocument(content).content);
 }

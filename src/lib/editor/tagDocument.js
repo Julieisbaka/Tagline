@@ -3,6 +3,18 @@ import { Card, Citation, CITATION_ATTRIBUTES } from './debateNodes.js';
 import { isGoogleDocsOptionalColor, visualExtensions } from './visualExtensions.js';
 
 const schema = getSchema([...visualExtensions(), Card, Citation]);
+const nodeAllowedAttrs = new Map(
+  Object.entries(schema.nodes).map(([name, type]) => [
+    name,
+    new Set(Object.keys(type.spec.attrs || {})),
+  ])
+);
+const markAllowedAttrs = new Map(
+  Object.entries(schema.marks).map(([name, type]) => [
+    name,
+    new Set(Object.keys(type.spec.attrs || {})),
+  ])
+);
 const envelopeKeys = new Set(['type', 'version', 'metadata', 'content']);
 const nodeKeys = new Set(['type', 'attrs', 'content', 'marks', 'text']);
 const markKeys = new Set(['type', 'attrs']);
@@ -75,11 +87,11 @@ function checkKeys(value, allowed, label) {
   }
 }
 
-function checkAttributes(value, spec, label) {
+function checkAttributes(value, allowed, label) {
   if (value === undefined) {
     return;
   }
-  checkKeys(value, new Set(Object.keys(spec.attrs || {})), `${label} attributes`);
+  checkKeys(value, allowed, `${label} attributes`);
 }
 
 function checkNode(node) {
@@ -87,7 +99,7 @@ function checkNode(node) {
   if (typeof node.type !== 'string' || !Object.hasOwn(schema.nodes, node.type)) {
     throw new Error(`Unknown document node: ${String(node.type)}.`);
   }
-  checkAttributes(node.attrs, schema.nodes[node.type].spec, node.type);
+  checkAttributes(node.attrs, nodeAllowedAttrs.get(node.type), node.type);
   if (node.type === 'citation' && node.attrs) {
     for (const field of CITATION_ATTRIBUTES) {
       if (node.attrs[field] !== undefined && typeof node.attrs[field] !== 'string') {
@@ -111,7 +123,7 @@ function checkNode(node) {
       if (typeof mark.type !== 'string' || !Object.hasOwn(schema.marks, mark.type)) {
         throw new Error(`Unknown document mark: ${String(mark.type)}.`);
       }
-      checkAttributes(mark.attrs, schema.marks[mark.type].spec, mark.type);
+      checkAttributes(mark.attrs, markAllowedAttrs.get(mark.type), mark.type);
       if (mark.type === 'googleDocsColor' && mark.attrs) {
         for (const key of ['foregroundColor', 'backgroundColor']) {
           if (mark.attrs[key] != null && !isGoogleDocsOptionalColor(mark.attrs[key])) {
@@ -166,17 +178,7 @@ function knownNode(node) {
   return result;
 }
 
-export function parseTagDocument(source, { allowUnsupported = false } = {}) {
-  if (typeof source !== 'string') {
-    throw new Error('Document source must be a JSON string.');
-  }
-  let document;
-  try {
-    document = JSON.parse(source);
-  } catch (error) {
-    throw new Error(`Invalid document JSON: ${error.message}`, { cause: error });
-  }
-  checkJsonValue(document);
+function validateTagDocument(document, { allowUnsupported = false } = {}) {
   if (!object(document) || document.type !== 'tagline-document') {
     throw new Error('Invalid document type.');
   }
@@ -207,11 +209,24 @@ export function parseTagDocument(source, { allowUnsupported = false } = {}) {
   return document;
 }
 
+export function parseTagDocument(source, { allowUnsupported = false } = {}) {
+  if (typeof source !== 'string') {
+    throw new Error('Document source must be a JSON string.');
+  }
+  let document;
+  try {
+    document = JSON.parse(source);
+  } catch (error) {
+    throw new Error(`Invalid document JSON: ${error.message}`, { cause: error });
+  }
+  checkJsonValue(document);
+  return validateTagDocument(document, { allowUnsupported });
+}
+
 export function serializeTagDocument(document) {
   checkJsonValue(document);
-  const source = JSON.stringify(document, null, 2);
-  parseTagDocument(source);
-  return `${source}\n`;
+  validateTagDocument(document);
+  return `${JSON.stringify(document, null, 2)}\n`;
 }
 
 export function createTagDocument(content = { type: 'doc', content: [{ type: 'paragraph' }] }) {

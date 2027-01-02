@@ -11,9 +11,9 @@ import {
 } from '../lib/editor/tagDocument.js';
 import { visualExtensions } from '../lib/editor/visualExtensions.js';
 import { GOOGLE_DOCS_LINK } from '../lib/editor/googleDocsLinked.js';
-import { renderTagDocumentHtml } from '../lib/editor/renderTagDocument.js';
+import { renderTagDocumentContentHtml } from '../lib/editor/renderTagDocument.js';
 import { calibrateReading, readingAssessment } from '../lib/speech/readTime.js';
-import { tagDocumentStats } from '../lib/speech/tagDocumentSpeech.js';
+import { tagDocumentStatsFromDocument } from '../lib/speech/tagDocumentSpeech.js';
 import { baseName, isTagDocument } from '../lib/vault/vault.js';
 import { draggedNoteLink, draggedNotePath, hasNoteDrag } from '../lib/vault/noteDrag.js';
 import { useI18n } from '../lib/i18n/i18n.js';
@@ -118,11 +118,17 @@ export default function TagDocumentView({
     };
   }, [split, tabId, onTabLayoutChange]);
   const lastSaved = useRef(content);
+  const lastSerialized = useRef({ source: null, document: null });
   const contentRef = useRef(content);
   contentRef.current = content;
   const parsed = useMemo(() => {
+    if (lastSerialized.current.source === content && lastSerialized.current.document) {
+      return { document: lastSerialized.current.document, error: '' };
+    }
     try {
-      return { document: parseTagDocument(content), error: '' };
+      const document = parseTagDocument(content);
+      lastSerialized.current = { source: content, document };
+      return { document, error: '' };
     } catch (error) {
       return { document: null, error: error.message };
     }
@@ -132,11 +138,11 @@ export default function TagDocumentView({
       return null;
     }
     try {
-      return { html: renderTagDocumentHtml(content) };
+      return { html: renderTagDocumentContentHtml(parsed.document.content) };
     } catch (error) {
       return { error: error.message };
     }
-  }, [content, parsed.document, split]);
+  }, [parsed.document, split]);
   const extensions = useMemo(() => [...visualExtensions(), Card, Citation], []);
   const live = useRef({ paths, notify, t });
   live.current = { paths, notify, t };
@@ -147,10 +153,16 @@ export default function TagDocumentView({
       editable: mode === 'visual',
       onUpdate({ editor: current }) {
         try {
-          const next = serializeTagDocument({
-            ...parseTagDocument(contentRef.current),
+          const baseDocument =
+            lastSerialized.current.source === contentRef.current && lastSerialized.current.document
+              ? lastSerialized.current.document
+              : parseTagDocument(contentRef.current);
+          const nextDocument = {
+            ...baseDocument,
             content: current.getJSON(),
-          });
+          };
+          const next = serializeTagDocument(nextDocument);
+          lastSerialized.current = { source: next, document: nextDocument };
           lastSaved.current = next;
           contentRef.current = next;
           setSaveError('');
@@ -299,9 +311,9 @@ export default function TagDocumentView({
           ]
         : [],
   });
-  const selectionPosition = useEditorState({
+  const activeCard = useEditorState({
     editor,
-    selector: ({ editor: current }) => current?.state.selection.from ?? null,
+    selector: ({ editor: current }) => (current ? selectedCard(current.state.selection) : null),
   });
   useEffect(() => {
     if (!editor || !parsed.document || content === lastSaved.current) {
@@ -310,13 +322,12 @@ export default function TagDocumentView({
     editor.commands.setContent(parsed.document.content, { emitUpdate: false });
     lastSaved.current = content;
   }, [content, editor, parsed]);
-  useEffect(() => {
+  const documentStats = useMemo(() => {
     if (!parsed.document) {
-      onCursorStats(null);
-      return;
+      return null;
     }
     try {
-      const stats = tagDocumentStats(content);
+      const stats = tagDocumentStatsFromDocument(parsed.document);
       let profile = null;
       let calibrationError = '';
       try {
@@ -343,39 +354,60 @@ export default function TagDocumentView({
       if (calibrationError) {
         parts.error = calibrationError;
       }
-      if (mode === 'visual' && editor && selectionPosition !== null) {
-        const card = selectedCard(editor.state.selection);
-        if (card) {
-          const cardSource = serializeTagDocument({
-            ...parsed.document,
-            content: { type: 'doc', content: [card.toJSON()] },
-          });
-          const cardStats = tagDocumentStats(cardSource);
-          const heading = card.content.content.find((node) => node.type.name === 'heading');
-          parts.section = t('“{title}”: {count} hl / ~{time}', {
-            title: heading?.textContent.slice(0, 30) || t('Card'),
-            count: cardStats.highlighted,
-            time: formatDuration(
-              readingAssessment(cardStats, settings.syllablesPerMinute || 375, profile).seconds
-            ),
-          });
-        }
-      }
-      onCursorStats(parts);
+      return { parts, profile };
     } catch (error) {
-      onCursorStats({ error: error.message });
+      return { error: error.message };
     }
-  }, [
-    content,
-    editor,
-    mode,
-    onCursorStats,
-    parsed.document,
-    selectionPosition,
-    settings.readingSamples,
-    settings.syllablesPerMinute,
-    t,
-  ]);
+  }, [parsed.document, settings.readingSamples, settings.syllablesPerMinute, t]);
+  const cardSection = useMemo(() => {
+    if (
+      !parsed.document ||
+      !documentStats ||
+      documentStats.error ||
+      mode !== 'visual' ||
+      !activeCard
+    ) {
+      return null;
+    }
+    try {
+      const cardStats = tagDocumentStatsFromDocument({
+        ...parsed.document,
+        content: { type: 'doc', content: [activeCard.toJSON()] },
+      });
+      const heading = activeCard.content.content.find((node) => node.type.name === 'heading');
+      return {
+        section: t('“{title}”: {count} hl / ~{time}', {
+          title: heading?.textContent.slice(0, 30) || t('Card'),
+          count: cardStats.highlighted,
+          time: formatDuration(
+            readingAssessment(cardStats, settings.syllablesPerMinute || 375, documentStats.profile)
+              .seconds
+          ),
+        }),
+      };
+    } catch (error) {
+      return { error: error.message };
+    }
+  }, [activeCard, documentStats, mode, parsed.document, settings.syllablesPerMinute, t]);
+  useEffect(() => {
+    if (!documentStats) {
+      onCursorStats(null);
+      return;
+    }
+    if (documentStats.error) {
+      onCursorStats({ error: documentStats.error });
+      return;
+    }
+    if (cardSection?.error) {
+      onCursorStats({ error: cardSection.error });
+      return;
+    }
+    onCursorStats(
+      cardSection?.section
+        ? { ...documentStats.parts, section: cardSection.section }
+        : documentStats.parts
+    );
+  }, [cardSection, documentStats, onCursorStats]);
   useEffect(() => () => onCursorStats(null), [onCursorStats]);
   const completedJump = useRef(null);
   const sourceEditor = useRef(null);
@@ -709,6 +741,7 @@ export default function TagDocumentView({
             <>
               <NoteProperties
                 content={content}
+                metadata={parsed.document.metadata}
                 getContent={() => contentRef.current}
                 editable={mode === 'visual'}
                 notify={notify}

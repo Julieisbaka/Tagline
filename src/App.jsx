@@ -9,6 +9,7 @@ import { defaultEditorMode } from './lib/editor/editorModes.js';
 import { useI18n } from './lib/i18n/i18n.js';
 import { KeybindingsContext } from './lib/commands/keybindingContext.js';
 import { useSettings } from './lib/settings/settings.js';
+import { createStatusStatsStore } from './lib/ui/statusStatsStore.js';
 import { useFavorites } from './lib/vault/useFavorites.js';
 import { useTabs } from './lib/vault/useTabs.js';
 import { useVault } from './lib/vault/useVault.js';
@@ -26,7 +27,8 @@ export default function App() {
   const [modal, setModal] = useState(null);
   const [website, setWebsite] = useState(null);
   const [jump, setJump] = useState(null);
-  const [stats, setStats] = useState(null);
+  const statsStore = useMemo(() => createStatusStatsStore(null), []);
+  const setStats = statsStore.set;
   const [toast, setToast] = useState(null);
   const [showLeft, setShowLeft] = useState(true);
   const [showRight, setShowRight] = useState(true);
@@ -123,7 +125,7 @@ export default function App() {
       cursorRef.current = 0;
       setStats(null);
     }
-  }, [activeContent, activePath]);
+  }, [activeContent, activePath, setStats]);
 
   const toastTimer = useRef(null);
   const notify = useCallback((msg) => {
@@ -307,7 +309,7 @@ export default function App() {
           activePath,
           activeContent,
           mode,
-          stats,
+          statsStore,
           setStats,
           showLeft,
           showRight,
