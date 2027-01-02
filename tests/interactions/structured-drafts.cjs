@@ -134,7 +134,7 @@ module.exports = async function runScenario({
     button.focus(); button.click();
   })()`);
   await wait("!!document.querySelector('.confirm-dialog')");
-  await button('.confirm-dialog button', 'Confirm');
+  await button('.confirm-dialog button.danger', 'Delete column');
   await wait("document.querySelectorAll('.flow-grid th input').length === 1");
   assert.equal(await js("document.querySelector('.flow-grid th input').value"), 'Kept column');
 

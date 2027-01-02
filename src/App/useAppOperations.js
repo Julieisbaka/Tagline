@@ -211,7 +211,14 @@ export function useAppOperations({
       ),
     move: doRename,
     remove: async (node) => {
-      if (!(await confirm(t('Move “{name}” to the trash?', { name: node.name })))) {
+      if (
+        !(await confirm({
+          title: t('Move to trash'),
+          message: t('Move “{name}” to the trash?', { name: node.name }),
+          confirmLabel: t('Move to trash'),
+          tone: 'danger',
+        }))
+      ) {
         return;
       }
       if (await v.remove(node.path)) {

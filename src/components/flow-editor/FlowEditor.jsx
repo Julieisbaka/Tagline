@@ -323,7 +323,14 @@ export default function FlowEditor({
         <JsonRecovery path={path} content={content} onRestore={onRestore} />
         <button
           onClick={async () => {
-            if (await confirm(t('Reset to an empty flow?'))) {
+            if (
+              await confirm({
+                title: t('Reset flow'),
+                message: t('Reset to an empty flow?'),
+                confirmLabel: t('Reset flow'),
+                tone: 'danger',
+              })
+            ) {
               onChange(EMPTY_FLOW);
             }
           }}
@@ -401,7 +408,14 @@ export default function FlowEditor({
     if (data.sheets.length === 1) {
       return;
     }
-    if (!(await confirm(t('Delete sheet "{name}"?', { name: data.sheets[i].name })))) {
+    if (
+      !(await confirm({
+        title: t('Delete sheet'),
+        message: t('Delete sheet "{name}"?', { name: data.sheets[i].name }),
+        confirmLabel: t('Delete sheet'),
+        tone: 'danger',
+      }))
+    ) {
       return;
     }
     const current = parseFlow(currentContent.current);
@@ -497,7 +511,12 @@ export default function FlowEditor({
       return;
     }
     if (
-      !(await confirm(t('Delete column "{name}" and its contents?', { name: sheet.columns[c] })))
+      !(await confirm({
+        title: t('Delete column'),
+        message: t('Delete column "{name}" and its contents?', { name: sheet.columns[c] }),
+        confirmLabel: t('Delete column'),
+        tone: 'danger',
+      }))
     ) {
       return;
     }

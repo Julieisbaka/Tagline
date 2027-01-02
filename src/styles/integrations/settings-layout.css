@@ -542,6 +542,7 @@
 .confirm-dialog p {
   margin: 12px 0 20px;
   overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 .history-json-preview {

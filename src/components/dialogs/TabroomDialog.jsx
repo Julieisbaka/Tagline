@@ -155,7 +155,7 @@ export default function TabroomDialog({ onClose }) {
                 onChange={(event) => setInput(event.target.value)}
               />
             </label>
-            <button type='submit' disabled={busy || !input.trim()}>
+            <button type='submit' className='primary' disabled={busy || !input.trim()}>
               {t('Load tournament')}
             </button>
           </form>
@@ -175,6 +175,7 @@ export default function TabroomDialog({ onClose }) {
                 )}
               </p>
               <button
+                className='primary'
                 disabled={busy}
                 onClick={() =>
                   run(async () => {

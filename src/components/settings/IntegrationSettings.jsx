@@ -315,12 +315,15 @@ function ModelManagement({ onChange }) {
   const run = async (index, remove) => {
     if (
       remove &&
-      !(await confirm(
-        t(
+      !(await confirm({
+        title: t('Remove cached files'),
+        message: t(
           'Remove cached {model} files? They must be downloaded again. Local model folders, tokens, and search indexes are kept.',
           { model: t(models[index][0]) }
-        )
-      ))
+        ),
+        confirmLabel: t('Remove files'),
+        tone: 'danger',
+      }))
     ) {
       return;
     }

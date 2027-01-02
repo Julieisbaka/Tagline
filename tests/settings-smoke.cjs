@@ -979,7 +979,7 @@ app.getAppPath = () => path.resolve(__dirname, '..');
         );
         await button('.context-menu button', 'Delete');
         await wait("!!document.querySelector('.confirm-dialog')");
-        await button('.confirm-dialog button', 'Confirm');
+        await button('.confirm-dialog button.danger', 'Move to trash');
         await wait('!document.querySelector(\'.tab[title="Alpha.tagdoc"]\')');
         await settings('history');
         assert.equal(
@@ -1167,7 +1167,7 @@ app.getAppPath = () => path.resolve(__dirname, '..');
         );
         await wait(`${summaryRemove} && !${summaryRemove}.disabled`);
         await js(`${summaryRemove}.click()`);
-        await button('.confirm-dialog button', 'Confirm');
+        await button('.confirm-dialog button.danger', 'Remove files');
         await wait(
           `${summaryRemove}.disabled && ${summaryRemove}.parentElement.parentElement.textContent.includes('0.0 MB')`
         );

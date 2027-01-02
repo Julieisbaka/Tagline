@@ -430,11 +430,14 @@ export default function ExtensionSettings({ extensions, core = false }) {
                     onClick={() =>
                       act(async () => {
                         if (
-                          await confirm(
-                            t('Uninstall "{name}" and delete its saved settings?', {
+                          await confirm({
+                            title: t('Uninstall extension'),
+                            message: t('Uninstall "{name}" and delete its saved settings?', {
                               name: item.name || item.folder,
-                            })
-                          )
+                            }),
+                            confirmLabel: t('Uninstall'),
+                            tone: 'danger',
+                          })
                         ) {
                           await extensions.uninstall(item.folder);
                         }

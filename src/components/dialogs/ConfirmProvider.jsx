@@ -1,18 +1,18 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../lib/i18n/i18n.js';
+import { Confirmation, normalizeConfirmRequest, useConfirm } from './confirmContext.js';
 import ModalBackdrop from './ModalBackdrop.jsx';
 
-const Confirmation = createContext(null);
-export const useConfirm = () => useContext(Confirmation);
+export { useConfirm };
 
 export default function ConfirmProvider({ children }) {
   const { t } = useI18n();
   const queue = useRef([]);
   const [request, setRequest] = useState(null);
   const confirm = useCallback(
-    (message) =>
+    (input) =>
       new Promise((resolve) => {
-        queue.current.push({ message, resolve });
+        queue.current.push({ ...normalizeConfirmRequest(input), resolve });
         setRequest(queue.current[0]);
       }),
     []
@@ -43,14 +43,17 @@ export default function ConfirmProvider({ children }) {
             aria-describedby='confirm-message'
             onMouseDown={(event) => event.stopPropagation()}
           >
-            <h3 id='confirm-title'>{t('Confirm')}</h3>
+            <h3 id='confirm-title'>{request.title || t('Confirm')}</h3>
             <p id='confirm-message'>{request.message}</p>
             <div className='dialog-buttons'>
               <button autoFocus onClick={() => answer(false)}>
-                {t('Cancel')}
+                {request.cancelLabel || t('Cancel')}
               </button>
-              <button className='primary' onClick={() => answer(true)}>
-                {t('Confirm')}
+              <button
+                className={request.tone === 'danger' ? 'danger' : 'primary'}
+                onClick={() => answer(true)}
+              >
+                {request.confirmLabel || t('Confirm')}
               </button>
             </div>
           </div>
