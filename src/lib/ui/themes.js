@@ -18,6 +18,30 @@ export const BUILTIN_THEMES = [dark, light];
 export const COLOR_TOKENS = Object.freeze(Object.keys(dark.colors));
 
 /**
+ * Canonical WCAG 2.2 AA foreground/background and UI boundary contrast pairings
+ * evaluated automatically for every theme in `checkThemeContrast`.
+ * @type {ReadonlyArray<{id: string, fg: string, bg: string, minRatio: number}>}
+ */
+export const CANONICAL_PAIRINGS = Object.freeze(
+  [
+    { id: 'body', fg: 'text', bg: 'bg', minRatio: 4.5 },
+    { id: 'muted', fg: 'text-muted', bg: 'bg', minRatio: 4.5 },
+    { id: 'muted-hover', fg: 'text-muted', bg: 'bg-hover', minRatio: 4.5 },
+    { id: 'faint-secondary', fg: 'text-faint', bg: 'bg-secondary', minRatio: 4.5 },
+    { id: 'accent-control', fg: 'accent-text', bg: 'accent', minRatio: 4.5 },
+    { id: 'accent-dim', fg: 'accent', bg: 'accent-dim', minRatio: 4.5 },
+    { id: 'primary-button', fg: 'button-primary-text', bg: 'button-primary-bg', minRatio: 4.5 },
+    { id: 'highlight', fg: 'highlight-text', bg: 'highlight-bg', minRatio: 4.5 },
+    { id: 'input-placeholder', fg: 'input-placeholder', bg: 'input-bg', minRatio: 4.5 },
+    { id: 'link', fg: 'link', bg: 'bg', minRatio: 4.5 },
+    { id: 'focus-ring', fg: 'focus-ring', bg: 'bg', minRatio: 3 },
+    { id: 'border', fg: 'border', bg: 'bg', minRatio: 3 },
+    { id: 'input-border', fg: 'input-border', bg: 'input-bg', minRatio: 3 },
+    { id: 'button-border', fg: 'button-border', bg: 'button-bg', minRatio: 3 },
+  ].map((pairing) => Object.freeze(pairing))
+);
+
+/**
  * Validate and copy custom CSS variables against runtime size and value limits.
  * @param {object} [value] - The object containing CSS custom properties to validate.
  * @param {object} [limits] - The runtime limits to enforce on the CSS variables.
@@ -220,8 +244,9 @@ function relativeLuminance(color) {
 }
 
 /**
- * Measure WCAG contrast for each declared pairing of a validated theme.
+ * Measure WCAG contrast for each declared and canonical pairing of a validated theme.
  * Translucent colors composite over the theme's bg token, matching how they render.
+ * Canonical WCAG 2.2 AA pairings are always included, and their minimum ratios act as a floor.
  * @param {object} theme - A validated or resolved theme containing colors and optional pairings.
  * @returns {object[]} - One { id, fg, bg, minRatio, ratio, pass } result per pairing.
  */
@@ -232,8 +257,29 @@ export function checkThemeContrast(theme) {
   if (typeof theme.colors.bg !== 'string') {
     throw new Error('Contrast checking requires a theme with a bg color.');
   }
+  const canonicalById = new Map(CANONICAL_PAIRINGS.map((pairing) => [pairing.id, pairing]));
+  const canonicalByTokens = new Map(
+    CANONICAL_PAIRINGS.map((pairing) => [`${pairing.fg}\0${pairing.bg}`, pairing])
+  );
+  const declared = theme.pairings || [];
+  const seenIds = new Set();
+  const pairings = [];
+  for (const pairing of declared) {
+    const canonical =
+      canonicalById.get(pairing.id) || canonicalByTokens.get(`${pairing.fg}\0${pairing.bg}`);
+    const minRatio = canonical
+      ? Math.max(pairing.minRatio ?? canonical.minRatio, canonical.minRatio)
+      : (pairing.minRatio ?? 4.5);
+    seenIds.add(pairing.id);
+    pairings.push({ ...pairing, minRatio });
+  }
+  for (const canonical of CANONICAL_PAIRINGS) {
+    if (!seenIds.has(canonical.id)) {
+      pairings.push(canonical);
+    }
+  }
   const backdrop = compositeColor(theme.colors.bg, { r: 0, g: 0, b: 0 });
-  return (theme.pairings || []).map((pairing) => {
+  return pairings.map((pairing) => {
     if (!COLOR_TOKENS.includes(pairing.fg) || !COLOR_TOKENS.includes(pairing.bg)) {
       throw new Error(`Unknown color token in pairing: ${pairing.id}`);
     }
