@@ -4,6 +4,7 @@ const fs = require('node:fs/promises');
 const defaults = require('../src/lib/settings/defaultSettings.json');
 const { modelCache } = require('./modelCache.cjs');
 const { createMlWorkerClient, hasModelFiles } = require('./mlWorkerClient.cjs');
+const { createMainFrameIpc } = require('./main/ipcGuard.cjs');
 
 const MODEL = 'Xenova/all-MiniLM-L6-v2';
 const MODEL_FILES = [
@@ -22,6 +23,7 @@ function registerEmbeddings({
   writeConfig,
   assertMainFrameSender,
 }) {
+  const ipc = createMainFrameIpc(ipcMain, assertMainFrameSender, 'Semantic search');
   const storage = path.join(app.getPath('userData'), 'semantic-search');
   const tokenFile = path.join(storage, 'huggingface-token.bin');
   const modelDir = path.join(storage, 'models', ...MODEL.split('/'));
@@ -66,7 +68,7 @@ function registerEmbeddings({
     }
   }
 
-  ipcMain.handle('embeddings:status', async () => {
+  ipc.handle('embeddings:status', async () => {
     // Inspect presence, but never return the saved token to the renderer.
     try {
       await fs.access(tokenFile);
@@ -86,7 +88,7 @@ function registerEmbeddings({
       encryptionAvailable: await safeStorage.isAsyncEncryptionAvailable(),
     };
   });
-  ipcMain.handle('embeddings:autoload', async (_e, enabled) => {
+  ipc.handle('embeddings:autoload', async (_e, enabled) => {
     if (typeof enabled !== 'boolean') {
       throw new Error('Invalid model autoload preference.');
     }
@@ -97,24 +99,16 @@ function registerEmbeddings({
     }
     return { autoload: enabled };
   });
-  ipcMain.handle('embeddings:lowResource:get', (event) => {
-    assertMainFrameSender(event);
-    return readConfig().lowResourceMode === true;
-  });
-  ipcMain.handle('embeddings:lowResource:set', async (_e, enabled) => {
-    assertMainFrameSender(_e);
+  ipc.handle('embeddings:lowResource:get', () => readConfig().lowResourceMode === true);
+  ipc.handle('embeddings:lowResource:set', async (_e, enabled) => {
     if (typeof enabled !== 'boolean') {
       throw new Error('Invalid low-resource preference.');
     }
     await writeConfig({ lowResourceMode: enabled });
     return enabled;
   });
-  ipcMain.handle('embeddings:cacheSize', (event) => {
-    assertMainFrameSender(event);
-    return cache.size();
-  });
-  ipcMain.handle('embeddings:manage', async (_e, remove) => {
-    assertMainFrameSender(_e);
+  ipc.handle('embeddings:cacheSize', () => cache.size());
+  ipc.handle('embeddings:manage', async (_e, remove) => {
     if (typeof remove !== 'boolean') {
       throw new Error('Invalid model operation.');
     }
@@ -124,7 +118,7 @@ function registerEmbeddings({
       afterTerminate: remove ? () => cache.remove(readConfig().nliModel?.folder) : undefined,
     });
   });
-  ipcMain.handle('embeddings:token', async (_e, token) => {
+  ipc.handle('embeddings:token', async (_e, token) => {
     if (typeof token !== 'string') {
       throw new Error('Invalid Hugging Face token.');
     }
@@ -145,7 +139,7 @@ function registerEmbeddings({
     }
     return { tokenConfigured };
   });
-  ipcMain.handle('embeddings:download', async () => {
+  ipc.handle('embeddings:download', async () => {
     await autoload;
     const state = client.getState();
     if (state.busy) {
@@ -163,7 +157,7 @@ function registerEmbeddings({
     }
     return client.request({ type: 'download', token });
   });
-  ipcMain.handle(
+  ipc.handle(
     'embeddings:search',
     async (_e, { query, documents, maxResults = defaults.searchMaxResults }) => {
       await autoload;

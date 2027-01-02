@@ -1,5 +1,6 @@
 const path = require('node:path');
 const fs = require('node:fs/promises');
+const { createMainFrameIpc } = require('./main/ipcGuard.cjs');
 
 function flowArguments(argv) {
   return argv.filter(
@@ -15,11 +16,13 @@ function registerFlowFiles({
   getVaultRoot,
   openVault,
   argv = process.argv,
+  assertMainFrameSender,
 }) {
   if (!app.requestSingleInstanceLock()) {
     app.quit();
     return false;
   }
+  const ipc = createMainFrameIpc(ipcMain, assertMainFrameSender, 'Flow file access');
   const pending = [];
   const offered = new Set();
   const enqueue = (files) => {
@@ -52,14 +55,14 @@ function registerFlowFiles({
       createWindow();
     }
   });
-  ipcMain.handle('flow:pending', () => {
+  ipc.handle('flow:pending', () => {
     const file = pending.shift();
     if (file) {
       offered.add(file);
     }
     return file || null;
   });
-  ipcMain.handle('flow:open', async (_event, file) => {
+  ipc.handle('flow:open', async (_event, file) => {
     if (!offered.delete(file)) {
       throw new Error('This flow file was not requested by the operating system.');
     }

@@ -2,6 +2,7 @@ const { Worker } = require('node:worker_threads');
 const path = require('node:path');
 const { modelCache, withModelPathsLock } = require('./modelCache.cjs');
 const { createMlWorkerClient, hasModelFiles } = require('./mlWorkerClient.cjs');
+const { createMainFrameIpc } = require('./main/ipcGuard.cjs');
 
 const DEFAULT_REPO = 'Appleinteligence/Political_DEBATE_large_v1.0-onnx';
 const MODEL_FILES = [
@@ -52,6 +53,7 @@ function registerNli({
   readToken,
   assertMainFrameSender,
 }) {
+  const ipc = createMainFrameIpc(ipcMain, assertMainFrameSender, 'Political DEBATE analysis');
   const storage = path.join(app.getPath('userData'), 'political-debate');
   const cache = modelCache(app.getPath('userData'), 'political-debate');
   const client = createMlWorkerClient({
@@ -80,7 +82,7 @@ function registerNli({
     return hasModelFiles(current.folder || cacheDir(current.repo), MODEL_FILES);
   };
 
-  ipcMain.handle('nli:status', async () => {
+  ipc.handle('nli:status', async () => {
     const state = client.getState();
     return {
       ...state,
@@ -89,7 +91,7 @@ function registerNli({
       downloaded: state.ready || (await downloaded()),
     };
   });
-  ipcMain.handle('nli:setRepo', async (_e, repo) => {
+  ipc.handle('nli:setRepo', async (_e, repo) => {
     if (typeof repo !== 'string') {
       throw new Error('Invalid model repository.');
     }
@@ -111,7 +113,7 @@ function registerNli({
     }
     return source();
   });
-  ipcMain.handle('nli:chooseFolder', async () => {
+  ipc.handle('nli:chooseFolder', async () => {
     if (client.getState().busy) {
       throw new Error('Wait for the current model task to finish.');
     }
@@ -139,7 +141,7 @@ function registerNli({
       client.setState({ busy: false });
     }
   });
-  ipcMain.handle('nli:load', async () => {
+  ipc.handle('nli:load', async () => {
     const state = client.getState();
     if (state.busy) {
       throw new Error('The Political DEBATE model is busy. Please wait for it to finish.');
@@ -167,16 +169,12 @@ function registerNli({
     client.setState({ ready: true, detail: 'Model ready. Analysis runs locally.' });
     return result;
   });
-  ipcMain.handle('nli:unload', async () => {
+  ipc.handle('nli:unload', async () => {
     await client.unload({ busyError: 'Wait for the current model task to finish.' });
     return { ready: false };
   });
-  ipcMain.handle('nli:cacheSize', (event) => {
-    assertMainFrameSender(event);
-    return cache.size();
-  });
-  ipcMain.handle('nli:removeCache', async (event) => {
-    assertMainFrameSender(event);
+  ipc.handle('nli:cacheSize', () => cache.size());
+  ipc.handle('nli:removeCache', async () => {
     await client.unload({
       busyError: 'Wait for the current model task to finish.',
       afterTerminate: () => cache.remove(source().folder),
@@ -191,7 +189,7 @@ function registerNli({
     client.setState({ detail: 'Model ready. Analysis runs locally.' });
     return result;
   }
-  ipcMain.handle('nli:analyze', (_e, payload) => analyze(payload));
+  ipc.handle('nli:analyze', async (_e, payload) => analyze(payload));
   app.on('before-quit', () => client.terminateOnQuit());
   return { status: client.status, analyze };
 }

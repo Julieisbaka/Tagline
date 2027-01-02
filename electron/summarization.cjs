@@ -2,6 +2,7 @@ const { Worker } = require('node:worker_threads');
 const path = require('node:path');
 const { modelCache } = require('./modelCache.cjs');
 const { createMlWorkerClient, hasModelFiles } = require('./mlWorkerClient.cjs');
+const { createMainFrameIpc } = require('./main/ipcGuard.cjs');
 
 const MODEL = 'Xenova/long-t5-tglobal-base-16384-book-summary';
 const MODEL_FILES = [
@@ -13,6 +14,7 @@ const MODEL_FILES = [
 ];
 
 function registerSummarization({ app, ipcMain, readConfig, assertMainFrameSender }) {
+  const ipc = createMainFrameIpc(ipcMain, assertMainFrameSender, 'Summarization');
   const storage = path.join(app.getPath('userData'), 'summarization');
   const modelDir = path.join(storage, 'models', ...MODEL.split('/'));
   const cache = modelCache(app.getPath('userData'), 'summarization');
@@ -28,7 +30,7 @@ function registerSummarization({ app, ipcMain, readConfig, assertMainFrameSender
     failOnIdleExit: true,
   });
 
-  ipcMain.handle('summary:status', async () => {
+  ipc.handle('summary:status', async () => {
     const state = client.getState();
     return {
       ...state,
@@ -36,12 +38,8 @@ function registerSummarization({ app, ipcMain, readConfig, assertMainFrameSender
       model: MODEL,
     };
   });
-  ipcMain.handle('summary:cacheSize', (event) => {
-    assertMainFrameSender(event);
-    return cache.size();
-  });
-  ipcMain.handle('summary:manage', async (_e, remove) => {
-    assertMainFrameSender(_e);
+  ipc.handle('summary:cacheSize', () => cache.size());
+  ipc.handle('summary:manage', async (_e, remove) => {
     if (typeof remove !== 'boolean') {
       throw new Error('Invalid model operation.');
     }
@@ -50,7 +48,7 @@ function registerSummarization({ app, ipcMain, readConfig, assertMainFrameSender
       afterTerminate: remove ? () => cache.remove(readConfig().nliModel?.folder) : undefined,
     });
   });
-  ipcMain.handle('summary:load', async () => {
+  ipc.handle('summary:load', async () => {
     const state = client.getState();
     if (state.busy) {
       throw new Error('A summary model task is already running. Please wait.');
@@ -72,7 +70,7 @@ function registerSummarization({ app, ipcMain, readConfig, assertMainFrameSender
     }
     return client.request({ type: 'summarize', content });
   }
-  ipcMain.handle('summary:run', (_event, content) => summarize(content));
+  ipc.handle('summary:run', async (_event, content) => summarize(content));
   app.on('before-quit', () => {
     client.terminateOnQuit();
   });
