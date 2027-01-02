@@ -2,11 +2,7 @@ import defaults from '../settings/defaultSettings.json' with { type: 'json' };
 import { baseName, isCanvas, isFlow, normalizeMetadataTags } from '../vault/vault.js';
 import { flowDocument } from '../flow/flowText.js';
 import { parseCanvas } from '../canvas/canvas.js';
-import {
-  tagDocumentOutline,
-  tagDocumentSearchData,
-  tagDocumentSearchPositions,
-} from '../editor/tagDocument.js';
+import { tagDocumentSearchIndex } from '../editor/tagDocument.js';
 
 /**
  * Fold accents and case for locale-independent search matching.
@@ -14,7 +10,10 @@ import {
  * @param {string} text - The input text to normalize.
  * @returns {string} - The normalized text with accents removed and converted to lowercase.
  */
-const fold = (text) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+const fold = (text) =>
+  /[^\x00-\x7f]/.test(text)
+    ? text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+    : text.toLowerCase();
 
 /**
  * Split normalized text into Unicode letter/number tokens.
@@ -138,7 +137,7 @@ const searchTitle = (path) =>
         .replace(/\.tagdoc$/i, '')
     : baseName(path);
 
-function searchDocuments(contents) {
+function searchDocuments(contents, { includePositions = true, includeHeadings = true } = {}) {
   return Object.entries(contents).flatMap(([path, raw]) => {
     if (!isSearchable(path)) {
       return [];
@@ -151,8 +150,12 @@ function searchDocuments(contents) {
       return [[path, searchText(path, raw)]];
     }
     try {
-      const { text, tags } = tagDocumentSearchData(raw);
-      return [[path, text, normalizeMetadataTags(tags), tagDocumentSearchPositions(raw)]];
+      const { text, tags, positions, headings } = tagDocumentSearchIndex(raw, {
+        positions: includePositions,
+        headings: includeHeadings,
+        links: false,
+      });
+      return [[path, text, normalizeMetadataTags(tags), positions, undefined, headings]];
     } catch (error) {
       console.warn(`Could not index ${path}: ${error.message}`);
       return [];
@@ -160,13 +163,13 @@ function searchDocuments(contents) {
   });
 }
 
-const headingLabels = (path, source, positions) => {
-  if (!isTagDocument(path)) {
+const headingLabels = (path, headings, positions) => {
+  if (!isTagDocument(path) || !headings?.length || !positions) {
     return new Map();
   }
   const lineByPosition = new Map([...positions].map(([line, position]) => [position, line]));
   return new Map(
-    tagDocumentOutline(source).flatMap(({ position, text }) => {
+    headings.flatMap(({ position, text }) => {
       const line = lineByPosition.get(position + 1);
       return line === undefined ? [] : [[line, text]];
     })
@@ -177,9 +180,11 @@ const headingLabels = (path, source, positions) => {
 export function filterSearchDocuments(contents, index, query) {
   const parsed = parseQuery(query);
   return Object.fromEntries(
-    searchDocuments(contents).filter(([path, content, tags]) =>
-      matchesConstraints(path, fold(searchTitle(path)), fold(content), index, parsed, tags)
-    )
+    searchDocuments(contents, { includePositions: false, includeHeadings: false })
+      .filter(([path, content, tags]) =>
+        matchesConstraints(path, fold(searchTitle(path)), fold(content), index, parsed, tags)
+      )
+      .map(([path, content]) => [path, content])
   );
 }
 
@@ -206,30 +211,50 @@ function matchesConstraints(
 /** Prepare a snapshot once per vault-content change, not once per keystroke. */
 export function createSearchEngine(contents, index) {
   const prepared = new Map(
-    searchDocuments(contents).map(([path, content, tags, positions, headingLines]) => {
-      const labels = headingLabels(path, contents[path], positions);
-      const searchable = `${content}\n${[...labels.values()].join('\n')}`;
-      const tokens = words(searchable);
+    searchDocuments(contents).map(([path, content, tags, positions, headingLines, headings]) => {
+      const labels = headingLabels(path, headings, positions);
+      const foldedContent = fold(content);
+      const foldedLabels = new Map();
+      const foldedLabelValues = [];
+      for (const [line, label] of labels) {
+        const foldedLabel = fold(label);
+        foldedLabels.set(line, foldedLabel);
+        foldedLabelValues.push(foldedLabel);
+      }
+      const body = `${foldedContent}\n${foldedLabelValues.join('\n')}`;
+      const tokens = body.match(/[\p{L}\p{N}]+/gu) || [];
       const counts = new Map();
       for (const token of tokens) {
         counts.set(token, (counts.get(token) || 0) + 1);
       }
       const title = fold(searchTitle(path));
+      const foldedLines = foldedContent.split('\n');
       const lines = content.split('\n').map((text, line) => ({
         text: labels.get(line) ?? text,
         line,
         position: positions?.get(line),
         heading: labels.has(line) || headingLines?.has(line) === true,
-        normalized: fold(`${text} ${labels.get(line) ?? ''}`),
+        normalized: `${foldedLines[line]} ${foldedLabels.get(line) ?? ''}`,
       }));
       return [
         path,
-        { path, title, body: fold(searchable), counts, length: tokens.length, lines, tags },
+        {
+          path,
+          title,
+          content,
+          foldedContent,
+          body,
+          counts,
+          length: tokens.length,
+          lines,
+          positions,
+          tags,
+        },
       ];
     })
   );
 
-  return (query, maxResults = defaults.searchMaxResults, { matchAll = true } = {}) => {
+  const search = (query, maxResults = defaults.searchMaxResults, { matchAll = true } = {}) => {
     validateLimit(maxResults);
     if (!query.trim()) {
       return [];
@@ -272,6 +297,21 @@ export function createSearchEngine(contents, index) {
       approximate: true,
     }));
   };
+
+  search.filterDocuments = (query) => {
+    const parsed = parseQuery(query);
+    const filtered = {};
+    for (const doc of prepared.values()) {
+      if (matchesConstraints(doc.path, doc.title, doc.foldedContent, index, parsed, doc.tags)) {
+        filtered[doc.path] = doc.content;
+      }
+    }
+    return filtered;
+  };
+
+  search.positionFor = (path, line) => prepared.get(path)?.positions?.get(line);
+
+  return search;
 }
 
 function oneEditApart(a, b) {
