@@ -12,6 +12,7 @@ import {
   copyFlowCells,
   parseFlowCells,
   pasteFlowCells,
+  selectFlowCell,
 } from '../../lib/flow/flowCells.js';
 import { canRemoveRow } from '../../lib/flow/flowRows.js';
 import { canLinkCard, linkCardInCell } from '../../lib/flow/flowCardLinks.js';
@@ -526,7 +527,7 @@ export default function FlowEditor({
       ? selected?.anchor ||
         (focused ? { row: Number(focused.row), column: Number(focused.column) } : { row, column })
       : { row, column };
-    setSelection({ sheet: idx, anchor, head: { row, column } });
+    setSelection((previous) => selectFlowCell(previous, idx, anchor, { row, column }));
   };
   const clear = (area = bounds) => {
     if (!area || !flushSync(() => flushPendingEdits())) {

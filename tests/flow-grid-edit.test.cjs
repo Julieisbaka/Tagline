@@ -58,8 +58,58 @@ test('cell measurement preserves the scroll position of long flows', async () =>
   const css = await fs.readFile(path.join(root, 'src', 'styles', 'widgets', 'flow.css'), 'utf8');
   assert.match(grid, /scrollTop = scroller\?.scrollTop \?\? 0/);
   assert.match(grid, /scroller\.scrollTop = scrollTop;/);
-  assert.match(grid, /rowSizeSignatureRef\.current/);
+  assert.match(grid, /function sizeRow\(rowElement, scroller/);
+  assert.doesNotMatch(grid, /rowSizeSignatureRef/);
+  assert.doesNotMatch(grid, /JSON\.stringify/);
   assert.match(css, /\.flow-grid-wrap\s*\{[^}]*overflow-anchor: none;/s);
+});
+
+test('selection bailout avoids reallocating unchanged single-cell selections', async () => {
+  const { selectFlowCell } = await import('../src/lib/flow/flowCells.js');
+  const initial = selectFlowCell(null, 0, { row: 2, column: 3 }, { row: 2, column: 3 });
+  assert.deepEqual(initial, {
+    sheet: 0,
+    anchor: { row: 2, column: 3 },
+    head: { row: 2, column: 3 },
+  });
+
+  // Typing in an already-selected cell must return the exact same object reference.
+  const unchanged = selectFlowCell(initial, 0, { row: 2, column: 3 }, { row: 2, column: 3 });
+  assert.strictEqual(unchanged, initial);
+
+  // Collapsing a multi-cell range or moving to another cell/sheet allocates a new selection.
+  const multi = selectFlowCell(initial, 0, { row: 2, column: 3 }, { row: 4, column: 5 });
+  assert.notStrictEqual(multi, initial);
+  const collapsed = selectFlowCell(multi, 0, { row: 2, column: 3 }, { row: 2, column: 3 });
+  assert.notStrictEqual(collapsed, multi);
+  assert.deepEqual(collapsed, initial);
+  const otherSheet = selectFlowCell(initial, 1, { row: 2, column: 3 }, { row: 2, column: 3 });
+  assert.notStrictEqual(otherSheet, initial);
+
+  const editor = await fs.readFile(
+    path.join(root, 'src', 'components', 'flow-editor', 'FlowEditor.jsx'),
+    'utf8'
+  );
+  assert.match(
+    editor,
+    /setSelection\(\(previous\) => selectFlowCell\(previous, idx, anchor, \{ row, column \}\)\);/
+  );
+});
+
+test('keystroke input sizes only the edited row instead of running full-table sizeRows', async () => {
+  const grid = await fs.readFile(
+    path.join(root, 'src', 'components', 'flow-editor', 'FlowGrid.jsx'),
+    'utf8'
+  );
+  assert.match(
+    grid,
+    /onChange=\{\(event\) => \{\s*choose\(r, c\);\s*sizeRow\(\s*event\.currentTarget\.closest\('tr'\),\s*gridRef\.current,\s*event\.currentTarget\s*\);\s*\}\}/
+  );
+  assert.match(
+    grid,
+    /sizeRowsRef\.current = sizeRows;\s*sizeRows\(\);\s*\}, \[gridRef, sheet\]\);/
+  );
+  assert.doesNotMatch(grid, /JSON\.stringify/);
 });
 
 test('dropping a file tree note into a flow cell inserts a card link', async () => {
