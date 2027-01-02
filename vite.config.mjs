@@ -1,4 +1,4 @@
-﻿import react from '@vitejs/plugin-react';
+import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
@@ -42,18 +42,38 @@ export default defineConfig({
     emptyOutDir: true,
     chunkSizeWarningLimit: 2000,
     sourcemap: false,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks: (id) => {
-          if (id.includes('node_modules')) {
-            if (id.includes('@tiptap') || id.includes('@codemirror')) {return 'vendor-editor';}
-            if (id.includes('react') || id.includes('react-dom')) {return 'vendor-react';}
-            if (id.includes('compromise')) {return 'vendor-nlp';}
-            if (id.includes('dompurify')) {return 'vendor-sanitize';}
-            return 'vendor';
-          }
+        codeSplitting: {
+          groups: [
+            {
+              name: 'vendor-editor',
+              test: /node_modules[\\/].*(?:@tiptap|@codemirror)/,
+              priority: 50,
+            },
+            {
+              name: 'vendor-react',
+              test: /node_modules[\\/].*(?:react|react-dom)/,
+              priority: 40,
+            },
+            {
+              name: 'vendor-nlp',
+              test: /node_modules[\\/].*compromise/,
+              priority: 30,
+            },
+            {
+              name: 'vendor-sanitize',
+              test: /node_modules[\\/].*dompurify/,
+              priority: 20,
+            },
+            {
+              name: 'vendor',
+              test: /node_modules[\\/]/,
+              priority: 10,
+            },
+          ],
         },
       },
-    },    
+    },
   },
 });
