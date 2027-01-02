@@ -1,7 +1,9 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { createMainFrameIpc } = require('./main/ipcGuard.cjs');
 
-function registerFonts({ app, ipcMain, dialog, getWindow }) {
+function registerFonts({ app, ipcMain, dialog, getWindow, assertMainFrameSender }) {
+  const ipc = createMainFrameIpc(ipcMain, assertMainFrameSender, 'Font settings');
   const folder = path.join(app.getPath('userData'), 'fonts');
   const file = path.join(folder, 'custom-font.json');
   const types = {
@@ -25,8 +27,8 @@ function registerFonts({ app, ipcMain, dialog, getWindow }) {
       throw e;
     }
   };
-  ipcMain.handle('fonts:read', read);
-  ipcMain.handle('fonts:activate', async () => {
+  ipc.handle('fonts:read', read);
+  ipc.handle('fonts:activate', async () => {
     if (!pendingFont) {
       throw new Error('Import a font before activating it.');
     }
@@ -34,7 +36,7 @@ function registerFonts({ app, ipcMain, dialog, getWindow }) {
     await fs.writeFile(file, JSON.stringify(pendingFont));
     pendingFont = null;
   });
-  ipcMain.handle('fonts:import', async () => {
+  ipc.handle('fonts:import', async () => {
     const result = await dialog.showOpenDialog(getWindow(), {
       title: 'Import font',
       properties: ['openFile'],
