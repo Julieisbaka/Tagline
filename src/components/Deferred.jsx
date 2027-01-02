@@ -1,24 +1,12 @@
-import { Component, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useI18n } from '../lib/i18n/i18n.js';
+import ErrorBoundary, { formatErrorSummary } from './ErrorBoundary.jsx';
 import ModalBackdrop from './dialogs/ModalBackdrop.jsx';
-
-class LoadBoundary extends Component {
-  state = { error: null };
-  static getDerivedStateFromError(error) {
-    return { error };
-  }
-  componentDidCatch(error) {
-    console.error('Unable to load view', error);
-  }
-  render() {
-    return this.state.error ? this.props.fallback(this.state.error) : this.props.children;
-  }
-}
 
 export function deferred(load, modal = false) {
   let cached;
   let pending;
-  function Content({ viewProps, status }) {
+  function Content({ viewProps, status, attempt }) {
     const [View, setView] = useState(() => cached);
     const [error, setError] = useState(null);
     useEffect(() => {
@@ -32,9 +20,9 @@ export function deferred(load, modal = false) {
           cached = module.default;
           return cached;
         })
-        .catch((error) => {
+        .catch((err) => {
           pending = null;
-          throw error;
+          throw err;
         });
       pending.then(
         (view) => {
@@ -42,16 +30,16 @@ export function deferred(load, modal = false) {
             setView(() => view);
           }
         },
-        (error) => {
+        (err) => {
           if (active) {
-            setError(error);
+            setError(err);
           }
         }
       );
       return () => {
         active = false;
       };
-    }, []);
+    }, [attempt]);
     if (error) {
       throw error;
     }
@@ -59,30 +47,51 @@ export function deferred(load, modal = false) {
   }
   return function Deferred(props) {
     const { t } = useI18n();
-    const status = (error) => {
+    const [attempt, setAttempt] = useState(0);
+    const retry = (reset) => {
+      pending = null;
+      setAttempt((count) => count + 1);
+      reset();
+    };
+    const status = (error, reset) => {
+      const detail = formatErrorSummary(error);
       const content = (
         <div
-          className={modal ? 'modal dialog' : 'empty-workspace'}
+          className={modal ? 'modal dialog deferred-fallback' : 'empty-workspace deferred-fallback'}
           role={modal ? 'dialog' : undefined}
           aria-modal={modal || undefined}
-          aria-label={modal ? t('Loading…') : undefined}
+          aria-label={modal ? (error ? t('Could not load this view') : t('Loading…')) : undefined}
           onMouseDown={(event) => event.stopPropagation()}
         >
           <p role={error ? 'alert' : 'status'}>
             {error
-              ? t('Could not load this view: {error}', { error: error.message })
+              ? detail
+                ? t('Could not load this view: {error}', { error: detail })
+                : t('Could not load this view')
               : t('Loading…')}
           </p>
-          {error && <button onClick={() => window.location.reload()}>{t('Reload')}</button>}
-          {modal && <button onClick={props.onClose}>{t('Close')}</button>}
+          {(error || modal) && (
+            <div className={modal ? 'dialog-buttons' : 'error-boundary-actions'}>
+              {error && (
+                <button type='button' className='error-boundary-retry' onClick={() => retry(reset)}>
+                  {t('Retry')}
+                </button>
+              )}
+              {(modal || (error && props.onClose)) && (
+                <button type='button' onClick={props.onClose}>
+                  {t('Close')}
+                </button>
+              )}
+            </div>
+          )}
         </div>
       );
-      return modal ? <ModalBackdrop onMouseDown={props.onClose}>{content}</ModalBackdrop> : content;
+      return modal ? <div className='modal-backdrop'>{content}</div> : content;
     };
     const content = (
-      <LoadBoundary fallback={status}>
-        <Content viewProps={props} status={status} />
-      </LoadBoundary>
+      <ErrorBoundary region='deferred' fallback={({ error, reset }) => status(error, reset)}>
+        <Content viewProps={props} status={status} attempt={attempt} />
+      </ErrorBoundary>
     );
     // Preserve the invoking control across loading and loaded dialog focus scopes.
     return modal ? (

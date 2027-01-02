@@ -1,9 +1,11 @@
 import { useI18n } from '../../lib/i18n/i18n.js';
+import ErrorBoundary from '../ErrorBoundary.jsx';
 import ExtensionSurface from '../ExtensionSurface.jsx';
 import { panelsForPlacement, surfaceKey } from '../../lib/extensions/surfaces.js';
 
 export function ExtensionPanel({ surface, extensions }) {
   const { t } = useI18n();
+  const key = surfaceKey(surface);
   return (
     <section className={`extension-panel extension-panel-${surface.placement}`}>
       <header>
@@ -12,7 +14,15 @@ export function ExtensionPanel({ surface, extensions }) {
           &times;
         </button>
       </header>
-      <ExtensionSurface surface={surface} onClose={extensions.closeSurface} />
+      <ErrorBoundary
+        region={`extension-panel:${key}`}
+        variant='panel'
+        resetKeys={[key]}
+        onClose={() => extensions.closeSurface(surface)}
+        closeLabel={t('Close')}
+      >
+        <ExtensionSurface surface={surface} onClose={extensions.closeSurface} />
+      </ErrorBoundary>
     </section>
   );
 }

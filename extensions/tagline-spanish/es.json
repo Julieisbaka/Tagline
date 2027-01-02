@@ -1476,5 +1476,14 @@
   "Show an overview with the current viewport highlighted.": "Muestra una vista general con la ventana actual resaltada.",
   "Read and edit the active note and visual editor": "Leer y editar la nota activa y el editor visual",
   "The saved Google Docs configuration could not be read and was backed up. Reconnect your accounts or reset all connections.": "No se pudo leer la configuración guardada de Google Docs y se hizo una copia. Vuelve a conectar tus cuentas o restablece todas las conexiones.",
-  "Play this sound when a timer ends.": "Reproduce este sonido al terminar un temporizador."
+  "Play this sound when a timer ends.": "Reproduce este sonido al terminar un temporizador.",
+  "Retry": "Reintentar",
+  "Tagline ran into an unexpected error": "Tagline encontró un error inesperado",
+  "An unexpected error interrupted the application. Try rendering again, or reload Tagline.": "Un error inesperado interrumpió la aplicación. Intenta renderizar de nuevo o recarga Tagline.",
+  "This document could not load": "No se pudo cargar este documento",
+  "An unexpected error occurred while rendering this view. Your other tabs and panels are unaffected.": "Ocurrió un error inesperado al renderizar esta vista. Tus otras pestañas y paneles no se ven afectados.",
+  "Tabs could not load": "No se pudieron cargar las pestañas",
+  "This panel could not load": "No se pudo cargar este panel",
+  "An unexpected error occurred while rendering this panel. Your active document and other tabs are unaffected.": "Ocurrió un error inesperado al renderizar este panel. Tu documento activo y otras pestañas no se ven afectados.",
+  "Could not load this view": "No se pudo cargar esta vista"
 }

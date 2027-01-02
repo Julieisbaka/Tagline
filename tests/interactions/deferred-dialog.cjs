@@ -34,20 +34,23 @@ module.exports = async function verifyDeferredDialog(win) {
       /Could not load/
     );
     wc.session.webRequest.onBeforeRequest(null);
-    const reloaded = new Promise((resolve) => wc.once('did-finish-load', resolve));
-    await js(
-      "[...document.querySelectorAll('.deferred-dialog button')].find(button => button.textContent === 'Reload').click()"
-    );
-    await reloaded;
-    await wait(
-      () => js("!!document.querySelector('.ribbon-settings-button')"),
-      'Settings button did not return after reload'
-    );
-    await open();
-    await wait(
-      () => js("!!document.querySelector('.settings')"),
-      'Settings did not open after reload'
-    );
+    let reloaded = false;
+    const onReload = () => {
+      reloaded = true;
+    };
+    wc.on('did-finish-load', onReload);
+    try {
+      await js(
+        "[...document.querySelectorAll('.deferred-dialog button')].find(button => button.textContent === 'Retry').click()"
+      );
+      await wait(
+        () => js("!!document.querySelector('.settings')"),
+        'Settings did not open after retry'
+      );
+      assert.equal(reloaded, false, 'Retrying a deferred dialog should not reload the window');
+    } finally {
+      wc.removeListener('did-finish-load', onReload);
+    }
     await js("document.querySelector('.settings-footer .primary').click()");
     await wait(
       () => js("document.activeElement.matches('.ribbon-settings-button')"),

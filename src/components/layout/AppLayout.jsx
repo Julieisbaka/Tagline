@@ -23,6 +23,7 @@ import { googleDocsLink } from '../../lib/editor/googleDocsLinked.js';
 import { flushPendingEdits } from '../../lib/vault/pendingEdits.js';
 import { STATUS_ITEMS } from '../../lib/settings/workspaceItems.js';
 import { deferred } from '../Deferred.jsx';
+import ErrorBoundary from '../ErrorBoundary.jsx';
 import ModalBackdrop from '../dialogs/ModalBackdrop.jsx';
 import Onboarding from '../dialogs/Onboarding.jsx';
 import TextContextMenu from '../dialogs/TextContextMenu.jsx';
@@ -248,7 +249,15 @@ function AppLayoutContent({ app }) {
             <h3>{surface.title}</h3>
             <button onClick={() => ext.closeSurface(surface)}>{t('Close')}</button>
           </header>
-          <ExtensionSurface surface={surface} onClose={ext.closeSurface} />
+          <ErrorBoundary
+            region={`extension-dialog:${surface.host.manifest.id}:${surface.id}`}
+            variant='panel'
+            resetKeys={[surface.host.manifest.id, surface.kind, surface.id]}
+            onClose={() => ext.closeSurface(surface)}
+            closeLabel={t('Close')}
+          >
+            <ExtensionSurface surface={surface} onClose={ext.closeSurface} />
+          </ErrorBoundary>
         </div>
       </ModalBackdrop>
     ));
@@ -485,20 +494,27 @@ function AppLayoutContent({ app }) {
         contributions={ext.ribbonItems}
       />
       {showLeft && (
-        <Sidebar
-          vault={v.vault}
-          tree={v.tree}
-          activePath={activePath}
-          actions={actions}
-          favorites={favorites}
-          paths={paths}
-          settings={settings}
-          updateSettings={updateSettings}
-          hideFlowExtension={settings.hideFlowExtension}
-          extensions={ext}
-          mode={mode}
-          onLinkGoogleDoc={() => setModal({ type: 'google-docs-link', root: v.vault.root })}
-        />
+        <ErrorBoundary
+          region='sidebar'
+          variant='panel'
+          className='sidebar'
+          resetKeys={[v.vault?.root]}
+        >
+          <Sidebar
+            vault={v.vault}
+            tree={v.tree}
+            activePath={activePath}
+            actions={actions}
+            favorites={favorites}
+            paths={paths}
+            settings={settings}
+            updateSettings={updateSettings}
+            hideFlowExtension={settings.hideFlowExtension}
+            extensions={ext}
+            mode={mode}
+            onLinkGoogleDoc={() => setModal({ type: 'google-docs-link', root: v.vault.root })}
+          />
+        </ErrorBoundary>
       )}
       {showLeft && (
         <Splitter
@@ -511,39 +527,54 @@ function AppLayoutContent({ app }) {
         />
       )}
       <main className='main'>
-        <TabBar
-          tabs={tabs.tabs}
-          activeId={tabs.activeId}
-          onActivate={tabs.setActiveId}
-          onClose={tabs.close}
-          onCloseOthers={tabs.closeOthers}
-          onReorder={tabs.reorder}
-          saveStatuses={v.saveStatuses}
-          pinnedPaths={favorites.pinnedTabs}
-          onTogglePin={(id) => {
-            const tab = tabs.tabs.find((item) => item.id === id);
-            if (!tab?.path) {
-              return;
+        <ErrorBoundary
+          region='tab-bar'
+          variant='bar'
+          className='tab-bar'
+          resetKeys={[v.vault?.root, tabs.tabs.length, tabs.activeId]}
+        >
+          <TabBar
+            tabs={tabs.tabs}
+            activeId={tabs.activeId}
+            onActivate={tabs.setActiveId}
+            onClose={tabs.close}
+            onCloseOthers={tabs.closeOthers}
+            onReorder={tabs.reorder}
+            saveStatuses={v.saveStatuses}
+            pinnedPaths={favorites.pinnedTabs}
+            onTogglePin={(id) => {
+              const tab = tabs.tabs.find((item) => item.id === id);
+              if (!tab?.path) {
+                return;
+              }
+              const pinned = favorites.pinnedTabs.includes(tab.path);
+              if (pinned) {
+                favorites.unpinTab(tab.path);
+              } else {
+                favorites.pinTab(tab.path);
+              }
+            }}
+            hideFlowExtension={settings.hideFlowExtension}
+            onFileAction={(action, path) =>
+              action === 'rename'
+                ? actions.rename({ type: 'file', path, name: path.split('/').pop() })
+                : v.reveal(path)
             }
-            const pinned = favorites.pinnedTabs.includes(tab.path);
-            if (pinned) {
-              favorites.unpinTab(tab.path);
-            } else {
-              favorites.pinTab(tab.path);
-            }
-          }}
-          hideFlowExtension={settings.hideFlowExtension}
-          onFileAction={(action, path) =>
-            action === 'rename'
-              ? actions.rename({ type: 'file', path, name: path.split('/').pop() })
-              : v.reveal(path)
-          }
-          extensions={ext}
-        />
+            extensions={ext}
+          />
+        </ErrorBoundary>
         <div className='workspace'>
           <div className='workspace-content'>
-            {renderWorkspace()}
-            {websiteView}
+            <ErrorBoundary
+              region='workspace'
+              variant='workspace'
+              resetKeys={[tabs.activeId, activePath, v.vault?.root]}
+              onClose={tabs.activeTab ? () => tabs.close(tabs.activeTab.id) : undefined}
+              closeLabel={t('Close tab')}
+            >
+              {renderWorkspace()}
+              {websiteView}
+            </ErrorBoundary>
           </div>
           <ExtensionPanelList
             extensions={ext}
@@ -603,27 +634,34 @@ function AppLayoutContent({ app }) {
           label='Resize side panel'
           onChange={(value) => updateSettings({ rightPanelWidth: value })}
         />
-        <RightPanel
-          extensions={ext}
-          activePath={activePath}
-          mode={mode}
-          content={activeContent}
-          index={v.index}
-          contents={v.contents}
-          onOpen={open}
-          onJump={(heading) =>
-            setJump({
-              path: activePath,
-              line: heading.line,
-              position: heading.position,
-              heading: heading.text,
-              n: Date.now(),
-            })
-          }
-          onTagClick={(tag) => setModal({ type: 'search', query: `tag:${tag} ` })}
-          settings={settings}
-          updateSettings={updateSettings}
-        />
+        <ErrorBoundary
+          region='right-panel'
+          variant='panel'
+          className='right-panel'
+          resetKeys={[v.vault?.root, activePath]}
+        >
+          <RightPanel
+            extensions={ext}
+            activePath={activePath}
+            mode={mode}
+            content={activeContent}
+            index={v.index}
+            contents={v.contents}
+            onOpen={open}
+            onJump={(heading) =>
+              setJump({
+                path: activePath,
+                line: heading.line,
+                position: heading.position,
+                heading: heading.text,
+                n: Date.now(),
+              })
+            }
+            onTagClick={(tag) => setModal({ type: 'search', query: `tag:${tag} ` })}
+            settings={settings}
+            updateSettings={updateSettings}
+          />
+        </ErrorBoundary>
       </div>
 
       {modal?.type === 'switcher' && (
