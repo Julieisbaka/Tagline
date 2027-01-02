@@ -159,7 +159,11 @@ export function translate(message, values = {}) {
  * @returns {{t:function,locale:string}}
  */
 export function useI18n() {
-  useSyncExternalStore(subscribe, () => revision);
+  useSyncExternalStore(
+    subscribe,
+    () => revision,
+    () => revision
+  );
   const locale = language;
   return { t: translate, locale };
 }

@@ -10,6 +10,7 @@ import {
   isFlow,
   isTagDocument,
 } from '../../lib/vault/vault.js';
+import ErrorBoundary from '../ErrorBoundary.jsx';
 import Icon from '../Icon.jsx';
 import Timer from '../Timer.jsx';
 import { ExtensionPanel } from './ExtensionPanelList.jsx';
@@ -257,40 +258,48 @@ export default function RightPanel(props) {
             <ExtensionPanel surface={surface} extensions={props.extensions} />
           </div>
         ))}
-        {activeTab === 'backlinks' && <Backlinks {...props} />}
-        {activeTab === 'outline' && (
-          <Outline activePath={props.activePath} content={props.content} onJump={props.onJump} />
-        )}
-        {activeTab === 'tags' && <Tags index={props.index} onTagClick={props.onTagClick} />}
-        {/* Timer stays mounted so it keeps running while other tabs are shown. */}
-        <div style={{ display: activeTab === 'timer' ? 'block' : 'none' }}>
-          <Timer
-            format={props.settings.format}
-            onFormatChange={(format) => props.updateSettings({ format })}
-            presets={[...(props.settings.timerPresets || []), ...props.extensions.timerPresets]}
-            onAddPreset={(preset) => {
-              const presets = Array.isArray(props.settings.timerPresets)
-                ? props.settings.timerPresets
-                : [];
-              props.updateSettings({
-                timerPresets: presets.some((p) => p?.id === preset.id)
-                  ? presets.map((p) => (p?.id === preset.id ? preset : p))
-                  : [...presets, preset],
-                format: preset.id,
-              });
-            }}
-            timerSoundEnabled={props.settings.timerSoundEnabled}
-            timerSoundName={props.settings.timerSoundName}
-            timerAutoStartUseSpeechRecognition={props.settings.timerAutoStartUseSpeechRecognition}
-            timerAutoStartThreshold={props.settings.timerAutoStartThreshold}
-            onThresholdChange={(value) => props.updateSettings({ timerAutoStartThreshold: value })}
-            timerFloatingWindow={props.settings.timerFloatingWindow}
-            timerState={props.settings.timerState}
-            onTimerStateChange={(timerState) => props.updateSettings({ timerState })}
-            recognitionLanguage={props.settings.language}
-            onArmedChange={setTimerArmed}
-          />
-        </div>
+        <ErrorBoundary
+          region={`right-panel:${activeTab}`}
+          variant='panel'
+          resetKeys={[activeTab, props.activePath]}
+        >
+          {activeTab === 'backlinks' && <Backlinks {...props} />}
+          {activeTab === 'outline' && (
+            <Outline activePath={props.activePath} content={props.content} onJump={props.onJump} />
+          )}
+          {activeTab === 'tags' && <Tags index={props.index} onTagClick={props.onTagClick} />}
+          {/* Timer stays mounted so it keeps running while other tabs are shown. */}
+          <div style={{ display: activeTab === 'timer' ? 'block' : 'none' }}>
+            <Timer
+              format={props.settings.format}
+              onFormatChange={(format) => props.updateSettings({ format })}
+              presets={[...(props.settings.timerPresets || []), ...props.extensions.timerPresets]}
+              onAddPreset={(preset) => {
+                const presets = Array.isArray(props.settings.timerPresets)
+                  ? props.settings.timerPresets
+                  : [];
+                props.updateSettings({
+                  timerPresets: presets.some((p) => p?.id === preset.id)
+                    ? presets.map((p) => (p?.id === preset.id ? preset : p))
+                    : [...presets, preset],
+                  format: preset.id,
+                });
+              }}
+              timerSoundEnabled={props.settings.timerSoundEnabled}
+              timerSoundName={props.settings.timerSoundName}
+              timerAutoStartUseSpeechRecognition={props.settings.timerAutoStartUseSpeechRecognition}
+              timerAutoStartThreshold={props.settings.timerAutoStartThreshold}
+              onThresholdChange={(value) =>
+                props.updateSettings({ timerAutoStartThreshold: value })
+              }
+              timerFloatingWindow={props.settings.timerFloatingWindow}
+              timerState={props.settings.timerState}
+              onTimerStateChange={(timerState) => props.updateSettings({ timerState })}
+              recognitionLanguage={props.settings.language}
+              onArmedChange={setTimerArmed}
+            />
+          </div>
+        </ErrorBoundary>
       </div>
     </aside>
   );
