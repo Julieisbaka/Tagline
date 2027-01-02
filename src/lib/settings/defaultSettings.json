@@ -46,8 +46,6 @@
   "language": "en",
   "customTheme": null,
   "verboseLogging": false,
-  "visualCacheEntries": 16,
-  "visualCacheCharacters": 4000000,
   "searchMaxResults": 200,
   "historyRetention": 50,
   "canvasHistoryMode": "complete",

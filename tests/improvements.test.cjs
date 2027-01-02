@@ -7,30 +7,6 @@ test('default settings keep source selection matching enabled', () => {
   assert.equal(defaults.sourceSelectionMatches, true);
 });
 
-test('cache limits trim immediately, enforce character budgets, and allow disabling', async () => {
-  const { configureVisualCache, cacheDocument, cachedDocument } =
-    await import('../src/lib/editor/visualCache.js');
-  const json = { type: 'doc', content: [] };
-  configureVisualCache(2, 1000);
-  cacheDocument('a', json);
-  cacheDocument('b', json);
-  cachedDocument('a');
-  cacheDocument('c', json);
-  assert.equal(cachedDocument('b'), null);
-  assert.deepEqual(cachedDocument('a'), json);
-  configureVisualCache(1, 1000);
-  assert.equal(cachedDocument('c'), null);
-  configureVisualCache(1, 1);
-  assert.equal(cachedDocument('a'), null);
-  cacheDocument('large', json);
-  assert.equal(cachedDocument('large'), null);
-  configureVisualCache(0, 1000);
-  cacheDocument('disabled', json);
-  assert.equal(cachedDocument('disabled'), null);
-  assert.throws(() => configureVisualCache(-1, 0));
-  configureVisualCache(16, 4_000_000);
-});
-
 test('JSON defaults define settings and independent file-extension labels', async () => {
   const defaults = require('../src/lib/settings/defaultSettings.json');
   const { displayName } = await import('../src/lib/vault/vault.js');
@@ -55,13 +31,7 @@ test('JSON defaults define settings and independent file-extension labels', asyn
     path.join(__dirname, '..', 'src', 'lib', 'settings', 'settings.js'),
     'utf8'
   );
-  const cacheSource = fs.readFileSync(
-    path.join(__dirname, '..', 'src', 'lib', 'editor', 'visualCache.js'),
-    'utf8'
-  );
   assert.match(settingsSource, /defaultSettings\.json/);
-  assert.match(cacheSource, /defaults\.visualCacheEntries/);
-  assert.match(cacheSource, /defaults\.visualCacheCharacters/);
 });
 
 test('platform: credentials await async availability, encrypt/decrypt asynchronously and reject unavailable storage', async (t) => {
