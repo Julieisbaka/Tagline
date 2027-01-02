@@ -5,6 +5,11 @@
   overflow: hidden;
 }
 
+.graph:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 .graph canvas {
   display: block;
   cursor: grab;
@@ -23,7 +28,7 @@
   padding: 8px 12px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   font-size: 12px;
 }
 
@@ -41,9 +46,116 @@
   align-self: flex-start;
 }
 
+.graph-nav-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.graph-zoom-row,
+.graph-pan-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.graph-nav-btn {
+  min-width: 28px;
+  height: 26px;
+  padding: 2px 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.graph-reset-btn {
+  height: 26px;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
 .graph-legend {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.graph-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.graph-controls .graph-node-list-toggle {
+  width: 100%;
+  text-align: left;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.graph-node-list {
+  max-height: 220px;
+  overflow: auto;
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+
+.graph-node-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.graph-controls .graph-node-btn {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  padding: 4px 6px;
+  font-size: 12px;
+}
+
+.graph-node-btn.active {
+  border-color: var(--accent);
+}
+
+.graph-node-btn.focused {
+  background: var(--bg-hover);
+}
+
+.graph-node-symbol {
+  font-size: 11px;
+  line-height: 1;
+}
+
+.graph-node-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.graph-node-meta,
+.graph-node-links {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.graph-node-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
 }
