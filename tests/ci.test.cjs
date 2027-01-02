@@ -1,7 +1,9 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 const yaml = require('js-yaml');
 
 test('smoke jobs install Electron before configuring its sandbox', () => {
@@ -142,4 +144,49 @@ test('prepare and smoke share the extension bundle cache and skip rebuilding on 
     "steps.extensions.outputs.cache-hit != 'true' && steps.renderer.outputs.cache-hit == 'true'"
   );
   assert.equal(smokeExtBuild.run, 'node scripts/build-extensions.cjs');
+});
+
+test('ESLint enforces error severities and lint scripts cover Electron ESM and Vite config', async () => {
+  const rootDir = path.join(__dirname, '..');
+  const eslintConfigUrl = pathToFileURL(path.join(rootDir, 'eslint.config.js')).href;
+  const { default: eslintConfig } = await import(eslintConfigUrl);
+  const mainConfig = eslintConfig.find((entry) => entry.rules);
+  assert.ok(mainConfig, 'eslint.config.js must define a rules entry');
+
+  const expectedErrorRules = ['curly', 'eqeqeq', 'no-unused-vars', 'react-hooks/exhaustive-deps'];
+  for (const ruleName of expectedErrorRules) {
+    const ruleValue = mainConfig.rules[ruleName];
+    const severity = Array.isArray(ruleValue) ? ruleValue[0] : ruleValue;
+    assert.equal(severity, 'error', `${ruleName} must be configured at error severity`);
+  }
+
+  const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+  assert.match(pkg.scripts.lint, /--max-warnings=0/, 'lint script must include --max-warnings=0');
+  for (const scriptName of ['lint', 'lint:fix']) {
+    const script = pkg.scripts[scriptName];
+    assert.ok(
+      script.includes('electron/**/*.{cjs,mjs}'),
+      `${scriptName} must include electron/**/*.{cjs,mjs}`
+    );
+    assert.ok(script.includes('vite.config.mjs'), `${scriptName} must include vite.config.mjs`);
+  }
+});
+
+test('ESLint exits non-zero on a sample rule violation', () => {
+  const rootDir = path.join(__dirname, '..');
+  const eslintBin = path.join(rootDir, 'node_modules', 'eslint', 'bin', 'eslint.js');
+  const result = spawnSync(
+    process.execPath,
+    [eslintBin, '--stdin', '--stdin-filename', 'src/lint-probe.js'],
+    {
+      cwd: rootDir,
+      input: 'const unused = 1 == 2;\n',
+      encoding: 'utf8',
+    }
+  );
+  assert.equal(result.error, undefined, 'eslint process must launch cleanly');
+  assert.notEqual(result.status, 0, 'eslint must exit non-zero on rule violations');
+  const output = `${result.stdout}\n${result.stderr}`;
+  assert.match(output, /no-unused-vars/, 'eslint output should report no-unused-vars');
+  assert.match(output, /eqeqeq/, 'eslint output should report eqeqeq');
 });

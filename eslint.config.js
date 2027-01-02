@@ -15,10 +15,10 @@ export default [
     },
     plugins: { 'react-hooks': reactHooks },
     rules: {
-      curly: 'warn',
-      eqeqeq: ['warn', 'always', { null: 'ignore' }],
-      'no-unused-vars': ['warn', { argsIgnorePattern: '^_', ignoreRestSiblings: true }],
-      'react-hooks/exhaustive-deps': 'warn',
+      curly: 'error',
+      eqeqeq: ['error', 'always', { null: 'ignore' }],
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_', ignoreRestSiblings: true }],
+      'react-hooks/exhaustive-deps': 'error',
     },
   },
   {

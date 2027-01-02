@@ -30,8 +30,8 @@
     "test:shared": "node --test --test-skip-pattern=^platform: \"tests/**/*.test.cjs\"",
     "test:platform": "node --test --test-name-pattern=^platform: \"tests/**/*.test.cjs\"",
     "icons": "electron scripts/generate-icons.cjs",
-    "lint": "eslint \"src/**/*.{js,jsx}\" \"tests/**/*.cjs\" \"scripts/**/*.cjs\" \"electron/**/*.cjs\" \"extensions/**/*.{js,jsx,cjs,mjs}\" \"eslint.config.js\"",
-    "lint:fix": "eslint \"src/**/*.{js,jsx}\" \"tests/**/*.cjs\" \"scripts/**/*.cjs\" \"electron/**/*.cjs\" \"extensions/**/*.{js,jsx,cjs,mjs}\" \"eslint.config.js\" --fix",
+    "lint": "eslint --max-warnings=0 \"src/**/*.{js,jsx}\" \"tests/**/*.cjs\" \"scripts/**/*.cjs\" \"electron/**/*.{cjs,mjs}\" \"extensions/**/*.{js,jsx,cjs,mjs}\" \"eslint.config.js\" \"vite.config.mjs\"",
+    "lint:fix": "eslint \"src/**/*.{js,jsx}\" \"tests/**/*.cjs\" \"scripts/**/*.cjs\" \"electron/**/*.{cjs,mjs}\" \"extensions/**/*.{js,jsx,cjs,mjs}\" \"eslint.config.js\" \"vite.config.mjs\" --fix",
     "format": "prettier --write \"src/**/*.{js,jsx,css,json}\" \"tests/**/*.cjs\" \"scripts/**/*.cjs\" \"electron/**/*.cjs\" \"{docs,electron,extensions,schemas,scripts,tests,website}/**/*.json\" \"*.{json,md,yml}\"",
     "format:check": "prettier --check \"src/**/*.{js,jsx,css,json}\" \"tests/**/*.cjs\" \"scripts/**/*.cjs\" \"electron/**/*.cjs\" \"{docs,electron,extensions,schemas,scripts,tests,website}/**/*.json\" \"*.{json,md,yml}\""
   },
