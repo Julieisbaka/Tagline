@@ -45,7 +45,17 @@ async function loadVault(dir, base, includeContents, extensions = NOTE_EXTS) {
   const files = [];
   const seen = includeContents ? new Set() : null;
   const ignorer = loadIgnoreRules(dir);
-  for (const directory of directories) {
+  const processDirectory = async (directory) => {
+    const realDir = await fs.realpath(directory.dir);
+    if (!isWithin(realRoot, realDir)) {
+      if (directory.parentNodes && directory.folderNode) {
+        const at = directory.parentNodes.indexOf(directory.folderNode);
+        if (at !== -1) {
+          directory.parentNodes.splice(at, 1);
+        }
+      }
+      return;
+    }
     const entries = await fs.readdir(directory.dir, { withFileTypes: true });
     for (const entry of entries) {
       if (entry.name.startsWith('.')) {
@@ -63,8 +73,15 @@ async function loadVault(dir, base, includeContents, extensions = NOTE_EXTS) {
       }
       if (entry.isDirectory()) {
         const children = [];
-        directory.nodes.push({ type: 'folder', path: rel, name: entry.name, children });
-        directories.push({ dir: full, base: rel, nodes: children });
+        const folderNode = { type: 'folder', path: rel, name: entry.name, children };
+        directory.nodes.push(folderNode);
+        directories.push({
+          dir: full,
+          base: rel,
+          nodes: children,
+          parentNodes: directory.nodes,
+          folderNode,
+        });
       } else if (extensions.includes(path.extname(entry.name).toLowerCase())) {
         const node = { type: 'file', path: rel, name: entry.name };
         directory.nodes.push(node);
@@ -74,7 +91,42 @@ async function loadVault(dir, base, includeContents, extensions = NOTE_EXTS) {
     directory.nodes.sort((a, b) =>
       a.type === b.type ? a.name.localeCompare(b.name) : a.type === 'folder' ? -1 : 1
     );
-  }
+  };
+  let dirIndex = 0;
+  let activeDirs = 0;
+  let firstDirError = null;
+  await new Promise((resolve, reject) => {
+    const pump = () => {
+      if (firstDirError) {
+        if (activeDirs === 0) {
+          reject(firstDirError);
+        }
+        return;
+      }
+      if (dirIndex >= directories.length && activeDirs === 0) {
+        resolve();
+        return;
+      }
+      while (!firstDirError && activeDirs < FILE_CONCURRENCY && dirIndex < directories.length) {
+        const directory = directories[dirIndex++];
+        activeDirs++;
+        processDirectory(directory).then(
+          () => {
+            activeDirs--;
+            pump();
+          },
+          (error) => {
+            if (!firstDirError) {
+              firstDirError = error;
+            }
+            activeDirs--;
+            pump();
+          }
+        );
+      }
+    };
+    pump();
+  });
   const texts = new Map();
   let next = 0;
   let totalBytes = 0;
@@ -88,83 +140,93 @@ async function loadVault(dir, base, includeContents, extensions = NOTE_EXTS) {
             nodes.splice(at, 1);
           }
         };
-        let handle;
-        try {
-          let stat;
-          if (includeContents) {
-            try {
-              handle = await fs.open(
-                full,
-                fssync.constants.O_RDONLY |
-                  (fssync.constants.O_NOFOLLOW || 0) |
-                  (fssync.constants.O_NONBLOCK || 0)
-              );
-            } catch (error) {
-              if (error.code === 'ELOOP' || error.code === 'EMLINK') {
-                drop();
-                continue;
-              }
-              throw error;
-            }
-            stat = await handle.stat();
-            if (!stat.isFile()) {
-              drop();
-              continue;
-            }
-            const pathStat = await fs.lstat(full);
-            if (
-              !pathStat.isFile() ||
-              pathStat.dev !== stat.dev ||
-              pathStat.ino !== stat.ino ||
-              !isWithin(realRoot, await fs.realpath(full))
-            ) {
-              drop();
-              continue;
-            }
-          } else {
-            // lstat does not follow links: reject symlinks and non-regular files
-            // even if they were swapped in after directory enumeration.
-            stat = await fs.lstat(full);
-            if (!stat.isFile() || !isWithin(realRoot, await fs.realpath(full))) {
-              drop();
-              continue;
-            }
-          }
-          node.mtime = stat.mtimeMs;
-          if (!includeContents) {
+        // lstat does not follow links: reject symlinks and non-regular files
+        // even if they were swapped in after directory enumeration.
+        const lstat = await fs.lstat(full);
+        if (!lstat.isFile()) {
+          drop();
+          continue;
+        }
+        node.mtime = lstat.mtimeMs;
+        if (!includeContents) {
+          continue;
+        }
+        if (lstat.size > MAX_SNAPSHOT_FILE_BYTES) {
+          seen.add(node.path);
+          cachedContents.delete(node.path);
+          continue;
+        }
+        const cached = cachedContents.get(node.path);
+        if (
+          cached &&
+          cached.mtimeMs === lstat.mtimeMs &&
+          cached.size === lstat.size &&
+          cached.dev === lstat.dev &&
+          cached.ino === lstat.ino
+        ) {
+          seen.add(node.path);
+          // Cached content still occupies space in the snapshot, so it must
+          // be budgeted just like a fresh read.
+          if (totalBytes + lstat.size > MAX_SNAPSHOT_TOTAL_BYTES) {
             continue;
           }
+          totalBytes += lstat.size;
+          texts.set(node.path, cached.text);
+          continue;
+        }
+        let handle;
+        try {
+          try {
+            handle = await fs.open(
+              full,
+              fssync.constants.O_RDONLY |
+                (fssync.constants.O_NOFOLLOW || 0) |
+                (fssync.constants.O_NONBLOCK || 0)
+            );
+          } catch (error) {
+            if (error.code === 'ELOOP' || error.code === 'EMLINK') {
+              drop();
+              continue;
+            }
+            throw error;
+          }
+          const handleStat = await handle.stat();
+          if (
+            !handleStat.isFile() ||
+            handleStat.dev !== lstat.dev ||
+            handleStat.ino !== lstat.ino ||
+            !isWithin(realRoot, await fs.realpath(full))
+          ) {
+            drop();
+            continue;
+          }
+          node.mtime = handleStat.mtimeMs;
           seen.add(node.path);
-          if (stat.size > MAX_SNAPSHOT_FILE_BYTES) {
+          if (handleStat.size > MAX_SNAPSHOT_FILE_BYTES) {
             cachedContents.delete(node.path);
             continue;
           }
-          const cached = cachedContents.get(node.path);
-          let text;
-          if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
-            // Cached content still occupies space in the snapshot, so it must
-            // be budgeted just like a fresh read.
-            if (totalBytes + stat.size > MAX_SNAPSHOT_TOTAL_BYTES) {
-              continue;
-            }
-            totalBytes += stat.size;
-            text = cached.text;
-          } else {
-            // Reserve the budget before awaiting the read. Checking before and
-            // after the await lets every concurrent worker pass the check while
-            // totalBytes is still unchanged, so they all read beyond the limit.
-            if (totalBytes + stat.size > MAX_SNAPSHOT_TOTAL_BYTES) {
-              continue;
-            }
-            totalBytes += stat.size;
-            try {
-              text = await fs.readFile(handle, 'utf8');
-            } catch (error) {
-              totalBytes -= stat.size;
-              throw error;
-            }
-            cachedContents.set(node.path, { mtimeMs: stat.mtimeMs, size: stat.size, text });
+          // Reserve the budget before awaiting the read. Checking before and
+          // after the await lets every concurrent worker pass the check while
+          // totalBytes is still unchanged, so they all read beyond the limit.
+          if (totalBytes + handleStat.size > MAX_SNAPSHOT_TOTAL_BYTES) {
+            continue;
           }
+          totalBytes += handleStat.size;
+          let text;
+          try {
+            text = await fs.readFile(handle, 'utf8');
+          } catch (error) {
+            totalBytes -= handleStat.size;
+            throw error;
+          }
+          cachedContents.set(node.path, {
+            mtimeMs: handleStat.mtimeMs,
+            size: handleStat.size,
+            dev: handleStat.dev,
+            ino: handleStat.ino,
+            text,
+          });
           texts.set(node.path, text);
         } finally {
           await handle?.close();

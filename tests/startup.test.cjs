@@ -158,6 +158,83 @@ test('snapshot content cache invalidates on mtime or size changes', async (t) =>
   assert.equal(reads, 2);
 });
 
+test('warm snapshot avoids fs.open and scales fs.realpath with directory count', async (t) => {
+  const dir = await fixture(t);
+  await fs.mkdir(path.join(dir, 'Alpha'));
+  await fs.mkdir(path.join(dir, 'Alpha', 'Nested'));
+  await fs.mkdir(path.join(dir, 'Beta'));
+  for (let i = 0; i < 20; i++) {
+    const folder = i % 3 === 0 ? 'Alpha' : i % 3 === 1 ? path.join('Alpha', 'Nested') : 'Beta';
+    await fs.writeFile(path.join(dir, folder, `note-${i}.tagdoc`), tagdoc(`Note ${i}`));
+  }
+
+  // Prime the snapshot cache.
+  await readVaultSnapshot(dir);
+
+  let opens = 0;
+  let realpaths = 0;
+  const originalOpen = fs.open;
+  const originalRealpath = fs.realpath;
+  t.mock.method(fs, 'open', async (...args) => {
+    opens++;
+    return originalOpen(...args);
+  });
+  t.mock.method(fs, 'realpath', async (...args) => {
+    realpaths++;
+    return originalRealpath(...args);
+  });
+
+  const snapshot = await readVaultSnapshot(dir);
+  assert.equal(Object.keys(snapshot.contents).length, 20);
+  assert.equal(opens, 0, 'warm snapshot should not open unchanged cached files');
+  // 4 directories (root, Alpha, Alpha/Nested, Beta) + 1 root realpath check.
+  assert.equal(
+    realpaths,
+    5,
+    'fs.realpath should scale with directory count rather than file count'
+  );
+
+  realpaths = 0;
+  await listVault(dir);
+  assert.equal(opens, 0);
+  assert.equal(realpaths, 5, 'listVault fs.realpath should also scale with directory count');
+});
+
+test('snapshot content cache invalidates when a file is replaced by a new inode with identical mtime and size', async (t) => {
+  const dir = await fixture(t);
+  const file = path.join(dir, 'Note.tagdoc');
+  const replacement = path.join(dir, '.Note.tmp');
+  const initial = tagdoc('AAAA');
+  const updated = tagdoc('BBBB');
+  assert.equal(Buffer.byteLength(initial, 'utf8'), Buffer.byteLength(updated, 'utf8'));
+
+  const fixedTime = new Date(Math.floor(Date.now() / 1000) * 1000);
+  await fs.writeFile(file, initial);
+  await fs.utimes(file, fixedTime, fixedTime);
+  const initialStat = await fs.stat(file);
+  assert.equal((await readVaultSnapshot(dir)).contents['Note.tagdoc'], initial);
+
+  let reads = 0;
+  const originalReadFile = fs.readFile;
+  t.mock.method(fs, 'readFile', async (...args) => {
+    reads++;
+    return originalReadFile(...args);
+  });
+
+  // Replace the file atomically via a new inode while preserving mtime and size.
+  await fs.writeFile(replacement, updated);
+  await fs.utimes(replacement, fixedTime, fixedTime);
+  await fs.rename(replacement, file);
+  const replacedStat = await fs.stat(file);
+  assert.equal(replacedStat.size, initialStat.size);
+  assert.equal(replacedStat.mtimeMs, initialStat.mtimeMs);
+  assert.notEqual(replacedStat.ino, initialStat.ino);
+
+  const snapshot = await readVaultSnapshot(dir);
+  assert.equal(snapshot.contents['Note.tagdoc'], updated);
+  assert.equal(reads, 1);
+});
+
 test('vault lists JSON files and includes their contents in snapshots', async (t) => {
   const dir = await fixture(t);
   const content = JSON.stringify({ id: 123, name: 'Tournament' });
