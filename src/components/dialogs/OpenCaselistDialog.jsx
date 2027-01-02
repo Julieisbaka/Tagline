@@ -1,8 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../lib/i18n/i18n.js';
+import {
+  cancelOperation,
+  createOperationId,
+  formatBytes,
+  isAbortError,
+} from '../../lib/shared/networkOperation.js';
 import ModalBackdrop from './ModalBackdrop.jsx';
+import NetworkProgressStrip from './NetworkProgressStrip.jsx';
 
-const api = window.api.openCaselist;
+const getApi = () => window.api.openCaselist;
 const nameOf = (item) => item.display_name || item.name;
 const blankRound = { tournament: '', side: 'A', round: '', opponent: '', judge: '', report: '' };
 
@@ -28,6 +35,7 @@ export default function OpenCaselistDialog({ hasVault, onDownload, onClose }) {
   const [query, setQuery] = useState('');
   const [form, setForm] = useState(null);
   const [working, setBusy] = useState(false);
+  const [progress, setProgress] = useState(null);
   const [pendingWrite, setPendingWrite] = useState(null);
   const [writePassword, setWritePassword] = useState('');
   const busy = working || !!pendingWrite;
@@ -35,30 +43,75 @@ export default function OpenCaselistDialog({ hasVault, onDownload, onClose }) {
   const [message, setMessage] = useState('');
   const [downloaded, setDownloaded] = useState('');
   const active = useRef(true);
-  const run = async (action) => {
+  const runIdRef = useRef(0);
+  const activeRunRef = useRef(0);
+  const activeOpsRef = useRef(new Set());
+  const canceledRunsRef = useRef(new Set());
+
+  const cancelActive = ({ showCanceled = false } = {}) => {
+    if (activeRunRef.current) {
+      canceledRunsRef.current.add(activeRunRef.current);
+    }
+    const ids = [...activeOpsRef.current];
+    activeOpsRef.current.clear();
+    for (const id of ids) {
+      cancelOperation(id);
+    }
+    if (active.current) {
+      setBusy(false);
+      setProgress(null);
+      if (showCanceled) {
+        setError('');
+        setMessage(t('Canceled.'));
+      }
+    }
+  };
+
+  const trackOp = async (prefix, fn) => {
+    const operationId = createOperationId(prefix);
+    activeOpsRef.current.add(operationId);
+    try {
+      return await fn(operationId);
+    } finally {
+      activeOpsRef.current.delete(operationId);
+    }
+  };
+
+  const run = async (action, label = t('Working…')) => {
+    const runId = ++runIdRef.current;
+    activeRunRef.current = runId;
+    const isCanceled = () => !active.current || canceledRunsRef.current.has(runId);
     setBusy(true);
+    setProgress({ label, loaded: 0, total: null, elapsedSeconds: 0 });
     setError('');
     setMessage('');
     try {
-      await action();
+      await action({ runId, isCanceled });
     } catch (error) {
-      if (active.current) {
+      if (isCanceled() || isAbortError(error)) {
+        return;
+      }
+      if (active.current && activeRunRef.current === runId) {
         setError(error.message);
         try {
-          setSession(await api.status());
+          setSession(await getApi().status());
         } catch (statusError) {
           setError(`${error.message} ${statusError.message}`);
         }
       }
     } finally {
-      if (active.current) {
+      if (active.current && activeRunRef.current === runId) {
         setBusy(false);
+        setProgress(null);
       }
     }
   };
-  const write = (action) =>
-    run(async () => {
-      const status = await api.writePasswordStatus();
+  const write = (action, label = t('Publishing to OpenCaselist…')) =>
+    run(async ({ isCanceled }) => {
+      const status = await getApi().writePasswordStatus();
+      if (isCanceled()) {
+        return;
+      }
       if (status.enabled && !status.passwordSet) {
         throw new Error(
           t('Set an OpenCaselist write password in Settings > Integrations > OpenCaselist.')
@@ -66,42 +119,88 @@ export default function OpenCaselistDialog({ hasVault, onDownload, onClose }) {
       }
       if (!status.unlocked) {
         setWritePassword('');
-        setPendingWrite(() => action);
+        setPendingWrite(() => ({ action, label }));
         return;
       }
-      await action();
-    });
+      await action({ isCanceled });
+    }, label);
   useEffect(() => {
     active.current = true;
-    run(async () => {
-      const status = await api.status();
-      if (!active.current) {
+    const unsubscribe = window.api?.onNetworkProgress?.((event) => {
+      if (
+        !active.current ||
+        !event?.operationId ||
+        !activeOpsRef.current.has(event.operationId) ||
+        event.kind !== 'opencaselist:download'
+      ) {
+        return;
+      }
+      setProgress((current) =>
+        current
+          ? {
+              ...current,
+              loaded: Number(event.loaded) || 0,
+              total: Number.isFinite(event.total) && event.total > 0 ? event.total : null,
+            }
+          : current
+      );
+    });
+    run(async ({ isCanceled }) => {
+      const status = await getApi().status();
+      if (isCanceled()) {
         return;
       }
       setSession(status);
       if (status.signedIn) {
-        const items = await api.list('caselists');
-        if (active.current) {
+        const items = await trackOp('opencaselist-list', (operationId) =>
+          getApi().list('caselists', undefined, { operationId })
+        );
+        if (!isCanceled()) {
           setCaselists(items);
         }
       }
-    });
+    }, t('Loading OpenCaselist…'));
     return () => {
       active.current = false;
+      unsubscribe?.();
+      if (activeRunRef.current) {
+        canceledRunsRef.current.add(activeRunRef.current);
+      }
+      const ids = [...activeOpsRef.current];
+      activeOpsRef.current.clear();
+      for (const id of ids) {
+        cancelOperation(id);
+      }
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only initial load and unmount cleanup
   }, []);
-  const refreshTeam = async (current = selection) => {
+  useEffect(() => {
+    if (!working) {
+      return undefined;
+    }
+    const timer = setInterval(() => {
+      setProgress((current) =>
+        current ? { ...current, elapsedSeconds: (current.elapsedSeconds || 0) + 1 } : current
+      );
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [working]);
+  const refreshTeam = async (current = selection, isCanceled = () => !active.current) => {
     const [rounds, cites] = await Promise.all([
-      api.list('rounds', current),
-      api.list('cites', current),
+      trackOp('opencaselist-rounds', (operationId) =>
+        getApi().list('rounds', current, { operationId })
+      ),
+      trackOp('opencaselist-cites', (operationId) =>
+        getApi().list('cites', current, { operationId })
+      ),
     ]);
-    if (active.current) {
+    if (!isCanceled()) {
       setRounds(rounds);
       setCites(cites);
     }
   };
   const select = (kind, value) =>
-    run(async () => {
+    run(async ({ isCanceled }) => {
       const current = { ...selection, [kind]: value };
       setRounds([]);
       setCites([]);
@@ -121,61 +220,89 @@ export default function OpenCaselistDialog({ hasVault, onDownload, onClose }) {
         return;
       }
       if (kind === 'caselist') {
-        setSchools(await api.list('schools', current));
+        const items = await trackOp('opencaselist-schools', (operationId) =>
+          getApi().list('schools', current, { operationId })
+        );
+        if (!isCanceled()) {
+          setSchools(items);
+        }
       }
       if (kind === 'school') {
-        setTeams(await api.list('teams', current));
+        const items = await trackOp('opencaselist-teams', (operationId) =>
+          getApi().list('teams', current, { operationId })
+        );
+        if (!isCanceled()) {
+          setTeams(items);
+        }
       }
       if (kind === 'team') {
-        await refreshTeam(current);
+        await refreshTeam(current, isCanceled);
       }
-    });
+    }, t('Loading OpenCaselist…'));
   const selectedCase = caselists.find((item) => item.name === selection.caselist);
   const canWrite = selection.team && !selectedCase?.archived;
   const download = (path) =>
-    run(async () => {
-      const result = await api.download(path);
-      if (result.cancelled) {
+    run(async ({ isCanceled }) => {
+      const result = await trackOp('opencaselist-download', (operationId) =>
+        getApi().download(path, { operationId })
+      );
+      if (isCanceled() || result.cancelled) {
         return;
       }
       await onDownload();
+      if (isCanceled()) {
+        return;
+      }
       setDownloaded(result.path);
       setMessage(t('Saved disclosure: {path}', { path: result.path }));
-    });
+    }, t('Downloading disclosure…'));
   const save = () =>
-    write(async () => {
-      let result;
-      if (form.kind === 'cite') {
-        result = await api.write('create-cite', selection, form.data);
-      } else if (form.kind === 'upload') {
-        result = await api.upload(selection, form.data);
-      } else {
-        result = await api.write(
-          form.id ? 'update-round' : 'create-round',
-          { ...selection, round: form.id },
-          form.data
-        );
-      }
-      if (result.cancelled) {
-        return;
-      }
-      setForm(null);
-      setMessage(t('Change published to OpenCaselist.'));
-      await refreshTeam();
-    });
+    write(
+      async ({ isCanceled }) => {
+        let result;
+        if (form.kind === 'cite') {
+          result = await trackOp('opencaselist-write', (operationId) =>
+            getApi().write('create-cite', selection, form.data, { operationId })
+          );
+        } else if (form.kind === 'upload') {
+          result = await trackOp('opencaselist-upload', (operationId) =>
+            getApi().upload(selection, form.data, { operationId })
+          );
+        } else {
+          result = await trackOp('opencaselist-write', (operationId) =>
+            getApi().write(
+              form.id ? 'update-round' : 'create-round',
+              { ...selection, round: form.id },
+              form.data,
+              { operationId }
+            )
+          );
+        }
+        if (isCanceled() || result.cancelled) {
+          return;
+        }
+        setForm(null);
+        setMessage(t('Change published to OpenCaselist.'));
+        await refreshTeam(selection, isCanceled);
+      },
+      form?.kind === 'upload' ? t('Uploading disclosure…') : t('Publishing to OpenCaselist…')
+    );
   const remove = (kind, itemId) =>
-    write(async () => {
-      const result = await api.write(`delete-${kind}`, { ...selection, [kind]: itemId });
-      if (result.cancelled) {
+    write(async ({ isCanceled }) => {
+      const result = await trackOp('opencaselist-write', (operationId) =>
+        getApi().write(`delete-${kind}`, { ...selection, [kind]: itemId }, undefined, {
+          operationId,
+        })
+      );
+      if (isCanceled() || result.cancelled) {
         return;
       }
       setMessage(t('Change published to OpenCaselist.'));
-      await refreshTeam();
+      await refreshTeam(selection, isCanceled);
     });
   const close = () => {
-    if (!busy) {
-      onClose();
-    }
+    cancelActive({ showCanceled: false });
+    onClose();
   };
   const field = (key, label, multiline = false) => (
     <label className='opencaselist-field' key={key}>
@@ -213,7 +340,7 @@ export default function OpenCaselistDialog({ hasVault, onDownload, onClose }) {
       >
         <header className='opencaselist-actions'>
           <h3 id='opencaselist-title'>OpenCaselist</h3>
-          <button disabled={busy} onClick={close}>
+          <button type='button' onClick={close}>
             {t('Close')}
           </button>
         </header>
@@ -236,15 +363,23 @@ export default function OpenCaselistDialog({ hasVault, onDownload, onClose }) {
           <button
             disabled={busy}
             onClick={() =>
-              run(async () => {
-                const status = await api.login();
+              run(async ({ isCanceled }) => {
+                const status = await getApi().login();
+                if (isCanceled()) {
+                  return;
+                }
                 setSession(status);
                 if (status.signedIn) {
-                  setCaselists(await api.list('caselists'));
+                  const items = await trackOp('opencaselist-list', (operationId) =>
+                    getApi().list('caselists', undefined, { operationId })
+                  );
+                  if (!isCanceled()) {
+                    setCaselists(items);
+                  }
                 } else {
                   setMessage(t('Sign-in cancelled.'));
                 }
-              })
+              }, t('Signing in to OpenCaselist…'))
             }
           >
             {t(session?.signedIn ? 'Sign in again' : 'Sign in')}
@@ -253,8 +388,12 @@ export default function OpenCaselistDialog({ hasVault, onDownload, onClose }) {
             <button
               disabled={busy || !!form}
               onClick={() =>
-                run(async () => {
-                  setSession(await api.logout());
+                run(async ({ isCanceled }) => {
+                  const next = await getApi().logout();
+                  if (isCanceled()) {
+                    return;
+                  }
+                  setSession(next);
                   setCaselists([]);
                   setSchools([]);
                   setTeams([]);
@@ -262,7 +401,7 @@ export default function OpenCaselistDialog({ hasVault, onDownload, onClose }) {
                   setCites([]);
                   setResults(null);
                   setSelection({ caselist: '', school: '', team: '' });
-                })
+                }, t('Signing out…'))
               }
             >
               {t('Sign out')}
@@ -288,12 +427,18 @@ export default function OpenCaselistDialog({ hasVault, onDownload, onClose }) {
               event.preventDefault();
               const password = writePassword;
               setWritePassword('');
-              run(async () => {
-                await api.verifyWritePassword(password);
-                const action = pendingWrite;
-                setPendingWrite(null);
-                await action();
-              });
+              run(
+                async ({ isCanceled }) => {
+                  await getApi().verifyWritePassword(password);
+                  if (isCanceled()) {
+                    return;
+                  }
+                  const pending = pendingWrite;
+                  setPendingWrite(null);
+                  await pending.action({ isCanceled });
+                },
+                pendingWrite?.label || t('Publishing to OpenCaselist…')
+              );
             }}
           >
             <p>
@@ -336,7 +481,23 @@ export default function OpenCaselistDialog({ hasVault, onDownload, onClose }) {
             {t('Show downloaded file')}
           </button>
         )}
-        {busy && <p role='status'>{t('Working…')}</p>}
+        {working && (
+          <NetworkProgressStrip
+            label={progress?.label || t('Working…')}
+            counter={
+              progress?.loaded > 0 && progress?.total
+                ? `${formatBytes(progress.loaded)} / ${formatBytes(progress.total)}`
+                : progress?.loaded > 0
+                  ? formatBytes(progress.loaded)
+                  : progress?.elapsedSeconds > 0
+                    ? t('{seconds}s elapsed', { seconds: progress.elapsedSeconds })
+                    : ''
+            }
+            percent={progress?.total ? (progress.loaded / progress.total) * 100 : null}
+            onCancel={() => cancelActive({ showCanceled: true })}
+            cancelLabel={t('Cancel')}
+          />
+        )}
         {session?.signedIn && (
           <>
             <fieldset disabled={busy || !!form} className='opencaselist-selectors'>
@@ -369,7 +530,14 @@ export default function OpenCaselistDialog({ hasVault, onDownload, onClose }) {
               className='opencaselist-actions'
               onSubmit={(event) => {
                 event.preventDefault();
-                run(async () => setResults(await api.search(selection.caselist, query)));
+                run(async ({ isCanceled }) => {
+                  const found = await trackOp('opencaselist-search', (operationId) =>
+                    getApi().search(selection.caselist, query, { operationId })
+                  );
+                  if (!isCanceled()) {
+                    setResults(found);
+                  }
+                }, t('Searching disclosures…'));
               }}
             >
               <label className='opencaselist-field'>
@@ -412,7 +580,7 @@ export default function OpenCaselistDialog({ hasVault, onDownload, onClose }) {
                       <button
                         disabled={busy || !!form}
                         onClick={() =>
-                          run(async () => {
+                          run(async ({ isCanceled }) => {
                             const parts = item.path.replace(/^\/+|\/+$/g, '').split('/');
                             if (parts.length < 3 || parts[0] !== selection.caselist) {
                               throw new Error(t('Select a team using the browse controls.'));
@@ -423,12 +591,20 @@ export default function OpenCaselistDialog({ hasVault, onDownload, onClose }) {
                               team: parts[2],
                             };
                             const [schools, teams, rounds, cites] = await Promise.all([
-                              api.list('schools', current),
-                              api.list('teams', current),
-                              api.list('rounds', current),
-                              api.list('cites', current),
+                              trackOp('opencaselist-schools', (operationId) =>
+                                getApi().list('schools', current, { operationId })
+                              ),
+                              trackOp('opencaselist-teams', (operationId) =>
+                                getApi().list('teams', current, { operationId })
+                              ),
+                              trackOp('opencaselist-rounds', (operationId) =>
+                                getApi().list('rounds', current, { operationId })
+                              ),
+                              trackOp('opencaselist-cites', (operationId) =>
+                                getApi().list('cites', current, { operationId })
+                              ),
                             ]);
-                            if (!active.current) {
+                            if (isCanceled()) {
                               return;
                             }
                             setSelection(current);
@@ -437,7 +613,7 @@ export default function OpenCaselistDialog({ hasVault, onDownload, onClose }) {
                             setRounds(rounds);
                             setCites(cites);
                             setResults(null);
-                          })
+                          }, t('Loading team disclosures…'))
                         }
                       >
                         {t('Browse team')}
@@ -451,7 +627,12 @@ export default function OpenCaselistDialog({ hasVault, onDownload, onClose }) {
               <>
                 <div className='opencaselist-actions'>
                   <h4>{t('Rounds and disclosures')}</h4>
-                  <button disabled={busy || !!form} onClick={() => run(() => refreshTeam())}>
+                  <button
+                    disabled={busy || !!form}
+                    onClick={() =>
+                      run(({ isCanceled }) => refreshTeam(selection, isCanceled), t('Refreshing…'))
+                    }
+                  >
                     {t('Refresh')}
                   </button>
                   <button

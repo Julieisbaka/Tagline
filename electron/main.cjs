@@ -26,6 +26,7 @@ const { registerExtensions } = require('./extensions.cjs');
 const { extractCitation } = require('./citationMetadata.cjs');
 const { checkLinks } = require('./evidenceLinks.cjs');
 const { fetchQuoteSource } = require('./quoteSource.cjs');
+const { createOperationRegistry } = require('./networkOperations.cjs');
 const { registerFlowFiles } = require('./flowFiles.cjs');
 const { registerUriHandler } = require('./uri.cjs');
 const { registerBrowser } = require('./browser.cjs');
@@ -99,6 +100,7 @@ const { createMainFrameIpc: wrapMainFrameIpc } = require(
   path.join(__dirname, 'main', 'ipcGuard.cjs')
 );
 const vault = createVault({ app, path, fs, fssync, randomUUID, process, dialog }, state);
+const networkOperations = createOperationRegistry();
 const { readConfig, writeConfig, updateConfig, resolveInVault, openVault, cleanupConfigTemps } =
   vault;
 const { createWindow, buildMenu } = createWindowManager(
@@ -150,6 +152,7 @@ function registerIpc() {
       extractCitation,
       checkLinks,
       fetchQuoteSource,
+      networkOperations,
       keyDefinitions,
       readConfig,
       writeConfig,
@@ -225,6 +228,7 @@ if (primary) {
         getVaultRoot: () => state.vaultRoot,
         readConfig,
         writeConfig,
+        networkOperations,
       });
       registerTabroom({ ipcMain, session, BrowserWindow, dialog, getWindow: () => state.win });
       state.closeWebsiteView = registerBrowser({ ipcMain, shell, getWindow: () => state.win });
@@ -327,6 +331,7 @@ if (primary) {
 
 app.on('before-quit', () => {
   state.quitRequested = true;
+  networkOperations?.cancelAll?.();
 });
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin' && !state.mcp?.shouldKeepRunning()) {

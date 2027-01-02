@@ -2,6 +2,7 @@ const https = require('node:https');
 const http = require('node:http');
 const dns = require('node:dns');
 const net = require('node:net');
+const { createAbortError } = require('../networkOperations.cjs');
 
 function publicAddress(address) {
   if (net.isIP(address) === 4) {
@@ -56,8 +57,21 @@ function publicLookup(host, options, callback) {
   });
 }
 
-function download(url, redirects = 0, responseType = 'html') {
+function download(url, redirects = 0, responseType = 'html', { signal } = {}) {
+  if (signal?.aborted) {
+    return Promise.reject(createAbortError());
+  }
   return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (fn, value) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      clearTimeout(deadline);
+      signal?.removeEventListener('abort', onAbort);
+      fn(value);
+    };
     const request = (url.protocol === 'https:' ? https : http).get(
       url,
       {
@@ -74,21 +88,27 @@ function download(url, redirects = 0, responseType = 'html') {
         lookup: publicLookup,
       },
       (response) => {
+        if (signal?.aborted) {
+          request.destroy(createAbortError());
+          return finish(reject, createAbortError());
+        }
         if ([301, 302, 303, 307, 308].includes(response.statusCode)) {
           response.resume();
           if (redirects >= 4) {
-            return reject(new Error('The article redirected too many times.'));
+            return finish(reject, new Error('The article redirected too many times.'));
           }
           try {
-            resolve(
+            finish(
+              resolve,
               download(
                 validateUrl(new URL(response.headers.location, url).href),
                 redirects + 1,
-                responseType
+                responseType,
+                { signal }
               )
             );
           } catch (error) {
-            reject(error);
+            finish(reject, error);
           }
           return;
         }
@@ -101,7 +121,7 @@ function download(url, redirects = 0, responseType = 'html') {
               : restricted
                 ? `Automated metadata access is restricted (HTTP ${response.statusCode}). Use a DOI URL or enter citation details manually.`
                 : `The website returned HTTP ${response.statusCode}. Enter citation details manually.`;
-          return reject(new Error(message));
+          return finish(reject, new Error(message));
         }
         const contentType = response.headers['content-type'] || '';
         if (
@@ -110,12 +130,12 @@ function download(url, redirects = 0, responseType = 'html') {
           response.headers['content-encoding'] !== 'identity'
         ) {
           response.resume();
-          return reject(new Error('Compressed source responses are not supported.'));
+          return finish(reject, new Error('Compressed source responses are not supported.'));
         }
         const charset = contentType.match(/charset\s*=\s*["']?([^\s;"']+)/i)?.[1];
         if (responseType === 'article' && charset && !/^utf-?8$/i.test(charset)) {
           response.resume();
-          return reject(new Error('Only UTF-8 source pages are supported.'));
+          return finish(reject, new Error('Only UTF-8 source pages are supported.'));
         }
         const acceptedType =
           responseType === 'json'
@@ -124,7 +144,8 @@ function download(url, redirects = 0, responseType = 'html') {
               (responseType === 'article' && /^text\/plain\b/i.test(contentType));
         if (!acceptedType) {
           response.resume();
-          return reject(
+          return finish(
+            reject,
             new Error(
               `The URL did not return ${responseType === 'json' ? 'JSON metadata' : responseType === 'article' ? 'HTML or plain text' : 'an HTML article'}.`
             )
@@ -133,6 +154,9 @@ function download(url, redirects = 0, responseType = 'html') {
         let size = 0;
         const chunks = [];
         response.on('data', (chunk) => {
+          if (signal?.aborted) {
+            return;
+          }
           size += chunk.length;
           if (size > 2_000_000) {
             request.destroy(
@@ -146,10 +170,16 @@ function download(url, redirects = 0, responseType = 'html') {
             chunks.push(chunk);
           }
         });
-        response.on('error', reject);
+        response.on('error', (error) => {
+          finish(reject, signal?.aborted ? createAbortError() : error);
+        });
         response.on('end', () => {
+          if (signal?.aborted) {
+            return finish(reject, createAbortError());
+          }
           const body = Buffer.concat(chunks).toString('utf8');
-          resolve(
+          finish(
+            resolve,
             responseType === 'json'
               ? { json: body, url: url.href }
               : { html: body, url: url.href, contentType }
@@ -161,8 +191,20 @@ function download(url, redirects = 0, responseType = 'html') {
       () => request.destroy(new Error('The website took too long to respond.')),
       15000
     );
-    request.on('close', () => clearTimeout(deadline));
-    request.on('error', reject);
+    const onAbort = () => {
+      const error = createAbortError();
+      clearTimeout(deadline);
+      request.destroy(error);
+      finish(reject, error);
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+    request.on('close', () => {
+      clearTimeout(deadline);
+      signal?.removeEventListener('abort', onAbort);
+    });
+    request.on('error', (error) => {
+      finish(reject, signal?.aborted ? createAbortError() : error);
+    });
   });
 }
 

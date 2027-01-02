@@ -1,5 +1,6 @@
 const { Parser } = require('htmlparser2');
 const { download, validateUrl } = require('./citationMetadata.cjs');
+const { createAbortError } = require('./networkOperations.cjs');
 
 const OMIT = new Set(['head', 'script', 'style', 'noscript', 'template', 'svg', 'iframe']);
 const BREAKS = new Set([
@@ -62,11 +63,14 @@ function articleText(html) {
     .trim();
 }
 
-async function fetchQuoteSource(address) {
+async function fetchQuoteSource(address, { signal } = {}) {
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
   if (typeof address !== 'string' || address.length > 2048) {
     throw new Error('Enter a valid source URL.');
   }
-  const result = await download(validateUrl(address), 0, 'article');
+  const result = await download(validateUrl(address), 0, 'article', { signal });
   const text = /^text\/plain\b/i.test(result.contentType)
     ? result.html.trim()
     : articleText(result.html);

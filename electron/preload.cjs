@@ -81,14 +81,18 @@ contextBridge.exposeInMainWorld('api', {
     status: () => ipcRenderer.invoke('opencaselist:status'),
     login: () => ipcRenderer.invoke('opencaselist:login'),
     logout: () => ipcRenderer.invoke('opencaselist:logout'),
-    list: (kind, selection) => ipcRenderer.invoke('opencaselist:list', kind, selection),
-    search: (caselist, query) => ipcRenderer.invoke('opencaselist:search', caselist, query),
-    resolveTabroomTeam: (caselist, team) =>
-      ipcRenderer.invoke('opencaselist:resolveTabroomTeam', caselist, team),
-    write: (action, selection, value) =>
-      ipcRenderer.invoke('opencaselist:write', action, selection, value),
-    upload: (selection, value) => ipcRenderer.invoke('opencaselist:upload', selection, value),
-    download: (remotePath) => ipcRenderer.invoke('opencaselist:download', remotePath),
+    list: (kind, selection, options) =>
+      ipcRenderer.invoke('opencaselist:list', kind, selection, options),
+    search: (caselist, query, options) =>
+      ipcRenderer.invoke('opencaselist:search', caselist, query, options),
+    resolveTabroomTeam: (caselist, team, options) =>
+      ipcRenderer.invoke('opencaselist:resolveTabroomTeam', caselist, team, options),
+    write: (action, selection, value, options) =>
+      ipcRenderer.invoke('opencaselist:write', action, selection, value, options),
+    upload: (selection, value, options) =>
+      ipcRenderer.invoke('opencaselist:upload', selection, value, options),
+    download: (remotePath, options) =>
+      ipcRenderer.invoke('opencaselist:download', remotePath, options),
   },
   onPrepareClose: (callback) => {
     const listener = () => callback();
@@ -119,10 +123,17 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.on('browser:state', listener);
     return () => ipcRenderer.removeListener('browser:state', listener);
   },
-  extractCitation: (url) => ipcRenderer.invoke('citation:extract', url),
-  sourceCitationMetadata: (url) => ipcRenderer.invoke('citation:sourceMetadata', url),
+  cancelNetworkOperation: (operationId) => ipcRenderer.invoke('network:cancel', operationId),
+  onNetworkProgress: (callback) => {
+    const listener = (_event, progress) => callback(progress);
+    ipcRenderer.on('network:progress', listener);
+    return () => ipcRenderer.removeListener('network:progress', listener);
+  },
+  extractCitation: (url, options) => ipcRenderer.invoke('citation:extract', url, options),
+  sourceCitationMetadata: (url, options) =>
+    ipcRenderer.invoke('citation:sourceMetadata', url, options),
   checkEvidenceLinks: (urls, options) => ipcRenderer.invoke('evidence:checkLinks', urls, options),
-  fetchQuoteSource: (url) => ipcRenderer.invoke('evidence:quoteSource', url),
+  fetchQuoteSource: (url, options) => ipcRenderer.invoke('evidence:quoteSource', url, options),
   setKeybindings: (overrides) => ipcRenderer.invoke('keybindings:set', overrides),
   nextFlowFile: () => ipcRenderer.invoke('flow:pending'),
   openFlowFile: (file) => ipcRenderer.invoke('flow:open', file),
