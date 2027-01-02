@@ -1,74 +1,55 @@
 const { parentPort } = require('node:worker_threads');
 const path = require('node:path');
 const { chunkPremise, softmax, MAX_POSITIONS } = require('./nliMath.cjs');
+const { withTransformersEnv, bindWorkerQueue } = require('./mlWorkerSupport.cjs');
 
 let loaded = null;
-let queue = Promise.resolve();
 
 async function load({ source, storage, token, online }, report) {
   if (loaded) {
     return loaded.info;
   }
-  const { env, AutoTokenizer, AutoModelForSequenceClassification } =
-    await import('@huggingface/transformers');
-  delete process.env.HF_TOKEN;
-  delete process.env.HF_ACCESS_TOKEN;
-  env.allowLocalModels = true;
-  let id;
-  if (source.folder) {
-    env.localModelPath = path.dirname(source.folder);
-    env.allowRemoteModels = false;
-    id = path.basename(source.folder);
-  } else {
-    env.cacheDir = path.join(storage, 'models');
-    env.localModelPath = path.join(storage, 'models');
-    env.allowRemoteModels = online;
-    id = source.repo;
-  }
-  const fetcher = globalThis.fetch;
-  env.fetch = async (url, options = {}) => {
-    const headers = new Headers(options.headers);
-    headers.delete('authorization');
-    if (token && new URL(url).origin === 'https://huggingface.co') {
-      headers.set('Authorization', `Bearer ${token}`);
+  const id = source.folder ? path.basename(source.folder) : source.repo;
+  return withTransformersEnv(
+    {
+      storage,
+      folder: source.folder,
+      online,
+      token,
+      timeoutMs: 600000,
+      report,
+      fallbackLabel: id,
+    },
+    async ({
+      transformers: { AutoTokenizer, AutoModelForSequenceClassification },
+      allowRemoteModels,
+      progress_callback,
+    }) => {
+      const options = {
+        local_files_only: !allowRemoteModels,
+        progress_callback,
+      };
+      const tokenizer = await AutoTokenizer.from_pretrained(id, options);
+      const model = await AutoModelForSequenceClassification.from_pretrained(id, {
+        ...options,
+        dtype: 'q8',
+        device: 'cpu',
+      });
+      const labels = Object.entries(model.config.id2label || {});
+      const entailment = labels.find(([, label]) => String(label).toLowerCase() === 'entailment');
+      if (labels.length !== 2 || !entailment) {
+        await model.dispose?.();
+        throw new Error('This model is not a two-label entailment classifier.');
+      }
+      loaded = {
+        tokenizer,
+        model,
+        entailment: Number(entailment[0]),
+        info: { ready: true, model: source.folder || source.repo },
+      };
+      return loaded.info;
     }
-    const timeout = AbortSignal.timeout(600000);
-    const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
-    return fetcher(url, { ...options, headers, signal });
-  };
-  const options = {
-    local_files_only: !env.allowRemoteModels,
-    progress_callback: (p) =>
-      report(
-        p.status === 'progress'
-          ? `Downloading ${p.file}: ${Math.round(p.progress || 0)}%`
-          : `${p.status}: ${p.file || id}`
-      ),
-  };
-  try {
-    const tokenizer = await AutoTokenizer.from_pretrained(id, options);
-    const model = await AutoModelForSequenceClassification.from_pretrained(id, {
-      ...options,
-      dtype: 'q8',
-      device: 'cpu',
-    });
-    const labels = Object.entries(model.config.id2label || {});
-    const entailment = labels.find(([, label]) => String(label).toLowerCase() === 'entailment');
-    if (labels.length !== 2 || !entailment) {
-      await model.dispose?.();
-      throw new Error('This model is not a two-label entailment classifier.');
-    }
-    loaded = {
-      tokenizer,
-      model,
-      entailment: Number(entailment[0]),
-      info: { ready: true, model: source.folder || source.repo },
-    };
-    return loaded.info;
-  } finally {
-    env.allowRemoteModels = false;
-    env.fetch = fetcher;
-  }
+  );
 }
 
 async function analyze({ premise, hypotheses }, report) {
@@ -114,18 +95,8 @@ async function analyze({ premise, hypotheses }, report) {
   return { results, passages: chunks.length, truncated };
 }
 
-parentPort.on('message', (message) => {
-  queue = queue.then(async () => {
-    const report = (detail) => parentPort.postMessage({ id: message.id, progress: detail });
-    try {
-      const result =
-        message.type === 'analyze' ? await analyze(message, report) : await load(message, report);
-      parentPort.postMessage({ id: message.id, result });
-    } catch (e) {
-      parentPort.postMessage({
-        id: message.id,
-        error: `Political DEBATE model failed: ${e.message}`,
-      });
-    }
-  });
+bindWorkerQueue(parentPort, {
+  errorPrefix: 'Political DEBATE model failed',
+  handle: (message, report) =>
+    message.type === 'analyze' ? analyze(message, report) : load(message, report),
 });

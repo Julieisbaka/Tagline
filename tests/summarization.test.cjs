@@ -3,17 +3,19 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { createRequire } = require('node:module');
 
-const source = fs.readFileSync(
-  path.join(__dirname, '..', 'electron', 'summarizationWorker.cjs'),
-  'utf8'
-);
+const filename = path.join(__dirname, '..', 'electron', 'summarizationWorker.cjs');
+const workerRequire = createRequire(filename);
+const mlWorkerSupport = workerRequire('./mlWorkerSupport.cjs');
+const source = fs.readFileSync(filename, 'utf8');
 
 function summaryWorker({ config = {}, summary = '  Local summary.  ', failure } = {}) {
   const tokenizations = [];
   const generations = [];
   const decodings = [];
   const messages = [];
+  const pending = new Map();
   const output = { generated: true };
   const tokenizer = (text, options) => {
     tokenizations.push({ text, ...options });
@@ -64,7 +66,7 @@ function summaryWorker({ config = {}, summary = '  Local summary.  ', failure } 
     },
   };
   let onMessage;
-  const context = vm.createContext({
+  vm.runInNewContext(source, {
     require(name) {
       if (name === 'node:worker_threads') {
         return {
@@ -76,24 +78,47 @@ function summaryWorker({ config = {}, summary = '  Local summary.  ', failure } 
             },
             postMessage(message) {
               messages.push(message);
+              if (!message.progress) {
+                const resolve = pending.get(message.id);
+                if (resolve) {
+                  pending.delete(message.id);
+                  resolve(message);
+                }
+              }
             },
           },
         };
       }
-      return require(name);
+      if (name === './mlWorkerSupport.cjs') {
+        return {
+          ...mlWorkerSupport,
+          withTransformersEnv: (options, work) =>
+            mlWorkerSupport.withTransformersEnv(
+              {
+                ...options,
+                loadTransformers: async () => ({
+                  env: {},
+                  pipeline: async () => pipeline,
+                }),
+                fetcher: () => {},
+              },
+              work
+            ),
+        };
+      }
+      return workerRequire(name);
     },
-    injectedSummarizer: pipeline,
   });
-  vm.runInContext(`${source}\nsummarizer = injectedSummarizer;`, context);
   return {
     tokenizations,
     generations,
     decodings,
     messages,
-    async send(message) {
-      onMessage(message);
-      await vm.runInContext('queue', context);
-      return messages.findLast((item) => item.id === message.id && !item.progress);
+    send(message) {
+      return new Promise((resolve) => {
+        pending.set(message.id, resolve);
+        onMessage(message);
+      });
     },
   };
 }

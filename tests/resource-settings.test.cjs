@@ -246,9 +246,20 @@ test('MCP inference uses loaded app workers and respects shared busy and input c
 
 test('embedding worker returns normalized vectors without loading on embed', async () => {
   const filename = path.join(__dirname, '..', 'electron', 'embeddingWorker.cjs');
+  const workerRequire = createRequire(filename);
+  const mlWorkerSupport = workerRequire('./mlWorkerSupport.cjs');
   const port = new EventEmitter();
-  const replies = [];
-  port.postMessage = (reply) => replies.push(reply);
+  const pending = new Map();
+  port.postMessage = (reply) => {
+    if (reply.progress) {
+      return;
+    }
+    const resolve = pending.get(reply.id);
+    if (resolve) {
+      pending.delete(reply.id);
+      resolve(reply);
+    }
+  };
   let pipelineCalls = 0;
   let options;
   const transformers = {
@@ -262,27 +273,30 @@ test('embedding worker returns normalized vectors without loading on embed', asy
       };
     },
   };
-  const source = (await fs.readFile(filename, 'utf8')).replace(
-    "await import('@huggingface/transformers')",
-    'transformersStub'
-  );
-  vm.runInNewContext(source, {
-    require: (name) =>
-      name === 'node:worker_threads'
-        ? { parentPort: port, workerData: { storage: 'test' } }
-        : createRequire(filename)(name),
-    transformersStub: transformers,
-    process: { env: {} },
-    globalThis: { fetch: () => {} },
-    Headers,
-    AbortSignal,
-    URL,
+  vm.runInNewContext(await fs.readFile(filename, 'utf8'), {
+    require: (name) => {
+      if (name === 'node:worker_threads') {
+        return { parentPort: port, workerData: { storage: 'test' } };
+      }
+      if (name === './mlWorkerSupport.cjs') {
+        return {
+          ...mlWorkerSupport,
+          withTransformersEnv: (envOptions, work) =>
+            mlWorkerSupport.withTransformersEnv(
+              { ...envOptions, loadTransformers: async () => transformers, fetcher: () => {} },
+              work
+            ),
+        };
+      }
+      return workerRequire(name);
+    },
+    console,
   });
-  const send = async (message) => {
-    port.emit('message', message);
-    await new Promise((resolve) => setImmediate(resolve));
-    return replies.find((reply) => reply.id === message.id && !reply.progress);
-  };
+  const send = (message) =>
+    new Promise((resolve) => {
+      pending.set(message.id, resolve);
+      port.emit('message', message);
+    });
   assert.match(
     (await send({ id: 1, type: 'embed', text: 'hello' })).error,
     /Load the embedding model first/
