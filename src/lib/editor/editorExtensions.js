@@ -1,58 +1,6 @@
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
-import { StateEffect, StateField } from '@codemirror/state';
-import { Decoration, EditorView } from '@codemirror/view';
+import { EditorView } from '@codemirror/view';
 import { tags as t } from '@lezer/highlight';
-
-export const extensionDiagnosticsEffect = StateEffect.define();
-export const extensionDiagnostics = StateField.define({
-  create: () => Decoration.none,
-  update(value, transaction) {
-    value = value.map(transaction.changes);
-    for (const effect of transaction.effects) {
-      if (effect.is(extensionDiagnosticsEffect)) {
-        value = Decoration.set(
-          effect.value.flatMap(({ from, to, message, severity, extensionId, quickFix }) =>
-            from >= 0 && to > from && to <= transaction.newDoc.length
-              ? [
-                  Decoration.mark({
-                    class: `extension-diagnostic extension-diagnostic-${severity}`,
-                    attributes: {
-                      title: message,
-                      ...(quickFix
-                        ? {
-                            'data-extension-id': extensionId,
-                            'data-extension-command': quickFix.command,
-                            'data-extension-quick-fix-token': quickFix.token,
-                            'data-diagnostic-from': String(from),
-                            'data-diagnostic-to': String(to),
-                          }
-                        : {}),
-                    },
-                  }).range(from, to),
-                ]
-              : []
-          )
-        );
-      }
-    }
-    return value;
-  },
-  provide: (field) => EditorView.decorations.from(field),
-});
-
-// Return the [[link]] target under a document position, if any.
-/** Find the wiki-link target and optional heading at a CodeMirror document position. @param {object} state @param {number} pos @returns {{target:string,heading:string}|null} */
-export function linkAt(state, pos) {
-  const line = state.doc.lineAt(pos);
-  const re = /\[\[([^\]|#]+)(#[^\]|]*)?(\|[^\]]*)?\]\]/g;
-  for (const m of line.text.matchAll(re)) {
-    const from = line.from + m.index;
-    if (pos >= from && pos <= from + m[0].length) {
-      return { target: m[1].trim(), heading: (m[2] || '').slice(1) };
-    }
-  }
-  return null;
-}
 
 const highlightStyle = HighlightStyle.define([
   { tag: t.heading1, fontSize: '1.7em', fontWeight: '700', color: 'var(--h1)' },
@@ -117,48 +65,3 @@ export const settingsCodeMirrorTheme = EditorView.theme(
   },
   { dark: true }
 );
-
-export const editorTheme = [
-  EditorView.theme(
-    {
-      '&': { height: '100%', backgroundColor: 'transparent', color: 'var(--text)' },
-      '.cm-scroller': {
-        fontFamily: 'var(--font-text)',
-        fontSize: 'var(--editor-font-size)',
-        lineHeight: 'var(--visual-line-height, 1.65)',
-      },
-      '.cm-content': {
-        padding: '24px 28px 40vh',
-        caretColor: 'var(--accent)',
-        color: 'var(--text)',
-      },
-      '.cm-line': { padding: '0 4px' },
-      '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--accent)', borderLeftWidth: '2px' },
-      '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': {
-        backgroundColor: 'var(--selection) !important',
-      },
-      '.cm-content ::selection': {
-        color: 'var(--selection-text)',
-      },
-      '.cm-activeLine': { backgroundColor: 'transparent' },
-      '.cm-gutters': {
-        backgroundColor: 'var(--bg-secondary)',
-        color: 'var(--text-muted)',
-        borderRight: '1px solid var(--border)',
-      },
-      '.cm-searchMatch': {
-        backgroundColor: 'var(--highlight-bg)',
-        color: 'var(--highlight-text)',
-        outline: '1px solid var(--border)',
-      },
-      '.cm-searchMatch-selected': {
-        backgroundColor: 'var(--highlight-bg)',
-        color: 'var(--highlight-text)',
-        outline: '2px solid var(--accent)',
-      },
-    },
-    { dark: true }
-  ),
-  editorHighlighting,
-  settingsCodeMirrorTheme,
-];
