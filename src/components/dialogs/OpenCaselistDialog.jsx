@@ -145,29 +145,38 @@ export default function OpenCaselistDialog({ hasVault, onDownload, onClose }) {
           : current
       );
     });
+    const canceledRuns = canceledRunsRef.current;
+    const activeOps = activeOpsRef.current;
     run(async ({ isCanceled }) => {
       const status = await getApi().status();
       if (isCanceled()) {
         return;
       }
-      setSession(status);
       if (status.signedIn) {
-        const items = await trackOp('opencaselist-list', (operationId) =>
-          getApi().list('caselists', undefined, { operationId })
-        );
-        if (!isCanceled()) {
-          setCaselists(items);
+        try {
+          const items = await trackOp('opencaselist-list', (operationId) =>
+            getApi().list('caselists', undefined, { operationId })
+          );
+          if (!isCanceled()) {
+            setCaselists(items);
+          }
+        } finally {
+          if (!isCanceled()) {
+            setSession(status);
+          }
         }
+      } else {
+        setSession(status);
       }
     }, t('Loading OpenCaselist…'));
     return () => {
       active.current = false;
       unsubscribe?.();
       if (activeRunRef.current) {
-        canceledRunsRef.current.add(activeRunRef.current);
+        canceledRuns.add(activeRunRef.current);
       }
-      const ids = [...activeOpsRef.current];
-      activeOpsRef.current.clear();
+      const ids = [...activeOps];
+      activeOps.clear();
       for (const id of ids) {
         cancelOperation(id);
       }
@@ -368,15 +377,21 @@ export default function OpenCaselistDialog({ hasVault, onDownload, onClose }) {
                 if (isCanceled()) {
                   return;
                 }
-                setSession(status);
                 if (status.signedIn) {
-                  const items = await trackOp('opencaselist-list', (operationId) =>
-                    getApi().list('caselists', undefined, { operationId })
-                  );
-                  if (!isCanceled()) {
-                    setCaselists(items);
+                  try {
+                    const items = await trackOp('opencaselist-list', (operationId) =>
+                      getApi().list('caselists', undefined, { operationId })
+                    );
+                    if (!isCanceled()) {
+                      setCaselists(items);
+                    }
+                  } finally {
+                    if (!isCanceled()) {
+                      setSession(status);
+                    }
                   }
                 } else {
+                  setSession(status);
                   setMessage(t('Sign-in cancelled.'));
                 }
               }, t('Signing in to OpenCaselist…'))

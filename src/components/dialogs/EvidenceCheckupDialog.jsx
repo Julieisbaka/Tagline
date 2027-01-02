@@ -140,14 +140,16 @@ export default function EvidenceCheckupDialog({
         currentUrl: event.currentUrl || '',
       });
     });
+    const canceledRuns = canceledRunsRef.current;
+    const activeOps = activeOpsRef.current;
     return () => {
       mountedRef.current = false;
       unsubscribe?.();
       if (activeRunRef.current) {
-        canceledRunsRef.current.add(activeRunRef.current);
+        canceledRuns.add(activeRunRef.current);
       }
-      const ids = [...activeOpsRef.current];
-      activeOpsRef.current.clear();
+      const ids = [...activeOps];
+      activeOps.clear();
       for (const id of ids) {
         cancelOperation(id);
       }

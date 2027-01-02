@@ -61,10 +61,11 @@ export default function QuoteVerificationDialog({ contents, onClose }) {
 
   useEffect(() => {
     mountedRef.current = true;
+    const canceledRuns = canceledRunsRef.current;
     return () => {
       mountedRef.current = false;
       if (activeRunRef.current) {
-        canceledRunsRef.current.add(activeRunRef.current);
+        canceledRuns.add(activeRunRef.current);
       }
       const opId = activeOpRef.current;
       activeOpRef.current = '';
