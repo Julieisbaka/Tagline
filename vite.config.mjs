@@ -1,4 +1,4 @@
-﻿import react from '@vitejs/plugin-react';
+import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
@@ -44,14 +44,40 @@ export default defineConfig({
     sourcemap: false,
     rollupOptions: {
       output: {
-        manualChunks: (id) => {
-          if (id.includes('node_modules')) {
-            if (id.includes('@tiptap') || id.includes('@codemirror')) {return 'vendor-editor';}
-            if (id.includes('react') || id.includes('react-dom')) {return 'vendor-react';}
-            if (id.includes('compromise')) {return 'vendor-nlp';}
-            if (id.includes('dompurify')) {return 'vendor-sanitize';}
-            return 'vendor';
-          }
+        codeSplitting: {
+          includeDependenciesRecursively: false,
+          groups: [
+            {
+              name: 'vendor-codemirror',
+              test: /node_modules[\\/](?:@codemirror|@lezer|@uiw)[\\/]/,
+              priority: 50,
+            },
+            {
+              name: 'vendor-editor',
+              test: /node_modules[\\/]@tiptap[\\/]/,
+              priority: 40,
+            },
+            {
+              name: 'vendor-react',
+              test: /node_modules[\\/](?:react|react-dom|scheduler)[\\/]/,
+              priority: 30,
+            },
+            {
+              name: 'vendor-nlp',
+              test: /node_modules[\\/]compromise[\\/]/,
+              priority: 20,
+            },
+            {
+              name: 'vendor-sanitize',
+              test: /node_modules[\\/]dompurify[\\/]/,
+              priority: 10,
+            },
+            {
+              name: 'vendor',
+              test: /node_modules[\\/]/,
+              priority: 0,
+            },
+          ],
         },
       },
     },    

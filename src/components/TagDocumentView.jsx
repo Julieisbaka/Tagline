@@ -21,13 +21,13 @@ import { deferred } from './Deferred.jsx';
 import EditorLinkForm from './EditorLinkForm.jsx';
 import EditorToolbar from './EditorToolbar.jsx';
 import Icon from './Icon.jsx';
-import JsonEditor from './JsonEditor.jsx';
 import NoteProperties from './NoteProperties.jsx';
 import NoteSplitter from './NoteSplitter.jsx';
 import VisualFindReplace from './VisualFindReplace.jsx';
 import ModalBackdrop from './dialogs/ModalBackdrop.jsx';
 
 const CitationDialog = deferred(() => import('./dialogs/CitationDialog.jsx'), true);
+const JsonEditor = deferred(() => import('./JsonEditor.jsx'));
 
 const toolbarItems = [
   'pocket',
