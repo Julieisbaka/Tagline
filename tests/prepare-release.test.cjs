@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { prepareRelease } = require('../scripts/prepare-release.cjs');
+const { EXTENSIONS } = require('../scripts/release-version-utils.cjs');
 
 function makeRoot(t, options = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tagline-prepare-release-'));
@@ -149,4 +150,16 @@ test('prepareRelease refuses a section that is not marked in development', (t) =
 test('prepareRelease refuses a sidebar link without the in-development status', (t) => {
   const { root } = makeRoot(t, { sidebar: false });
   assert.throws(() => prepareRelease(root), /sidebar link for 0\.2\.1 is not marked/);
+});
+
+test('prepareRelease updates all five bundled extension manifests consistently', (t) => {
+  const { root, version } = makeRoot(t);
+  prepareRelease(root);
+
+  assert.equal(EXTENSIONS.length, 5);
+  for (const folder of EXTENSIONS) {
+    const manifestPath = path.join(root, 'extensions', folder, 'manifest.json');
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    assert.equal(manifest.version, version, `${folder} manifest should use release version`);
+  }
 });

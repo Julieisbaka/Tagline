@@ -2,9 +2,7 @@
 // coincidentally share the project version (for example a package published as
 // 0.4.0), so the project's two root-level version fields are matched
 // structurally instead of by counting occurrences across the whole file.
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
+const { escapeRegExp } = require('./release-version-utils.cjs');
 
 const NAME_FIELD = '(?:[ \\t]*"name"[ \\t]*:[ \\t]*"[^"]*",\\r?\\n)?';
 const VERSION_FIELD = '[ \\t]*"version"[ \\t]*:[ \\t]*"';
