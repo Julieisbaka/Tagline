@@ -3,6 +3,51 @@ const http = require('node:http');
 const dns = require('node:dns');
 const net = require('node:net');
 
+function parseIPv6Hextets(address) {
+  if (typeof address !== 'string' || !address || address.includes('%') || net.isIP(address) !== 6) {
+    return null;
+  }
+  const halves = address.split('::');
+  if (halves.length > 2) {
+    return null;
+  }
+  const parsePart = (segment, allowIpv4Tail) => {
+    if (!segment) {
+      return [];
+    }
+    const tokens = segment.split(':');
+    const hextets = [];
+    for (let i = 0; i < tokens.length; i += 1) {
+      const token = tokens[i];
+      if (allowIpv4Tail && i === tokens.length - 1 && token.includes('.')) {
+        if (net.isIP(token) !== 4) {
+          return null;
+        }
+        const [a, b, c, d] = token.split('.').map(Number);
+        hextets.push((a << 8) | b, (c << 8) | d);
+      } else {
+        if (!/^[0-9a-f]{1,4}$/i.test(token)) {
+          return null;
+        }
+        hextets.push(parseInt(token, 16));
+      }
+    }
+    return hextets;
+  };
+  const left = parsePart(halves[0], halves.length === 1);
+  if (!left) {
+    return null;
+  }
+  if (halves.length === 1) {
+    return left.length === 8 ? left : null;
+  }
+  const right = parsePart(halves[1], true);
+  if (!right || left.length + right.length >= 8) {
+    return null;
+  }
+  return [...left, ...Array(8 - left.length - right.length).fill(0), ...right];
+}
+
 function publicAddress(address) {
   if (net.isIP(address) === 4) {
     const [a, b] = address.split('.').map(Number);
@@ -18,7 +63,24 @@ function publicAddress(address) {
       (a === 198 && (b === 18 || b === 19))
     );
   }
-  return net.isIP(address) === 6 && /^[23]/.test(address) && !/^2001:(?:db8|0):/i.test(address);
+  const hextets = parseIPv6Hextets(address);
+  if (!hextets) {
+    return false;
+  }
+  const [h0, h1, h2] = hextets;
+  if ((h0 & 0xe000) !== 0x2000) {
+    return false;
+  }
+  return !(
+    h0 === 0x2002 ||
+    (h0 === 0x2001 &&
+      (h1 === 0 ||
+        (h1 === 2 && h2 === 0) ||
+        (h1 & 0xfff0) === 0x0010 ||
+        (h1 & 0xfff0) === 0x0020 ||
+        h1 === 0x0db8)) ||
+    (h0 === 0x3fff && (h1 & 0xf000) === 0)
+  );
 }
 
 function validateUrl(value) {
