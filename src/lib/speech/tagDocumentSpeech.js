@@ -17,31 +17,40 @@ export function appendSpeechCard(source, card, sourcePath) {
   return serializeTagDocument(document);
 }
 
-export function tagDocumentSpeechText(source, scope) {
+const WORD_PATTERN = /[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu;
+
+function plainNodeText(node) {
+  if (node.type === 'text') {
+    return node.text;
+  }
+  if (node.type === 'hardBreak') {
+    return '\n';
+  }
+  if (node.type === 'wikiLink') {
+    return node.attrs?.alias || node.attrs?.target || '';
+  }
+  return (node.content || []).map(plainNodeText).join('');
+}
+
+function normalizeSpeechText(value) {
+  return value
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .trim();
+}
+
+export function tagDocumentSpeechTextFromDocument(document, scope) {
   if (scope !== 'full' && scope !== 'evidence') {
     throw new Error('Unknown reading scope.');
   }
 
-  const document = parseTagDocument(source);
-  function text(node) {
-    if (node.type === 'text') {
-      return node.text;
-    }
-    if (node.type === 'hardBreak') {
-      return '\n';
-    }
-    if (node.type === 'wikiLink') {
-      return node.attrs?.alias || node.attrs?.target || '';
-    }
-    return (node.content || []).map(text).join('');
-  }
   function visit(node) {
     if (node.type === 'evidenceCheckupComment' || node.type === 'cardMarker') {
       return '';
     }
     if (scope === 'full') {
       if (node.type === 'text' || node.type === 'hardBreak' || node.type === 'wikiLink') {
-        return text(node);
+        return plainNodeText(node);
       }
       const children = (node.content || []).map(visit).join('');
       return ['paragraph', 'heading', 'citation'].includes(node.type)
@@ -50,7 +59,7 @@ export function tagDocumentSpeechText(source, scope) {
     }
     if (node.type === 'citation') {
       const lead = [node.attrs?.author, node.attrs?.year].filter(Boolean).join(' ');
-      return `\n${lead || text(node)}\n`;
+      return `\n${lead || plainNodeText(node)}\n`;
     }
     if (node.type === 'text') {
       return node.marks?.some((mark) => mark.type === 'highlight') ? node.text : ' ';
@@ -61,46 +70,105 @@ export function tagDocumentSpeechText(source, scope) {
     const children = (node.content || []).map(visit).join('');
     return ['paragraph', 'heading'].includes(node.type) ? `\n${children}\n` : children;
   }
-  return visit(document.content)
-    .replace(/[ \t]+/g, ' ')
-    .replace(/ *\n */g, '\n')
-    .trim();
+
+  return normalizeSpeechText(visit(document.content));
+}
+
+export function tagDocumentSpeechText(source, scope) {
+  if (scope !== 'full' && scope !== 'evidence') {
+    throw new Error('Unknown reading scope.');
+  }
+  return tagDocumentSpeechTextFromDocument(parseTagDocument(source), scope);
+}
+
+export function tagDocumentStatsFromDocument(document) {
+  let cards = 0;
+  const bodyParts = [];
+  const highlightedParts = [];
+  const evidenceParts = [];
+
+  function walk(node, inHeading, inCitation) {
+    const { type } = node;
+    if (type === 'evidenceCheckupComment' || type === 'cardMarker') {
+      return;
+    }
+    if (type === 'card') {
+      cards++;
+    }
+    if (type === 'text') {
+      const hasHighlight = node.marks?.some((mark) => mark.type === 'highlight');
+      if (!inHeading) {
+        bodyParts.push(node.text);
+        if (!inCitation) {
+          highlightedParts.push(hasHighlight ? node.text : ' ');
+        }
+      }
+      if (!inCitation) {
+        evidenceParts.push(hasHighlight ? node.text : ' ');
+      }
+      return;
+    }
+    if (type === 'wikiLink') {
+      if (!inHeading) {
+        bodyParts.push(node.attrs?.alias || node.attrs?.target || '');
+        if (!inCitation) {
+          highlightedParts.push(' ');
+        }
+      }
+      return;
+    }
+    if (type === 'hardBreak') {
+      if (!inHeading) {
+        bodyParts.push('\n');
+        if (!inCitation) {
+          highlightedParts.push('\n');
+        }
+      }
+      if (!inCitation) {
+        evidenceParts.push('\n');
+      }
+      return;
+    }
+
+    const isHeading = type === 'heading';
+    const isCitation = type === 'citation';
+    const nextInHeading = inHeading || isHeading;
+    const nextInCitation = inCitation || isCitation;
+
+    if (isCitation && !inCitation) {
+      const lead = [node.attrs?.author, node.attrs?.year].filter(Boolean).join(' ');
+      evidenceParts.push('\n', lead || plainNodeText(node), '\n');
+    } else if (!inCitation && (type === 'paragraph' || isHeading)) {
+      evidenceParts.push('\n');
+    }
+
+    if (node.content) {
+      for (const child of node.content) {
+        walk(child, nextInHeading, nextInCitation);
+      }
+    }
+
+    if (!inHeading && (type === 'paragraph' || isCitation || type === 'codeBlock')) {
+      bodyParts.push('\n');
+      if (!inCitation && !isCitation) {
+        highlightedParts.push('\n');
+      }
+    }
+    if (!inCitation && !isCitation && (type === 'paragraph' || isHeading)) {
+      evidenceParts.push('\n');
+    }
+  }
+
+  walk(document.content, false, false);
+  const count = (value) => (value.match(WORD_PATTERN) || []).length;
+  return {
+    ...speechStats(normalizeSpeechText(evidenceParts.join(''))),
+    cards,
+    words: count(bodyParts.join('')),
+    highlighted: count(highlightedParts.join('')),
+  };
 }
 
 export function tagDocumentStats(source) {
-  const document = parseTagDocument(source);
-  let cards = 0;
-  const text = (node, highlightsOnly = false) => {
-    if (['evidenceCheckupComment', 'cardMarker'].includes(node.type)) {
-      return '';
-    }
-    if (node.type === 'card' && !highlightsOnly) {
-      cards++;
-    }
-    if (node.type === 'heading' || (highlightsOnly && node.type === 'citation')) {
-      return '';
-    }
-    if (node.type === 'text') {
-      return !highlightsOnly || node.marks?.some((mark) => mark.type === 'highlight')
-        ? node.text
-        : ' ';
-    }
-    if (node.type === 'wikiLink') {
-      return highlightsOnly ? ' ' : node.attrs?.alias || node.attrs?.target || '';
-    }
-    if (node.type === 'hardBreak') {
-      return '\n';
-    }
-    const children = (node.content || []).map((child) => text(child, highlightsOnly)).join('');
-    return ['paragraph', 'citation', 'codeBlock'].includes(node.type) ? `${children}\n` : children;
-  };
-  const body = text(document.content);
-  const highlighted = text(document.content, true);
-  const count = (value) => (value.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) || []).length;
-  return {
-    ...speechStats(tagDocumentSpeechText(source, 'evidence')),
-    cards,
-    words: count(body),
-    highlighted: count(highlighted),
-  };
+  return tagDocumentStatsFromDocument(parseTagDocument(source));
 }

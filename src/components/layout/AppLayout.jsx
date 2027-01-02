@@ -21,22 +21,20 @@ import {
 } from '../../lib/editor/tagDocument.js';
 import { googleDocsLink } from '../../lib/editor/googleDocsLinked.js';
 import { flushPendingEdits } from '../../lib/vault/pendingEdits.js';
-import { STATUS_ITEMS } from '../../lib/settings/workspaceItems.js';
 import { deferred } from '../Deferred.jsx';
 import ModalBackdrop from '../dialogs/ModalBackdrop.jsx';
 import Onboarding from '../dialogs/Onboarding.jsx';
 import TextContextMenu from '../dialogs/TextContextMenu.jsx';
 import Welcome from '../dialogs/Welcome.jsx';
 import ExtensionSurface from '../ExtensionSurface.jsx';
-import Icon from '../Icon.jsx';
 import FlowView from '../FlowView.jsx';
 import TagDocumentView from '../TagDocumentView.jsx';
-import ConfigurableBar from './ConfigurableBar.jsx';
 import Ribbon from './Ribbon.jsx';
 import RightPanel from './RightPanel.jsx';
 import ExtensionPanelList from './ExtensionPanelList.jsx';
 import Sidebar, { renameTarget } from './Sidebar.jsx';
 import Splitter from './Splitter.jsx';
+import StatusBar from './StatusBar.jsx';
 import TabBar from './TabBar.jsx';
 
 const CanvasView = deferred(() => import('../CanvasView.jsx'));
@@ -110,7 +108,7 @@ function AppLayoutContent({ app }) {
     activePath,
     activeContent,
     mode,
-    stats,
+    statsStore,
     setStats,
     showLeft,
     showRight,
@@ -552,47 +550,15 @@ function AppLayoutContent({ app }) {
             mode={mode}
           />
         </div>
-        <ConfigurableBar
-          className='status-bar'
-          label='Status bar'
-          catalog={STATUS_ITEMS}
-          value={settings.statusBarItems}
-          onChange={(statusBarItems) => updateSettings({ statusBarItems })}
-          renderItem={(id) => {
-            if (!activePath) {
-              return null;
-            }
-            if (id === 'mode') {
-              return (
-                <span>
-                  {t(
-                    mode === 'edit'
-                      ? 'Source editing'
-                      : mode === 'visual'
-                        ? 'Visual editing'
-                        : highlightOnly
-                          ? 'Reading (highlights)'
-                          : 'Reading'
-                  )}
-                </span>
-              );
-            }
-            return stats?.[id] ? <span>{stats[id]}</span> : null;
-          }}
-        >
-          {stats?.error && <span role='alert'>{stats.error}</span>}
-          {ext.statusBarItems.map((item) => (
-            <button
-              className='link-btn extension-status-item'
-              key={`${item.host.manifest.id}:${item.id}`}
-              data-bar-item={`ext:${item.host.manifest.id}:${item.id}`}
-              title={item.tooltip}
-              onClick={() => ext.run({ extensionId: item.host.manifest.id, command: item.command })}
-            >
-              <Icon name={item.icon} size={12} /> {item.text}
-            </button>
-          ))}
-        </ConfigurableBar>
+        <StatusBar
+          statsStore={statsStore}
+          activePath={activePath}
+          mode={mode}
+          highlightOnly={highlightOnly}
+          statusBarItems={settings.statusBarItems}
+          onStatusBarItemsChange={(statusBarItems) => updateSettings({ statusBarItems })}
+          ext={ext}
+        />
       </main>
       <div style={{ display: showRight ? 'contents' : 'none' }}>
         <Splitter

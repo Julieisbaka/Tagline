@@ -231,6 +231,7 @@ function NumberValue({ property, value, onSave, t }) {
 
 export default function NoteProperties({
   content,
+  metadata: documentMetadata,
   onChange,
   editable,
   notify,
@@ -238,11 +239,13 @@ export default function NoteProperties({
   getContent,
 }) {
   const { t } = useI18n();
+  const fallbackContent = documentMetadata === undefined ? content : null;
   const metadata = useMemo(() => {
-    const data = { ...parseTagDocument(content).metadata };
+    const sourceMetadata = documentMetadata ?? parseTagDocument(fallbackContent).metadata;
+    const data = { ...sourceMetadata };
     delete data[GOOGLE_DOCS_LINK];
     return { data, raw: JSON.stringify(data, null, 2) };
-  }, [content]);
+  }, [documentMetadata, fallbackContent]);
   const contentRef = useRef(content);
   contentRef.current = content;
   const [newKey, setNewKey] = useState('');
