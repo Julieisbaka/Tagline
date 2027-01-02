@@ -1,16 +1,17 @@
 import { useMemo, useState } from 'react';
 import { useI18n } from '../../lib/i18n/i18n.js';
-import { folderPaths } from '../../lib/vault/folderPaths.js';
+import { folderPaths, moveDestinations } from '../../lib/vault/folderPaths.js';
 import { dirName, displayName, isDocument, joinPath } from '../../lib/vault/vault.js';
 import { FILE_ACTIONS } from '../../lib/settings/workspaceItems.js';
 import Menu from '../dialogs/ContextMenu.jsx';
+import { Palette } from '../dialogs/Palette.jsx';
 import Icon from '../Icon.jsx';
 import RefreshButton from '../RefreshButton.jsx';
 import ConfigurableBar from './ConfigurableBar.jsx';
 import ExtensionPanelList from './ExtensionPanelList.jsx';
 import FileTree from './FileTree.jsx';
 
-function ContextMenu({ menu, onClose, actions, favorites, extensions }) {
+function ContextMenu({ menu, onClose, actions, favorites, extensions, onMove, canMove }) {
   const { node } = menu;
   const isFolder = node.type === 'folder';
   const items = isFolder
@@ -25,6 +26,7 @@ function ContextMenu({ menu, onClose, actions, favorites, extensions }) {
                 favorites.paths.includes(node.path) ? 'Unpin folder' : 'Pin folder',
                 () => favorites.toggle(node.path),
               ],
+              ['Move to folder…', () => onMove(node), undefined, !canMove],
               ['Rename…', () => actions.rename(node)],
               ['Reveal in file explorer', () => actions.reveal(node.path)],
               ['Delete', () => actions.remove(node)],
@@ -43,6 +45,7 @@ function ContextMenu({ menu, onClose, actions, favorites, extensions }) {
               ],
             ]
           : []),
+        ['Move to folder…', () => onMove(node), undefined, !canMove],
         ['Rename…', () => actions.rename(node)],
         ['Reveal in file explorer', () => actions.reveal(node.path)],
         ['Delete', () => actions.remove(node)],
@@ -59,10 +62,11 @@ function ContextMenu({ menu, onClose, actions, favorites, extensions }) {
       y={menu.y}
       onClose={onClose}
       items={[
-        ...items.map(([label, run, command]) => ({
+        ...items.map(([label, run, command, disabled]) => ({
           label,
           run,
           command,
+          disabled,
           danger: label === 'Delete',
         })),
         ...(contributed.length ? [{ separator: true }, ...contributed] : []),
@@ -87,6 +91,7 @@ export default function Sidebar({
 }) {
   const { t } = useI18n();
   const [menu, setMenu] = useState(null);
+  const [moveNode, setMoveNode] = useState(null);
   const [revealPath, setRevealPath] = useState(null);
   const activeDir = activePath ? dirName(activePath) : '';
   const folders = useMemo(() => new Set(folderPaths(tree)), [tree]);
@@ -102,6 +107,17 @@ export default function Sidebar({
     }
     actions.move(from, to);
   };
+
+  const moveItems = useMemo(() => {
+    if (!moveNode) {
+      return [];
+    }
+    return moveDestinations(tree, moveNode).map((dir) => ({
+      id: dir,
+      label: dir === '' ? t('Vault root') : dir,
+      path: dir,
+    }));
+  }, [tree, moveNode, t]);
 
   return (
     <aside className='sidebar'>
@@ -203,6 +219,21 @@ export default function Sidebar({
           actions={actions}
           favorites={favorites}
           extensions={extensions}
+          onMove={(node) => setMoveNode(node)}
+          canMove={moveDestinations(tree, menu.node).length > 0}
+        />
+      )}
+      {moveNode && (
+        <Palette
+          placeholder={t('Move “{name}” to folder…', {
+            name:
+              moveNode.type === 'folder'
+                ? moveNode.name
+                : displayName(moveNode.path, hideFlowExtension),
+          })}
+          items={moveItems}
+          onSelect={(item) => onDropMove(moveNode.path, item.path)}
+          onClose={() => setMoveNode(null)}
         />
       )}
     </aside>

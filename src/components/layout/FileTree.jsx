@@ -1,12 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../lib/i18n/i18n.js';
 import { readStoredJson } from '../../lib/shared/storedJson.js';
+import {
+  flattenVisibleTree,
+  resolveTreeKeyAction,
+  useRovingTabIndex,
+} from '../../lib/ui/useRovingTabIndex.js';
 import { displayName, isCanvas, isFlow } from '../../lib/vault/vault.js';
 import Icon from '../Icon.jsx';
 
 function TreeNode({
   node,
   depth,
+  index,
+  siblingCount,
   activePath,
   expanded,
   toggle,
@@ -15,10 +22,13 @@ function TreeNode({
   onDropMove,
   hideFlowExtension,
   pinnedPaths,
+  getItemProps,
+  onTreeKeyDown,
 }) {
   const { t } = useI18n();
   const isFolder = node.type === 'folder';
   const open = expanded.has(node.path);
+  const hasChildren = isFolder && Array.isArray(node.children) && node.children.length > 0;
   const [dragOver, setDragOver] = useState(false);
 
   const dropProps = isFolder
@@ -40,9 +50,18 @@ function TreeNode({
       }
     : {};
 
+  const itemProps = getItemProps(node.path, (e) => onTreeKeyDown(e, node));
+
   return (
-    <div>
+    <Fragment>
       <div
+        {...itemProps}
+        role='treeitem'
+        aria-expanded={isFolder ? open : undefined}
+        aria-selected={activePath === node.path}
+        aria-level={depth + 1}
+        aria-setsize={siblingCount}
+        aria-posinset={index + 1}
         className={`tree-item${activePath === node.path ? ' active' : ''}${dragOver ? ' drag-over' : ''}`}
         style={{ paddingLeft: 8 + depth * 14 }}
         data-tree-path={node.path}
@@ -73,24 +92,30 @@ function TreeNode({
           </span>
         )}
       </div>
-      {isFolder &&
-        open &&
-        node.children.map((c) => (
-          <TreeNode
-            key={c.path}
-            node={c}
-            depth={depth + 1}
-            activePath={activePath}
-            expanded={expanded}
-            toggle={toggle}
-            onOpen={onOpen}
-            onContext={onContext}
-            onDropMove={onDropMove}
-            hideFlowExtension={hideFlowExtension}
-            pinnedPaths={pinnedPaths}
-          />
-        ))}
-    </div>
+      {hasChildren && open && (
+        <div role='group' aria-label={node.name}>
+          {node.children.map((c, childIndex) => (
+            <TreeNode
+              key={c.path}
+              node={c}
+              depth={depth + 1}
+              index={childIndex}
+              siblingCount={node.children.length}
+              activePath={activePath}
+              expanded={expanded}
+              toggle={toggle}
+              onOpen={onOpen}
+              onContext={onContext}
+              onDropMove={onDropMove}
+              hideFlowExtension={hideFlowExtension}
+              pinnedPaths={pinnedPaths}
+              getItemProps={getItemProps}
+              onTreeKeyDown={onTreeKeyDown}
+            />
+          ))}
+        </div>
+      )}
+    </Fragment>
   );
 }
 
@@ -117,14 +142,75 @@ export default function FileTree({
         )
       )
   );
-  const toggle = (p) => {
+  const setFolderExpanded = useCallback((p, shouldExpand) => {
+    setExpanded((prev) => {
+      const has = prev.has(p);
+      if (shouldExpand === has) {
+        return prev;
+      }
+      const next = new Set(prev);
+      if (shouldExpand) {
+        next.add(p);
+      } else {
+        next.delete(p);
+      }
+      localStorage.setItem('expanded', JSON.stringify([...next]));
+      return next;
+    });
+  }, []);
+  const toggle = useCallback((p) => {
     setExpanded((prev) => {
       const next = new Set(prev);
       next.has(p) ? next.delete(p) : next.add(p);
       localStorage.setItem('expanded', JSON.stringify([...next]));
       return next;
     });
-  };
+  }, []);
+
+  const visibleEntries = useMemo(() => flattenVisibleTree(tree, expanded), [tree, expanded]);
+  const visiblePaths = useMemo(() => visibleEntries.map((entry) => entry.path), [visibleEntries]);
+  const { focusId, getItemProps } = useRovingTabIndex({
+    ids: visiblePaths,
+    preferredId: activePath,
+  });
+
+  const onTreeKeyDown = useCallback(
+    (e, node) => {
+      if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
+        return;
+      }
+      const action = resolveTreeKeyAction(visibleEntries, node.path, e.key, {
+        shiftKey: e.shiftKey,
+      });
+      if (!action) {
+        return;
+      }
+      e.preventDefault();
+      if (action.type === 'focus') {
+        focusId(action.path);
+      } else if (action.type === 'expand') {
+        setFolderExpanded(action.path, true);
+      } else if (action.type === 'collapse') {
+        setFolderExpanded(action.path, false);
+      } else if (action.type === 'activate') {
+        if (node.type === 'folder') {
+          toggle(node.path);
+        } else {
+          onOpen(node.path, e.ctrlKey || e.metaKey);
+        }
+      } else if (action.type === 'contextmenu') {
+        const rect = e.currentTarget?.getBoundingClientRect?.();
+        const coords = rect
+          ? {
+              clientX: Math.round(rect.left + Math.min(rect.width / 2, 24)),
+              clientY: Math.round(rect.bottom),
+            }
+          : { clientX: 0, clientY: 0 };
+        onContext(coords, node);
+      }
+    },
+    [visibleEntries, focusId, setFolderExpanded, toggle, onOpen, onContext]
+  );
 
   useEffect(() => {
     if (!revealPath?.path) {
@@ -155,6 +241,8 @@ export default function FileTree({
     <div
       ref={treeRef}
       className='file-tree'
+      role='tree'
+      aria-label={t('File explorer')}
       onContextMenu={(e) => {
         if (e.target === e.currentTarget) {
           e.preventDefault();
@@ -169,11 +257,13 @@ export default function FileTree({
         }
       }}
     >
-      {tree.map((n) => (
+      {tree.map((n, index) => (
         <TreeNode
           key={n.path}
           node={n}
           depth={0}
+          index={index}
+          siblingCount={tree.length}
           activePath={activePath}
           expanded={expanded}
           toggle={toggle}
@@ -182,6 +272,8 @@ export default function FileTree({
           onDropMove={onDropMove}
           hideFlowExtension={hideFlowExtension}
           pinnedPaths={pinnedSet}
+          getItemProps={getItemProps}
+          onTreeKeyDown={onTreeKeyDown}
         />
       ))}
       {tree.length === 0 && <div className='empty-hint'>{t('No files yet')}</div>}
