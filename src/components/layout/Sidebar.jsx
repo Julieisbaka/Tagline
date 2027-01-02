@@ -83,6 +83,7 @@ export default function Sidebar({
   hideFlowExtension = true,
   extensions,
   mode,
+  onLinkGoogleDoc,
 }) {
   const { t } = useI18n();
   const [menu, setMenu] = useState(null);
@@ -127,6 +128,9 @@ export default function Sidebar({
           );
         }}
       />
+      <button className='link-btn' onClick={onLinkGoogleDoc}>
+        {t('Link Google Doc…')}
+      </button>
       {pinned.length > 0 && (
         <section className='pinned-notes' aria-label={t('Pinned items')}>
           <div className='pinned-notes-heading'>{t('Pinned items')}</div>

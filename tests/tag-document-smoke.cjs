@@ -45,6 +45,30 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     },
   };
   await fs.writeFile(path.join(vault, 'Evidence.tagdoc'), JSON.stringify(original));
+  const colorMark = {
+    type: 'googleDocsColor',
+    attrs: {
+      foregroundColor: { color: { rgbColor: { red: 0.5 } } },
+      backgroundColor: { color: { rgbColor: { red: 1, blue: 1 } } },
+    },
+  };
+  await fs.writeFile(
+    path.join(vault, 'Colors.tagdoc'),
+    JSON.stringify({
+      type: 'tagline-document',
+      version: 1,
+      metadata: {},
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [{ type: 'text', text: 'quote', marks: [{ type: 'highlight' }, colorMark] }],
+          },
+        ],
+      },
+    })
+  );
   const futureDocument = JSON.stringify({
     ...original,
     version: 99,
@@ -144,6 +168,38 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         await wait("!!document.querySelector('.onboarding-skip')");
         await js("document.querySelector('.onboarding-skip').click()");
         await wait("!!document.querySelector('.visual-document p')");
+        await js('document.querySelector(\'.tree-item[title="Colors.tagdoc"]\').click()');
+        await wait("!!document.querySelector('.visual-document [data-tagline-google-docs-color]')");
+        assert.equal(
+          await js(`(() => {
+            const span = document.querySelector('.visual-document [data-tagline-google-docs-color]');
+            return span.getAttribute('style') === null &&
+              getComputedStyle(span).color === getComputedStyle(span.parentElement).color;
+          })()`),
+          true
+        );
+        await js(`(() => {
+          const span = document.querySelector('.visual-document [data-tagline-google-docs-color]');
+          const range = document.createRange();
+          range.setStart(span.firstChild, 2);
+          range.collapse(true);
+          const selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+          document.querySelector('.visual-document').focus();
+        })()`);
+        await wc.insertText('X');
+        await wait("document.querySelector('.visual-document')?.textContent.includes('quXote')");
+        await delay(800);
+        const editedColors = JSON.parse(
+          await fs.readFile(path.join(vault, 'Colors.tagdoc'), 'utf8')
+        );
+        const editedText = editedColors.content.content[0].content[0];
+        assert.equal(editedText.text, 'quXote');
+        assert.deepEqual(
+          editedText.marks.find((mark) => mark.type === 'googleDocsColor'),
+          colorMark
+        );
         await js('document.querySelector(\'.tree-item[title="Future.tagdoc"]\').click()');
         await wait(
           "!![...document.querySelectorAll('.editor-notice button')].find(button => button.textContent === 'Load anyway')"

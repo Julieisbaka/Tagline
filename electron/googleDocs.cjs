@@ -18,6 +18,8 @@ function createGoogleDocs({ app, safeStorage, dialog, shell, getWindow, fetchImp
   const configFile = path.join(app.getPath('userData'), 'google-docs.json');
   let sending = false;
   let configuring = false;
+  let connecting = false;
+  let connectCanceled = false;
   let configRecovery = null;
   // Move an unreadable config aside instead of letting every IPC action throw.
   // Mirrors the quarantine pattern used by the main config in main/vault.cjs.
@@ -279,12 +281,20 @@ function createGoogleDocs({ app, safeStorage, dialog, shell, getWindow, fetchImp
     if (configuring || sending) {
       throw new Error('A Google Docs connection change or upload is already in progress.');
     }
-    if (!(await safeStorage.isAsyncEncryptionAvailable())) {
-      throw new Error('OS credential encryption is unavailable.');
-    }
     configuring = true;
+    connecting = true;
+    connectCanceled = false;
     try {
+      if (!(await safeStorage.isAsyncEncryptionAvailable())) {
+        throw new Error('OS credential encryption is unavailable.');
+      }
+      if (connectCanceled) {
+        throw new Error('Google sign-in canceled.');
+      }
       const config = await readConfig();
+      if (connectCanceled) {
+        throw new Error('Google sign-in canceled.');
+      }
       const identity = await oauth.authorize();
       const current = config.connections.find(
         (item) => item.type === 'oauth' && item.subject === identity.subject
@@ -315,7 +325,15 @@ function createGoogleDocs({ app, safeStorage, dialog, shell, getWindow, fetchImp
       return { ...(await status()), savedConnectionId: connection.id };
     } finally {
       configuring = false;
+      connecting = false;
+      connectCanceled = false;
     }
+  };
+  const cancelConnect = () => {
+    if (connecting) {
+      connectCanceled = true;
+    }
+    oauth.cancel();
   };
   const disconnect = async (connectionId) => {
     if (configuring || sending) {
@@ -345,6 +363,53 @@ function createGoogleDocs({ app, safeStorage, dialog, shell, getWindow, fetchImp
       return status();
     } finally {
       configuring = false;
+    }
+  };
+  const pickDocument = async (connectionId) => {
+    if (configuring || sending) {
+      throw new Error('A Google Docs operation is already in progress.');
+    }
+    configuring = true;
+    try {
+      const config = await readConfig();
+      const connection = connectionFor(config, connectionId);
+      if (connection.type !== 'oauth') {
+        throw new Error('Select a direct Google account connection to choose a Google Doc.');
+      }
+      const selected = await oauth.authorize(connection.account.email);
+      const document = await oauth.readDocument(selected.accessToken, selected.documentId);
+      return { document, account: connection.account, connectionId };
+    } finally {
+      configuring = false;
+    }
+  };
+  const readDocument = async (connectionId, documentId) => {
+    if (configuring || sending) {
+      throw new Error('A Google Docs operation is already in progress.');
+    }
+    sending = true;
+    try {
+      const saved = await readConfig();
+      const connection = connectionFor(saved, connectionId);
+      if (connection.type !== 'oauth') {
+        throw new Error('Select a direct Google account connection to read a Google Doc.');
+      }
+      const credentials = await decryptTokens(connection);
+      const tokens = await oauth.refresh(credentials.refreshToken);
+      const identity = await oauth.account(tokens.accessToken);
+      if (
+        identity.subject !== connection.subject ||
+        identity.account.email !== connection.account.email
+      ) {
+        throw new Error('Google returned a different account. Reconnect the selected account.');
+      }
+      if (tokens.refreshToken && tokens.refreshToken !== credentials.refreshToken) {
+        connection.encryptedTokens = await encryptTokens(tokens.refreshToken);
+        await writeConfig(saved);
+      }
+      return oauth.readDocument(tokens.accessToken, documentId);
+    } finally {
+      sending = false;
     }
   };
   const upload = async (title, mimeType, bytes, connectionId) => {
@@ -500,9 +565,11 @@ function createGoogleDocs({ app, safeStorage, dialog, shell, getWindow, fetchImp
     status,
     save,
     connect,
-    cancelConnect: oauth.cancel,
+    cancelConnect,
     disconnect,
     reset,
+    pickDocument,
+    readDocument,
     sendNote,
     uploadFile,
     saveScript,
@@ -527,6 +594,8 @@ function registerGoogleDocs(options) {
     'cancelConnect',
     'disconnect',
     'reset',
+    'pickDocument',
+    'readDocument',
     'sendNote',
     'uploadFile',
     'saveScript',

@@ -12,7 +12,14 @@ const { app, dialog, shell, safeStorage } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const { TOKEN_URL, USERINFO_URL, UPLOAD_URL, SCOPES } = require('../electron/googleOAuth.cjs');
+const {
+  TOKEN_URL,
+  USERINFO_URL,
+  UPLOAD_URL,
+  SCOPES,
+  DRIVE_ABOUT_URL,
+  DOCS_URL,
+} = require('../electron/googleOAuth.cjs');
 const nativeFetch = global.fetch;
 
 (async () => {
@@ -74,6 +81,8 @@ const nativeFetch = global.fetch;
     confirmations = [],
     opened = [];
   const directUploads = [];
+  let googleText = 'Google base';
+  let googleRevision = 'r1';
   let holdOAuth = false;
   let confirm = 1,
     resultCode = 201;
@@ -94,6 +103,33 @@ const nativeFetch = global.fetch;
           sub: 'smoke-subject',
           email: personalAccount.email,
           email_verified: true,
+        })
+      );
+    }
+    if (url === DRIVE_ABOUT_URL) {
+      return new Response(JSON.stringify({ user: { emailAddress: personalAccount.email } }));
+    }
+    if (
+      url ===
+      `${DOCS_URL}/selected-doc?includeTabsContent=true&suggestionsViewMode=PREVIEW_WITHOUT_SUGGESTIONS`
+    ) {
+      assert.equal(init.method, undefined);
+      return new Response(
+        JSON.stringify({
+          documentId: 'selected-doc',
+          title: 'Google Evidence',
+          revisionId: googleRevision,
+          tabs: [
+            {
+              documentTab: {
+                body: {
+                  content: [
+                    { paragraph: { elements: [{ textRun: { content: `${googleText}\n` } }] } },
+                  ],
+                },
+              },
+            },
+          ],
         })
       );
     }
@@ -157,6 +193,9 @@ const nativeFetch = global.fetch;
       callback.search = new URLSearchParams({
         code: 'mock-code',
         state: authorization.searchParams.get('state'),
+        ...(authorization.searchParams.has('trigger_onepick')
+          ? { picked_file_ids: 'selected-doc' }
+          : {}),
       });
       assert.equal((await nativeFetch(callback)).status, 200);
     }
@@ -325,8 +364,101 @@ const nativeFetch = global.fetch;
           schoolEndpoint
         );
         await button('.settings-footer button', 'Done');
+        await button('.sidebar button', 'Link Google Doc…');
+        await wait("!!document.querySelector('.google-docs-link-dialog')");
+        await wait(
+          "[...document.querySelectorAll('.google-docs-link-dialog button')].some(b=>b.textContent==='Choose Google Doc' && !b.disabled)"
+        );
+        await button('.google-docs-link-dialog button', 'Choose Google Doc');
+        await wait(
+          "document.querySelector('.google-docs-link-dialog').textContent.includes('Google Evidence')"
+        );
+        await button('.google-docs-link-dialog button', 'Create linked copy');
+        await wait(
+          "document.querySelector('.visual-document')?.textContent.includes('Google base')"
+        );
+        const linkedPath = path.join(vault, 'Google Evidence.tagdoc');
+        let linked = JSON.parse(await fs.readFile(linkedPath, 'utf8'));
+        assert.equal(linked.metadata._taglineGoogleDocs.documentId, 'selected-doc');
+        assert.equal(linked.metadata._taglineGoogleDocs.revisionId, 'r1');
+        assert.equal(
+          await js(
+            "document.querySelector('.note-properties').textContent.includes('_taglineGoogleDocs')"
+          ),
+          false
+        );
+        await button('.note-actions button', 'Open Google Doc');
+        assert.ok(
+          opened.includes(
+            `https://docs.google.com/document/d/selected-doc/edit?authuser=${encodeURIComponent(personalAccount.email)}`
+          )
+        );
+        googleText = 'Google revised';
+        googleRevision = 'r2';
+        await button('.note-actions button', 'Refresh Google Doc');
+        await wait(
+          "document.querySelector('.google-docs-link-dialog')?.textContent.includes('No conflicting edits')"
+        );
+        await button('.google-docs-link-dialog button', 'Apply Google changes');
+        await wait(
+          "document.querySelector('.visual-document')?.textContent.includes('Google revised')"
+        );
+        linked = JSON.parse(await fs.readFile(linkedPath, 'utf8'));
+        assert.equal(linked.metadata._taglineGoogleDocs.revisionId, 'r2');
+        await js(`(() => {
+          const element = document.querySelector('.visual-document p');
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          range.collapse(false);
+          const selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+          document.querySelector('.visual-document').focus();
+        })()`);
+        await win.webContents.insertText(' local');
+        await wait(
+          "document.querySelector('.visual-document')?.textContent.includes('Google revised local')"
+        );
+        googleText = 'Google competing';
+        googleRevision = 'r3';
+        await button('.note-actions button', 'Refresh Google Doc');
+        await wait("!!document.querySelector('.google-docs-link-dialog fieldset')");
+        await js(`(() => {
+          const label = [...document.querySelectorAll('.google-docs-conflict-choice')]
+            .find(item => item.textContent.includes('Keep local version'));
+          label.querySelector('input').click();
+        })()`);
+        await button('.google-docs-link-dialog button', 'Apply Google changes');
+        await wait("!document.querySelector('.google-docs-link-dialog')");
+        linked = JSON.parse(await fs.readFile(linkedPath, 'utf8'));
+        assert.equal(linked.content.content[0].content[0].text, 'Google revised local');
+        assert.equal(
+          linked.metadata._taglineGoogleDocs.base.content.content[0].content[0].text,
+          'Google competing'
+        );
+        assert.equal(linked.metadata._taglineGoogleDocs.revisionId, 'r3');
+        assert.ok(
+          (await fs.readdir(path.join(vault, '.tagline', 'history', 'Google Evidence.tagdoc')))
+            .length
+        );
+        googleText = 'Google later';
+        googleRevision = 'r4';
+        await button('.note-actions button', 'Refresh Google Doc');
+        await wait("!!document.querySelector('.google-docs-link-dialog fieldset')");
+        await js(`(() => {
+          const label = [...document.querySelectorAll('.google-docs-conflict-choice')]
+            .find(item => item.textContent.includes('Keep local version'));
+          label.querySelector('input').click();
+        })()`);
+        const external = `${await fs.readFile(linkedPath, 'utf8')} `;
+        await fs.writeFile(linkedPath, external);
+        await button('.google-docs-link-dialog button', 'Apply Google changes');
+        await wait(
+          "/changed/i.test(document.querySelector('.google-docs-link-dialog [role=alert]')?.textContent || '')"
+        );
+        assert.equal(await fs.readFile(linkedPath, 'utf8'), external);
         console.log(
-          'PASS: Apps Script and OAuth coexist; browser sign-in/cancel, encrypted credentials, explicit destinations, script and direct file uploads, confirmations and errors (mocked Google).'
+          'PASS: Apps Script, OAuth, linked Google Doc selection, refresh, conflict review and revision history (mocked Google).'
         );
         app.exit(0);
       } catch (error) {

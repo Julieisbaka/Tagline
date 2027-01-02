@@ -28,6 +28,9 @@ function linkHref(value) {
 
 function renderMarks(text, marks = []) {
   return marks.reduce((result, mark) => {
+    if (mark.type === 'googleDocsColor') {
+      return result;
+    }
     const tags = {
       bold: 'strong',
       italic: 'em',

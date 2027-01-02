@@ -631,3 +631,24 @@ test('platform: canceling verification preserves saved destinations and old scri
     /did not identify a valid Google account/
   );
 });
+
+test('platform: cancelConnect cancels sign-in even before OAuth authorization starts', async (t) => {
+  const mock = await client(t);
+  let resolveEncryption;
+  const encryptionCheck = new Promise((resolve) => {
+    resolveEncryption = resolve;
+  });
+  const service = createGoogleDocs({
+    ...mock.dependencies,
+    safeStorage: {
+      ...mock.dependencies.safeStorage,
+      isAsyncEncryptionAvailable: () => encryptionCheck,
+    },
+  });
+  const pending = service.connect();
+  service.cancelConnect();
+  resolveEncryption(true);
+  await assert.rejects(pending, /Google sign-in canceled\./);
+  assert.deepEqual(mock.opened, []);
+  assert.deepEqual((await service.status()).connections, []);
+});

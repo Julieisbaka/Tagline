@@ -1,4 +1,4 @@
-import { Extension, Node, mergeAttributes, nodeInputRule } from '@tiptap/core';
+import { Extension, Mark, Node, mergeAttributes, nodeInputRule } from '@tiptap/core';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import FindAndReplace from '@tiptap/extension-find-and-replace';
@@ -141,6 +141,73 @@ const ClipboardHighlight = Highlight.extend({
   },
 }).configure({ HTMLAttributes: { style: 'background-color: #ffff00' } });
 
+export function isGoogleDocsOptionalColor(value) {
+  const object = (item) => item !== null && typeof item === 'object' && !Array.isArray(item);
+  if (!object(value) || Object.keys(value).some((key) => key !== 'color')) {
+    return false;
+  }
+  if (!Object.hasOwn(value, 'color')) {
+    return true;
+  }
+  const color = value.color;
+  if (
+    !object(color) ||
+    Object.keys(color).some((key) => key !== 'rgbColor') ||
+    !object(color.rgbColor)
+  ) {
+    return false;
+  }
+  return Object.entries(color.rgbColor).every(
+    ([key, channel]) =>
+      ['red', 'green', 'blue'].includes(key) &&
+      typeof channel === 'number' &&
+      Number.isFinite(channel) &&
+      channel >= 0 &&
+      channel <= 1
+  );
+}
+
+export const GoogleDocsColor = Mark.create({
+  name: 'googleDocsColor',
+  addAttributes() {
+    return {
+      foregroundColor: { default: null, rendered: false },
+      backgroundColor: { default: null, rendered: false },
+    };
+  },
+  parseHTML() {
+    return [
+      {
+        tag: 'span[data-tagline-google-docs-color]',
+        getAttrs(element) {
+          try {
+            const attrs = JSON.parse(element.getAttribute('data-tagline-google-docs-color'));
+            if (
+              !attrs ||
+              typeof attrs !== 'object' ||
+              Array.isArray(attrs) ||
+              Object.keys(attrs).some(
+                (key) => !['foregroundColor', 'backgroundColor'].includes(key)
+              ) ||
+              ['foregroundColor', 'backgroundColor'].some(
+                (key) => attrs[key] != null && !isGoogleDocsOptionalColor(attrs[key])
+              )
+            ) {
+              return false;
+            }
+            return attrs;
+          } catch {
+            return false;
+          }
+        },
+      },
+    ];
+  },
+  renderHTML({ mark }) {
+    return ['span', { 'data-tagline-google-docs-color': JSON.stringify(mark.attrs) }, 0];
+  },
+});
+
 export const CardMarker = Node.create({
   name: 'cardMarker',
   group: 'block',
@@ -198,6 +265,7 @@ export function visualExtensions() {
     Text,
     Underline,
     ClipboardHighlight,
+    GoogleDocsColor,
     TableKit,
     TaskList,
     TaskItem.configure({ nested: true }),

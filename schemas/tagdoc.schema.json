@@ -36,7 +36,16 @@
       "additionalProperties": false,
       "properties": {
         "type": {
-          "enum": ["link", "bold", "code", "italic", "strike", "underline", "highlight"]
+          "enum": [
+            "link",
+            "bold",
+            "code",
+            "italic",
+            "strike",
+            "underline",
+            "highlight",
+            "googleDocsColor"
+          ]
         },
         "attrs": {
           "type": "object"
@@ -61,14 +70,61 @@
             }
           },
           "else": {
-            "properties": {
-              "attrs": {
-                "maxProperties": 0
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "googleDocsColor"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "attrs": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "foregroundColor": {
+                      "anyOf": [{ "type": "null" }, { "$ref": "#/definitions/googleOptionalColor" }]
+                    },
+                    "backgroundColor": {
+                      "anyOf": [{ "type": "null" }, { "$ref": "#/definitions/googleOptionalColor" }]
+                    }
+                  }
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "attrs": {
+                  "maxProperties": 0
+                }
               }
             }
           }
         }
       ]
+    },
+    "googleOptionalColor": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rgbColor"],
+          "properties": {
+            "rgbColor": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "red": { "type": "number", "minimum": 0, "maximum": 1 },
+                "green": { "type": "number", "minimum": 0, "maximum": 1 },
+                "blue": { "type": "number", "minimum": 0, "maximum": 1 }
+              }
+            }
+          }
+        }
+      }
     },
     "block": {
       "allOf": [

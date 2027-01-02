@@ -89,7 +89,7 @@ export function useVault(autoRelink = true, historyRetention = 50, canvasHistory
   }, []);
 
   const writeDisk = useCallback(
-    (path, text) => {
+    (path, text, guard) => {
       const epoch = saveEpoch.current;
       snapshotEpoch.current += 1;
       const previous = writes.current.get(path)?.task || Promise.resolve();
@@ -99,12 +99,20 @@ export function useVault(autoRelink = true, historyRetention = 50, canvasHistory
           if (saveEpoch.current !== epoch) {
             return;
           }
-          const written = await api.write(
-            path,
-            text,
-            historyRetentionRef.current,
-            canvasHistoryModeRef.current
-          );
+          const written = guard
+            ? await api.writeGuarded(
+                path,
+                guard.expected,
+                text,
+                historyRetentionRef.current,
+                guard.root
+              )
+            : await api.write(
+                path,
+                text,
+                historyRetentionRef.current,
+                canvasHistoryModeRef.current
+              );
           if (written?.conflict) {
             if (written.decision !== 'disk') {
               throw new Error(written.message || 'External file change canceled the save.');
@@ -363,10 +371,29 @@ export function useVault(autoRelink = true, historyRetention = 50, canvasHistory
     [writeDisk, setSaveStatus]
   );
 
+  const replaceGuarded = useCallback(
+    async (path, expected, text, root) => {
+      if (!(await flush())) {
+        throw new Error('Could not save local edits before refreshing the Google document.');
+      }
+      if (observed.current.root !== root || contentsRef.current[path] !== expected) {
+        throw new Error('The local document or active vault changed. Refresh again.');
+      }
+      await writeDisk(path, text, { expected, root });
+      if (observed.current.root !== root || contentsRef.current[path] !== expected) {
+        throw new Error('The local document or active vault changed while saving. Refresh again.');
+      }
+      contentsRef.current = { ...contentsRef.current, [path]: text };
+      setContents(contentsRef.current);
+      setSaveStatus(path, 'saved');
+    },
+    [flush, writeDisk, setSaveStatus]
+  );
+
   const createFile = useCallback(
-    async (path, content = '') => {
+    async (path, content = '', expectedRoot) => {
       try {
-        const finalPath = await api.create(path, content);
+        const finalPath = await api.create(path, content, expectedRoot);
         await reload();
         return finalPath;
       } catch (e) {
@@ -571,6 +598,7 @@ export function useVault(autoRelink = true, historyRetention = 50, canvasHistory
     clearError: () => setError(null),
     reload,
     updateContent,
+    replaceGuarded,
     getContent: (path) => contentsRef.current[path],
     flush,
     watch,

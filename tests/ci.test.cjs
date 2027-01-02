@@ -72,6 +72,80 @@ test('failed smoke shards are combined into a single downloadable artifact', () 
   assert.equal(shardUpload.with.name, 'smoke-log-${{ matrix.shard }}');
 });
 
+test('smoke jobs cache Electron downloads before installing Electron', () => {
+  const workflow = loadWorkflow();
+  const steps = workflow.jobs.smoke.steps;
+  const cacheIndex = steps.findIndex((step) => step.name === 'Cache Electron downloads');
+  const installIndex = steps.findIndex((step) => step.name === 'Install Electron binary');
+  assert.ok(cacheIndex >= 0 && cacheIndex < installIndex);
+  const cacheStep = steps[cacheIndex];
+  assert.equal(cacheStep.uses, 'actions/cache@v4');
+  assert.equal(cacheStep.with.path, '~/.cache/electron');
+  assert.equal(
+    cacheStep.with.key,
+    "electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}"
+  );
+  assert.equal(
+    cacheStep.with['restore-keys'].trim(),
+    'electron-${{ runner.os }}-${{ runner.arch }}-'
+  );
+});
+
+test('prepare and smoke share the extension bundle cache and skip rebuilding on cache hit', () => {
+  const workflow = loadWorkflow();
+  const prepareSteps = workflow.jobs.prepare.steps;
+  const smokeSteps = workflow.jobs.smoke.steps;
+
+  const prepareCacheIndex = prepareSteps.findIndex(
+    (step) => step.name === 'Cache extension bundles'
+  );
+  const prepareRendererBuildIndex = prepareSteps.findIndex(
+    (step) => step.name === 'Build renderer'
+  );
+  const prepareExtBuildIndex = prepareSteps.findIndex((step) => step.name === 'Build extensions');
+  assert.ok(prepareCacheIndex >= 0 && prepareCacheIndex < prepareRendererBuildIndex);
+  assert.ok(prepareExtBuildIndex > prepareRendererBuildIndex);
+
+  const smokeCacheIndex = smokeSteps.findIndex((step) => step.name === 'Restore extension bundles');
+  const smokeRendererBuildIndex = smokeSteps.findIndex(
+    (step) => step.name === 'Build renderer on cache miss'
+  );
+  const smokeExtBuildIndex = smokeSteps.findIndex((step) => step.name === 'Build extensions');
+  assert.ok(smokeCacheIndex >= 0 && smokeCacheIndex < smokeRendererBuildIndex);
+  assert.ok(smokeExtBuildIndex > smokeRendererBuildIndex);
+
+  const prepareCache = prepareSteps[prepareCacheIndex];
+  const smokeCache = smokeSteps[smokeCacheIndex];
+  assert.equal(prepareCache.uses, 'actions/cache@v4');
+  assert.equal(smokeCache.uses, 'actions/cache@v4');
+  assert.equal(smokeCache.with.key, prepareCache.with.key);
+  assert.equal(smokeCache.with.path, prepareCache.with.path);
+
+  const cachedPaths = prepareCache.with.path
+    .trim()
+    .split('\n')
+    .map((line) => line.trim());
+  assert.deepEqual(cachedPaths, ['extensions/migrator/bundle.js', 'extensions/importer/bundle.js']);
+  assert.equal(
+    prepareCache.with.key,
+    "extensions-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('package.json', 'package-lock.json', 'scripts/build-extensions.cjs', 'extensions/migrator/**', 'extensions/importer/**') }}"
+  );
+
+  const prepareExtBuild = prepareSteps[prepareExtBuildIndex];
+  assert.equal(
+    prepareExtBuild.if,
+    "steps.extensions.outputs.cache-hit != 'true' && steps.renderer.outputs.cache-hit == 'true'"
+  );
+  assert.equal(prepareExtBuild.run, 'node scripts/build-extensions.cjs');
+
+  const smokeExtBuild = smokeSteps[smokeExtBuildIndex];
+  assert.equal(
+    smokeExtBuild.if,
+    "steps.extensions.outputs.cache-hit != 'true' && steps.renderer.outputs.cache-hit == 'true'"
+  );
+  assert.equal(smokeExtBuild.run, 'node scripts/build-extensions.cjs');
+});
+
 test('ESLint enforces error severities and lint scripts cover Electron ESM and Vite config', async () => {
   const rootDir = path.join(__dirname, '..');
   const eslintConfigUrl = pathToFileURL(path.join(rootDir, 'eslint.config.js')).href;

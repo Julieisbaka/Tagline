@@ -62,6 +62,39 @@ Tagline shows the verified email for each saved connection. Select a connection 
 
 Both connection methods create a new Google Doc. They do not overwrite existing documents or change their sharing permissions. With a webhook destination folder, its existing permissions may be inherited.
 
+## Link a Google Doc
+
+1. Connect a Google account using **direct sign-in** above. Apps Script connections cannot
+   select or refresh existing Google Docs.
+2. In an open vault, choose **Link Google Doc…** in the file sidebar. Choose the direct account,
+   then select one document in Google Picker. Tagline accesses only files granted to the app.
+3. Review any conversion warnings and choose **Create linked copy**. Tagline creates a new
+   local TagDoc; it does not overwrite your Google Doc.
+4. Open the linked copy and choose **Open Google Doc** to edit it in your browser. When you
+   return, choose **Refresh Google Doc**, review warnings and resolve every conflict, then
+   choose **Apply Google changes**.
+
+Refresh is manual. Local edits are **not uploaded to Google**, including when you choose the
+local side of a conflict. The app preserves the prior local version in revision history and
+checks for local and Google changes before saving. Google can still change after that check:
+refresh again to detect later changes. The linked file stores its last converted Google version
+and account connection identifier as metadata for the next merge. If you remove or reset the
+connection, select the Google Doc again to create a new linked copy. A direct reconnection of
+the same account without removing its connection keeps the existing link.
+
+Linking requires an editable Google Doc with one tab. Multiple tabs are rejected rather than
+silently discarded. Google suggestions are excluded from the requested document view. The
+converter handles paragraphs, headings, common text formatting, highlights, external links,
+lists, and tables; unsupported content and formatting can be omitted or normalized. Review the
+warnings before creating or refreshing a copy. Google text and highlight colors are stored as
+non-visual text marks, while Tagline displays its usual single highlight color. Clearing
+formatting removes the hidden color metadata.
+
+The local document and embedded merge base together must fit within the vault’s 5 MiB
+per-file snapshot limit. The reverse converter and new-document `batchUpdate` request builder
+remain separate from the linked workflow; they do not publish local edits. Their output has not
+been validated against a live Google account.
+
 ## Webhook response codes {#response-codes}
 
 The webhook accepts a JSON `POST` request. Upload requests include the shared secret, the expected Google account, a title, MIME type, and base64-encoded file bytes. The separate `account` action verifies which account will execute a transfer without creating a document.

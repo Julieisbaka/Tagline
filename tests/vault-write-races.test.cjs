@@ -11,7 +11,7 @@ const { createRevisionHistory } = require('../electron/revisionHistory.cjs');
 const { createMcpService } = require('../electron/mcp.cjs');
 const { tagdoc } = require('./helpers/tagdoc.cjs');
 
-async function conflictHarness(t, response) {
+async function conflictHarness(t, response, history = { snapshot: async () => {} }) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'tagline-write-conflict-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   const note = path.join(root, 'Note.tagdoc');
@@ -41,12 +41,64 @@ async function conflictHarness(t, response) {
       },
     },
     state,
-    { snapshot: async () => {} }
+    history
   );
   await handlers['fs:snapshot']({});
   await fs.writeFile(note, tagdoc('external edit'));
   return { handlers, note, questions };
 }
+
+test('guarded writes reject stale files and vaults and snapshot before a successful replacement', async (t) => {
+  const snapshots = [];
+  const { handlers, note, questions } = await conflictHarness(t, 2, {
+    snapshot: async (...args) => snapshots.push(args),
+  });
+  const root = path.dirname(note);
+  await assert.rejects(
+    handlers['fs:writeGuarded'](
+      {},
+      'Note.tagdoc',
+      tagdoc('opened text'),
+      tagdoc('merged'),
+      50,
+      root
+    ),
+    /changed on disk/
+  );
+  assert.equal(questions.length, 0);
+  assert.equal(await fs.readFile(note, 'utf8'), tagdoc('external edit'));
+  assert.throws(
+    () =>
+      handlers['fs:writeGuarded'](
+        {},
+        'Note.tagdoc',
+        tagdoc('external edit'),
+        tagdoc('merged'),
+        50,
+        `${root}-other`
+      ),
+    /active vault/
+  );
+  await assert.rejects(
+    handlers['fs:create']({}, 'New.tagdoc', tagdoc('new'), `${root}-other`),
+    /active vault changed/
+  );
+  await handlers['fs:read']({}, 'Note.tagdoc');
+  assert.equal(
+    await handlers['fs:writeGuarded'](
+      {},
+      'Note.tagdoc',
+      tagdoc('external edit'),
+      tagdoc('merged'),
+      50,
+      root
+    ),
+    true
+  );
+  assert.equal(await fs.readFile(note, 'utf8'), tagdoc('merged'));
+  assert.equal(snapshots.length, 1);
+  assert.equal(snapshots[0][0], 'Note.tagdoc');
+});
 
 test('autosave cancels instead of overwriting a file changed outside Tagline', async (t) => {
   const { handlers, note, questions } = await conflictHarness(t, 0);

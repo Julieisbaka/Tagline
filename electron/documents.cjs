@@ -1,7 +1,10 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
-function registerDocuments({ ipcMain, dialog, getWindow }) {
-  ipcMain.handle('themes:save', async (_e, theme) => {
+const { createMainFrameIpc } = require('./main/ipcGuard.cjs');
+
+function registerDocuments({ ipcMain, dialog, getWindow, assertMainFrameSender }) {
+  const ipc = createMainFrameIpc(ipcMain, assertMainFrameSender, 'Document access');
+  ipc.handle('themes:save', async (_e, theme) => {
     if (!theme || theme.version !== 1 || typeof theme.name !== 'string' || !theme.colors) {
       throw new Error('Invalid theme.');
     }
@@ -16,7 +19,7 @@ function registerDocuments({ ipcMain, dialog, getWindow }) {
     await fs.writeFile(result.filePath, JSON.stringify(theme, null, 2) + '\n', 'utf8');
     return { canceled: false, path: result.filePath };
   });
-  ipcMain.handle('documents:readingSamples', async () => {
+  ipc.handle('documents:readingSamples', async () => {
     const result = await dialog.showOpenDialog(getWindow(), {
       title: 'Import timed reading documents',
       properties: ['openFile', 'multiSelections'],
