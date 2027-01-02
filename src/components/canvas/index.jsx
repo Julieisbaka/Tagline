@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { parseCanvas } from '../../lib/canvas/canvas.js';
 import { useI18n } from '../../lib/i18n/i18n.js';
-import { baseName } from '../../lib/vault/vault.js';
 import JsonEditor from '../JsonEditor.jsx';
 import JsonRecovery from '../JsonRecovery.jsx';
+import NoteHeader from '../NoteHeader.jsx';
 import CanvasEditor from './CanvasEditor.jsx';
 
 export default function CanvasView({
@@ -24,7 +24,6 @@ export default function CanvasView({
   extensions,
 }) {
   const { t } = useI18n();
-  const [title, setTitle] = useState(baseName(path));
   const parsed = useMemo(() => {
     try {
       return { canvas: parseCanvas(content), error: null };
@@ -33,59 +32,21 @@ export default function CanvasView({
     }
   }, [content]);
   const editorMode = mode === 'edit' ? 'source' : 'visual';
-  const [renameSubmitting, setRenameSubmitting] = useState(false);
-  const [renameError, setRenameError] = useState('');
-  const commitTitle = () => {
-    const next = title.trim();
-    if (renameSubmitting) {
-      return;
-    }
-    if (next && next !== baseName(path)) {
-      setRenameSubmitting(true);
-      onRename(path, next, (error, result) => {
-        setRenameSubmitting(false);
-        if (error) {
-          setRenameError(error || 'Rename failed');
-          setTitle(baseName(path));
-        } else {
-          setRenameError('');
-          setTitle(result ? result : baseName(path));
-        }
-      });
-    } else {
-      setTitle(baseName(path));
-    }
-  };
 
   return (
     <div className='note-view canvas-view'>
-      <div className='note-header'>
-        <input
-          className='note-title'
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          onBlur={commitTitle}
-          onKeyDown={(event) => event.key === 'Enter' && event.target.blur()}
-          disabled={renameSubmitting}
-          title={renameError || ''}
-        />
-        {renameError && (
-          <span className='error-text' role='alert'>
-            {renameError}
-          </span>
-        )}
-        <div className='note-actions'>
-          <button onClick={onOpenHistory}>{t('History')}</button>
-          <select
-            aria-label={t('Canvas mode')}
-            value={editorMode}
-            onChange={(event) => setMode(event.target.value === 'source' ? 'edit' : 'visual')}
-          >
-            <option value='visual'>{t('Visual')}</option>
-            <option value='source'>{t('JSON source')}</option>
-          </select>
-        </div>
-      </div>
+      <NoteHeader
+        path={path}
+        onRename={onRename}
+        onOpenHistory={onOpenHistory}
+        modeLabel={t('Canvas mode')}
+        modeValue={editorMode}
+        modeOptions={[
+          { value: 'visual', label: t('Visual') },
+          { value: 'source', label: t('JSON source') },
+        ]}
+        onModeChange={(value) => setMode(value === 'source' ? 'edit' : 'visual')}
+      />
       {editorMode === 'source' ? (
         <>
           {parsed.error && (
