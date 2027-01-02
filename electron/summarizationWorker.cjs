@@ -1,47 +1,31 @@
 const { parentPort, workerData } = require('node:worker_threads');
-const path = require('node:path');
+const { withTransformersEnv, bindWorkerQueue } = require('./mlWorkerSupport.cjs');
 
 const MODEL = workerData.model;
 const MAX_INPUT_TOKENS = 16384;
 let summarizer;
-let queue = Promise.resolve();
 
 async function getSummarizer(report) {
   if (summarizer) {
     return summarizer;
   }
-  const { env, pipeline } = await import('@huggingface/transformers');
-  delete process.env.HF_TOKEN;
-  delete process.env.HF_ACCESS_TOKEN;
-  env.cacheDir = path.join(workerData.storage, 'models');
-  env.localModelPath = path.join(workerData.storage, 'models');
-  env.allowLocalModels = true;
-  env.allowRemoteModels = true;
-  const fetcher = globalThis.fetch;
-  env.fetch = async (url, options = {}) => {
-    const headers = new Headers(options.headers);
-    headers.delete('authorization');
-    const signal = options.signal
-      ? AbortSignal.any([options.signal, AbortSignal.timeout(600000)])
-      : AbortSignal.timeout(600000);
-    return fetcher(url, { ...options, headers, signal });
-  };
-  try {
-    summarizer = await pipeline('summarization', MODEL, {
-      dtype: 'q8',
-      device: 'cpu',
-      progress_callback: (progress) =>
-        report(
-          progress.status === 'progress'
-            ? `Downloading ${progress.file}: ${Math.round(progress.progress || 0)}%`
-            : `${progress.status}: ${progress.file || MODEL}`
-        ),
-    });
-    return summarizer;
-  } finally {
-    env.allowRemoteModels = false;
-    env.fetch = fetcher;
-  }
+  return withTransformersEnv(
+    {
+      storage: workerData.storage,
+      online: true,
+      timeoutMs: 600000,
+      report,
+      fallbackLabel: MODEL,
+    },
+    async ({ transformers: { pipeline }, progress_callback }) => {
+      summarizer = await pipeline('summarization', MODEL, {
+        dtype: 'q8',
+        device: 'cpu',
+        progress_callback,
+      });
+      return summarizer;
+    }
+  );
 }
 
 async function summarize(content, report) {
@@ -73,20 +57,13 @@ async function summarize(content, report) {
   return summary.trim();
 }
 
-parentPort.on('message', (message) => {
-  queue = queue.then(async () => {
-    const report = (detail) => parentPort.postMessage({ id: message.id, progress: detail });
-    try {
-      const result =
-        message.type === 'summarize'
-          ? await summarize(message.content, report)
-          : (await getSummarizer(report), { ready: true, model: MODEL });
-      parentPort.postMessage({ id: message.id, result });
-    } catch (error) {
-      parentPort.postMessage({
-        id: message.id,
-        error: `Document summarization failed: ${error.message}`,
-      });
+bindWorkerQueue(parentPort, {
+  errorPrefix: 'Document summarization failed',
+  handle: async (message, report) => {
+    if (message.type === 'summarize') {
+      return summarize(message.content, report);
     }
-  });
+    await getSummarizer(report);
+    return { ready: true, model: MODEL };
+  },
 });

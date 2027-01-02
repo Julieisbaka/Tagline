@@ -9,22 +9,11 @@ const {
   parseEmbeddingCache,
   validCachedVectors,
 } = require('./embeddingMath.cjs');
+const { withTransformersEnv, bindWorkerQueue } = require('./mlWorkerSupport.cjs');
 
 const MODEL = 'Xenova/all-MiniLM-L6-v2';
 let pipelinePromise;
 let extractor;
-let queue = Promise.resolve();
-
-async function transformers() {
-  const { env, pipeline } = await import('@huggingface/transformers');
-  env.cacheDir = path.join(workerData.storage, 'models');
-  env.allowLocalModels = true;
-  env.localModelPath = path.join(workerData.storage, 'models');
-  // Do not use credentials inherited from the environment.
-  delete process.env.HF_TOKEN;
-  delete process.env.HF_ACCESS_TOKEN;
-  return { env, pipeline };
-}
 
 async function loadModel(token, online, report) {
   if (extractor) {
@@ -33,39 +22,25 @@ async function loadModel(token, online, report) {
   if (pipelinePromise) {
     return pipelinePromise;
   }
-  pipelinePromise = (async () => {
-    const { env, pipeline } = await transformers();
-    env.allowRemoteModels = online;
-    const fetcher = globalThis.fetch;
-    env.fetch = async (url, options = {}) => {
-      const headers = new Headers(options.headers);
-      headers.delete('authorization');
-      // Only send a user token to the actual Hugging Face origin.
-      if (token && new URL(url).origin === 'https://huggingface.co') {
-        headers.set('Authorization', `Bearer ${token}`);
-      }
-      const timeout = AbortSignal.timeout(180000);
-      const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
-      return fetcher(url, { ...options, headers, signal });
-    };
-    try {
+  pipelinePromise = withTransformersEnv(
+    {
+      storage: workerData.storage,
+      online,
+      token,
+      timeoutMs: 180000,
+      report,
+      fallbackLabel: MODEL,
+    },
+    async ({ transformers: { pipeline }, progress_callback }) => {
       extractor = await pipeline('feature-extraction', MODEL, {
         dtype: 'q8',
         device: 'cpu',
         local_files_only: !online,
-        progress_callback: (p) =>
-          report(
-            p.status === 'progress'
-              ? `Downloading ${p.file}: ${Math.round(p.progress || 0)}%`
-              : `${p.status}: ${p.file || MODEL}`
-          ),
+        progress_callback,
       });
       return extractor;
-    } finally {
-      env.allowRemoteModels = false;
-      env.fetch = fetcher;
     }
-  })();
+  );
   try {
     return await pipelinePromise;
   } finally {
@@ -148,25 +123,19 @@ async function search({ query, documents, vault, maxResults = 200 }, report) {
     .slice(0, maxResults);
 }
 
-parentPort.on('message', (message) => {
-  queue = queue.then(async () => {
-    const report = (detail) => parentPort.postMessage({ id: message.id, progress: detail });
-    try {
-      let result;
-      if (message.type === 'search') {
-        result = await search(message, report);
-      } else if (message.type === 'embed') {
-        if (!extractor) {
-          throw new Error('Load the embedding model first.');
-        }
-        result = await embed(extractor, message.text);
-      } else {
-        await loadModel(message.token || '', message.type === 'download', report);
-        result = { ready: true, model: MODEL };
-      }
-      parentPort.postMessage({ id: message.id, result });
-    } catch (e) {
-      parentPort.postMessage({ id: message.id, error: `Local embeddings failed: ${e.message}` });
+bindWorkerQueue(parentPort, {
+  errorPrefix: 'Local embeddings failed',
+  handle: async (message, report) => {
+    if (message.type === 'search') {
+      return search(message, report);
     }
-  });
+    if (message.type === 'embed') {
+      if (!extractor) {
+        throw new Error('Load the embedding model first.');
+      }
+      return embed(extractor, message.text);
+    }
+    await loadModel(message.token || '', message.type === 'download', report);
+    return { ready: true, model: MODEL };
+  },
 });
