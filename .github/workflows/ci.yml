@@ -172,3 +172,24 @@ jobs:
             for (const artifact of artifacts.filter(item => /^smoke-log-\d+$/.test(item.name))) {
               await github.rest.actions.deleteArtifact({ ...context.repo, artifact_id: artifact.id });
             }
+
+  ci-gate:
+    needs: [prepare, lint-and-test, smoke]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Verify required CI jobs succeeded
+        env:
+          PREPARE_RESULT: ${{ needs.prepare.result }}
+          LINT_AND_TEST_RESULT: ${{ needs.lint-and-test.result }}
+          SMOKE_RESULT: ${{ needs.smoke.result }}
+        run: |
+          echo "prepare: $PREPARE_RESULT"
+          echo "lint-and-test: $LINT_AND_TEST_RESULT"
+          echo "smoke: $SMOKE_RESULT"
+          if [ "$PREPARE_RESULT" != "success" ] || [ "$LINT_AND_TEST_RESULT" != "success" ] || [ "$SMOKE_RESULT" != "success" ]; then
+            echo "One or more required CI jobs did not succeed."
+            exit 1
+          fi

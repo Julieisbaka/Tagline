@@ -69,3 +69,49 @@ test('failed smoke shards are combined into a single downloadable artifact', () 
   const shardUpload = workflow.jobs.smoke.steps.find((step) => step.name === 'Upload failure log');
   assert.equal(shardUpload.with.name, 'smoke-log-${{ matrix.shard }}');
 });
+
+test('ci-gate aggregates required CI jobs for branch protection', () => {
+  const workflow = loadWorkflow();
+
+  assert.equal(workflow.on.push.paths, undefined, 'push trigger must not use paths filters');
+  assert.equal(
+    workflow.on.push['paths-ignore'],
+    undefined,
+    'push trigger must not use paths-ignore filters'
+  );
+  assert.equal(
+    workflow.on.pull_request.paths,
+    undefined,
+    'pull_request trigger must not use paths filters'
+  );
+  assert.equal(
+    workflow.on.pull_request['paths-ignore'],
+    undefined,
+    'pull_request trigger must not use paths-ignore filters'
+  );
+
+  const gate = workflow.jobs['ci-gate'];
+  assert.ok(gate, 'ci-gate job must exist');
+  assert.deepEqual(gate.needs, ['prepare', 'lint-and-test', 'smoke']);
+  assert.equal(gate.if, 'always()');
+  assert.equal(gate['runs-on'], 'ubuntu-latest');
+  assert.deepEqual(gate.permissions, { contents: 'read' });
+
+  for (const step of gate.steps) {
+    assert.ok(
+      !step.uses?.startsWith('actions/checkout'),
+      'ci-gate must not check out the repository'
+    );
+    assert.ok(!step.uses?.startsWith('actions/setup-node'), 'ci-gate must not set up Node.js');
+  }
+
+  const verifyStep = gate.steps.find((step) => step.name === 'Verify required CI jobs succeeded');
+  assert.ok(verifyStep, 'ci-gate must include a verification step');
+  assert.equal(verifyStep.env.PREPARE_RESULT, '${{ needs.prepare.result }}');
+  assert.equal(verifyStep.env.LINT_AND_TEST_RESULT, '${{ needs.lint-and-test.result }}');
+  assert.equal(verifyStep.env.SMOKE_RESULT, '${{ needs.smoke.result }}');
+  assert.match(verifyStep.run, /"\$PREPARE_RESULT"\s*!=\s*"success"/);
+  assert.match(verifyStep.run, /"\$LINT_AND_TEST_RESULT"\s*!=\s*"success"/);
+  assert.match(verifyStep.run, /"\$SMOKE_RESULT"\s*!=\s*"success"/);
+  assert.match(verifyStep.run, /exit 1/);
+});
