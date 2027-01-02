@@ -91,6 +91,50 @@ test('JSON document serializes Tiptap attribute objects without losing structure
   assert.equal(parsed.content.content[0].content[0].attrs.alias, 'Source');
 });
 
+test('visualExtensions schema round-trips taskList and nested taskItem nodes', async () => {
+  const { getSchema } = await import('@tiptap/core');
+  const { visualExtensions } = await import('../src/lib/editor/visualExtensions.js');
+  const { createTagDocument, parseTagDocument, serializeTagDocument } =
+    await import('../src/lib/editor/tagDocument.js');
+  const schema = getSchema(visualExtensions());
+  const input = {
+    type: 'doc',
+    content: [
+      {
+        type: 'taskList',
+        content: [
+          {
+            type: 'taskItem',
+            attrs: { checked: true },
+            content: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'Parent task' }] },
+              {
+                type: 'taskList',
+                content: [
+                  {
+                    type: 'taskItem',
+                    attrs: { checked: false },
+                    content: [
+                      { type: 'paragraph', content: [{ type: 'text', text: 'Nested task' }] },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const tiptap = schema.nodeFromJSON(input).toJSON();
+  const parsed = parseTagDocument(serializeTagDocument(createTagDocument(tiptap)));
+  assert.deepEqual(parsed.content, input);
+  assert.equal(parsed.content.content[0].type, 'taskList');
+  assert.equal(parsed.content.content[0].content[0].attrs.checked, true);
+  assert.equal(parsed.content.content[0].content[0].content[1].type, 'taskList');
+  assert.equal(parsed.content.content[0].content[0].content[1].content[0].attrs.checked, false);
+});
+
 test('JSON document rejects malformed, newer, or unrepresentable content without dropping it', async () => {
   const { createTagDocument, parseTagDocument, serializeTagDocument } =
     await import('../src/lib/editor/tagDocument.js');
