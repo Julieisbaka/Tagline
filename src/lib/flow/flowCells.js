@@ -14,6 +14,29 @@ export function cellBounds(anchor, head) {
 }
 
 /**
+ * Return the previous selection reference when sheet, anchor, and head are
+ * unchanged so React can bail out without re-rendering the flow grid.
+ * @param {{sheet:number,anchor:{row:number,column:number},head:{row:number,column:number}}|null} previous
+ * @param {number} sheet
+ * @param {{row:number,column:number}} anchor
+ * @param {{row:number,column:number}} head
+ * @returns {{sheet:number,anchor:{row:number,column:number},head:{row:number,column:number}}}
+ */
+export function selectFlowCell(previous, sheet, anchor, head) {
+  if (
+    previous &&
+    previous.sheet === sheet &&
+    previous.anchor.row === anchor.row &&
+    previous.anchor.column === anchor.column &&
+    previous.head.row === head.row &&
+    previous.head.column === head.column
+  ) {
+    return previous;
+  }
+  return { sheet, anchor, head };
+}
+
+/**
  * Serialize a rectangular cell range as quoted tab-separated text.
  * @param {string[][]} rows
  * @param {{top:number,bottom:number,left:number,right:number}} bounds

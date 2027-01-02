@@ -15,6 +15,98 @@ const sideOf = (col) => {
   return AFF.has(col.split(' ')[0].toUpperCase()) ? 'aff' : 'neg';
 };
 
+function measureCellHeight(cell) {
+  const style = getComputedStyle(cell);
+  // Avoid resizing for invisible blank lines when editing an empty cell.
+  const content = cell instanceof HTMLTextAreaElement ? cell.value : (cell.textContent ?? '');
+  if (!content.trim()) {
+    return parseFloat(style.minHeight) || 0;
+  }
+  return cell.scrollHeight + parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
+}
+
+function sizeRow(rowElement, scroller, editedCell = null) {
+  if (!rowElement) {
+    return;
+  }
+  const cells = [...rowElement.querySelectorAll('textarea, .flow-cell-preview')];
+  if (!cells.length) {
+    return;
+  }
+  const scrollTop = scroller?.scrollTop ?? 0;
+  const scrollLeft = scroller?.scrollLeft ?? 0;
+  const previousHeightStr = cells[0].style.height;
+  const previousHeight = parseFloat(previousHeightStr) || 0;
+  const allMatchPrevious =
+    editedCell &&
+    previousHeight > 0 &&
+    cells.every((cell) => cell.style.height === previousHeightStr);
+
+  if (allMatchPrevious) {
+    editedCell.style.height = '0px';
+    const editedHeight = measureCellHeight(editedCell);
+    if (editedHeight === previousHeight) {
+      editedCell.style.height = previousHeightStr;
+      if (scroller && (scrollTop > 0 || scrollLeft > 0)) {
+        void scroller.scrollHeight;
+        scroller.scrollTop = scrollTop;
+        scroller.scrollLeft = scrollLeft;
+      }
+      return;
+    }
+    if (editedHeight > previousHeight) {
+      const nextHeight = `${editedHeight}px`;
+      cells.forEach((cell) => {
+        cell.style.height = nextHeight;
+      });
+      if (scroller) {
+        void scroller.scrollHeight;
+        scroller.scrollTop = scrollTop;
+        scroller.scrollLeft = scrollLeft;
+      }
+      return;
+    }
+    // Shrinking: collapse sibling cells too so the row shrinks to the tallest remaining cell.
+    cells.forEach((cell) => {
+      if (cell !== editedCell) {
+        cell.style.height = '0px';
+      }
+    });
+    const height = Math.max(
+      editedHeight,
+      ...cells.filter((cell) => cell !== editedCell).map(measureCellHeight)
+    );
+    const nextHeight = `${height}px`;
+    cells.forEach((cell) => {
+      cell.style.height = nextHeight;
+    });
+    if (scroller && (nextHeight !== previousHeightStr || scrollTop > 0 || scrollLeft > 0)) {
+      void scroller.scrollHeight;
+      scroller.scrollTop = scrollTop;
+      scroller.scrollLeft = scrollLeft;
+    }
+    return;
+  }
+
+  // Reset every cell in the row before measuring so formerly tall rows can shrink.
+  cells.forEach((cell) => {
+    cell.style.height = '0px';
+  });
+  const height = Math.max(0, ...cells.map(measureCellHeight));
+  const nextHeight = `${height}px`;
+  cells.forEach((cell) => {
+    cell.style.height = nextHeight;
+  });
+  // Collapsing the row briefly shrinks the scrollable area. Flush the
+  // restored layout before assigning the offset, otherwise the browser
+  // clamps it against the still-collapsed content height.
+  if (scroller && (nextHeight !== previousHeightStr || scrollTop > 0 || scrollLeft > 0)) {
+    void scroller.scrollHeight;
+    scroller.scrollTop = scrollTop;
+    scroller.scrollLeft = scrollLeft;
+  }
+}
+
 /**
  * Cell textarea that keeps a local draft and commits on blur/unmount, so one
  * typed passage becomes one save and one undo step instead of one per keystroke.
@@ -153,7 +245,7 @@ export default function FlowGrid({
   };
 
   const sizeRowsRef = useRef(() => {});
-  const rowSizeSignatureRef = useRef(null);
+  const previousEditingRef = useRef(editing);
   const onCellKeyDown = (e, r, c, isEditing) => {
     // Enter/F2 opens a cell for editing, but must not swallow the row
     // shortcuts (Mod+Enter / Mod+Shift+Enter), including on preview cells.
@@ -270,21 +362,6 @@ export default function FlowGrid({
       const rows = [...table.querySelectorAll('tbody tr')].map((row) => [
         ...row.querySelectorAll('textarea, .flow-cell-preview'),
       ]);
-      // Skip the reflow when neither the content nor the width changed. This
-      // effect runs after every render, and remeasuring unchanged rows used to
-      // clamp the scroll position at the top/bottom of long flows.
-      const signature = JSON.stringify([
-        table.getBoundingClientRect().width,
-        ...rows.map((cells) =>
-          cells.map((cell) =>
-            cell instanceof HTMLTextAreaElement ? cell.value : (cell.textContent ?? '')
-          )
-        ),
-      ]);
-      if (signature === rowSizeSignatureRef.current) {
-        return;
-      }
-      rowSizeSignatureRef.current = signature;
       const scroller = gridRef.current;
       const scrollTop = scroller?.scrollTop ?? 0;
       const scrollLeft = scroller?.scrollLeft ?? 0;
@@ -292,25 +369,7 @@ export default function FlowGrid({
       rows.flat().forEach((cell) => {
         cell.style.height = '0px';
       });
-      const heights = rows.map((cells) =>
-        Math.max(
-          0,
-          ...cells.map((cell) => {
-            const style = getComputedStyle(cell);
-            // Avoid resizing for invisible blank lines when editing an empty cell.
-            const content =
-              cell instanceof HTMLTextAreaElement ? cell.value : (cell.textContent ?? '');
-            if (!content.trim()) {
-              return parseFloat(style.minHeight) || 0;
-            }
-            return (
-              cell.scrollHeight +
-              parseFloat(style.borderTopWidth) +
-              parseFloat(style.borderBottomWidth)
-            );
-          })
-        )
-      );
+      const heights = rows.map((cells) => Math.max(0, ...cells.map(measureCellHeight)));
       rows.forEach((cells, index) => {
         cells.forEach((cell) => {
           cell.style.height = `${heights[index]}px`;
@@ -327,7 +386,30 @@ export default function FlowGrid({
     };
     sizeRowsRef.current = sizeRows;
     sizeRows();
-  });
+  }, [gridRef, sheet]);
+
+  useLayoutEffect(() => {
+    const previous = previousEditingRef.current;
+    previousEditingRef.current = editing;
+    if (previous?.row === editing?.row && previous?.column === editing?.column) {
+      return;
+    }
+    const table = gridRef.current?.querySelector('table');
+    if (!table) {
+      return;
+    }
+    const tbodyRows = table.querySelectorAll('tbody tr');
+    const rowIndices = new Set();
+    if (previous?.row != null) {
+      rowIndices.add(previous.row);
+    }
+    if (editing?.row != null) {
+      rowIndices.add(editing.row);
+    }
+    for (const rowIndex of rowIndices) {
+      sizeRow(tbodyRows[rowIndex], gridRef.current);
+    }
+  }, [editing, gridRef]);
 
   useEffect(() => {
     const table = gridRef.current?.querySelector('table');
@@ -559,7 +641,14 @@ export default function FlowGrid({
                         }
                       }}
                       placeholder='…'
-                      onChange={() => choose(r, c)}
+                      onChange={(event) => {
+                        choose(r, c);
+                        sizeRow(
+                          event.currentTarget.closest('tr'),
+                          gridRef.current,
+                          event.currentTarget
+                        );
+                      }}
                       onKeyDown={(e) => onCellKeyDown(e, r, c, true)}
                     />
                   ) : (
