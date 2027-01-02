@@ -5,14 +5,17 @@ const {
   digest,
   chunksFor,
   cosine,
-  lexicalAffinity,
+  tokenizeQueryTerms,
+  lexicalAffinityForTerms,
   parseEmbeddingCache,
   validCachedVectors,
 } = require('./embeddingMath.cjs');
 
 const MODEL = 'Xenova/all-MiniLM-L6-v2';
+const PROGRESS_INTERVAL_MS = 100;
 let pipelinePromise;
 let extractor;
+let vaultCache = null;
 let queue = Promise.resolve();
 
 async function transformers() {
@@ -78,11 +81,12 @@ async function embed(model, text) {
   return Array.from(result.data);
 }
 
-async function search({ query, documents, vault, maxResults = 200 }, report) {
-  const model = await loadModel('', false, report);
-  const indexDir = path.join(workerData.storage, 'indexes');
-  const indexFile = path.join(indexDir, `${digest(vault)}.json`);
-  let cache = {};
+async function loadVaultCache(vault, indexFile, report) {
+  if (vaultCache && vaultCache.vault === vault && vaultCache.model === MODEL) {
+    return vaultCache;
+  }
+  let cache = Object.create(null);
+  let dirty = false;
   let saved;
   try {
     saved = await fs.readFile(indexFile, 'utf8');
@@ -93,56 +97,108 @@ async function search({ query, documents, vault, maxResults = 200 }, report) {
   }
   if (saved !== undefined) {
     try {
-      cache = parseEmbeddingCache(saved, MODEL);
+      cache = Object.assign(Object.create(null), parseEmbeddingCache(saved, MODEL));
     } catch (error) {
       console.warn(`Rebuilding invalid semantic index: ${error.message}`);
       report('Rebuilding invalid semantic index.');
+      dirty = true;
     }
   }
-  const nextCache = {};
+  vaultCache = {
+    vault,
+    model: MODEL,
+    documents: cache,
+    validated: new Map(),
+    dirty,
+  };
+  return vaultCache;
+}
+
+async function search({ query, documents, vault, maxResults = 200 }, report) {
+  const model = await loadModel('', false, report);
+  const indexDir = path.join(workerData.storage, 'indexes');
+  const indexFile = path.join(indexDir, `${digest(vault)}.json`);
+  const activeCache = await loadVaultCache(vault, indexFile, report);
+  const cache = activeCache.documents;
+  const validatedMap = activeCache.validated;
   const queryVector = await embed(model, query);
+  const dimensions = queryVector.length;
+  const queryTerms = tokenizeQueryTerms(query);
+  const entries = Object.entries(documents);
+  const total = entries.length;
   const matches = [];
   let count = 0;
-  for (const [file, content] of Object.entries(documents)) {
-    const chunks = chunksFor(content);
+  let lastReportAt = Date.now();
+  let lastReportedCount = 0;
+  for (const [file, content] of entries) {
     const hash = digest(content);
     const entry = Object.hasOwn(cache, file) ? cache[file] : null;
-    const cached = validCachedVectors(entry, hash, chunks.length, queryVector.length)
-      ? entry
-      : null;
-    if (entry?.hash === hash && !cached) {
-      console.warn(`Rebuilding invalid cached vectors for ${file}`);
-    }
-    const vectors = cached ? cached.vectors : [];
-    if (!cached) {
-      for (const chunk of chunks) {
-        vectors.push(await embed(model, chunk.text));
+    const validated = validatedMap.get(file);
+    let chunks;
+    let vectors;
+    if (
+      validated &&
+      validated.hash === hash &&
+      validated.dimensions === dimensions &&
+      entry &&
+      entry.hash === hash &&
+      entry.vectors === validated.vectors &&
+      entry.vectors.length === validated.chunks.length
+    ) {
+      chunks = validated.chunks;
+      vectors = entry.vectors;
+    } else {
+      chunks = chunksFor(content);
+      const cached = validCachedVectors(entry, hash, chunks.length, dimensions) ? entry : null;
+      if (entry?.hash === hash && !cached) {
+        console.warn(`Rebuilding invalid cached vectors for ${file}`);
       }
+      if (cached) {
+        vectors = cached.vectors;
+      } else {
+        vectors = [];
+        for (const chunk of chunks) {
+          vectors.push(await embed(model, chunk.text));
+        }
+        cache[file] = { hash, vectors };
+        activeCache.dirty = true;
+      }
+      validatedMap.set(file, { hash, dimensions, chunks, vectors });
     }
-    nextCache[file] = { hash, vectors };
     const fileTitle = path
       .basename(file)
       .replace(/\.(tagdoc|flow|canvas|json)$/i, '')
       .replace(/_/g, ' ');
+    const titleAffinity = 0.04 * lexicalAffinityForTerms(queryTerms, fileTitle);
     let best = null;
-    chunks.forEach((chunk, i) => {
+    for (let i = 0; i < chunks.length; i++) {
+      const chunk = chunks[i];
       const score = cosine(queryVector, vectors[i]);
-      const rank =
-        score +
-        0.08 * lexicalAffinity(query, chunk.text) +
-        0.04 * lexicalAffinity(query, fileTitle);
+      const rank = score + 0.08 * lexicalAffinityForTerms(queryTerms, chunk.text) + titleAffinity;
       if (!best || rank > best.rank) {
         best = { path: file, score, rank, line: chunk.line, text: chunk.text.slice(0, 300) };
       }
-    });
+    }
     if (best) {
       matches.push(best);
     }
-    report(`Indexed ${++count} / ${Object.keys(documents).length} notes locally`);
+    count++;
+    const now = Date.now();
+    if (now - lastReportAt >= PROGRESS_INTERVAL_MS) {
+      report(`Indexed ${count} / ${total} notes locally`);
+      lastReportAt = now;
+      lastReportedCount = count;
+    }
   }
-  await fs.mkdir(indexDir, { recursive: true });
-  await fs.writeFile(indexFile + '.tmp', JSON.stringify({ model: MODEL, documents: nextCache }));
-  await fs.rename(indexFile + '.tmp', indexFile);
+  if (total > 0 && lastReportedCount < total) {
+    report(`Indexed ${total} / ${total} notes locally`);
+  }
+  if (activeCache.dirty) {
+    await fs.mkdir(indexDir, { recursive: true });
+    await fs.writeFile(indexFile + '.tmp', JSON.stringify({ model: MODEL, documents: cache }));
+    await fs.rename(indexFile + '.tmp', indexFile);
+    activeCache.dirty = false;
+  }
   return matches
     .sort((a, b) => b.rank - a.rank || a.path.localeCompare(b.path))
     .slice(0, maxResults);
