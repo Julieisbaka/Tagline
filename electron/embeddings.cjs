@@ -3,6 +3,7 @@ const path = require('node:path');
 const fs = require('node:fs/promises');
 const defaults = require('../src/lib/settings/defaultSettings.json');
 const { modelCache } = require('./modelCache.cjs');
+const { createMlWorkerClient, hasModelFiles } = require('./mlWorkerClient.cjs');
 
 const MODEL = 'Xenova/all-MiniLM-L6-v2';
 const MODEL_FILES = [
@@ -25,24 +26,21 @@ function registerEmbeddings({
   const tokenFile = path.join(storage, 'huggingface-token.bin');
   const modelDir = path.join(storage, 'models', ...MODEL.split('/'));
   const cache = modelCache(app.getPath('userData'), 'semantic-search');
-  let worker;
-  let sequence = 0;
   let tokenConfigured = false;
-  let state = { busy: false, ready: false, detail: 'Model not downloaded yet.', error: '' };
   let autoload = null;
-  const pending = new Map();
+  const client = createMlWorkerClient({
+    Worker,
+    workerPath: path.join(__dirname, 'embeddingWorker.cjs'),
+    workerOptions: { workerData: { storage } },
+    initialDetail: 'Model not downloaded yet.',
+    busyMessage: 'An embedding task is already running. Please wait for it to finish.',
+    exitMessage: (code) => `Embedding worker exited (${code}).`,
+    readyDetail: 'Model ready. Embeddings run locally.',
+    setReadyOnReply: true,
+    failOnIdleExit: false,
+  });
 
-  async function modelDownloaded() {
-    try {
-      await Promise.all(MODEL_FILES.map((file) => fs.access(path.join(modelDir, file))));
-      return true;
-    } catch (e) {
-      if (e.code === 'ENOENT') {
-        return false;
-      }
-      throw e;
-    }
-  }
+  const modelDownloaded = () => hasModelFiles(modelDir, MODEL_FILES);
 
   async function readToken() {
     let encrypted;
@@ -68,72 +66,6 @@ function registerEmbeddings({
     }
   }
 
-  function ensureWorker() {
-    if (worker) {
-      return;
-    }
-    worker = new Worker(path.join(__dirname, 'embeddingWorker.cjs'), { workerData: { storage } });
-    const instance = worker;
-    const fail = (e) => {
-      if (worker !== instance) {
-        return;
-      }
-      state = { ...state, busy: false, ready: false, error: e.message };
-      for (const task of pending.values()) {
-        task.reject(e);
-      }
-      pending.clear();
-      worker = null;
-    };
-    worker.on('message', (message) => {
-      if (worker !== instance) {
-        return;
-      }
-      if (message.progress) {
-        state = { ...state, detail: message.progress };
-        return;
-      }
-      const task = pending.get(message.id);
-      if (!task) {
-        return;
-      }
-      pending.delete(message.id);
-      state = { ...state, busy: pending.size > 0, error: message.error || '' };
-      if (message.error) {
-        task.reject(new Error(message.error));
-      } else {
-        state.ready = true;
-        state.detail = 'Model ready. Embeddings run locally.';
-        task.resolve(message.result);
-      }
-    });
-    worker.on('error', fail);
-    worker.on('exit', (code) => {
-      if (worker !== instance) {
-        return;
-      }
-      if (pending.size) {
-        fail(new Error(`Embedding worker exited (${code}).`));
-      } else {
-        state = { ...state, ready: false };
-      }
-      worker = null;
-    });
-  }
-
-  function request(message) {
-    if (state.busy) {
-      throw new Error('An embedding task is already running. Please wait for it to finish.');
-    }
-    ensureWorker();
-    state = { ...state, busy: true, error: '' };
-    return new Promise((resolve, reject) => {
-      const id = ++sequence;
-      pending.set(id, { resolve, reject });
-      worker.postMessage({ ...message, id });
-    });
-  }
-
   ipcMain.handle('embeddings:status', async () => {
     // Inspect presence, but never return the saved token to the renderer.
     try {
@@ -145,6 +77,7 @@ function registerEmbeddings({
       }
       tokenConfigured = false;
     }
+    const state = client.getState();
     return {
       ...state,
       downloaded: state.ready || (await modelDownloaded()),
@@ -158,6 +91,7 @@ function registerEmbeddings({
       throw new Error('Invalid model autoload preference.');
     }
     await writeConfig({ modelAutoload: enabled });
+    const state = client.getState();
     if (enabled && !readConfig().lowResourceMode && !state.ready && !state.busy) {
       await loadDownloaded();
     }
@@ -185,23 +119,10 @@ function registerEmbeddings({
       throw new Error('Invalid model operation.');
     }
     await autoload;
-    if (state.busy) {
-      throw new Error('Wait for the embedding task to finish.');
-    }
-    state = { ...state, busy: true };
-    try {
-      const instance = worker;
-      worker = null;
-      state = { busy: true, ready: false, detail: 'Model not loaded.', error: '' };
-      if (instance) {
-        await instance.terminate();
-      }
-      if (remove) {
-        await cache.remove(readConfig().nliModel?.folder);
-      }
-    } finally {
-      state = { ...state, busy: false };
-    }
+    await client.unload({
+      busyError: 'Wait for the embedding task to finish.',
+      afterTerminate: remove ? () => cache.remove(readConfig().nliModel?.folder) : undefined,
+    });
   });
   ipcMain.handle('embeddings:token', async (_e, token) => {
     if (typeof token !== 'string') {
@@ -226,20 +147,21 @@ function registerEmbeddings({
   });
   ipcMain.handle('embeddings:download', async () => {
     await autoload;
+    const state = client.getState();
     if (state.busy) {
       throw new Error('An embedding task is already running. Please wait for it to finish.');
     }
     if (state.ready) {
       return { ready: true, model: MODEL };
     }
-    state = { ...state, busy: true };
+    client.setState({ busy: true });
     let token;
     try {
       token = await readToken();
     } finally {
-      state = { ...state, busy: false };
+      client.setState({ busy: false });
     }
-    return request({ type: 'download', token });
+    return client.request({ type: 'download', token });
   });
   ipcMain.handle(
     'embeddings:search',
@@ -267,13 +189,11 @@ function registerEmbeddings({
           throw new Error('Invalid search document.');
         }
       }
-      return request({ type: 'search', query: query.trim(), documents, vault, maxResults });
+      return client.request({ type: 'search', query: query.trim(), documents, vault, maxResults });
     }
   );
   app.on('before-quit', () => {
-    if (worker) {
-      worker.terminate();
-    }
+    client.terminateOnQuit();
   });
 
   // Load an already-downloaded model in the background so search is ready without visiting Settings.
@@ -281,6 +201,7 @@ function registerEmbeddings({
     if (!(await modelDownloaded())) {
       return;
     }
+    const state = client.getState();
     if (
       readConfig().lowResourceMode ||
       !(readConfig().modelAutoload ?? defaults.modelAutoload) ||
@@ -289,8 +210,8 @@ function registerEmbeddings({
     ) {
       return;
     }
-    state = { ...state, detail: 'Loading downloaded model...' };
-    await request({ type: 'load' });
+    client.setState({ detail: 'Loading downloaded model...' });
+    await client.request({ type: 'load' });
   }
   autoload = (
     !readConfig().lowResourceMode && (readConfig().modelAutoload ?? defaults.modelAutoload)
@@ -298,7 +219,7 @@ function registerEmbeddings({
       : Promise.resolve()
   )
     .catch((e) => {
-      state = { ...state, busy: false, ready: false, error: e.message };
+      client.setState({ busy: false, ready: false, error: e.message });
       console.error('Model autoload failed:', e);
     })
     .finally(() => {
@@ -306,15 +227,15 @@ function registerEmbeddings({
     });
   return {
     readToken,
-    status: () => ({ ready: state.ready, busy: state.busy }),
+    status: client.status,
     embed: async (text) => {
       if (typeof text !== 'string' || !text.trim() || text.length > 10000) {
         throw new Error('Provide text of 1 to 10,000 characters to embed.');
       }
-      if (!state.ready) {
+      if (!client.getState().ready) {
         throw new Error('Load the embedding model in Settings first.');
       }
-      return request({ type: 'embed', text });
+      return client.request({ type: 'embed', text });
     },
   };
 }
