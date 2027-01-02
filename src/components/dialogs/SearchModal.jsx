@@ -3,7 +3,6 @@ import defaults from '../../lib/settings/defaultSettings.json' with { type: 'jso
 import { useI18n } from '../../lib/i18n/i18n.js';
 import {
   createSearchEngine,
-  filterSearchDocuments,
   HYBRID_CANDIDATE_LIMIT,
   mergeHybridResults,
   parseQuery,
@@ -11,7 +10,6 @@ import {
 } from '../../lib/search/search.js';
 import { displayName, isFlow, isTagDocument } from '../../lib/vault/vault.js';
 import { flowDocument } from '../../lib/flow/flowText.js';
-import { tagDocumentSearchPositions } from '../../lib/editor/tagDocument.js';
 import ModalBackdrop from './ModalBackdrop.jsx';
 import ExtensionSurface from '../ExtensionSurface.jsx';
 
@@ -75,7 +73,7 @@ export default function SearchModal({
       setError(t('Enter a description to search by meaning.'));
       return;
     }
-    const documents = filterSearchDocuments(contents, index, query);
+    const documents = search.filterDocuments(query);
     if (!Object.keys(documents).length) {
       setSemanticResults([]);
       setError('');
@@ -97,7 +95,7 @@ export default function SearchModal({
             isTagDocument(result.path)
               ? {
                   ...result,
-                  position: tagDocumentSearchPositions(contents[result.path]).get(result.line),
+                  position: search.positionFor(result.path, result.line),
                 }
               : result
           )
@@ -120,7 +118,7 @@ export default function SearchModal({
         setBusy(false);
       }
     }
-  }, [query, contents, index, mode, t]);
+  }, [query, search, mode, t]);
 
   useEffect(() => {
     if (mode !== 'hybrid') {

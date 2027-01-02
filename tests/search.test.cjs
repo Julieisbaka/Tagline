@@ -368,3 +368,215 @@ test('search jumps preserve positions for document and plain-file paths', async 
     n: 3000,
   });
 });
+
+test('tagDocumentSearchIndex matches standalone helpers and parses each document once', async () => {
+  const { Node } = await import('@tiptap/pm/model');
+  const {
+    createTagDocument,
+    serializeTagDocument,
+    tagDocumentOutline,
+    tagDocumentSearchData,
+    tagDocumentSearchIndex,
+    tagDocumentSearchPositions,
+  } = await import('../src/lib/editor/tagDocument.js');
+
+  const doc = createTagDocument({
+    type: 'doc',
+    content: [
+      heading([
+        text('Clean ', [{ type: 'bold' }]),
+        wikiLink('Target', { alias: 'energy' }),
+        text(' & grid', [{ type: 'italic' }]),
+      ]),
+      {
+        type: 'card',
+        content: [
+          {
+            type: 'heading',
+            attrs: { level: 4 },
+            content: [{ type: 'text', text: 'Nested claim' }],
+          },
+          {
+            type: 'heading',
+            attrs: { level: 3 },
+          },
+          {
+            type: 'citation',
+            attrs: { author: 'Smith', year: '2024' },
+            content: [{ type: 'text', text: 'Smith 2024' }],
+          },
+          {
+            type: 'paragraph',
+            content: [
+              { type: 'text', text: 'See ' },
+              wikiLink('Grid', { alias: 'power' }),
+              { type: 'hardBreak' },
+              { type: 'text', text: 'Grid resilience improves.' },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  doc.metadata.tags = ['#Policy', 'climate/action'];
+  const source = serializeTagDocument(doc);
+
+  const countParses = (fn) => {
+    const originalParse = JSON.parse;
+    const originalFromJSON = Node.fromJSON;
+    let jsonParseCalls = 0;
+    let nodeFromJsonCalls = 0;
+    JSON.parse = (...args) => {
+      jsonParseCalls++;
+      return originalParse(...args);
+    };
+    Node.fromJSON = function patchedFromJSON(schema, json) {
+      if (json && json.type === 'doc') {
+        nodeFromJsonCalls++;
+      }
+      return originalFromJSON.call(this, schema, json);
+    };
+    try {
+      const value = fn();
+      return { value, jsonParseCalls, nodeFromJsonCalls };
+    } finally {
+      JSON.parse = originalParse;
+      Node.fromJSON = originalFromJSON;
+    }
+  };
+
+  const full = countParses(() => tagDocumentSearchIndex(source));
+  const data = countParses(() => tagDocumentSearchData(source));
+  const positions = countParses(() => tagDocumentSearchPositions(source));
+  const outline = countParses(() => tagDocumentOutline(source));
+
+  assert.equal(full.jsonParseCalls, 1);
+  assert.equal(full.nodeFromJsonCalls, 1);
+  assert.equal(data.jsonParseCalls, 1);
+  assert.equal(data.nodeFromJsonCalls, 1);
+  assert.equal(positions.jsonParseCalls, 1);
+  assert.equal(positions.nodeFromJsonCalls, 1);
+  assert.equal(outline.jsonParseCalls, 1);
+  assert.equal(outline.nodeFromJsonCalls, 1);
+
+  assert.equal(full.value.text, data.value.text);
+  assert.deepEqual(full.value.tags, data.value.tags);
+  assert.deepEqual(full.value.links, data.value.links);
+  assert.deepEqual(full.value.positions, positions.value);
+  assert.deepEqual(full.value.headings, outline.value);
+
+  const textAndLinks = tagDocumentSearchIndex(source, { positions: false, headings: false });
+  assert.deepEqual(textAndLinks, data.value);
+  assert.equal('positions' in textAndLinks, false);
+  assert.equal('headings' in textAndLinks, false);
+
+  const textOnly = tagDocumentSearchIndex(source, {
+    positions: false,
+    headings: false,
+    links: false,
+  });
+  assert.deepEqual(textOnly, { text: data.value.text, tags: data.value.tags });
+  assert.throws(() => tagDocumentSearchIndex('{'), /Invalid document JSON/);
+});
+
+test('createSearchEngine and filterSearchDocuments parse each .tagdoc once and reuse snapshot helpers', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { Node } = await import('@tiptap/pm/model');
+  const { createSearchEngine, filterSearchDocuments } = await import('../src/lib/search/search.js');
+  const { tagDocumentSearchPositions } = await import('../src/lib/editor/tagDocument.js');
+
+  const contents = {
+    'Energy.tagdoc': tagdoc(
+      [
+        heading('Clean energy'),
+        paragraph([
+          text('Grid resilience '),
+          wikiLink('Transmission', { alias: 'upgrades' }),
+          { type: 'hardBreak' },
+          text('Political capital matters.'),
+        ]),
+      ],
+      { tags: ['#Policy', 'climate/action'] }
+    ),
+    'Other.tagdoc': tagdoc([heading('Other'), paragraph('Solar electricity evidence.')], {
+      tags: ['aff'],
+    }),
+    'Ignored.md': '# Not indexed\n\nGrid resilience.',
+  };
+  const index = { tags: {} };
+  const tagdocPaths = Object.keys(contents).filter((file) => file.endsWith('.tagdoc'));
+
+  const measure = (fn) => {
+    const originalParse = JSON.parse;
+    const originalFromJSON = Node.fromJSON;
+    let jsonParseCalls = 0;
+    let nodeFromJsonCalls = 0;
+    JSON.parse = (...args) => {
+      jsonParseCalls++;
+      return originalParse(...args);
+    };
+    Node.fromJSON = function patchedFromJSON(schema, json) {
+      if (json && json.type === 'doc') {
+        nodeFromJsonCalls++;
+      }
+      return originalFromJSON.call(this, schema, json);
+    };
+    try {
+      const value = fn();
+      return { value, jsonParseCalls, nodeFromJsonCalls };
+    } finally {
+      JSON.parse = originalParse;
+      Node.fromJSON = originalFromJSON;
+    }
+  };
+
+  const created = measure(() => createSearchEngine(contents, index));
+  assert.equal(created.jsonParseCalls, tagdocPaths.length);
+  assert.equal(created.nodeFromJsonCalls, tagdocPaths.length);
+
+  const search = created.value;
+  for (const query of ['', 'tag:policy "grid resilience"', '-tag:aff', 'tag:climate/action']) {
+    const viaEngine = measure(() => search.filterDocuments(query));
+    assert.equal(viaEngine.jsonParseCalls, 0);
+    assert.equal(viaEngine.nodeFromJsonCalls, 0);
+
+    const standalone = measure(() => filterSearchDocuments(contents, index, query));
+    assert.equal(standalone.jsonParseCalls, tagdocPaths.length);
+    assert.equal(standalone.nodeFromJsonCalls, tagdocPaths.length);
+    assert.deepEqual(viaEngine.value, standalone.value);
+  }
+
+  for (const file of tagdocPaths) {
+    const expectedPositions = tagDocumentSearchPositions(contents[file]);
+    for (const [line, position] of expectedPositions.entries()) {
+      const lookup = measure(() => search.positionFor(file, line));
+      assert.equal(lookup.jsonParseCalls, 0);
+      assert.equal(lookup.nodeFromJsonCalls, 0);
+      assert.equal(lookup.value, position);
+    }
+  }
+  assert.equal(search.positionFor('Missing.tagdoc', 0), undefined);
+  assert.equal(search.positionFor('Energy.tagdoc', 999), undefined);
+
+  // Mutating contents after engine creation must not alter engine snapshot helpers.
+  const originalEnergy = contents['Energy.tagdoc'];
+  contents['Energy.tagdoc'] = tagdoc('Replaced agriculture note.');
+  assert.deepEqual(Object.keys(search.filterDocuments('tag:policy "grid resilience"')), [
+    'Energy.tagdoc',
+  ]);
+  assert.equal(
+    search.positionFor('Energy.tagdoc', 0),
+    tagDocumentSearchPositions(originalEnergy).get(0)
+  );
+
+  // SearchModal hybrid search reuses the memoized engine instead of reparsing .tagdoc files.
+  const modalSource = fs.readFileSync(
+    path.join(__dirname, '../src/components/dialogs/SearchModal.jsx'),
+    'utf8'
+  );
+  assert.match(modalSource, /search\.filterDocuments\(/);
+  assert.match(modalSource, /search\.positionFor\(/);
+  assert.doesNotMatch(modalSource, /\bfilterSearchDocuments\b/);
+  assert.doesNotMatch(modalSource, /\btagDocumentSearchPositions\b/);
+});
