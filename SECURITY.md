@@ -32,7 +32,15 @@ any public disclosure.
 ## Policy
 
 Tagline builds are unsigned and not notarized; OS security warnings are
-expected. In packaged installations, Tagline checks the public GitHub Releases
+expected. Each release publishes GitHub build provenance attestations for the
+Windows, macOS, and Linux installers so you can verify a downloaded file came
+from the official release workflow with the [GitHub CLI](https://cli.github.com/):
+
+```sh
+gh attestation verify <installer-file> --repo Julieisbaka/Tagline
+```
+
+In packaged installations, Tagline checks the public GitHub Releases
 API shortly after startup and downloads a compatible update in the background
 by default; it never installs an update without your choice. Turn this off with
 **Settings > Installation > Automatically check for and download updates on

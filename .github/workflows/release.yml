@@ -149,6 +149,8 @@ jobs:
     permissions:
       contents: write
       pull-requests: read
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v5
         with:
@@ -158,6 +160,13 @@ jobs:
           pattern: release-*
           path: artifacts
           merge-multiple: true
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            artifacts/Tagline-${{ needs.version.outputs.version }}-win-x64.exe
+            artifacts/Tagline-${{ needs.version.outputs.version }}-mac-arm64.dmg
+            artifacts/Tagline-${{ needs.version.outputs.version }}-linux-x86_64.AppImage
       - name: Publish complete release
         uses: actions/github-script@v7
         env:
@@ -273,6 +282,7 @@ jobs:
             const withoutContributors = text => text.replace(
               /^## New Contributors[^\n]*\n[\s\S]*?(?=^## |^\*\*Full Changelog\*\*|(?![\s\S]))/gim, '').trimEnd();
             const introduction = 'Unsigned builds: Windows and macOS may show security warnings.\n\n' +
+              `To verify a downloaded installer was built by this repository's release workflow, run \`gh attestation verify <installer-file> --repo ${context.repo.owner}/${context.repo.repo}\` with the GitHub CLI.\n\n` +
               'To update on Windows or macOS, open Settings > Installation in Tagline, check for updates, and download the matching installer. ' +
               'On Windows, choose Install update and restart; on macOS, open the downloaded DMG and replace Tagline in Applications. ' +
               'On Linux, download the AppImage below and replace your existing copy (keep it executable); in-app updates are not available for AppImage builds. ' +

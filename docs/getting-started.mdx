@@ -20,6 +20,14 @@ Download the latest release for your computer from GitHub. Tagline publishes des
   operating-system security warning.
 </Warning>
 
+To verify that a downloaded installer (`.exe`, `.dmg`, or `.AppImage`) was built by Tagline's official GitHub Actions release workflow, run:
+
+```sh
+gh attestation verify <installer-file> --repo Julieisbaka/Tagline
+```
+
+This requires the [GitHub CLI (`gh`)](https://cli.github.com/).
+
 ## Open a vault
 
 A vault is an ordinary folder on your device. On the welcome screen, choose **Open folder as vault** to select a folder, or **Create sample vault** to explore sample material. Previously opened folders appear under **Recent vaults**.
