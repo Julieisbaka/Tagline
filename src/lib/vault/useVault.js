@@ -1,14 +1,15 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { translate } from '../i18n/i18n.js';
 import {
   buildIndex,
+  createLinkResolver,
   isCanvas,
   isFlow,
   isTagDocument,
-  resolveLink,
   rewriteFlowLinks,
   rewriteLinks,
   rewriteTagDocumentLinks,
+  updateIndex,
 } from './vault.js';
 import { parseCanvas, serializeCanvas } from '../canvas/canvas.js';
 import { flushPendingEdits } from './pendingEdits.js';
@@ -42,6 +43,8 @@ export function useVault(autoRelink = true, historyRetention = 50, canvasHistory
   const snapshotEpoch = useRef(0);
   const watchers = useRef(new Set());
   const observed = useRef({ root: null, contents: {} });
+  const dirtyPathsRef = useRef(null);
+  const indexStateRef = useRef({ contents: null, index: null });
   const contentsRef = useRef(contents);
   contentsRef.current = contents;
   const historyRetentionRef = useRef(historyRetention);
@@ -120,6 +123,7 @@ export function useVault(autoRelink = true, historyRetention = 50, canvasHistory
             // The user chose the version on disk: adopt it so the editor stops
             // showing stale text and no further autosave tries to overwrite it.
             if (saveEpoch.current === epoch) {
+              dirtyPathsRef.current = null;
               contentsRef.current = { ...contentsRef.current, [path]: written.content };
               setContents(contentsRef.current);
               delete pending.current[path];
@@ -215,6 +219,7 @@ export function useVault(autoRelink = true, historyRetention = 50, canvasHistory
         [...writes.current].map(([path, entry]) => [path, entry.text])
       );
       const next = { ...all, ...saving, ...pending.current };
+      dirtyPathsRef.current = null;
       contentsRef.current = next;
       setContents(next);
       setReady(true);
@@ -242,6 +247,7 @@ export function useVault(autoRelink = true, historyRetention = 50, canvasHistory
       savedTimers.current = {};
       pending.current = {};
       writes.current = new Map();
+      dirtyPathsRef.current = null;
       contentsRef.current = {};
       setReady(false);
       setTree([]);
@@ -339,9 +345,15 @@ export function useVault(autoRelink = true, historyRetention = 50, canvasHistory
   const updateContent = useCallback(
     (path, text) => {
       const epoch = saveEpoch.current;
+      const isExisting = Object.prototype.hasOwnProperty.call(contentsRef.current, path);
       const next = { ...contentsRef.current, [path]: text };
       contentsRef.current = next;
       pending.current[path] = text;
+      if (isExisting && dirtyPathsRef.current !== null) {
+        dirtyPathsRef.current.add(path);
+      } else {
+        dirtyPathsRef.current = null;
+      }
       setContents(next);
       setSaveStatus(path, 'unsaved');
       clearTimeout(timers.current[path]);
@@ -383,6 +395,7 @@ export function useVault(autoRelink = true, historyRetention = 50, canvasHistory
       if (observed.current.root !== root || contentsRef.current[path] !== expected) {
         throw new Error('The local document or active vault changed while saving. Refresh again.');
       }
+      dirtyPathsRef.current = null;
       contentsRef.current = { ...contentsRef.current, [path]: text };
       setContents(contentsRef.current);
       setSaveStatus(path, 'saved');
@@ -443,6 +456,7 @@ export function useVault(autoRelink = true, historyRetention = 50, canvasHistory
           throw new Error('The rename operation returned an invalid result.');
         }
         to = result.path;
+        const linkResolver = createLinkResolver(paths);
         const moved = paths.filter((p) => p === from || p.startsWith(from + '/'));
         for (const p of autoRelink ? paths.filter((p) => isFlow(p) || isTagDocument(p)) : []) {
           let updated = all[p];
@@ -450,10 +464,10 @@ export function useVault(autoRelink = true, historyRetention = 50, canvasHistory
             const newPath = to + oldPath.slice(from.length);
             // Links to a flow keep their extension so they still resolve once renamed.
             updated = isFlow(p)
-              ? rewriteFlowLinks(updated, oldPath, newPath, paths)
+              ? rewriteFlowLinks(updated, oldPath, newPath, linkResolver)
               : isTagDocument(p)
-                ? rewriteTagDocumentLinks(updated, oldPath, newPath, paths, isFlow(oldPath))
-                : rewriteLinks(updated, oldPath, newPath, paths, isFlow(oldPath));
+                ? rewriteTagDocumentLinks(updated, oldPath, newPath, linkResolver, isFlow(oldPath))
+                : rewriteLinks(updated, oldPath, newPath, linkResolver, isFlow(oldPath));
           }
           const destination = moved.includes(p) ? to + p.slice(from.length) : p;
           if (updated !== all[p]) {
@@ -478,7 +492,7 @@ export function useVault(autoRelink = true, historyRetention = 50, canvasHistory
             if (node.type !== 'file') {
               return node;
             }
-            const linked = resolveLink(node.file, paths);
+            const linked = linkResolver(node.file);
             if (!linked || !moved.includes(linked)) {
               return node;
             }
@@ -582,7 +596,23 @@ export function useVault(autoRelink = true, historyRetention = 50, canvasHistory
     [flush, open]
   );
 
-  const index = useMemo(() => buildIndex(contents), [contents]);
+  const index = useMemo(() => {
+    const previous = indexStateRef.current;
+    if (previous.contents === contents && previous.index) {
+      return previous.index;
+    }
+    const dirty = dirtyPathsRef.current;
+    dirtyPathsRef.current = new Set();
+    let nextIndex;
+    if (previous.index && dirty && dirty.size === 1) {
+      const [changedPath] = dirty;
+      nextIndex = updateIndex(previous.index, contents, changedPath);
+    } else {
+      nextIndex = buildIndex(contents);
+    }
+    indexStateRef.current = { contents, index: nextIndex };
+    return nextIndex;
+  }, [contents]);
 
   return {
     vault,
