@@ -388,14 +388,6 @@ function registerVaultIpc(
     await recordFingerprints(Object.keys(snapshot.contents), vaultRoot, generation);
     return snapshot;
   });
-  ipcMain.handle('fs:readAll', async (event) => {
-    assertMainFrameSender(event, 'Vault file access');
-    const vaultRoot = state.vaultRoot;
-    const generation = vaultGeneration;
-    const snapshot = await readVaultSnapshot(resolveInVault('', vaultRoot));
-    await recordFingerprints(Object.keys(snapshot.contents), vaultRoot, generation);
-    return snapshot.contents;
-  });
 
   ipcMain.handle('fs:read', async (event, rel) => {
     assertMainFrameSender(event, 'Vault file access');
