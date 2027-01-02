@@ -35,16 +35,36 @@ function cosine(a, b) {
   return normA && normB ? dot / Math.sqrt(normA * normB) : 0;
 }
 
-function lexicalAffinity(query, text) {
-  const tokenize = (s) =>
-    s
+function tokenizeLexical(text) {
+  return (
+    text
       .normalize('NFKD')
       .replace(/\p{M}/gu, '')
       .toLowerCase()
-      .match(/[\p{L}\p{N}]+/gu) || [];
-  const terms = [...new Set(tokenize(query))];
-  const tokens = new Set(tokenize(text));
-  return terms.length ? terms.filter((term) => tokens.has(term)).length / terms.length : 0;
+      .match(/[\p{L}\p{N}]+/gu) || []
+  );
+}
+
+function tokenizeQueryTerms(query) {
+  return [...new Set(tokenizeLexical(query))];
+}
+
+function lexicalAffinityForTerms(terms, text) {
+  if (!terms.length) {
+    return 0;
+  }
+  const tokens = new Set(tokenizeLexical(text));
+  let matched = 0;
+  for (let i = 0; i < terms.length; i++) {
+    if (tokens.has(terms[i])) {
+      matched++;
+    }
+  }
+  return matched / terms.length;
+}
+
+function lexicalAffinity(query, text) {
+  return lexicalAffinityForTerms(tokenizeQueryTerms(query), text);
 }
 
 function parseEmbeddingCache(content, model) {
@@ -79,6 +99,8 @@ module.exports = {
   chunksFor,
   cosine,
   lexicalAffinity,
+  tokenizeQueryTerms,
+  lexicalAffinityForTerms,
   parseEmbeddingCache,
   validCachedVectors,
 };
