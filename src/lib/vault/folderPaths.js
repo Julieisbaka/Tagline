@@ -1,3 +1,5 @@
+import { dirName } from './vault.js';
+
 /**
  * Collect folder paths from a nested vault tree in traversal order.
  * @param {object[]} tree
@@ -7,6 +9,31 @@ export function folderPaths(tree) {
   return tree.flatMap((node) =>
     node.type === 'folder' ? [node.path, ...folderPaths(node.children)] : []
   );
+}
+
+/**
+ * Return valid destination directories ('' for vault root, plus folder paths)
+ * for moving a file or folder without no-op or self/descendant moves.
+ * @param {object[]} tree
+ * @param {{ path: string, type: string }} node
+ * @returns {string[]}
+ */
+export function moveDestinations(tree, node) {
+  if (!node?.path) {
+    return [];
+  }
+  const currentParent = dirName(node.path);
+  const isFolder = node.type === 'folder';
+  const candidates = ['', ...folderPaths(tree)];
+  return candidates.filter((dir) => {
+    if (dir === currentParent) {
+      return false;
+    }
+    if (isFolder && (dir === node.path || dir.startsWith(node.path + '/'))) {
+      return false;
+    }
+    return true;
+  });
 }
 
 /**

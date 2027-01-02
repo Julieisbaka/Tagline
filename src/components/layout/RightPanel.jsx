@@ -3,6 +3,7 @@ import { panelsForPlacement, surfaceKey } from '../../lib/extensions/surfaces.js
 import { useI18n } from '../../lib/i18n/i18n.js';
 import { flowsUsingCard } from '../../lib/flow/flowCardLinks.js';
 import { tagDocumentOutline, tagDocumentText } from '../../lib/editor/tagDocument.js';
+import { useRovingTabIndex } from '../../lib/ui/useRovingTabIndex.js';
 import {
   backlinkSnippets,
   baseName,
@@ -41,8 +42,10 @@ function Backlinks({ activePath, index, contents, onOpen, settings }) {
     () => (activePath && isTagDocument(activePath) ? flowsUsingCard(index, activePath) : []),
     [activePath, index]
   );
-  const otherLinked =
-    activePath && isTagDocument(activePath) ? linked.filter((p) => !isFlow(p)) : linked;
+  const otherLinked = useMemo(
+    () => (activePath && isTagDocument(activePath) ? linked.filter((p) => !isFlow(p)) : linked),
+    [activePath, linked]
+  );
   const unlinked = useMemo(() => {
     if (!name || name.length < 3) {
       return [];
@@ -65,6 +68,16 @@ function Backlinks({ activePath, index, contents, onOpen, settings }) {
     });
   }, [contents, name, activePath, linked]);
 
+  const itemIds = useMemo(
+    () => [
+      ...usedInRounds.map((p) => `flow:${p}`),
+      ...otherLinked.map((p) => `linked:${p}`),
+      ...unlinked.map(({ path: p }) => `unlinked:${p}`),
+    ],
+    [usedInRounds, otherLinked, unlinked]
+  );
+  const { getItemProps } = useRovingTabIndex({ ids: itemIds, roving: false });
+
   if (!activePath) {
     return <div className='empty-hint'>{t('Open a note to see its backlinks.')}</div>;
   }
@@ -75,49 +88,81 @@ function Backlinks({ activePath, index, contents, onOpen, settings }) {
           <div className='panel-section-title'>
             {t('Used in flows ({count})', { count: usedInRounds.length })}
           </div>
-          {usedInRounds.length === 0 && (
+          {usedInRounds.length === 0 ? (
             <div className='empty-hint'>{t('No flows link to this note yet.')}</div>
+          ) : (
+            <ul className='panel-list' aria-label={t('Used in flows')}>
+              {usedInRounds.map((p) => (
+                <li key={p}>
+                  <button
+                    type='button'
+                    {...getItemProps(`flow:${p}`)}
+                    className='backlink flow-backlink'
+                    title={p}
+                    onClick={(e) => onOpen(p, e.ctrlKey || e.metaKey)}
+                  >
+                    {displayName(p, settings.hideFlowExtension)}
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
-          {usedInRounds.map((p) => (
-            <button
-              type='button'
-              key={p}
-              className='backlink flow-backlink'
-              title={p}
-              onClick={(e) => onOpen(p, e.ctrlKey || e.metaKey)}
-            >
-              {displayName(p, settings.hideFlowExtension)}
-            </button>
-          ))}
         </>
       )}
       <div className='panel-section-title'>
         {t('Linked mentions ({count})', { count: otherLinked.length })}
       </div>
-      {otherLinked.length === 0 && <div className='empty-hint'>{t('No notes link here yet.')}</div>}
-      {otherLinked.map((p) => (
-        <div key={p} className='backlink' onClick={(e) => onOpen(p, e.ctrlKey || e.metaKey)}>
-          <div className='backlink-title'>{displayName(p, settings.hideFlowExtension)}</div>
-          {backlinkSnippets(contents[p] || '', p, activePath, index.paths || []).map((s, i) => (
-            <div key={i} className='backlink-snippet'>
-              {s}
-            </div>
+      {otherLinked.length === 0 ? (
+        <div className='empty-hint'>{t('No notes link here yet.')}</div>
+      ) : (
+        <ul className='panel-list' aria-label={t('Linked mentions')}>
+          {otherLinked.map((p) => (
+            <li key={p}>
+              <button
+                type='button'
+                {...getItemProps(`linked:${p}`)}
+                className='backlink'
+                title={p}
+                onClick={(e) => onOpen(p, e.ctrlKey || e.metaKey)}
+              >
+                <span className='backlink-title'>{displayName(p, settings.hideFlowExtension)}</span>
+                {backlinkSnippets(contents[p] || '', p, activePath, index.paths || []).map(
+                  (s, i) => (
+                    <span key={i} className='backlink-snippet'>
+                      {s}
+                    </span>
+                  )
+                )}
+              </button>
+            </li>
           ))}
-        </div>
-      ))}
+        </ul>
+      )}
       <div className='panel-section-title'>
         {t('Unlinked mentions ({count})', { count: unlinked.length })}
       </div>
-      {unlinked.map(({ path: p, text }) => (
-        <div key={p} className='backlink' onClick={(e) => onOpen(p, e.ctrlKey || e.metaKey)}>
-          <div className='backlink-title'>{displayName(p, settings.hideFlowExtension)}</div>
-          {snippetsFor(text, name).map((s, i) => (
-            <div key={i} className='backlink-snippet'>
-              {s}
-            </div>
+      {unlinked.length > 0 && (
+        <ul className='panel-list' aria-label={t('Unlinked mentions')}>
+          {unlinked.map(({ path: p, text }) => (
+            <li key={p}>
+              <button
+                type='button'
+                {...getItemProps(`unlinked:${p}`)}
+                className='backlink'
+                title={p}
+                onClick={(e) => onOpen(p, e.ctrlKey || e.metaKey)}
+              >
+                <span className='backlink-title'>{displayName(p, settings.hideFlowExtension)}</span>
+                {snippetsFor(text, name).map((s, i) => (
+                  <span key={i} className='backlink-snippet'>
+                    {s}
+                  </span>
+                ))}
+              </button>
+            </li>
           ))}
-        </div>
-      ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -135,6 +180,9 @@ function Outline({ activePath, content, onJump }) {
       return [];
     }
   }, [activePath, content]);
+  const itemIds = useMemo(() => items.map((_, i) => `outline:${i}`), [items]);
+  const { getItemProps } = useRovingTabIndex({ ids: itemIds, roving: false });
+
   if (!items.length) {
     return (
       <div className='empty-hint'>
@@ -144,39 +192,56 @@ function Outline({ activePath, content, onJump }) {
   }
   const labels = ['', 'Pocket', 'Hat', 'Block', 'Tag', 'H5', 'H6'];
   return (
-    <div className='outline'>
+    <ul className='outline panel-list' aria-label={t('Outline')}>
       {items.map((h, i) => (
-        <div
-          key={i}
-          className={`outline-item level-${h.level}`}
-          style={{ paddingLeft: 6 + (h.level - 1) * 12 }}
-          onClick={() => onJump(h)}
-          title={t(labels[h.level])}
-        >
-          {h.text}
-        </div>
+        <li key={i}>
+          <button
+            type='button'
+            {...getItemProps(`outline:${i}`)}
+            className={`outline-item level-${h.level}`}
+            style={{ paddingLeft: 6 + (h.level - 1) * 12 }}
+            onClick={() => onJump(h)}
+            title={t(labels[h.level])}
+          >
+            {h.text}
+          </button>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
 function Tags({ index, onTagClick }) {
   const { t: tr } = useI18n();
-  const tags = Object.entries(index.tags).sort(
-    (a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])
+  const tags = useMemo(
+    () =>
+      Object.entries(index.tags).sort(
+        (a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])
+      ),
+    [index.tags]
   );
+  const itemIds = useMemo(() => tags.map(([tag]) => `tag:${tag}`), [tags]);
+  const { getItemProps } = useRovingTabIndex({ ids: itemIds, roving: false });
+
   if (!tags.length) {
     return <div className='empty-hint'>{tr('Add tags in note Properties.')}</div>;
   }
   return (
-    <div className='tag-list'>
+    <ul className='tag-list panel-list' aria-label={tr('Tags')}>
       {tags.map(([t, ps]) => (
-        <div key={t} className='tag-row' onClick={() => onTagClick(t)}>
-          <span className='tag'>#{t}</span>
-          <span className='count'>{ps.length}</span>
-        </div>
+        <li key={t}>
+          <button
+            type='button'
+            {...getItemProps(`tag:${t}`)}
+            className='tag-row'
+            onClick={() => onTagClick(t)}
+          >
+            <span className='tag'>#{t}</span>
+            <span className='count'>{ps.length}</span>
+          </button>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
