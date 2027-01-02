@@ -8,11 +8,8 @@ import { parseTagDocument } from '../lib/editor/tagDocument.js';
 import { folderPaths } from '../lib/vault/folderPaths.js';
 import { baseName, isTagDocument, joinPath } from '../lib/vault/vault.js';
 import { flushPendingEdits } from '../lib/vault/pendingEdits.js';
-import {
-  insertDocumentTemplateSource,
-  insertDocumentTemplateVisual,
-  resolveDocumentTemplateCursor,
-} from '../lib/editor/documentTemplateCursor.js';
+
+const loadTemplateCursor = () => import('../lib/editor/documentTemplateCursor.js');
 
 export function documentTemplateCommands({
   settings,
@@ -105,7 +102,10 @@ export function documentTemplateCommands({
           onSubmit: (name) => {
             const create = (directory) =>
               report(async () => {
-                const source = await load(template);
+                const [source, { resolveDocumentTemplateCursor }] = await Promise.all([
+                  load(template),
+                  loadTemplateCursor(),
+                ]);
                 requireVault();
                 const file = `${name.replace(/[\\/:*?"<>|]/g, '-').replace(/\.tagdoc$/i, '')}.tagdoc`;
                 const target = joinPath(directory, file);
@@ -155,7 +155,8 @@ export function documentTemplateCommands({
         }
         pick((template) =>
           report(async () => {
-            const source = await load(template);
+            const [source, { insertDocumentTemplateSource, insertDocumentTemplateVisual }] =
+              await Promise.all([load(template), loadTemplateCursor()]);
             const current = requireDocument();
             const document = fillDocumentTemplate(source, baseName(activePath), {
               path: activePath,
@@ -201,7 +202,10 @@ export function documentTemplateCommands({
             ],
             onSelect: (choice) =>
               report(async () => {
-                const source = await load(template);
+                const [source, { resolveDocumentTemplateCursor }] = await Promise.all([
+                  load(template),
+                  loadTemplateCursor(),
+                ]);
                 const current = requireDocument();
                 const document = fillDocumentTemplate(source, baseName(activePath), {
                   path: activePath,
