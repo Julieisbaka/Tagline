@@ -7,24 +7,51 @@ const yaml = require('js-yaml');
 const workflowPath = path.join(__dirname, '..', '.github', 'workflows', 'deploy-website.yml');
 const workflow = yaml.load(fs.readFileSync(workflowPath, 'utf8'));
 
-test('website deployment waits for artifact metadata and retries transient failures', () => {
-  assert.equal(workflow.permissions.actions, 'read');
+test('website deployment isolates the build job, waits for artifact metadata, and retries transient failures', () => {
+  assert.deepEqual(workflow.permissions, { contents: 'read' });
+  assert.deepEqual(workflow.jobs.build.permissions, { contents: 'read' });
+  assert.equal(workflow.jobs.deploy.needs, 'build');
+  assert.deepEqual(workflow.jobs.deploy.permissions, {
+    pages: 'write',
+    'id-token': 'write',
+  });
   assert.equal(
     workflow.jobs.deploy.environment.url,
     '${{ steps.deployment_retry_2.outputs.page_url || steps.deployment_retry_1.outputs.page_url || steps.deployment.outputs.page_url }}'
   );
 
-  const steps = workflow.jobs.deploy.steps;
-  const waitForArtifact = steps.find((step) => step.name === 'Wait for Pages artifact metadata');
+  const buildSteps = workflow.jobs.build.steps;
+  const buildWebsite = buildSteps.find((step) => step.name === 'Build website');
+  const uploadArtifact = buildSteps.find((step) => step.name === 'Upload website artifact');
+  const waitForArtifact = buildSteps.find(
+    (step) => step.name === 'Wait for Pages artifact metadata'
+  );
+  assert.ok(buildWebsite);
+  assert.ok(uploadArtifact);
   assert.ok(waitForArtifact);
   assert.equal(waitForArtifact.uses, 'actions/github-script@v7');
+  assert.ok(buildSteps.indexOf(buildWebsite) < buildSteps.indexOf(uploadArtifact));
+  assert.equal(buildSteps.indexOf(waitForArtifact), buildSteps.indexOf(uploadArtifact) + 1);
 
-  const deploy = steps.find((step) => step.name === 'Deploy to GitHub Pages');
-  assert.ok(steps.indexOf(waitForArtifact) < steps.indexOf(deploy));
+  const deploySteps = workflow.jobs.deploy.steps;
+  assert.equal(
+    deploySteps.some((step) => step.name === 'Build website'),
+    false
+  );
+  const configurePages = deploySteps.find((step) => step.name === 'Configure GitHub Pages');
+  assert.ok(configurePages);
+  assert.equal(configurePages.uses, 'actions/configure-pages@v5');
+  assert.equal(configurePages.with?.enablement, true);
+
+  const deploy = deploySteps.find((step) => step.name === 'Deploy to GitHub Pages');
+  assert.ok(deploy);
+  assert.ok(deploySteps.indexOf(configurePages) < deploySteps.indexOf(deploy));
   assert.equal(deploy['continue-on-error'], true);
   assert.equal(deploy.uses, 'actions/deploy-pages@v4');
 
-  const retries = steps.filter((step) => step.name?.startsWith('Retry GitHub Pages deployment'));
+  const retries = deploySteps.filter((step) =>
+    step.name?.startsWith('Retry GitHub Pages deployment')
+  );
   assert.equal(retries.length, 2);
   assert.ok(retries.every((step) => step.uses === 'actions/deploy-pages@v4'));
   assert.ok(retries.every((step) => step['continue-on-error'] === true));
@@ -37,7 +64,7 @@ test('website deployment waits for artifact metadata and retries transient failu
     "steps.deployment_retry_1.outcome == 'failure'"
   );
 
-  const failureGate = steps.find(
+  const failureGate = deploySteps.find(
     (step) => step.name === 'Fail if Pages deployment could not start'
   );
   assert.ok(failureGate);
@@ -45,7 +72,7 @@ test('website deployment waits for artifact metadata and retries transient failu
 });
 
 test('artifact readiness polls the Actions Results service before deployment', async () => {
-  const step = workflow.jobs.deploy.steps.find(
+  const step = workflow.jobs.build.steps.find(
     (item) => item.name === 'Wait for Pages artifact metadata'
   );
   const run = new (Object.getPrototypeOf(async function () {}).constructor)(
