@@ -87,7 +87,8 @@ test('validateTheme accepts and normalizes pairings and rejects malformed ones',
 });
 
 test('checkThemeContrast measures WCAG ratios with translucent compositing', async () => {
-  const { checkThemeContrast, validateTheme } = await importThemes();
+  const { CANONICAL_PAIRINGS, checkThemeContrast, validateTheme } = await importThemes();
+  assert.equal(CANONICAL_PAIRINGS.length, 14);
   const black = validateTheme({
     version: 1,
     name: 'X',
@@ -97,13 +98,72 @@ test('checkThemeContrast measures WCAG ratios with translucent compositing', asy
   });
   black.colors.text = '#ffffff';
   const results = checkThemeContrast(black);
-  assert.equal(results.length, 1);
+  assert.equal(results.length, 1 + CANONICAL_PAIRINGS.length);
+  assert.equal(results[0].id, 'inverse');
   assert.equal(results[0].ratio, 21);
   assert.ok(results[0].pass);
-  // The dark base pairing set passes with its declared minimums.
-  const dark = await readTheme('dark');
-  for (const result of checkThemeContrast(dark)) {
-    assert.ok(result.pass, `${result.id}: ${result.ratio} < ${result.minRatio}`);
+  // Canonical pairings are checked even when a theme omits them from its own pairings array.
+  const withoutPairings = validateTheme({
+    version: 1,
+    name: 'Minimal',
+    mode: 'dark',
+    colors: {},
+  });
+  const minimalResults = checkThemeContrast(withoutPairings);
+  assert.equal(minimalResults.length, CANONICAL_PAIRINGS.length);
+  for (const canonical of CANONICAL_PAIRINGS) {
+    const match = minimalResults.find((result) => result.id === canonical.id);
+    assert.ok(match, `missing canonical pairing ${canonical.id}`);
+    assert.equal(match.minRatio, canonical.minRatio);
+    assert.ok(match.pass, `${match.id}: ${match.ratio} < ${match.minRatio}`);
+  }
+  // Built-in dark/light and high-contrast themes pass all declared and canonical pairings.
+  for (const name of ['dark', 'light', 'high-contrast-dark', 'high-contrast-light']) {
+    const theme = await readTheme(name);
+    const checked = checkThemeContrast(theme);
+    for (const canonical of CANONICAL_PAIRINGS) {
+      const match = checked.find((result) => result.id === canonical.id);
+      assert.ok(match, `${name} missing canonical pairing ${canonical.id}`);
+      assert.ok(
+        match.minRatio >= canonical.minRatio,
+        `${name} ${match.id}: minRatio ${match.minRatio} < ${canonical.minRatio}`
+      );
+    }
+    for (const result of checked) {
+      assert.ok(result.pass, `${name} ${result.id}: ${result.ratio} < ${result.minRatio}`);
+    }
+  }
+  // Built-in dark and light themes declare 4.5:1 minimums for normal button/accent text.
+  for (const name of ['dark', 'light']) {
+    const theme = await readTheme(name);
+    for (const id of ['primary-button', 'accent-control']) {
+      const pairing = theme.pairings.find((item) => item.id === id);
+      assert.ok(pairing, `${name} declares ${id}`);
+      assert.equal(pairing.minRatio, 4.5, `${name} ${id} requires 4.5:1`);
+    }
+  }
+  // Declaring minRatio: 3 on normal button text cannot bypass the canonical 4.5:1 requirement.
+  const weakButtonTheme = validateTheme({
+    version: 1,
+    name: 'Weak Button',
+    mode: 'dark',
+    colors: {
+      accent: '#8b6cff',
+      'accent-text': '#ffffff',
+      'button-primary-bg': '#8b6cff',
+      'button-primary-text': '#ffffff',
+    },
+    pairings: [
+      { id: 'primary-button', fg: 'button-primary-text', bg: 'button-primary-bg', minRatio: 3 },
+      { id: 'accent-control', fg: 'accent-text', bg: 'accent', minRatio: 3 },
+    ],
+  });
+  const weakResults = checkThemeContrast(weakButtonTheme);
+  for (const id of ['primary-button', 'accent-control']) {
+    const match = weakResults.find((result) => result.id === id);
+    assert.ok(match, `missing ${id}`);
+    assert.equal(match.minRatio, 4.5);
+    assert.equal(match.pass, false, `${id} with 3.69:1 ratio must fail even with minRatio: 3`);
   }
   // A translucent token composites over bg before measuring.
   const translucent = validateTheme({
