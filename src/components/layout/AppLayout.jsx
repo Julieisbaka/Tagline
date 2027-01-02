@@ -286,6 +286,7 @@ function AppLayoutContent({ app }) {
             onChoose={v.chooseVault}
             onSample={v.createSample}
             onClose={() => setModal(null)}
+            notify={notify}
           />
         )}
         {modal?.type === 'citation' && <CitationDialog onClose={() => setModal(null)} />}
@@ -710,6 +711,7 @@ function AppLayoutContent({ app }) {
           onChoose={v.chooseVault}
           onSample={v.createSample}
           onClose={() => setModal(null)}
+          notify={notify}
         />
       )}
       {modal?.type === 'hypothesis' && (

@@ -282,18 +282,24 @@ export default function GoogleDocsLinkDialog({
             {t('Close')}
           </button>
           {!path && !selection && (
-            <button type='button' disabled={busy || !connectionId} onClick={choose}>
+            <button
+              type='button'
+              className='primary'
+              disabled={busy || !connectionId}
+              onClick={choose}
+            >
               {t('Choose Google Doc')}
             </button>
           )}
           {selection && (
-            <button type='button' disabled={busy} onClick={create}>
+            <button type='button' className='primary' disabled={busy} onClick={create}>
               {t('Create linked copy')}
             </button>
           )}
           {result && (
             <button
               type='button'
+              className='primary'
               disabled={busy || choices.some((choice) => !choice)}
               onClick={apply}
             >

@@ -525,7 +525,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         await js("document.querySelector('.flow-sheet-close').click()");
         await wait('window.flowSheetCloseClicked');
         await wait("!!document.querySelector('.confirm-dialog')");
-        await click('.confirm-dialog button', 'Confirm');
+        await click('.confirm-dialog button.danger', 'Delete sheet');
         await wait("document.querySelectorAll('.flow-sheet-tab').length === 1");
         await click('.tree-item', 'Cards');
         await wait("!!document.querySelector('.visual-document')");

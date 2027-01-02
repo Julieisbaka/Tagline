@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useI18n } from '../../lib/i18n/i18n.js';
+import { useConfirm } from './ConfirmProvider.jsx';
 
 import ModalBackdrop from './ModalBackdrop.jsx';
 
-export default function VaultManagerDialog({ onOpen, onChoose, onSample, onClose }) {
+export default function VaultManagerDialog({ onOpen, onChoose, onSample, onClose, notify }) {
   const { t } = useI18n();
+  const confirm = useConfirm();
   const [vaults, setVaults] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -15,6 +18,8 @@ export default function VaultManagerDialog({ onOpen, onChoose, onSample, onClose
       setError('');
     } catch (e) {
       setError(e.message);
+    } finally {
+      setLoading(false);
     }
   };
   useEffect(() => {
@@ -37,6 +42,55 @@ export default function VaultManagerDialog({ onOpen, onChoose, onSample, onClose
     }
   };
 
+  const cleanupBackups = async (vault) => {
+    const confirmed = await confirm({
+      title: t('Clean up migration backups'),
+      message: t(
+        'Permanently delete old migration backup folders for “{name}”? This cannot be undone.',
+        { name: vault.name }
+      ),
+      confirmLabel: t('Delete backups'),
+      tone: 'danger',
+    });
+    if (!confirmed) {
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const removed = await window.api.cleanupVaultMigrationBackups(vault.root);
+      const count = Array.isArray(removed) ? removed.length : 0;
+      if (count > 0) {
+        notify?.(
+          count === 1
+            ? t('Removed {count} migration backup item.', { count })
+            : t('Removed {count} migration backup items.', { count })
+        );
+      } else {
+        notify?.(t('No migration backups were found.'));
+      }
+      await refresh();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeFromList = async (vault) => {
+    setBusy(true);
+    setError('');
+    try {
+      await window.api.forgetRecentVault(vault.root);
+      await refresh();
+      notify?.(t('Removed “{name}” from saved vaults.', { name: vault.name }));
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <ModalBackdrop onMouseDown={() => !busy && onClose()}>
       <div
@@ -52,7 +106,9 @@ export default function VaultManagerDialog({ onOpen, onChoose, onSample, onClose
             'Open a saved vault without browsing for its folder. Remove a vault from this list without deleting its files.'
           )}
         </p>
-        {vaults.length ? (
+        {loading ? (
+          <p role='status'>{t('Loading saved vaults…')}</p>
+        ) : vaults.length ? (
           <ul className='vault-manager-list'>
             {vaults.map((vault) => (
               <li key={vault.root}>
@@ -63,6 +119,7 @@ export default function VaultManagerDialog({ onOpen, onChoose, onSample, onClose
                 </div>
                 <div className='vault-manager-actions'>
                   <button
+                    className='primary'
                     disabled={busy || !vault.exists}
                     onClick={() => run(() => onOpen(vault.root))}
                   >
@@ -76,33 +133,10 @@ export default function VaultManagerDialog({ onOpen, onChoose, onSample, onClose
                   >
                     {t('Show in file explorer')}
                   </button>
-                  <button
-                    disabled={busy}
-                    onClick={async () => {
-                      try {
-                        const removed = await window.api.cleanupVaultMigrationBackups(vault.root);
-                        if (removed?.length) {
-                          setError('');
-                        }
-                        await refresh();
-                      } catch (e) {
-                        setError(e.message);
-                      }
-                    }}
-                  >
+                  <button disabled={busy} onClick={() => cleanupBackups(vault)}>
                     {t('Clean up migration backups')}
                   </button>
-                  <button
-                    disabled={busy}
-                    onClick={async () => {
-                      try {
-                        await window.api.forgetRecentVault(vault.root);
-                        await refresh();
-                      } catch (e) {
-                        setError(e.message);
-                      }
-                    }}
-                  >
+                  <button disabled={busy} onClick={() => removeFromList(vault)}>
                     {t('Remove from list')}
                   </button>
                 </div>
@@ -123,10 +157,16 @@ export default function VaultManagerDialog({ onOpen, onChoose, onSample, onClose
               {t('Create sample vault')}
             </button>
           )}
-          <button disabled={busy} onClick={() => run(onChoose)}>
+          <button
+            className={!loading && !vaults.length ? 'primary' : undefined}
+            disabled={busy}
+            onClick={() => run(onChoose)}
+          >
             {t('Add existing or create vault…')}
           </button>
-          <button onClick={onClose}>{t('Close')}</button>
+          <button disabled={busy} onClick={onClose}>
+            {t('Close')}
+          </button>
         </div>
       </div>
     </ModalBackdrop>

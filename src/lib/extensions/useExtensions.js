@@ -12,7 +12,9 @@ import {
   registerExtensionLanguages,
   registerExtensionTranslations,
   translateExtension,
+  useI18n,
 } from '../i18n/i18n.js';
+import { useConfirm } from '../../components/dialogs/confirmContext.js';
 import { createExtensionQuickFixRegistry } from './extensionQuickFixes.js';
 import { extensionTimerPresets } from '../speech/timerPresets.js';
 
@@ -37,6 +39,8 @@ const writeSurfaceVisibility = (key, visible) => {
  * @returns {object} - An object containing the current extensions, commands, and surfaces.
  */
 export function useExtensions({ bridgeRef, notify }) {
+  const { t } = useI18n();
+  const confirm = useConfirm();
   const [extensions, setExtensions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [commands, setCommands] = useState([]);
@@ -249,8 +253,13 @@ export function useExtensions({ bridgeRef, notify }) {
         window.dispatchEvent(new CustomEvent('tagline-extension-note-opened', { detail: { id } }));
         return true;
       },
-      openExternal: (name, url) => {
-        if (!window.confirm(`${name} wants to open this link in your browser:\n${url}`)) {
+      openExternal: async (name, url) => {
+        const allowed = await confirm({
+          title: t('Open external link'),
+          message: t('{name} wants to open this link in your browser:\n{url}', { name, url }),
+          confirmLabel: t('Open link'),
+        });
+        if (!allowed) {
           return false;
         }
         return window.api.websiteAction('external', url);
@@ -507,7 +516,7 @@ export function useExtensions({ bridgeRef, notify }) {
     setExtensions(finalLoaded);
     setCommands(nextCommands);
     setLoading(false);
-  }, [bridgeRef, notify]);
+  }, [bridgeRef, confirm, notify, t]);
 
   useEffect(() => {
     reload();

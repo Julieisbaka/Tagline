@@ -39,6 +39,18 @@ button.primary:hover {
   filter: brightness(1.1);
 }
 
+button.danger {
+  background: color-mix(in srgb, var(--danger) 14%, var(--bg-elevated));
+  border-color: var(--danger);
+  color: var(--danger);
+  font-weight: 500;
+}
+
+button.danger:hover {
+  background: color-mix(in srgb, var(--danger) 22%, var(--bg-elevated));
+  border-color: var(--danger);
+}
+
 button:disabled {
   cursor: not-allowed;
   opacity: 0.6;
@@ -220,10 +232,6 @@ input[type='checkbox']:checked::after {
 
 .tl-notice[data-tone='error'] {
   border-color: var(--danger);
-}
-
-button.danger {
-  color: var(--danger);
 }
 
 .tl-progress {

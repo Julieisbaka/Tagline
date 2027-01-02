@@ -282,7 +282,7 @@ module.exports = async function runScenario({
   assert.equal(await js("document.querySelectorAll('.flow-grid thead input').length"), 2);
   await click('.flow-grid th button[title="Remove column"]');
   await wait("!!document.querySelector('.confirm-dialog')");
-  await button('.confirm-dialog button', 'Confirm');
+  await button('.confirm-dialog button.danger', 'Delete column');
   await wait("document.querySelectorAll('.flow-grid thead input').length === 1");
   await button('.note-actions button', 'History');
   await wait("!!document.querySelector('.history-json-preview .cm-content span')");
